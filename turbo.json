@@ -1,27 +1,51 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
+  "globalPassThroughEnv": [
+    "INFISICAL_TOKEN",
+    "INFISICAL_PROJECT_ID",
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_ACCOUNT_ID"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["VITE_SERVER_URL"],
       "outputs": ["dist/**"]
     },
-    "lint": {
-      "dependsOn": ["^lint"]
+    "cf-typegen": {
+      "inputs": ["wrangler.jsonc"],
+      "outputs": ["worker-configuration.d.ts"]
     },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["cf-typegen"]
+    },
+    "test": {
+      "outputs": []
     },
     "dev": {
       "cache": false,
       "persistent": true
     },
-    "db:push": {
-      "cache": false
-    },
     "db:generate": {
-      "cache": false
+      "cache": false,
+      "interactive": true
+    },
+    "db:migrate": {
+      "cache": false,
+      "interactive": true
+    },
+    "db:push": {
+      "cache": false,
+      "interactive": true
+    },
+    "db:studio": {
+      "cache": false,
+      "persistent": true
+    },
+    "deploy": {
+      "cache": false,
+      "interactive": true
     }
   }
 }

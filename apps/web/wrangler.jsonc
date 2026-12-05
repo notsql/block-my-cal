@@ -1,23 +1,10 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "bmc-web-prd",
-  "compatibility_date": "2026-07-29",
-  "observability": {
-    "enabled": true
-  },
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
+  "name": "bmc-web",
   "main": "@tanstack/react-start/server-entry",
-  "assets": {
-    "binding": "ASSETS",
-    "run_worker_first": false,
-    "directory": "./dist/client",
-    "not_found_handling": "404-page",
-    "html_handling": "drop-trailing-slash"
-  },
-  "vars": {
-    "VITE_SERVER_URL": "https://api.bmc.notdns.me"
-  },
-  "keep_vars": true
+  "compatibility_date": "2026-11-23",
+  // global_fetch_strictly_public: SSR fetches to the API go over the public internet, not same-zone routing.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "bmc.notdns.me", "custom_domain": true }]
 }

@@ -5,30 +5,16 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [
-    cloudflare({
-      configPath: "./wrangler.jsonc",
-      inspectorPort: 3010,
-      viteEnvironment: { name: "ssr" },
-    }),
-    tailwindcss(),
-    tanstackStart({
-      prerender: {
-        autoStaticPathsDiscovery: true,
-        crawlLinks: true,
-        enabled: true,
-        failOnError: true,
-      },
-      sitemap: {
-        host: "https://bmc.notdns.me",
-      },
-    }),
-    viteReact(),
-  ],
+  server: {
+    port: 3001,
+  },
   resolve: {
     tsconfigPaths: true,
   },
-  server: {
-    port: 3000,
-  },
+  plugins: [
+    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    tailwindcss(),
+    tanstackStart(),
+    viteReact(),
+  ],
 });

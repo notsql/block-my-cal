@@ -1,19 +1,15 @@
-import { Client } from "pg";
-import { env } from "@repo/env/server";
 import { drizzle } from "drizzle-orm/node-postgres";
-import * as auth from "./schema/auth";
-import * as relations from "./schema/relations";
-import * as user from "./schema/user";
+import { Pool } from "pg";
 
-const client = new Client({
-  connectionString: env.HYPERDRIVE?.connectionString,
-});
+import { relations } from "./relations";
 
-export const db = drizzle({
-  client,
-  schema: {
-    ...auth,
-    ...user,
-    ...relations,
-  },
-});
+// `max` stays small: a Worker request should hold few connections; Hyperdrive pools upstream.
+const MAX_CONNECTIONS_PER_REQUEST = 5;
+
+export const createDb = (connectionString: string) =>
+  drizzle({
+    client: new Pool({ connectionString, max: MAX_CONNECTIONS_PER_REQUEST }),
+    relations,
+  });
+
+export type Database = ReturnType<typeof createDb>;

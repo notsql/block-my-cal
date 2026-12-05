@@ -1,32 +1,27 @@
 {
-  "name": "@repo/db",
+  "name": "@bmc/db",
+  "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "default": "./src/index.ts"
-    },
-    "./*": {
-      "default": "./src/*.ts"
-    }
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
   },
   "scripts": {
-    "db:push": "drizzle-kit push",
-    "db:generate": "drizzle-kit generate",
-    "db:studio": "drizzle-kit studio",
-    "db:migrate": "drizzle-kit migrate"
+    "check-types": "tsc --noEmit",
+    "db:generate": "infisical run --env=dev --path=/packages/db -- drizzle-kit generate",
+    "db:migrate": "infisical run --env=dev --path=/packages/db -- drizzle-kit migrate",
+    "db:push": "infisical run --env=dev --path=/packages/db -- drizzle-kit push",
+    "db:studio": "infisical run --env=dev --path=/packages/db -- drizzle-kit studio"
   },
   "dependencies": {
-    "@paralleldrive/cuid2": "^3.3.0",
-    "@repo/env": "workspace:*",
-    "dotenv": "catalog:",
     "drizzle-orm": "catalog:",
-    "pg": "^8.22.0",
-    "zod": "catalog:"
+    "pg": "catalog:"
   },
   "devDependencies": {
-    "@repo/config": "workspace:*",
-    "@types/pg": "^8.20.0",
-    "drizzle-kit": "^0.31.10",
+    "@bmc/config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-kit": "catalog:",
     "typescript": "catalog:"
   }
 }

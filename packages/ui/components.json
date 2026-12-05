@@ -12,11 +12,11 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@repo/ui/components",
-    "utils": "@repo/ui/lib/utils",
-    "hooks": "@repo/ui/hooks",
-    "lib": "@repo/ui/lib",
-    "ui": "@repo/ui/components"
+    "components": "@bmc/ui/components",
+    "utils": "@bmc/ui/lib/utils",
+    "hooks": "@bmc/ui/hooks",
+    "lib": "@bmc/ui/lib",
+    "ui": "@bmc/ui/components"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

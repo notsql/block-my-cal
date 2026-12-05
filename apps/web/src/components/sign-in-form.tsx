@@ -1,6 +1,6 @@
-import { Button } from "@repo/ui/components/button";
-import { Input } from "@repo/ui/components/input";
-import { Label } from "@repo/ui/components/label";
+import { Button } from "@bmc/ui/components/button";
+import { Input } from "@bmc/ui/components/input";
+import { Label } from "@bmc/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import Loader from "./loader";
 export default function SignInForm({
   onSwitchToSignUp,
 }: {
-  onSwitchToSignUp?: () => void;
+  onSwitchToSignUp: () => void;
 }) {
   const navigate = useNavigate({
     from: "/",
@@ -32,14 +32,14 @@ export default function SignInForm({
           password: value.password,
         },
         {
-          onError: (error) => {
-            toast.error(error.error.message || error.error.statusText);
-          },
           onSuccess: () => {
             navigate({
               to: "/dashboard",
             });
             toast.success("Sign in successful");
+          },
+          onError: (error) => {
+            toast.error(error.error.message || error.error.statusText);
           },
         }
       );
@@ -58,7 +58,7 @@ export default function SignInForm({
 
   return (
     <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center font-bold text-3xl">Welcome Back</h1>
+      <h1 className="mb-6 text-center text-3xl font-bold">Welcome Back</h1>
 
       <form
         className="space-y-4"

@@ -1,45 +1,31 @@
-// import { OpenAPIHandler } from "@orpc/openapi/fetch";
-// import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
+import { env } from "cloudflare:workers";
+import { appRouter } from "@bmc/api/routers/index";
+import type { Auth } from "@bmc/auth";
+import { createAuth } from "@bmc/auth";
+import type { Database } from "@bmc/db";
+import { createDb } from "@bmc/db";
+import { OpenAPIHandler } from "@orpc/openapi/fetch";
+import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-// import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
-import { createContext } from "@repo/api/lib/orpc";
-import { appRouter } from "@repo/api/router";
-import { auth } from "@repo/auth";
-import { env } from "@repo/env/server";
+import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-import { Hono } from "hono/quick";
 
-const app = new Hono();
+interface AppEnv {
+  Variables: {
+    auth: Auth;
+    db: Database;
+  };
+}
 
-app.use(logger());
-app.use(
-  "/*",
-  cors({
-    allowHeaders: ["Content-Type", "Authorization"],
-    allowMethods: ["GET", "POST", "OPTIONS"],
-    credentials: true,
-    origin: env.CORS_ORIGIN,
-  })
-);
-
-app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
-
-// export const apiHandler = new OpenAPIHandler(appRouter, {
-//   plugins: [
-//     new OpenAPIReferencePlugin({
-//       schemaConverters: [new ZodToJsonSchemaConverter()],
-//     }),
-//   ],
-//   interceptors: [
-//     onError((error) => {
-//       console.error(error);
-//     }),
-//   ],
-// });
-
-export const rpcHandler = new RPCHandler(appRouter, {
+const apiHandler = new OpenAPIHandler(appRouter, {
+  plugins: [
+    new OpenAPIReferencePlugin({
+      schemaConverters: [new ZodToJsonSchemaConverter()],
+    }),
+  ],
   interceptors: [
     onError((error) => {
       console.error(error);
@@ -47,28 +33,64 @@ export const rpcHandler = new RPCHandler(appRouter, {
   ],
 });
 
+const rpcHandler = new RPCHandler(appRouter, {
+  interceptors: [
+    onError((error) => {
+      console.error(error);
+    }),
+  ],
+});
+
+const app = new Hono<AppEnv>();
+
+app.use(logger());
+app.use(
+  "/*",
+  cors({
+    origin: env.CORS_ORIGIN,
+    allowMethods: ["GET", "POST", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
+  })
+);
+
+// Workers cannot share I/O objects between requests, so each request gets its own pool,
+// closed once the response is sent. Hyperdrive does the real connection pooling.
 app.use("/*", async (c, next) => {
-  const context = await createContext({ context: c });
+  const db = createDb(env.HYPERDRIVE.connectionString);
+  c.set("db", db);
+  c.set("auth", createAuth(env, db));
+  await next();
+  c.executionCtx.waitUntil(db.$client.end());
+});
+
+app.on(["POST", "GET"], "/api/auth/*", (c) => c.var.auth.handler(c.req.raw));
+
+app.use("/*", async (c, next) => {
+  const session = await c.var.auth.api.getSession({
+    headers: c.req.raw.headers,
+  });
+  const context = { db: c.var.db, session };
 
   const rpcResult = await rpcHandler.handle(c.req.raw, {
-    context,
     prefix: "/rpc",
+    context,
   });
-
   if (rpcResult.matched) {
     return c.newResponse(rpcResult.response.body, rpcResult.response);
   }
 
-  // const apiResult = await apiHandler.handle(c.req.raw, {
-  //   prefix: "/api-reference",
-  //   context: context,
-  // });
-
-  // if (apiResult.matched) {
-  //   return c.newResponse(apiResult.response.body, apiResult.response);
-  // }
+  const apiResult = await apiHandler.handle(c.req.raw, {
+    prefix: "/api-reference",
+    context,
+  });
+  if (apiResult.matched) {
+    return c.newResponse(apiResult.response.body, apiResult.response);
+  }
 
   await next();
 });
+
+app.get("/", (c) => c.text("OK"));
 
 export default app;

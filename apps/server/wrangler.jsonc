@@ -1,33 +1,16 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "bmc-server-prd",
-  "main": "./dist/index.mjs",
-  "compatibility_date": "2026-07-29",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
-  "keep_vars": true,
-  "observability": {
-    "enabled": true
+  "name": "bmc-server",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-11-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "api.bmc.notdns.me", "custom_domain": true }],
+  // Values come from Infisical: `infisical run` in dev, Infisical secret sync to Cloudflare in production.
+  "secrets": {
+    "required": ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "CORS_ORIGIN"]
   },
-  "env": {
-    "dev": {
-      "main": "./src/index.ts",
-      "vars": {
-        "CORS_ORIGIN": "localhost:3000",
-        "BETTER_AUTH_URL": "localhost:3001"
-      },
-    },
-  },
-  "vars": {
-    "CORS_ORIGIN": "bmc.notdns.me",
-    "BETTER_AUTH_URL": "bmc.notdns.me"
-  },
-  // "secrets": {
-  //   "required": [
-  //     "BETTER_AUTH_SECRET"
-  //   ]
-  // },
+  // Local dev connects to the database in CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE (Infisical /apps/server).
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
@@ -35,6 +18,6 @@
     }
   ],
   "dev": {
-    "port": 3002
+    "port": 3000
   }
 }

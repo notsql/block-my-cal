@@ -1,24 +1,23 @@
 {
-  "name": "@repo/auth",
+  "name": "@bmc/auth",
+  "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "default": "./src/index.ts"
-    },
-    "./*": {
-      "default": "./src/*.ts"
-    }
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
   },
-  "scripts": {},
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
   "dependencies": {
-    "@repo/db": "workspace:*",
-    "@repo/env": "workspace:*",
+    "@better-auth/core": "catalog:",
+    "@better-auth/drizzle-adapter": "catalog:",
+    "@bmc/db": "workspace:*",
     "better-auth": "catalog:",
-    "dotenv": "catalog:",
-    "zod": "catalog:"
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
-    "@repo/config": "workspace:*",
+    "@bmc/config": "workspace:*",
     "typescript": "catalog:"
   }
 }

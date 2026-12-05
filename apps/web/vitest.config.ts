@@ -1,0 +1,15 @@
+import viteReact from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+// Kept separate from vite.config.ts so tests never load the TanStack Start or Cloudflare plugins.
+export default defineConfig({
+  plugins: [viteReact()],
+  resolve: {
+    tsconfigPaths: true,
+  },
+  test: {
+    environment: "jsdom",
+    include: ["tests/**/*.test.{ts,tsx}"],
+    passWithNoTests: true,
+  },
+});

@@ -1,6 +1,7 @@
-import { env } from "@repo/env/web";
 import { createAuthClient } from "better-auth/react";
 
+import { ENV } from "@/env";
+
 export const authClient = createAuthClient({
-  baseURL: env.VITE_SERVER_URL,
+  baseURL: ENV.VITE_SERVER_URL,
 });
