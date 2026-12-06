@@ -1,0 +1,39 @@
+name: migrate
+
+# Applies Drizzle migrations to the Neon `prd` branch as bmc_prd_migrator.
+# DATABASE_URL is a `prd` environment secret, synced from Infisical
+# `prd` /packages/db.
+# Deploys are separate (Cloudflare Workers Builds), so migrations must be
+# expand-only until the code that needs the old shape is gone.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - packages/db/src/migrations/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-prd
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: prd
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -F @bmc/db exec drizzle-kit migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
