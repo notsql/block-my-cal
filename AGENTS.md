@@ -89,19 +89,19 @@ it in. Equally, do not leave dependencies behind that nothing imports.
 
 ## 2. The stack
 
-| Layer         | Tech                                                          | Location                     | Port |
-| ------------- | ------------------------------------------------------------- | ---------------------------- | ---- |
-| Frontend      | TanStack Start, React 19, Vite, Tailwind 4, shadcn/ui         | `apps/web`, `packages/ui`    | 3001 |
-| API server    | Hono on Cloudflare Workers                                    | `apps/server`                | 3000 |
-| API layer     | oRPC (+ OpenAPI reference at `/api-reference`), Zod           | `packages/api`               | -    |
-| Auth          | Better Auth (email + password)                                | `packages/auth`              | -    |
-| Database      | PostgreSQL via Cloudflare Hyperdrive, Drizzle ORM 1.0 (rc)    | `packages/db`                | -    |
-| Docs site     | Fumadocs on TanStack Start                                    | `apps/docs`                  | 4000 |
-| Data fetching | TanStack Query over the oRPC client                           | `apps/web/src/utils/orpc.ts` | -    |
-| Secrets       | Infisical                                                     | `infisical init` config at the root            | -    |
-| Tooling       | pnpm workspaces, Turborepo, Ultracite (Biome), TypeScript 7   | root                         | -    |
-| Testing       | Vitest (+ Testing Library and jsdom in web)                   | `apps/web`, `packages/api`   | -    |
-| Hosting       | Three Cloudflare Workers: `bmc-web`, `bmc-server`, `bmc-docs` | `apps/*/wrangler.jsonc`      | -    |
+| Layer         | Tech                                                                      | Location                            | Port |
+| ------------- | ------------------------------------------------------------------------- | ----------------------------------- | ---- |
+| Frontend      | TanStack Start, React 19, Vite, Tailwind 4, shadcn/ui                     | `apps/web`, `packages/ui`           | 3001 |
+| API server    | Hono on Cloudflare Workers                                                | `apps/server`                       | 3000 |
+| API layer     | oRPC (+ OpenAPI reference at `/api-reference`), Zod                       | `packages/api`                      | -    |
+| Auth          | Better Auth (email + password)                                            | `packages/auth`                     | -    |
+| Database      | PostgreSQL via Cloudflare Hyperdrive, Drizzle ORM 1.0 (rc)                | `packages/db`                       | -    |
+| Docs site     | Fumadocs on TanStack Start                                                | `apps/docs`                         | 4000 |
+| Data fetching | TanStack Query over the oRPC client                                       | `apps/web/src/utils/orpc.ts`        | -    |
+| Secrets       | Infisical                                                                 | `infisical init` config at the root | -    |
+| Tooling       | pnpm workspaces, Turborepo, Ultracite (Biome), TypeScript 7               | root                                | -    |
+| Testing       | Vitest (+ Testing Library and jsdom in web)                               | `apps/web`, `packages/api`          | -    |
+| Hosting       | Three Cloudflare Workers: `bmc-web-prd`, `bmc-server-prd`, `bmc-docs-prd` | `apps/*/wrangler.jsonc`             | -    |
 
 Request flow: web route → oRPC client (`/rpc`) → `apps/server` (Hono) →
 `packages/api` router → controller → service → `packages/db`. Better Auth is
@@ -194,6 +194,22 @@ const { data } = useQuery(orpc.things.get.queryOptions({ input: { id } }));
 3. **Ask the human before `pnpm db:migrate`**: it changes the shared dev
    database for everyone (rule 13). Never use `pnpm db:push` against it.
 4. The migration directory ships in the same commit as the code that needs it.
+   On `main`, the `migrate` GitHub workflow applies it to production; never
+   run migrations against `prd` by hand.
+
+**Database roles.** The Neon project `block-my-cal` has a `prd` and a `dev`
+branch, each with a `bmc` database and three roles named
+`bmc_<env>_<purpose>`:
+
+| Role                 | Can                                        | Used by                                |
+| -------------------- | ------------------------------------------ | -------------------------------------- |
+| `bmc_<env>_owner`    | Admin (`neon_superuser`)                   | Humans, for break-glass admin only     |
+| `bmc_<env>_migrator` | Owns `bmc`; DDL in `public`; not an admin  | drizzle-kit (Infisical `/packages/db`) |
+| `bmc_<env>_app`      | `SELECT/INSERT/UPDATE/DELETE` only, no DDL | The server, through Hyperdrive         |
+
+Tables must be created by the migrator: default privileges grant the app
+role access only to tables the migrator owns. Migrations use the direct
+(non `-pooler`) connection string.
 
 `schema/auth.ts` holds Better Auth's tables. Change it only to match what
 Better Auth's CLI generates for a plugin you are adding; don't reshape it.
@@ -211,7 +227,7 @@ Better Auth's CLI generates for a plugin you are adding; don't reshape it.
   `drizzle.config.ts`.
 
 Then tell the human to add the value to the matching Infisical folder in both
-`dev` and `prod`. You never add values yourself.
+`dev` and `prd`. You never add values yourself.
 
 ### Adding a shared UI component
 
