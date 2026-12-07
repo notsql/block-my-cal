@@ -187,9 +187,12 @@ const { data } = useQuery(orpc.things.get.queryOptions({ input: { id } }));
 0. Check `origin/main` for a table with the same name or purpose (rule 9), and
    compare `packages/db/src/migrations` with `origin/main`'s: if `main` has
    migrations your branch lacks, stop (rule 8).
-1. Edit or add a file in `packages/db/src/schema/` (Postgres, `pg-core`) and
-   export it from `schema/index.ts`. Add relations with `defineRelationsPart`
-   like `schema/auth.ts` does.
+1. Edit or add a file in `packages/db/src/schema/` (Postgres, `pg-core`), one
+   per table, using `primaryId` and `timestamps` from `src/lib/columns.ts`.
+   Declare its relations and its select/insert types in the same file, and
+   import the file directly in `src/relations.ts` (there is no schema index).
+   Enum values are `as const` arrays in `packages/models/src/<table>.ts`,
+   passed to `pgEnum`.
 2. `pnpm db:generate` - writes the SQL migration to `packages/db/src/migrations`.
 3. **Ask the human before `pnpm db:migrate`**: it changes the shared dev
    database for everyone (rule 13). Never use `pnpm db:push` against it.
@@ -256,8 +259,7 @@ before finishing. What follows is what tooling cannot check.
 - Explicit types on parameters and return values where they aid clarity;
   `unknown` over `any`, always. Use type narrowing, not assertions.
 - `const` by default; `for...of` over `.forEach`.
-- **No barrel files.** Import from the specific module. The exceptions are
-  `packages/db/src/schema/index.ts` (Drizzle needs one schema module) and
+- **No barrel files.** Import from the specific module. The exception is
   `packages/api/src/routers/index.ts` (it defines `appRouter`).
 - No `console.log` or `debugger` in committed code. Server logging is Hono's
   `logger()` plus `console.error` in the oRPC error interceptors.
