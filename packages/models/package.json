@@ -1,0 +1,15 @@
+{
+  "name": "@bmc/models",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@bmc/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}
