@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "typeid-js": "catalog:"
   },
   "devDependencies": {
     "@bmc/config": "workspace:*",
