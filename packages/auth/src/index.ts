@@ -1,6 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import * as schema from "@bmc/db/schema/auth";
+import { AUTH_ID_PREFIXES } from "@bmc/models/auth";
 import { betterAuth } from "better-auth/minimal";
 
 export interface AuthConfig {
@@ -20,6 +22,15 @@ export const createAuth = (env: AuthConfig, database: Database) =>
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     advanced: {
+      database: {
+        generateId: ({ model }) => {
+          const prefix = AUTH_ID_PREFIXES[model];
+          if (!prefix) {
+            throw new Error(`No ID prefix for Better Auth model "${model}"`);
+          }
+          return newId(prefix);
+        },
+      },
       defaultCookieAttributes: {
         sameSite: "none",
         secure: true,
