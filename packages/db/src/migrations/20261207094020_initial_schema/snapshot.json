@@ -1,0 +1,4703 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b1ddb634-4403-4778-8968-fcb60fe0ce87",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "member_role"
+      ],
+      "writes": [
+        "s|enum|public.member_role",
+        "n|enum|public.member_role",
+        "e|enum|public.member_role",
+        "n|type|public.member_role"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "member_status"
+      ],
+      "writes": [
+        "s|enum|public.member_status",
+        "n|enum|public.member_status",
+        "e|enum|public.member_status",
+        "n|type|public.member_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "event_access"
+      ],
+      "writes": [
+        "s|enum|public.event_access",
+        "n|enum|public.event_access",
+        "e|enum|public.event_access",
+        "n|type|public.event_access"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "event_format"
+      ],
+      "writes": [
+        "s|enum|public.event_format",
+        "n|enum|public.event_format",
+        "e|enum|public.event_format",
+        "n|type|public.event_format"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "event_mode"
+      ],
+      "writes": [
+        "s|enum|public.event_mode",
+        "n|enum|public.event_mode",
+        "e|enum|public.event_mode",
+        "n|type|public.event_mode"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "event_status"
+      ],
+      "writes": [
+        "s|enum|public.event_status",
+        "n|enum|public.event_status",
+        "e|enum|public.event_status",
+        "n|type|public.event_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "guest_status"
+      ],
+      "writes": [
+        "s|enum|public.guest_status",
+        "n|enum|public.guest_status",
+        "e|enum|public.guest_status",
+        "n|type|public.guest_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "job_kind"
+      ],
+      "writes": [
+        "s|enum|public.job_kind",
+        "n|enum|public.job_kind",
+        "e|enum|public.job_kind",
+        "n|type|public.job_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "job_status"
+      ],
+      "writes": [
+        "s|enum|public.job_status",
+        "n|enum|public.job_status",
+        "e|enum|public.job_status",
+        "n|type|public.job_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "meeting_format"
+      ],
+      "writes": [
+        "s|enum|public.meeting_format",
+        "n|enum|public.meeting_format",
+        "e|enum|public.meeting_format",
+        "n|type|public.meeting_format"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "meeting_status"
+      ],
+      "writes": [
+        "s|enum|public.meeting_status",
+        "n|enum|public.meeting_status",
+        "e|enum|public.meeting_status",
+        "n|type|public.meeting_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "account"
+      ],
+      "writes": [
+        "s|tbl|public.account",
+        "n|tbl|public.account",
+        "e|tbl|public.account",
+        "n|rel|public.account",
+        "n|type|public.account",
+        "n|rel|public.account_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "session"
+      ],
+      "writes": [
+        "s|tbl|public.session",
+        "n|tbl|public.session",
+        "e|tbl|public.session",
+        "n|rel|public.session",
+        "n|type|public.session",
+        "n|rel|public.session_pkey",
+        "n|rel|public.session_token_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "user"
+      ],
+      "writes": [
+        "s|tbl|public.user",
+        "n|tbl|public.user",
+        "e|tbl|public.user",
+        "n|rel|public.user",
+        "n|type|public.user",
+        "n|rel|public.user_pkey",
+        "n|rel|public.user_email_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "verification"
+      ],
+      "writes": [
+        "s|tbl|public.verification",
+        "n|tbl|public.verification",
+        "e|tbl|public.verification",
+        "n|rel|public.verification",
+        "n|type|public.verification",
+        "n|rel|public.verification_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "availability_block"
+      ],
+      "writes": [
+        "s|tbl|public.availability_block",
+        "n|tbl|public.availability_block",
+        "e|tbl|public.availability_block",
+        "n|rel|public.availability_block",
+        "n|type|public.availability_block",
+        "n|rel|public.availability_block_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_member"
+      ],
+      "writes": [
+        "s|tbl|public.event_member",
+        "n|tbl|public.event_member",
+        "e|tbl|public.event_member",
+        "n|rel|public.event_member",
+        "n|type|public.event_member",
+        "n|rel|public.event_member_pkey",
+        "n|rel|public.event_member_event_id_email_unique",
+        "n|rel|public.event_member_invite_token_hash_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.member_role",
+        "n|enum|public.member_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "event"
+      ],
+      "writes": [
+        "s|tbl|public.event",
+        "n|tbl|public.event",
+        "e|tbl|public.event",
+        "n|rel|public.event",
+        "n|type|public.event",
+        "n|rel|public.event_pkey",
+        "n|rel|public.event_public_slug_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.event_mode",
+        "n|enum|public.event_format",
+        "n|enum|public.event_access",
+        "n|enum|public.event_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_slot_choice"
+      ],
+      "writes": [
+        "s|tbl|public.guest_slot_choice",
+        "n|tbl|public.guest_slot_choice",
+        "e|tbl|public.guest_slot_choice",
+        "n|rel|public.guest_slot_choice",
+        "n|type|public.guest_slot_choice",
+        "n|rel|public.guest_slot_choice_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_team"
+      ],
+      "writes": [
+        "s|tbl|public.guest_team",
+        "n|tbl|public.guest_team",
+        "e|tbl|public.guest_team",
+        "n|rel|public.guest_team",
+        "n|type|public.guest_team",
+        "n|rel|public.guest_team_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest"
+      ],
+      "writes": [
+        "s|tbl|public.guest",
+        "n|tbl|public.guest",
+        "e|tbl|public.guest",
+        "n|rel|public.guest",
+        "n|type|public.guest",
+        "n|rel|public.guest_pkey",
+        "n|rel|public.guest_event_id_email_unique",
+        "n|rel|public.guest_token_hash_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.guest_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "job"
+      ],
+      "writes": [
+        "s|tbl|public.job",
+        "n|tbl|public.job",
+        "e|tbl|public.job",
+        "n|rel|public.job",
+        "n|type|public.job",
+        "n|rel|public.job_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.job_kind",
+        "n|enum|public.job_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_guest"
+      ],
+      "writes": [
+        "s|tbl|public.meeting_guest",
+        "n|tbl|public.meeting_guest",
+        "e|tbl|public.meeting_guest",
+        "n|rel|public.meeting_guest",
+        "n|type|public.meeting_guest",
+        "n|rel|public.meeting_guest_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_host"
+      ],
+      "writes": [
+        "s|tbl|public.meeting_host",
+        "n|tbl|public.meeting_host",
+        "e|tbl|public.meeting_host",
+        "n|rel|public.meeting_host",
+        "n|type|public.meeting_host",
+        "n|rel|public.meeting_host_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_team"
+      ],
+      "writes": [
+        "s|tbl|public.meeting_team",
+        "n|tbl|public.meeting_team",
+        "e|tbl|public.meeting_team",
+        "n|rel|public.meeting_team",
+        "n|type|public.meeting_team",
+        "n|rel|public.meeting_team_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting"
+      ],
+      "writes": [
+        "s|tbl|public.meeting",
+        "n|tbl|public.meeting",
+        "e|tbl|public.meeting",
+        "n|rel|public.meeting",
+        "n|type|public.meeting",
+        "n|rel|public.meeting_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.meeting_format",
+        "n|enum|public.meeting_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_team"
+      ],
+      "writes": [
+        "s|tbl|public.member_team",
+        "n|tbl|public.member_team",
+        "e|tbl|public.member_team",
+        "n|rel|public.member_team",
+        "n|type|public.member_team",
+        "n|rel|public.member_team_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "room"
+      ],
+      "writes": [
+        "s|tbl|public.room",
+        "n|tbl|public.room",
+        "e|tbl|public.room",
+        "n|rel|public.room",
+        "n|type|public.room",
+        "n|rel|public.room_pkey",
+        "n|rel|public.room_event_id_name_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "team"
+      ],
+      "writes": [
+        "s|tbl|public.team",
+        "n|tbl|public.team",
+        "e|tbl|public.team",
+        "n|rel|public.team",
+        "n|type|public.team",
+        "n|rel|public.team_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "account",
+        "account_userId_idx"
+      ],
+      "writes": [
+        "s|idx|public.account_userId_idx",
+        "n|idx|public.account_userId_idx",
+        "e|idx|public.account_userId_idx",
+        "n|rel|public.account_userId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.account",
+        "n|sch|public",
+        "n|col|public.account.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "session",
+        "session_userId_idx"
+      ],
+      "writes": [
+        "s|idx|public.session_userId_idx",
+        "n|idx|public.session_userId_idx",
+        "e|idx|public.session_userId_idx",
+        "n|rel|public.session_userId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.session",
+        "n|sch|public",
+        "n|col|public.session.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "verification",
+        "verification_identifier_idx"
+      ],
+      "writes": [
+        "s|idx|public.verification_identifier_idx",
+        "n|idx|public.verification_identifier_idx",
+        "e|idx|public.verification_identifier_idx",
+        "n|rel|public.verification_identifier_idx"
+      ],
+      "reads": [
+        "n|tbl|public.verification",
+        "n|sch|public",
+        "n|col|public.verification.identifier"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "availability_block",
+        "availability_block_event_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_event_id_idx",
+        "n|idx|public.availability_block_event_id_idx",
+        "e|idx|public.availability_block_event_id_idx",
+        "n|rel|public.availability_block_event_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|col|public.availability_block.event_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "availability_block",
+        "availability_block_member_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_member_id_idx",
+        "n|idx|public.availability_block_member_id_idx",
+        "e|idx|public.availability_block_member_id_idx",
+        "n|rel|public.availability_block_member_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|col|public.availability_block.member_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "availability_block",
+        "availability_block_room_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_room_id_idx",
+        "n|idx|public.availability_block_room_id_idx",
+        "e|idx|public.availability_block_room_id_idx",
+        "n|rel|public.availability_block_room_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|col|public.availability_block.room_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event_member",
+        "event_member_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.event_member_user_id_idx",
+        "n|idx|public.event_member_user_id_idx",
+        "e|idx|public.event_member_user_id_idx",
+        "n|rel|public.event_member_user_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.event_member",
+        "n|sch|public",
+        "n|col|public.event_member.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "guest_team",
+        "guest_team_team_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.guest_team_team_id_idx",
+        "n|idx|public.guest_team_team_id_idx",
+        "e|idx|public.guest_team_team_id_idx",
+        "n|rel|public.guest_team_team_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.guest_team",
+        "n|sch|public",
+        "n|col|public.guest_team.team_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "job",
+        "job_status_run_after_idx"
+      ],
+      "writes": [
+        "s|idx|public.job_status_run_after_idx",
+        "n|idx|public.job_status_run_after_idx",
+        "e|idx|public.job_status_run_after_idx",
+        "n|rel|public.job_status_run_after_idx"
+      ],
+      "reads": [
+        "n|tbl|public.job",
+        "n|sch|public",
+        "n|col|public.job.status",
+        "n|col|public.job.run_after"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting_guest",
+        "meeting_guest_guest_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_guest_guest_id_idx",
+        "n|idx|public.meeting_guest_guest_id_idx",
+        "e|idx|public.meeting_guest_guest_id_idx",
+        "n|rel|public.meeting_guest_guest_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_guest",
+        "n|sch|public",
+        "n|col|public.meeting_guest.guest_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting_host",
+        "meeting_host_user_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_host_user_id_starts_at_idx",
+        "n|idx|public.meeting_host_user_id_starts_at_idx",
+        "e|idx|public.meeting_host_user_id_starts_at_idx",
+        "n|rel|public.meeting_host_user_id_starts_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_host",
+        "n|sch|public",
+        "n|col|public.meeting_host.user_id",
+        "n|col|public.meeting_host.starts_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting_host",
+        "meeting_host_member_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_host_member_id_idx",
+        "n|idx|public.meeting_host_member_id_idx",
+        "e|idx|public.meeting_host_member_id_idx",
+        "n|rel|public.meeting_host_member_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_host",
+        "n|sch|public",
+        "n|col|public.meeting_host.member_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting_team",
+        "meeting_team_team_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_team_team_id_idx",
+        "n|idx|public.meeting_team_team_id_idx",
+        "e|idx|public.meeting_team_team_id_idx",
+        "n|rel|public.meeting_team_team_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_team",
+        "n|sch|public",
+        "n|col|public.meeting_team.team_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting",
+        "meeting_event_id_team_set_key_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_event_id_team_set_key_idx",
+        "n|idx|public.meeting_event_id_team_set_key_idx",
+        "e|idx|public.meeting_event_id_team_set_key_idx",
+        "n|rel|public.meeting_event_id_team_set_key_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting.event_id",
+        "n|col|public.meeting.team_set_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting",
+        "meeting_room_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_room_id_starts_at_idx",
+        "n|idx|public.meeting_room_id_starts_at_idx",
+        "e|idx|public.meeting_room_id_starts_at_idx",
+        "n|rel|public.meeting_room_id_starts_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting.room_id",
+        "n|col|public.meeting.starts_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_team",
+        "member_team_team_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.member_team_team_id_idx",
+        "n|idx|public.member_team_team_id_idx",
+        "e|idx|public.member_team_team_id_idx",
+        "n|rel|public.member_team_team_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.member_team",
+        "n|sch|public",
+        "n|col|public.member_team.team_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "team",
+        "team_event_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.team_event_id_idx",
+        "n|idx|public.team_event_id_idx",
+        "e|idx|public.team_event_id_idx",
+        "n|rel|public.team_event_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.team.event_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "account"
+      ],
+      "writes": [
+        "s|fk|public.account.account_user_id_user_id_fkey",
+        "n|fk|public.account.account_user_id_user_id_fkey",
+        "e|fk|public.account.account_user_id_user_id_fkey",
+        "n|con|public.account.account_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.account",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.account.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "session"
+      ],
+      "writes": [
+        "s|fk|public.session.session_user_id_user_id_fkey",
+        "n|fk|public.session.session_user_id_user_id_fkey",
+        "e|fk|public.session.session_user_id_user_id_fkey",
+        "n|con|public.session.session_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.session",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.session.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "availability_block"
+      ],
+      "writes": [
+        "s|fk|public.availability_block.availability_block_event_id_event_id_fkey",
+        "n|fk|public.availability_block.availability_block_event_id_event_id_fkey",
+        "e|fk|public.availability_block.availability_block_event_id_event_id_fkey",
+        "n|con|public.availability_block.availability_block_event_id_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.availability_block.event_id",
+        "n|col|public.event.id",
+        "e|uniqueness|public.event.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "availability_block"
+      ],
+      "writes": [
+        "s|fk|public.availability_block.availability_block_member_id_event_member_id_fkey",
+        "n|fk|public.availability_block.availability_block_member_id_event_member_id_fkey",
+        "e|fk|public.availability_block.availability_block_member_id_event_member_id_fkey",
+        "n|con|public.availability_block.availability_block_member_id_event_member_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|tbl|public.event_member",
+        "n|sch|public",
+        "n|col|public.availability_block.member_id",
+        "n|col|public.event_member.id",
+        "e|uniqueness|public.event_member.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "availability_block"
+      ],
+      "writes": [
+        "s|fk|public.availability_block.availability_block_room_id_room_id_fkey",
+        "n|fk|public.availability_block.availability_block_room_id_room_id_fkey",
+        "e|fk|public.availability_block.availability_block_room_id_room_id_fkey",
+        "n|con|public.availability_block.availability_block_room_id_room_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|tbl|public.room",
+        "n|sch|public",
+        "n|col|public.availability_block.room_id",
+        "n|col|public.room.id",
+        "e|uniqueness|public.room.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_member"
+      ],
+      "writes": [
+        "s|fk|public.event_member.event_member_event_id_event_id_fkey",
+        "n|fk|public.event_member.event_member_event_id_event_id_fkey",
+        "e|fk|public.event_member.event_member_event_id_event_id_fkey",
+        "n|con|public.event_member.event_member_event_id_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_member",
+        "n|sch|public",
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.event_member.event_id",
+        "n|col|public.event.id",
+        "e|uniqueness|public.event.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_member"
+      ],
+      "writes": [
+        "s|fk|public.event_member.event_member_user_id_user_id_fkey",
+        "n|fk|public.event_member.event_member_user_id_user_id_fkey",
+        "e|fk|public.event_member.event_member_user_id_user_id_fkey",
+        "n|con|public.event_member.event_member_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_member",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.event_member.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event"
+      ],
+      "writes": [
+        "s|fk|public.event.event_calendar_account_id_account_id_fkey",
+        "n|fk|public.event.event_calendar_account_id_account_id_fkey",
+        "e|fk|public.event.event_calendar_account_id_account_id_fkey",
+        "n|con|public.event.event_calendar_account_id_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|tbl|public.account",
+        "n|sch|public",
+        "n|col|public.event.calendar_account_id",
+        "n|col|public.account.id",
+        "e|uniqueness|public.account.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_slot_choice"
+      ],
+      "writes": [
+        "s|fk|public.guest_slot_choice.guest_slot_choice_guest_id_guest_id_fkey",
+        "n|fk|public.guest_slot_choice.guest_slot_choice_guest_id_guest_id_fkey",
+        "e|fk|public.guest_slot_choice.guest_slot_choice_guest_id_guest_id_fkey",
+        "n|con|public.guest_slot_choice.guest_slot_choice_guest_id_guest_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.guest_slot_choice",
+        "n|sch|public",
+        "n|tbl|public.guest",
+        "n|sch|public",
+        "n|col|public.guest_slot_choice.guest_id",
+        "n|col|public.guest.id",
+        "e|uniqueness|public.guest.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_team"
+      ],
+      "writes": [
+        "s|fk|public.guest_team.guest_team_guest_id_guest_id_fkey",
+        "n|fk|public.guest_team.guest_team_guest_id_guest_id_fkey",
+        "e|fk|public.guest_team.guest_team_guest_id_guest_id_fkey",
+        "n|con|public.guest_team.guest_team_guest_id_guest_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.guest_team",
+        "n|sch|public",
+        "n|tbl|public.guest",
+        "n|sch|public",
+        "n|col|public.guest_team.guest_id",
+        "n|col|public.guest.id",
+        "e|uniqueness|public.guest.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_team"
+      ],
+      "writes": [
+        "s|fk|public.guest_team.guest_team_team_id_team_id_fkey",
+        "n|fk|public.guest_team.guest_team_team_id_team_id_fkey",
+        "e|fk|public.guest_team.guest_team_team_id_team_id_fkey",
+        "n|con|public.guest_team.guest_team_team_id_team_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.guest_team",
+        "n|sch|public",
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.guest_team.team_id",
+        "n|col|public.team.id",
+        "e|uniqueness|public.team.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest"
+      ],
+      "writes": [
+        "s|fk|public.guest.guest_event_id_event_id_fkey",
+        "n|fk|public.guest.guest_event_id_event_id_fkey",
+        "e|fk|public.guest.guest_event_id_event_id_fkey",
+        "n|con|public.guest.guest_event_id_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.guest",
+        "n|sch|public",
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.guest.event_id",
+        "n|col|public.event.id",
+        "e|uniqueness|public.event.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_guest"
+      ],
+      "writes": [
+        "s|fk|public.meeting_guest.meeting_guest_meeting_id_meeting_id_fkey",
+        "n|fk|public.meeting_guest.meeting_guest_meeting_id_meeting_id_fkey",
+        "e|fk|public.meeting_guest.meeting_guest_meeting_id_meeting_id_fkey",
+        "n|con|public.meeting_guest.meeting_guest_meeting_id_meeting_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_guest",
+        "n|sch|public",
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting_guest.meeting_id",
+        "n|col|public.meeting.id",
+        "e|uniqueness|public.meeting.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_guest"
+      ],
+      "writes": [
+        "s|fk|public.meeting_guest.meeting_guest_guest_id_guest_id_fkey",
+        "n|fk|public.meeting_guest.meeting_guest_guest_id_guest_id_fkey",
+        "e|fk|public.meeting_guest.meeting_guest_guest_id_guest_id_fkey",
+        "n|con|public.meeting_guest.meeting_guest_guest_id_guest_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_guest",
+        "n|sch|public",
+        "n|tbl|public.guest",
+        "n|sch|public",
+        "n|col|public.meeting_guest.guest_id",
+        "n|col|public.guest.id",
+        "e|uniqueness|public.guest.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_host"
+      ],
+      "writes": [
+        "s|fk|public.meeting_host.meeting_host_meeting_id_meeting_id_fkey",
+        "n|fk|public.meeting_host.meeting_host_meeting_id_meeting_id_fkey",
+        "e|fk|public.meeting_host.meeting_host_meeting_id_meeting_id_fkey",
+        "n|con|public.meeting_host.meeting_host_meeting_id_meeting_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_host",
+        "n|sch|public",
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting_host.meeting_id",
+        "n|col|public.meeting.id",
+        "e|uniqueness|public.meeting.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_host"
+      ],
+      "writes": [
+        "s|fk|public.meeting_host.meeting_host_member_id_event_member_id_fkey",
+        "n|fk|public.meeting_host.meeting_host_member_id_event_member_id_fkey",
+        "e|fk|public.meeting_host.meeting_host_member_id_event_member_id_fkey",
+        "n|con|public.meeting_host.meeting_host_member_id_event_member_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_host",
+        "n|sch|public",
+        "n|tbl|public.event_member",
+        "n|sch|public",
+        "n|col|public.meeting_host.member_id",
+        "n|col|public.event_member.id",
+        "e|uniqueness|public.event_member.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_host"
+      ],
+      "writes": [
+        "s|fk|public.meeting_host.meeting_host_user_id_user_id_fkey",
+        "n|fk|public.meeting_host.meeting_host_user_id_user_id_fkey",
+        "e|fk|public.meeting_host.meeting_host_user_id_user_id_fkey",
+        "n|con|public.meeting_host.meeting_host_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_host",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.meeting_host.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_team"
+      ],
+      "writes": [
+        "s|fk|public.meeting_team.meeting_team_meeting_id_meeting_id_fkey",
+        "n|fk|public.meeting_team.meeting_team_meeting_id_meeting_id_fkey",
+        "e|fk|public.meeting_team.meeting_team_meeting_id_meeting_id_fkey",
+        "n|con|public.meeting_team.meeting_team_meeting_id_meeting_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_team",
+        "n|sch|public",
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting_team.meeting_id",
+        "n|col|public.meeting.id",
+        "e|uniqueness|public.meeting.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_team"
+      ],
+      "writes": [
+        "s|fk|public.meeting_team.meeting_team_team_id_team_id_fkey",
+        "n|fk|public.meeting_team.meeting_team_team_id_team_id_fkey",
+        "e|fk|public.meeting_team.meeting_team_team_id_team_id_fkey",
+        "n|con|public.meeting_team.meeting_team_team_id_team_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_team",
+        "n|sch|public",
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.meeting_team.team_id",
+        "n|col|public.team.id",
+        "e|uniqueness|public.team.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting"
+      ],
+      "writes": [
+        "s|fk|public.meeting.meeting_event_id_event_id_fkey",
+        "n|fk|public.meeting.meeting_event_id_event_id_fkey",
+        "e|fk|public.meeting.meeting_event_id_event_id_fkey",
+        "n|con|public.meeting.meeting_event_id_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.meeting.event_id",
+        "n|col|public.event.id",
+        "e|uniqueness|public.event.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting"
+      ],
+      "writes": [
+        "s|fk|public.meeting.meeting_room_id_room_id_fkey",
+        "n|fk|public.meeting.meeting_room_id_room_id_fkey",
+        "e|fk|public.meeting.meeting_room_id_room_id_fkey",
+        "n|con|public.meeting.meeting_room_id_room_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|tbl|public.room",
+        "n|sch|public",
+        "n|col|public.meeting.room_id",
+        "n|col|public.room.id",
+        "e|uniqueness|public.room.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting"
+      ],
+      "writes": [
+        "s|fk|public.meeting.meeting_sent_by_user_id_fkey",
+        "n|fk|public.meeting.meeting_sent_by_user_id_fkey",
+        "e|fk|public.meeting.meeting_sent_by_user_id_fkey",
+        "n|con|public.meeting.meeting_sent_by_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.meeting.sent_by",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_team"
+      ],
+      "writes": [
+        "s|fk|public.member_team.member_team_member_id_event_member_id_fkey",
+        "n|fk|public.member_team.member_team_member_id_event_member_id_fkey",
+        "e|fk|public.member_team.member_team_member_id_event_member_id_fkey",
+        "n|con|public.member_team.member_team_member_id_event_member_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.member_team",
+        "n|sch|public",
+        "n|tbl|public.event_member",
+        "n|sch|public",
+        "n|col|public.member_team.member_id",
+        "n|col|public.event_member.id",
+        "e|uniqueness|public.event_member.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_team"
+      ],
+      "writes": [
+        "s|fk|public.member_team.member_team_team_id_team_id_fkey",
+        "n|fk|public.member_team.member_team_team_id_team_id_fkey",
+        "e|fk|public.member_team.member_team_team_id_team_id_fkey",
+        "n|con|public.member_team.member_team_team_id_team_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.member_team",
+        "n|sch|public",
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.member_team.team_id",
+        "n|col|public.team.id",
+        "e|uniqueness|public.team.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "room"
+      ],
+      "writes": [
+        "s|fk|public.room.room_event_id_event_id_fkey",
+        "n|fk|public.room.room_event_id_event_id_fkey",
+        "e|fk|public.room.room_event_id_event_id_fkey",
+        "n|con|public.room.room_event_id_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.room",
+        "n|sch|public",
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.room.event_id",
+        "n|col|public.event.id",
+        "e|uniqueness|public.event.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "team"
+      ],
+      "writes": [
+        "s|fk|public.team.team_event_id_event_id_fkey",
+        "n|fk|public.team.team_event_id_event_id_fkey",
+        "e|fk|public.team.team_event_id_event_id_fkey",
+        "n|con|public.team.team_event_id_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.team.event_id",
+        "n|col|public.event.id",
+        "e|uniqueness|public.event.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "account",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "session",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "user",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "verification",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "availability_block",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "event_member",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "event",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "guest_slot_choice",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "guest_team",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "guest",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "job",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "meeting_guest",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "meeting_host",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "meeting_team",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "meeting",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "member_team",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "room",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "team",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "member_role",
+      "values": [
+        "organiser",
+        "host"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "member_status",
+      "values": [
+        "invited",
+        "active",
+        "removed"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "event_access",
+      "values": [
+        "open",
+        "invite_only"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "event_format",
+      "values": [
+        "online",
+        "in_person",
+        "hybrid"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "event_mode",
+      "values": [
+        "immediate",
+        "bulk"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "event_status",
+      "values": [
+        "draft",
+        "open",
+        "closed"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "guest_status",
+      "values": [
+        "invited",
+        "submitted",
+        "drafted",
+        "sent",
+        "accepted",
+        "unassigned",
+        "cancelled"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "job_kind",
+      "values": [
+        "email.send",
+        "calendar.upsert",
+        "calendar.cancel"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "job_status",
+      "values": [
+        "pending",
+        "running",
+        "done",
+        "failed"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "meeting_format",
+      "values": [
+        "online",
+        "in_person"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "meeting_status",
+      "values": [
+        "draft",
+        "sent",
+        "cancelled"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "account_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "provider_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "access_token",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "refresh_token",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "id_token",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "access_token_expires_at",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "refresh_token_expires_at",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "scope",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "password",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "expires_at",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "token",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "ip_address",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "user_agent",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "email",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "email_verified",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "image",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "identifier",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "value",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "expires_at",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "member_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "room_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "starts_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "ends_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "email",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "role",
+      "type": "member_role",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "all_teams",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "invite_token_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "status",
+      "type": "member_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'invited'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "public_slug",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "slot_minutes",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "mode",
+      "type": "event_mode",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "format",
+      "type": "event_format",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "access",
+      "type": "event_access",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "group_cap",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "require_room",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "time_zone",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "starts_on",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "ends_on",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "bulk_deadline",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "auto_reassign",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "status",
+      "type": "event_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'draft'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "calendar_account_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_slot_choice",
+      "name": "guest_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_slot_choice",
+      "name": "starts_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_slot_choice",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_slot_choice",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "guest_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "team_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "email",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "token_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "status",
+      "type": "guest_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "submitted_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "kind",
+      "type": "job_kind",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "payload",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "status",
+      "type": "job_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'pending'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "attempts",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "run_after",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "last_error",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "meeting_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "guest_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "accepted_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "meeting_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "member_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "starts_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "ends_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "meeting_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "team_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "starts_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "ends_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "format",
+      "type": "meeting_format",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "room_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "team_set_key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "status",
+      "type": "meeting_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'draft'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "needs_attention",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "sent_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "sent_by",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "calendar_event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meet_url",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "member_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "team_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "event_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "panel_min",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "panel_max",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "account_userId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "session_userId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "verification_identifier_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "identifier",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_event_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "event_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_member_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "member_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_room_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "room_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "event_member_user_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "guest_team_team_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "team_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "job_status_run_after_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "status",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "run_after",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "meeting_guest_guest_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "guest_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "meeting_host_user_id_starts_at_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "starts_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "meeting_host_member_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "member_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "meeting_team_team_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "team_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meeting_event_id_team_set_key_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "event_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "team_set_key",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meeting_room_id_starts_at_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "room_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "starts_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "member_team_team_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "team_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_event_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "event_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "account_user_id_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "session_user_id_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_event_id_event_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_member_id_event_member_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "member_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event_member",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_room_id_room_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "room_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "room",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "event_member_event_id_event_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "event_member_user_id_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "event_calendar_account_id_account_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "calendar_account_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "account",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "guest_slot_choice",
+      "name": "guest_slot_choice_guest_id_guest_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "guest_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "guest",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "guest_team_guest_id_guest_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "guest_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "guest",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "guest_team_team_id_team_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "team_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "team",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "guest_event_id_event_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "meeting_guest_meeting_id_meeting_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "meeting_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "meeting",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "meeting_guest_guest_id_guest_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "guest_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "guest",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "meeting_host_meeting_id_meeting_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "meeting_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "meeting",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "meeting_host_member_id_event_member_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "member_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event_member",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "meeting_host_user_id_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "meeting_team_meeting_id_meeting_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "meeting_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "meeting",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "meeting_team_team_id_team_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "team_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "team",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meeting_event_id_event_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meeting_room_id_room_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "room_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "room",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meeting_sent_by_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "sent_by"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "member_team_member_id_event_member_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "member_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event_member",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "member_team_team_id_team_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "team_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "team",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "room_event_id_event_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_event_id_event_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "event",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "guest_slot_choice",
+      "name": "guest_slot_choice_pkey",
+      "columns": [
+        "guest_id",
+        "starts_at"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "guest_team",
+      "name": "guest_team_pkey",
+      "columns": [
+        "guest_id",
+        "team_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_guest",
+      "name": "meeting_guest_pkey",
+      "columns": [
+        "meeting_id",
+        "guest_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_host",
+      "name": "meeting_host_pkey",
+      "columns": [
+        "meeting_id",
+        "member_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting_team",
+      "name": "meeting_team_pkey",
+      "columns": [
+        "meeting_id",
+        "team_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "member_team",
+      "name": "member_team_pkey",
+      "columns": [
+        "member_id",
+        "team_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "account",
+      "name": "account_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "session_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "user_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "verification",
+      "name": "verification_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "event_member_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "event_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "guest_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "job",
+      "name": "job_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meeting_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "room_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "event_member_event_id_email_unique",
+      "nameExplicit": true,
+      "columns": [
+        "event_id",
+        "email"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "guest_event_id_email_unique",
+      "nameExplicit": true,
+      "columns": [
+        "event_id",
+        "email"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "room",
+      "name": "room_event_id_name_unique",
+      "nameExplicit": true,
+      "columns": [
+        "event_id",
+        "name"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "session_token_key",
+      "nameExplicit": false,
+      "columns": [
+        "token"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "user_email_key",
+      "nameExplicit": false,
+      "columns": [
+        "email"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "event_member",
+      "name": "event_member_invite_token_hash_key",
+      "nameExplicit": false,
+      "columns": [
+        "invite_token_hash"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "event",
+      "name": "event_public_slug_key",
+      "nameExplicit": false,
+      "columns": [
+        "public_slug"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "guest",
+      "name": "guest_token_hash_key",
+      "nameExplicit": false,
+      "columns": [
+        "token_hash"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_one_owner_check",
+      "value": "(\"member_id\" is null) <> (\"room_id\" is null)",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "availability_block",
+      "name": "availability_block_range_check",
+      "value": "\"ends_at\" > \"starts_at\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "meeting",
+      "name": "meeting_range_check",
+      "value": "\"ends_at\" > \"starts_at\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_panel_min_check",
+      "value": "\"panel_min\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_panel_max_check",
+      "value": "\"panel_max\" >= \"panel_min\"",
+      "entityType": "checks"
+    }
+  ]
+}
