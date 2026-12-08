@@ -4,7 +4,6 @@ import {
   EventMode,
   EventStatus,
 } from "@bmc/models/event";
-import { defineRelationsPart } from "drizzle-orm";
 import {
   boolean,
   date,
@@ -37,7 +36,7 @@ export const event = pgTable("event", {
   endsOn: date("ends_on"),
   bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
   autoReassign: boolean("auto_reassign").default(false).notNull(),
-  status: eventStatus("status").default("draft").notNull(),
+  status: eventStatus("status").default(EventStatus.Draft).notNull(),
   calendarAccountId: foreignId(
     "calendar_account_id",
     () => account.id,
@@ -48,12 +47,3 @@ export const event = pgTable("event", {
 
 export type Event = typeof event.$inferSelect;
 export type NewEvent = typeof event.$inferInsert;
-
-export const eventRelations = defineRelationsPart({ event, account }, (r) => ({
-  event: {
-    calendarAccount: r.one.account({
-      from: r.event.calendarAccountId,
-      to: r.account.id,
-    }),
-  },
-}));

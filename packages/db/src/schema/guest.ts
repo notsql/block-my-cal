@@ -1,5 +1,4 @@
 import { GuestStatus } from "@bmc/models/guest";
-import { defineRelationsPart } from "drizzle-orm";
 import { pgEnum, pgTable, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { event } from "./event";
@@ -25,9 +24,3 @@ export const guest = pgTable(
 
 export type Guest = typeof guest.$inferSelect;
 export type NewGuest = typeof guest.$inferInsert;
-
-export const guestRelations = defineRelationsPart({ guest, event }, (r) => ({
-  guest: {
-    event: r.one.event({ from: r.guest.eventId, to: r.event.id }),
-  },
-}));

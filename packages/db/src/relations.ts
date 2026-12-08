@@ -1,52 +1,125 @@
 import { defineRelations } from "drizzle-orm";
-import * as auth from "./schema/auth";
-import * as availabilityBlock from "./schema/availability-block";
-import * as event from "./schema/event";
-import * as eventMember from "./schema/event-member";
-import * as guest from "./schema/guest";
-import * as guestSlotChoice from "./schema/guest-slot-choice";
-import * as guestTeam from "./schema/guest-team";
-import * as job from "./schema/job";
-import * as meeting from "./schema/meeting";
-import * as meetingGuest from "./schema/meeting-guest";
-import * as meetingHost from "./schema/meeting-host";
-import * as meetingTeam from "./schema/meeting-team";
-import * as memberTeam from "./schema/member-team";
-import * as room from "./schema/room";
-import * as team from "./schema/team";
+
+import { account, session, user, verification } from "./schema/auth";
+import { availabilityBlock } from "./schema/availability-block";
+import { event } from "./schema/event";
+import { eventMember } from "./schema/event-member";
+import { guest } from "./schema/guest";
+import { guestSlotChoice } from "./schema/guest-slot-choice";
+import { guestTeam } from "./schema/guest-team";
+import { job } from "./schema/job";
+import { meeting } from "./schema/meeting";
+import { meetingGuest } from "./schema/meeting-guest";
+import { meetingHost } from "./schema/meeting-host";
+import { meetingTeam } from "./schema/meeting-team";
+import { memberTeam } from "./schema/member-team";
+import { room } from "./schema/room";
+import { team } from "./schema/team";
 
 const schema = {
-  ...auth,
-  ...availabilityBlock,
-  ...event,
-  ...eventMember,
-  ...guest,
-  ...guestSlotChoice,
-  ...guestTeam,
-  ...job,
-  ...meeting,
-  ...meetingGuest,
-  ...meetingHost,
-  ...meetingTeam,
-  ...memberTeam,
-  ...room,
-  ...team,
+  user,
+  session,
+  account,
+  verification,
+  availabilityBlock,
+  event,
+  eventMember,
+  guest,
+  guestSlotChoice,
+  guestTeam,
+  job,
+  meeting,
+  meetingGuest,
+  meetingHost,
+  meetingTeam,
+  memberTeam,
+  room,
+  team,
 };
 
-export const relations = {
-  ...defineRelations(schema),
-  ...auth.authRelations,
-  ...availabilityBlock.availabilityBlockRelations,
-  ...event.eventRelations,
-  ...eventMember.eventMemberRelations,
-  ...guest.guestRelations,
-  ...guestSlotChoice.guestSlotChoiceRelations,
-  ...guestTeam.guestTeamRelations,
-  ...meeting.meetingRelations,
-  ...meetingGuest.meetingGuestRelations,
-  ...meetingHost.meetingHostRelations,
-  ...meetingTeam.meetingTeamRelations,
-  ...memberTeam.memberTeamRelations,
-  ...room.roomRelations,
-  ...team.teamRelations,
-};
+// Every relation lives here, in one place, so relations can point both ways without circular imports.
+export const relations = defineRelations(schema, (r) => ({
+  user: {
+    sessions: r.many.session({ from: r.user.id, to: r.session.userId }),
+    accounts: r.many.account({ from: r.user.id, to: r.account.userId }),
+  },
+  session: {
+    user: r.one.user({ from: r.session.userId, to: r.user.id }),
+  },
+  account: {
+    user: r.one.user({ from: r.account.userId, to: r.user.id }),
+  },
+  event: {
+    members: r.many.eventMember({
+      from: r.event.id,
+      to: r.eventMember.eventId,
+    }),
+    calendarAccount: r.one.account({
+      from: r.event.calendarAccountId,
+      to: r.account.id,
+    }),
+  },
+  eventMember: {
+    event: r.one.event({ from: r.eventMember.eventId, to: r.event.id }),
+    user: r.one.user({ from: r.eventMember.userId, to: r.user.id }),
+    memberTeams: r.many.memberTeam({
+      from: r.eventMember.id,
+      to: r.memberTeam.memberId,
+    }),
+  },
+  memberTeam: {
+    member: r.one.eventMember({
+      from: r.memberTeam.memberId,
+      to: r.eventMember.id,
+    }),
+    team: r.one.team({ from: r.memberTeam.teamId, to: r.team.id }),
+  },
+  team: {
+    event: r.one.event({ from: r.team.eventId, to: r.event.id }),
+  },
+  room: {
+    event: r.one.event({ from: r.room.eventId, to: r.event.id }),
+  },
+  availabilityBlock: {
+    event: r.one.event({ from: r.availabilityBlock.eventId, to: r.event.id }),
+    member: r.one.eventMember({
+      from: r.availabilityBlock.memberId,
+      to: r.eventMember.id,
+    }),
+    room: r.one.room({ from: r.availabilityBlock.roomId, to: r.room.id }),
+  },
+  guest: {
+    event: r.one.event({ from: r.guest.eventId, to: r.event.id }),
+  },
+  guestTeam: {
+    guest: r.one.guest({ from: r.guestTeam.guestId, to: r.guest.id }),
+    team: r.one.team({ from: r.guestTeam.teamId, to: r.team.id }),
+  },
+  guestSlotChoice: {
+    guest: r.one.guest({ from: r.guestSlotChoice.guestId, to: r.guest.id }),
+  },
+  meeting: {
+    event: r.one.event({ from: r.meeting.eventId, to: r.event.id }),
+    room: r.one.room({ from: r.meeting.roomId, to: r.room.id }),
+    sender: r.one.user({ from: r.meeting.sentBy, to: r.user.id }),
+  },
+  meetingTeam: {
+    meeting: r.one.meeting({ from: r.meetingTeam.meetingId, to: r.meeting.id }),
+    team: r.one.team({ from: r.meetingTeam.teamId, to: r.team.id }),
+  },
+  meetingHost: {
+    meeting: r.one.meeting({ from: r.meetingHost.meetingId, to: r.meeting.id }),
+    member: r.one.eventMember({
+      from: r.meetingHost.memberId,
+      to: r.eventMember.id,
+    }),
+    user: r.one.user({ from: r.meetingHost.userId, to: r.user.id }),
+  },
+  meetingGuest: {
+    meeting: r.one.meeting({
+      from: r.meetingGuest.meetingId,
+      to: r.meeting.id,
+    }),
+    guest: r.one.guest({ from: r.meetingGuest.guestId, to: r.guest.id }),
+  },
+}));

@@ -1,4 +1,4 @@
-import { defineRelationsPart, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { check, index, pgTable, timestamp } from "drizzle-orm/pg-core";
 import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { event } from "./event";
@@ -33,20 +33,3 @@ export const availabilityBlock = pgTable(
 
 export type AvailabilityBlock = typeof availabilityBlock.$inferSelect;
 export type NewAvailabilityBlock = typeof availabilityBlock.$inferInsert;
-
-export const availabilityBlockRelations = defineRelationsPart(
-  { availabilityBlock, event, eventMember, room },
-  (r) => ({
-    availabilityBlock: {
-      event: r.one.event({
-        from: r.availabilityBlock.eventId,
-        to: r.event.id,
-      }),
-      member: r.one.eventMember({
-        from: r.availabilityBlock.memberId,
-        to: r.eventMember.id,
-      }),
-      room: r.one.room({ from: r.availabilityBlock.roomId, to: r.room.id }),
-    },
-  })
-);

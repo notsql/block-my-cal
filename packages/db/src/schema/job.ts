@@ -20,7 +20,7 @@ export const job = pgTable(
     id: primaryId("job"),
     kind: jobKind("kind").notNull(),
     payload: jsonb("payload").notNull(),
-    status: jobStatus("status").default("pending").notNull(),
+    status: jobStatus("status").default(JobStatus.Pending).notNull(),
     attempts: integer("attempts").default(0).notNull(),
     runAfter: timestamp("run_after", { withTimezone: true })
       .defaultNow()

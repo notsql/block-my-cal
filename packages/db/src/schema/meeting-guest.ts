@@ -1,4 +1,3 @@
-import { defineRelationsPart } from "drizzle-orm";
 import { index, pgTable, primaryKey, timestamp } from "drizzle-orm/pg-core";
 import { foreignId, timestamps } from "../lib/columns";
 import { guest } from "./guest";
@@ -20,16 +19,3 @@ export const meetingGuest = pgTable(
 
 export type MeetingGuest = typeof meetingGuest.$inferSelect;
 export type NewMeetingGuest = typeof meetingGuest.$inferInsert;
-
-export const meetingGuestRelations = defineRelationsPart(
-  { meetingGuest, meeting, guest },
-  (r) => ({
-    meetingGuest: {
-      meeting: r.one.meeting({
-        from: r.meetingGuest.meetingId,
-        to: r.meeting.id,
-      }),
-      guest: r.one.guest({ from: r.meetingGuest.guestId, to: r.guest.id }),
-    },
-  })
-);

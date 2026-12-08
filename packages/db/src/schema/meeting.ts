@@ -1,5 +1,5 @@
 import { MeetingFormat, MeetingStatus } from "@bmc/models/meeting";
-import { defineRelationsPart, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
@@ -27,7 +27,7 @@ export const meeting = pgTable(
     format: meetingFormat("format").notNull(),
     roomId: foreignId("room_id", () => room.id, "set null"),
     teamSetKey: text("team_set_key").notNull(),
-    status: meetingStatus("status").default("draft").notNull(),
+    status: meetingStatus("status").default(MeetingStatus.Draft).notNull(),
     needsAttention: boolean("needs_attention").default(false).notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     sentBy: foreignId("sent_by", () => user.id, "set null"),
@@ -47,14 +47,3 @@ export const meeting = pgTable(
 
 export type Meeting = typeof meeting.$inferSelect;
 export type NewMeeting = typeof meeting.$inferInsert;
-
-export const meetingRelations = defineRelationsPart(
-  { meeting, event, room, user },
-  (r) => ({
-    meeting: {
-      event: r.one.event({ from: r.meeting.eventId, to: r.event.id }),
-      room: r.one.room({ from: r.meeting.roomId, to: r.room.id }),
-      sender: r.one.user({ from: r.meeting.sentBy, to: r.user.id }),
-    },
-  })
-);

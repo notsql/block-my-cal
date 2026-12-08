@@ -1,5 +1,4 @@
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
-import { defineRelationsPart } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -25,7 +24,7 @@ export const eventMember = pgTable(
     role: memberRole("role").notNull(),
     allTeams: boolean("all_teams").default(false).notNull(),
     inviteTokenHash: text("invite_token_hash").unique(),
-    status: memberStatus("status").default("invited").notNull(),
+    status: memberStatus("status").default(MemberStatus.Invited).notNull(),
     ...timestamps,
   },
   (table) => [
@@ -36,13 +35,3 @@ export const eventMember = pgTable(
 
 export type EventMember = typeof eventMember.$inferSelect;
 export type NewEventMember = typeof eventMember.$inferInsert;
-
-export const eventMemberRelations = defineRelationsPart(
-  { eventMember, event, user },
-  (r) => ({
-    eventMember: {
-      event: r.one.event({ from: r.eventMember.eventId, to: r.event.id }),
-      user: r.one.user({ from: r.eventMember.userId, to: r.user.id }),
-    },
-  })
-);
