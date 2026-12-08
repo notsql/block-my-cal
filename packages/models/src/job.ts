@@ -1,9 +1,14 @@
-export const JOB_KINDS = [
-  "email.send",
-  "calendar.upsert",
-  "calendar.cancel",
-] as const;
-export type JobKind = (typeof JOB_KINDS)[number];
+export const JobKind = {
+  EmailSend: "email.send",
+  CalendarUpsert: "calendar.upsert",
+  CalendarCancel: "calendar.cancel",
+} as const;
+export type JobKind = (typeof JobKind)[keyof typeof JobKind];
 
-export const JOB_STATUSES = ["pending", "running", "done", "failed"] as const;
-export type JobStatus = (typeof JOB_STATUSES)[number];
+export const JobStatus = {
+  Pending: "pending",
+  Running: "running",
+  Done: "done",
+  Failed: "failed",
+} as const;
+export type JobStatus = (typeof JobStatus)[keyof typeof JobStatus];

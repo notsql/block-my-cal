@@ -1,4 +1,4 @@
-import { MEETING_FORMATS, MEETING_STATUSES } from "@bmc/models/meeting";
+import { MeetingFormat, MeetingStatus } from "@bmc/models/meeting";
 import { defineRelationsPart, sql } from "drizzle-orm";
 import {
   boolean,
@@ -14,8 +14,8 @@ import { user } from "./auth";
 import { event } from "./event";
 import { room } from "./room";
 
-export const meetingFormat = pgEnum("meeting_format", MEETING_FORMATS);
-export const meetingStatus = pgEnum("meeting_status", MEETING_STATUSES);
+export const meetingFormat = pgEnum("meeting_format", MeetingFormat);
+export const meetingStatus = pgEnum("meeting_status", MeetingStatus);
 
 export const meeting = pgTable(
   "meeting",

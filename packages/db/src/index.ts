@@ -1,4 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
+import type { PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { PgAsyncDatabase } from "drizzle-orm/pg-core/async";
 import { Pool } from "pg";
 
 import { relations } from "./relations";
@@ -12,4 +14,5 @@ export const createDb = (connectionString: string) =>
     relations,
   });
 
-export type Database = ReturnType<typeof createDb>;
+// Driver-neutral, so services run on node-postgres in the Worker and on PGlite in tests.
+export type Database = PgAsyncDatabase<PgQueryResultHKT, typeof relations>;

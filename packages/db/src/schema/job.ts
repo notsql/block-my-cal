@@ -1,4 +1,4 @@
-import { JOB_KINDS, JOB_STATUSES } from "@bmc/models/job";
+import { JobKind, JobStatus } from "@bmc/models/job";
 import {
   index,
   integer,
@@ -11,8 +11,8 @@ import {
 
 import { primaryId, timestamps } from "../lib/columns";
 
-export const jobKind = pgEnum("job_kind", JOB_KINDS);
-export const jobStatus = pgEnum("job_status", JOB_STATUSES);
+export const jobKind = pgEnum("job_kind", JobKind);
+export const jobStatus = pgEnum("job_status", JobStatus);
 
 export const job = pgTable(
   "job",

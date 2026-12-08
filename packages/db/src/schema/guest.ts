@@ -1,10 +1,10 @@
-import { GUEST_STATUSES } from "@bmc/models/guest";
+import { GuestStatus } from "@bmc/models/guest";
 import { defineRelationsPart } from "drizzle-orm";
 import { pgEnum, pgTable, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { event } from "./event";
 
-export const guestStatus = pgEnum("guest_status", GUEST_STATUSES);
+export const guestStatus = pgEnum("guest_status", GuestStatus);
 
 export const guest = pgTable(
   "guest",

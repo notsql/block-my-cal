@@ -1,11 +1,25 @@
-export const EVENT_MODES = ["immediate", "bulk"] as const;
-export type EventMode = (typeof EVENT_MODES)[number];
+export const EventMode = {
+  Immediate: "immediate",
+  Bulk: "bulk",
+} as const;
+export type EventMode = (typeof EventMode)[keyof typeof EventMode];
 
-export const EVENT_FORMATS = ["online", "in_person", "hybrid"] as const;
-export type EventFormat = (typeof EVENT_FORMATS)[number];
+export const EventFormat = {
+  Online: "online",
+  InPerson: "in_person",
+  Hybrid: "hybrid",
+} as const;
+export type EventFormat = (typeof EventFormat)[keyof typeof EventFormat];
 
-export const EVENT_ACCESSES = ["open", "invite_only"] as const;
-export type EventAccess = (typeof EVENT_ACCESSES)[number];
+export const EventAccess = {
+  Open: "open",
+  InviteOnly: "invite_only",
+} as const;
+export type EventAccess = (typeof EventAccess)[keyof typeof EventAccess];
 
-export const EVENT_STATUSES = ["draft", "open", "closed"] as const;
-export type EventStatus = (typeof EVENT_STATUSES)[number];
+export const EventStatus = {
+  Draft: "draft",
+  Open: "open",
+  Closed: "closed",
+} as const;
+export type EventStatus = (typeof EventStatus)[keyof typeof EventStatus];

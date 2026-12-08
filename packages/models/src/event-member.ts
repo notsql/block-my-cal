@@ -1,5 +1,12 @@
-export const MEMBER_ROLES = ["organiser", "host"] as const;
-export type MemberRole = (typeof MEMBER_ROLES)[number];
+export const MemberRole = {
+  Organiser: "organiser",
+  Host: "host",
+} as const;
+export type MemberRole = (typeof MemberRole)[keyof typeof MemberRole];
 
-export const MEMBER_STATUSES = ["invited", "active", "removed"] as const;
-export type MemberStatus = (typeof MEMBER_STATUSES)[number];
+export const MemberStatus = {
+  Invited: "invited",
+  Active: "active",
+  Removed: "removed",
+} as const;
+export type MemberStatus = (typeof MemberStatus)[keyof typeof MemberStatus];

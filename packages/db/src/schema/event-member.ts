@@ -1,4 +1,4 @@
-import { MEMBER_ROLES, MEMBER_STATUSES } from "@bmc/models/event-member";
+import { MemberRole, MemberStatus } from "@bmc/models/event-member";
 import { defineRelationsPart } from "drizzle-orm";
 import {
   boolean,
@@ -12,8 +12,8 @@ import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { user } from "./auth";
 import { event } from "./event";
 
-export const memberRole = pgEnum("member_role", MEMBER_ROLES);
-export const memberStatus = pgEnum("member_status", MEMBER_STATUSES);
+export const memberRole = pgEnum("member_role", MemberRole);
+export const memberStatus = pgEnum("member_status", MemberStatus);
 
 export const eventMember = pgTable(
   "event_member",

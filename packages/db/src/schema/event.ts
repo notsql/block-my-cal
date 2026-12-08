@@ -1,8 +1,8 @@
 import {
-  EVENT_ACCESSES,
-  EVENT_FORMATS,
-  EVENT_MODES,
-  EVENT_STATUSES,
+  EventAccess,
+  EventFormat,
+  EventMode,
+  EventStatus,
 } from "@bmc/models/event";
 import { defineRelationsPart } from "drizzle-orm";
 import {
@@ -17,10 +17,10 @@ import {
 import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { account } from "./auth";
 
-export const eventMode = pgEnum("event_mode", EVENT_MODES);
-export const eventFormat = pgEnum("event_format", EVENT_FORMATS);
-export const eventAccess = pgEnum("event_access", EVENT_ACCESSES);
-export const eventStatus = pgEnum("event_status", EVENT_STATUSES);
+export const eventMode = pgEnum("event_mode", EventMode);
+export const eventFormat = pgEnum("event_format", EventFormat);
+export const eventAccess = pgEnum("event_access", EventAccess);
+export const eventStatus = pgEnum("event_status", EventStatus);
 
 export const event = pgTable("event", {
   id: primaryId("evt"),
