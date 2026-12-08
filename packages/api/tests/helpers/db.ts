@@ -7,11 +7,15 @@ import type { Event, NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember, NewEventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
+import type { Team } from "@bmc/db/schema/team";
+import { team } from "@bmc/db/schema/team";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
 import type { Context } from "../../src/context";
+
+export const WEB_URL = "https://bmc.test";
 
 // Vitest runs from packages/api, so this resolves to the real migrations in packages/db.
 const MIGRATIONS_FOLDER = "../db/src/migrations";
@@ -71,6 +75,7 @@ export const contextFor = (
 ): Context => ({
   db,
   session: testUser ? sessionFor(testUser) : null,
+  webUrl: WEB_URL,
 });
 
 export const eventSettings = {
@@ -116,5 +121,22 @@ export const insertMember = async (
   if (!row) {
     throw new Error("Could not create test member");
   }
+  return row;
+};
+
+export const insertTeam = async (
+  db: Database,
+  eventId: string,
+  name: string
+): Promise<Team> => {
+  const [row] = await db
+    .insert(team)
+    .values({ eventId, name, panelMin: 1, panelMax: 2 })
+    .returning();
+
+  if (!row) {
+    throw new Error("Could not create test team");
+  }
+
   return row;
 };

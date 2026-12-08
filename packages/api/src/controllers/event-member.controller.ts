@@ -1,0 +1,89 @@
+import { MemberRole } from "@bmc/models/event-member";
+import { z } from "zod";
+
+import { eventProcedure, protectedProcedure } from "../index";
+import { idSchema } from "../lib/id";
+import {
+  acceptInvite,
+  inviteMember,
+  listMembers,
+  removeMember,
+  resendInvite,
+  setMemberTeams,
+} from "../services/event-member.service";
+
+const eventIdInput = z.object({ eventId: idSchema("evt") });
+
+const memberInput = z.object({
+  eventId: idSchema("evt"),
+  memberId: idSchema("mbr"),
+});
+
+export const eventMemberController = {
+  list: eventProcedure
+    .input(eventIdInput)
+    .handler(
+      async ({ context }) =>
+        await listMembers(context.db, context.member.eventId)
+    ),
+  invite: eventProcedure
+    .input(
+      z.object({
+        eventId: idSchema("evt"),
+        email: z.string().trim().toLowerCase().pipe(z.email()),
+        role: z.enum(MemberRole),
+      })
+    )
+    .handler(
+      async ({ context, input }) =>
+        await inviteMember(context.db, {
+          eventId: context.member.eventId,
+          email: input.email,
+          role: input.role,
+          inviter: context.session.user,
+          webUrl: context.webUrl,
+        })
+    ),
+  resendInvite: eventProcedure.input(memberInput).handler(
+    async ({ context, input }) =>
+      await resendInvite(context.db, {
+        eventId: context.member.eventId,
+        memberId: input.memberId,
+        inviter: context.session.user,
+        webUrl: context.webUrl,
+      })
+  ),
+  acceptInvite: protectedProcedure
+    .input(z.object({ token: z.string().min(1) }))
+    .handler(
+      async ({ context, input }) =>
+        await acceptInvite(context.db, {
+          token: input.token,
+          user: context.session.user,
+        })
+    ),
+  setTeams: eventProcedure
+    .input(
+      memberInput.extend({
+        teamIds: z.array(idSchema("team")),
+        allTeams: z.boolean(),
+      })
+    )
+    .handler(
+      async ({ context, input }) =>
+        await setMemberTeams(context.db, {
+          eventId: context.member.eventId,
+          memberId: input.memberId,
+          teamIds: input.teamIds,
+          allTeams: input.allTeams,
+        })
+    ),
+  remove: eventProcedure
+    .input(memberInput)
+    .handler(async ({ context, input }) => {
+      await removeMember(context.db, {
+        eventId: context.member.eventId,
+        memberId: input.memberId,
+      });
+    }),
+};

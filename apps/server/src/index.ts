@@ -70,7 +70,7 @@ app.use("/*", async (c, next) => {
   const session = await c.var.auth.api.getSession({
     headers: c.req.raw.headers,
   });
-  const context = { db: c.var.db, session };
+  const context = { db: c.var.db, session, webUrl: env.CORS_ORIGIN };
 
   const rpcResult = await rpcHandler.handle(c.req.raw, {
     prefix: "/rpc",

@@ -1,9 +1,6 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
-import { event } from "@bmc/db/schema/event";
-import { eventMember } from "@bmc/db/schema/event-member";
 import { team } from "@bmc/db/schema/team";
-import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -50,10 +47,9 @@ describe("event service", () => {
     it("makes the creator an active organiser", async () => {
       const created = await createEvent(db, alice, eventSettings);
 
-      const members = await db
-        .select()
-        .from(eventMember)
-        .where(eq(eventMember.eventId, created.id));
+      const members = await db.query.eventMember.findMany({
+        where: { eventId: created.id },
+      });
 
       expect(members).toEqual([
         expect.objectContaining({
@@ -195,9 +191,9 @@ describe("event service", () => {
 
       await deleteEvent(db, id);
 
-      expect(await db.select().from(event)).toEqual([]);
-      expect(await db.select().from(eventMember)).toEqual([]);
-      expect(await db.select().from(team)).toEqual([]);
+      expect(await db.query.event.findMany()).toEqual([]);
+      expect(await db.query.eventMember.findMany()).toEqual([]);
+      expect(await db.query.team.findMany()).toEqual([]);
     });
   });
 

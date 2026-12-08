@@ -189,8 +189,10 @@ const { data } = useQuery(orpc.things.get.queryOptions({ input: { id } }));
    migrations your branch lacks, stop (rule 8).
 1. Edit or add a file in `packages/db/src/schema/` (Postgres, `pg-core`), one
    per table, using `primaryId` and `timestamps` from `src/lib/columns.ts`.
-   Declare its relations and its select/insert types in the same file, and
-   import the file directly in `src/relations.ts` (there is no schema index).
+   Declare its select/insert types in the same file. Relations all live in
+   the one `defineRelations` call in `src/relations.ts` (there is no schema
+   index): add the table to its `schema` object and its relations, both
+   directions, there.
    Enum values are `as const` objects in `packages/models/src/<table>.ts`
    (`MemberStatus.Active`, plus a type of the same name), passed to `pgEnum`
    and `z.enum`. No TypeScript `enum`.
@@ -263,6 +265,9 @@ before finishing. What follows is what tooling cannot check.
 - Never write an enum value as a bare string in source (`"active"`); use its
   constant from `@bmc/models` (`MemberStatus.Active`). Tests may use literals,
   since they check the values that cross the wire.
+- Read with drizzle's relational query API (`db.query.<table>.findFirst` /
+  `findMany`, with `columns`, `with`, `where`, `orderBy`), not
+  `db.select()`. Writes use `insert` / `update` / `delete`.
 - Separate a function's sections with a blank line: setup, each guard
   (`if ... throw/return`), the main work, and the final `return`.
 - **No barrel files.** Import from the specific module. `packages/api/src/router.ts`
