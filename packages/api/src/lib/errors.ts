@@ -7,3 +7,20 @@ export const moduleError = <TCode extends string>(
   message: string
 ): ORPCError<TCode, unknown> =>
   new ORPCError(code, { message: `[${module}] ${message}` });
+
+const UNIQUE_VIOLATION = "23505";
+
+// Drizzle wraps the driver's error, so the Postgres code can sit on any cause.
+export const isUniqueViolation = (error: unknown): boolean => {
+  let current = error;
+
+  while (current instanceof Error) {
+    if ("code" in current && current.code === UNIQUE_VIOLATION) {
+      return true;
+    }
+
+    current = current.cause;
+  }
+
+  return false;
+};

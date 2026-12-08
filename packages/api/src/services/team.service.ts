@@ -3,11 +3,10 @@ import type { Team } from "@bmc/db/schema/team";
 import { team } from "@bmc/db/schema/team";
 import { and, eq } from "drizzle-orm";
 
-import { moduleError } from "../lib/errors";
+import { isUniqueViolation, moduleError } from "../lib/errors";
 import { lockEvent } from "./event.service";
 
 const MODULE = "team";
-const UNIQUE_VIOLATION = "23505";
 
 export type TeamView = Pick<
   Team,
@@ -36,21 +35,6 @@ const duplicateName = () =>
     "CONFLICT",
     "This event already has a team with that name"
   );
-
-// Drizzle wraps the driver's error, so the Postgres code can sit on any cause.
-const isUniqueViolation = (error: unknown): boolean => {
-  let current = error;
-
-  while (current instanceof Error) {
-    if ("code" in current && current.code === UNIQUE_VIOLATION) {
-      return true;
-    }
-
-    current = current.cause;
-  }
-
-  return false;
-};
 
 export const listTeams = async (
   db: Database,
