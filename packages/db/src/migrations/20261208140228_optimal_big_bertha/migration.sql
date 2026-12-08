@@ -1,0 +1,1 @@
+ALTER TABLE "team" ADD CONSTRAINT "team_event_id_name_unique" UNIQUE("event_id","name");

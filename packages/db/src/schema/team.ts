@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, text } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  unique,
+} from "drizzle-orm/pg-core";
 import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { event } from "./event";
 
@@ -15,6 +22,7 @@ export const team = pgTable(
   },
   (table) => [
     index("team_event_id_idx").on(table.eventId),
+    unique("team_event_id_name_unique").on(table.eventId, table.name),
     check("team_panel_min_check", sql`${table.panelMin} >= 1`),
     check("team_panel_max_check", sql`${table.panelMax} >= ${table.panelMin}`),
   ]

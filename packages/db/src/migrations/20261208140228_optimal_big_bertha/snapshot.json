@@ -1,0 +1,49 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "56c57eae-f24d-4127-a55c-0b700697b6dd",
+  "prevIds": [
+    "b1ddb634-4403-4778-8968-fcb60fe0ce87"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "team"
+      ],
+      "writes": [
+        "s|uq|public.team.team_event_id_name_unique",
+        "n|uq|public.team.team_event_id_name_unique",
+        "e|uq|public.team.team_event_id_name_unique",
+        "n|con|public.team.team_event_id_name_unique",
+        "n|rel|public.team_event_id_name_unique"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public",
+        "n|col|public.team.event_id",
+        "n|col|public.team.name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "team",
+        "name": "team_event_id_name_unique",
+        "nameExplicit": true,
+        "columns": [
+          "event_id",
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
