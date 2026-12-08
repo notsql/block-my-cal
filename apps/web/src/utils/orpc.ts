@@ -1,4 +1,4 @@
-import type { AppRouterClient } from "@bmc/api/routers/index";
+import type { AppRouterClient } from "@bmc/api/router";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";

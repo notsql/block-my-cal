@@ -104,7 +104,7 @@ it in. Equally, do not leave dependencies behind that nothing imports.
 | Hosting       | Three Cloudflare Workers: `bmc-web-prd`, `bmc-server-prd`, `bmc-docs-prd` | `apps/*/wrangler.jsonc`             | -    |
 
 Request flow: web route → oRPC client (`/rpc`) → `apps/server` (Hono) →
-`packages/api` router → controller → service → `packages/db`. Better Auth is
+`packages/api` controller → service → `packages/db`. Better Auth is
 mounted at `/api/auth/*` on the server; the web app talks to it through
 `apps/web/src/lib/auth-client.ts`.
 
@@ -156,18 +156,18 @@ changes, expand now and contract in a later PR.
 
 ### Adding or changing an API procedure
 
-`packages/api` is layered **router → controller → service**:
+`packages/api` is layered **controller → service**:
 
-- `src/routers/<module>.ts` - declares procedures, validates input with Zod,
-  and delegates. No logic.
-- `src/controllers/<module>.controller.ts` - orchestrates the request:
-  authorisation checks, calling services, shaping the response.
+- `src/controllers/<module>.controller.ts` - the module's procedures: the
+  middleware each uses, its Zod input, and a thin handler that calls services
+  and shapes the response. No business logic.
 - `src/services/<module>.service.ts` - business logic; the **only** layer that
   imports `@bmc/db` or queries through `context.db`.
 
-Mount each module router in `src/routers/index.ts` (`appRouter`). Use
-`publicProcedure` or `protectedProcedure` from `src/index.ts`; never check the
-session by hand in a router.
+Mount each module's controller in `src/router.ts` (`appRouter`). Pick a
+procedure from `src/index.ts` (`publicProcedure`, `protectedProcedure`,
+`eventProcedure`, `organiserProcedure`); never check the session or
+membership by hand in a controller.
 
 Then call it from the web app through the oRPC TanStack Query utils, never
 with a raw `fetch`:
@@ -191,8 +191,9 @@ const { data } = useQuery(orpc.things.get.queryOptions({ input: { id } }));
    per table, using `primaryId` and `timestamps` from `src/lib/columns.ts`.
    Declare its relations and its select/insert types in the same file, and
    import the file directly in `src/relations.ts` (there is no schema index).
-   Enum values are `as const` arrays in `packages/models/src/<table>.ts`,
-   passed to `pgEnum`.
+   Enum values are `as const` objects in `packages/models/src/<table>.ts`
+   (`MemberStatus.Active`, plus a type of the same name), passed to `pgEnum`
+   and `z.enum`. No TypeScript `enum`.
 2. `pnpm db:generate` - writes the SQL migration to `packages/db/src/migrations`.
 3. **Ask the human before `pnpm db:migrate`**: it changes the shared dev
    database for everyone (rule 13). Never use `pnpm db:push` against it.
@@ -259,8 +260,13 @@ before finishing. What follows is what tooling cannot check.
 - Explicit types on parameters and return values where they aid clarity;
   `unknown` over `any`, always. Use type narrowing, not assertions.
 - `const` by default; `for...of` over `.forEach`.
-- **No barrel files.** Import from the specific module. The exception is
-  `packages/api/src/routers/index.ts` (it defines `appRouter`).
+- Never write an enum value as a bare string in source (`"active"`); use its
+  constant from `@bmc/models` (`MemberStatus.Active`). Tests may use literals,
+  since they check the values that cross the wire.
+- Separate a function's sections with a blank line: setup, each guard
+  (`if ... throw/return`), the main work, and the final `return`.
+- **No barrel files.** Import from the specific module. `packages/api/src/router.ts`
+  defines `appRouter`; it is not a barrel.
 - No `console.log` or `debugger` in committed code. Server logging is Hono's
   `logger()` plus `console.error` in the oRPC error interceptors.
 - Throw `Error` objects with useful messages, never strings.
@@ -314,7 +320,7 @@ before finishing. What follows is what tooling cannot check.
 
 | You want to...                       | Go to                                                      |
 | ------------------------------------ | ---------------------------------------------------------- |
-| Add or change an API procedure       | `packages/api/src/routers/`, `controllers/`, `services/`   |
+| Add or change an API procedure       | `packages/api/src/controllers/`, `services/`, `router.ts`  |
 | Change auth context / procedures     | `packages/api/src/context.ts`, `packages/api/src/index.ts` |
 | Configure Better Auth                | `packages/auth/src/index.ts`                               |
 | Change the DB schema                 | `packages/db/src/schema/`                                  |

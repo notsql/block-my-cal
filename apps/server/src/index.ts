@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { appRouter } from "@bmc/api/routers/index";
+import { appRouter } from "@bmc/api/router";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
 import type { Database } from "@bmc/db";
