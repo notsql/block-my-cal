@@ -4,7 +4,7 @@ import { event } from "@bmc/db/schema/event";
 import { eventMember } from "@bmc/db/schema/event-member";
 import { EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
-import { and, desc, eq, getColumns, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 
@@ -79,18 +79,35 @@ export const createEvent = async (
 export const listEventsForUser = async (
   db: Database,
   userId: string
-): Promise<(Event & { role: MemberRole })[]> =>
-  await db
-    .select({ ...getColumns(event), role: eventMember.role })
-    .from(eventMember)
-    .innerJoin(event, eq(event.id, eventMember.eventId))
-    .where(
-      and(
-        eq(eventMember.userId, userId),
-        eq(eventMember.status, MemberStatus.Active)
-      )
-    )
-    .orderBy(desc(event.createdAt), desc(event.id));
+): Promise<(Event & { role: MemberRole })[]> => {
+  const membership = { userId, status: MemberStatus.Active };
+  const events = await db.query.event.findMany({
+    where: { members: membership },
+    with: { members: { where: membership, columns: { role: true } } },
+    orderBy: { createdAt: "desc", id: "desc" },
+  });
+
+  const listed: (Event & { role: MemberRole })[] = [];
+  for (const { members, ...found } of events) {
+    const [member] = members;
+
+    if (member) {
+      listed.push({ ...found, role: member.role });
+    }
+  }
+
+  return listed;
+};
+
+// Serialises every write that must see a consistent event (membership, meetings) until the transaction ends.
+export const lockEvent = async (
+  db: Database,
+  eventId: string
+): Promise<void> => {
+  await db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${eventId}, 0))`
+  );
+};
 
 export const getEvent = async (
   db: Database,
