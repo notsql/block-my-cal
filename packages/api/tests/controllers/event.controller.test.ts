@@ -1,0 +1,114 @@
+import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
+import { call } from "@orpc/server";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { appRouter } from "../../src/router";
+import type { TestUser } from "../helpers/db";
+import {
+  contextFor,
+  createTestDb,
+  createUser,
+  eventSettings,
+  insertEvent,
+  insertMember,
+} from "../helpers/db";
+
+describe("event controller", () => {
+  let db: Database;
+  let alice: TestUser;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    alice = await createUser(db, "alice");
+  });
+
+  describe("create", () => {
+    it("creates an event for a signed-in user", async () => {
+      const created = await call(appRouter.event.create, eventSettings, {
+        context: contextFor(db, alice),
+      });
+
+      expect(created.name).toBe(eventSettings.name);
+    });
+
+    it.each([
+      ["an empty name", { name: "" }],
+      ["a slot under 5 minutes", { slotMinutes: 0 }],
+      ["a slot over 480 minutes", { slotMinutes: 485 }],
+      ["a slot that is not a multiple of 5", { slotMinutes: 32 }],
+      ["a group cap under 1", { groupCap: 0 }],
+      ["an unknown time zone", { timeZone: "Mars/Olympus_Mons" }],
+      ["an end before the start", { endsOn: "2027-01-10" }],
+      ["bulk mode without a deadline", { mode: "bulk" } as const],
+      [
+        "a deadline in immediate mode",
+        { bulkDeadline: new Date("2027-01-08T10:00:00Z") },
+      ],
+    ])("rejects %s", async (_case, change) => {
+      await expect(
+        call(
+          appRouter.event.create,
+          { ...eventSettings, ...change },
+          { context: contextFor(db, alice) }
+        )
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("accepts an ongoing event with no end date", async () => {
+      const created = await call(
+        appRouter.event.create,
+        { ...eventSettings, endsOn: null },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(created.endsOn).toBeNull();
+    });
+  });
+
+  describe("get", () => {
+    it("rejects an ID of another kind", async () => {
+      await expect(
+        call(
+          appRouter.event.get,
+          { eventId: newId("mtg") },
+          { context: contextFor(db, alice) }
+        )
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("delete", () => {
+    it("is forbidden to a host", async () => {
+      const { id } = await insertEvent(db);
+      await insertMember(db, {
+        eventId: id,
+        user: alice,
+        role: "host",
+        status: "active",
+      });
+
+      await expect(
+        call(
+          appRouter.event.delete,
+          { eventId: id },
+          { context: contextFor(db, alice) }
+        )
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+  });
+
+  describe("getPublic", () => {
+    it("needs no session", async () => {
+      const { publicSlug } = await insertEvent(db, { status: "open" });
+
+      const found = await call(
+        appRouter.event.getPublic,
+        { slug: publicSlug },
+        { context: contextFor(db, null) }
+      );
+
+      expect(found.publicSlug).toBe(publicSlug);
+    });
+  });
+});
