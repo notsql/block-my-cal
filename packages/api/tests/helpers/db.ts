@@ -85,6 +85,8 @@ export const eventSettings = {
   format: "online",
   access: "open",
   groupCap: 1,
+  hostsPerTeam: 1,
+  maxTeams: null,
   requireRoom: false,
   timeZone: "Asia/Singapore",
   startsOn: "2027-01-11",
@@ -129,10 +131,7 @@ export const insertTeam = async (
   eventId: string,
   name: string
 ): Promise<Team> => {
-  const [row] = await db
-    .insert(team)
-    .values({ eventId, name, panelMin: 1, panelMax: 2 })
-    .returning();
+  const [row] = await db.insert(team).values({ eventId, name }).returning();
 
   if (!row) {
     throw new Error("Could not create test team");

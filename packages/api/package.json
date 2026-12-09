@@ -7,6 +7,7 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
+    "bench": "vitest bench --run",
     "check-types": "tsc --noEmit",
     "test": "vitest run"
   },

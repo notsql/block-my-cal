@@ -1,0 +1,143 @@
+import { MeetingFormat } from "@bmc/models/meeting";
+
+import { formPanel } from "./panel";
+import { freeRooms } from "./rooms";
+import { freeHosts } from "./slots";
+import { compareIds } from "./snapshot-index";
+import type { EngineMeeting, Snapshot } from "./types";
+
+export interface Repair {
+  changed: boolean;
+  hostIds: string[];
+  roomId: string | null;
+}
+
+const sameList = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
+// The meeting's room if still free, else another free room; undefined when a required
+// room cannot be found. Online meetings and meetings with no room keep what they have.
+const repairRoom = (
+  others: Snapshot,
+  meeting: EngineMeeting
+): string | null | undefined => {
+  if (meeting.format === MeetingFormat.Online || meeting.roomId === null) {
+    return meeting.roomId;
+  }
+
+  const free = freeRooms(others, meeting);
+
+  if (free.includes(meeting.roomId)) {
+    return meeting.roomId;
+  }
+
+  const [replacement] = free;
+
+  if (replacement) {
+    return replacement;
+  }
+
+  return others.event.requireRoom ? undefined : null;
+};
+
+// Step 6: re-checks a meeting at its existing time after a host is removed, availability
+// or a room is withdrawn, or a team's minimum rises. Valid hosts stay; the panel is topped
+// up and the room replaced. Returns null when the meeting needs attention: it cannot be
+// repaired, or it needs a change and auto-reassign is off.
+export const repairMeeting = (
+  snapshot: Snapshot,
+  meetingId: string
+): Repair | null => {
+  const meeting = snapshot.meetings.find(({ id }) => id === meetingId);
+
+  if (!meeting) {
+    throw new Error(`[scheduling] Meeting ${meetingId} is not in the snapshot`);
+  }
+
+  // Judge the meeting against everything else, so its own hosts and room are not busy.
+  const others = {
+    ...snapshot,
+    meetings: snapshot.meetings.filter(({ id }) => id !== meetingId),
+  };
+  const free = new Set(freeHosts(others, meeting).map(({ id }) => id));
+  const eligible = new Set(
+    snapshot.members
+      .filter(
+        (member) =>
+          member.allTeams ||
+          member.teamIds.some((teamId) => meeting.teamIds.includes(teamId))
+      )
+      .map(({ id }) => id)
+  );
+  const current = meeting.hosts.map(({ memberId }) => memberId);
+  const keep = current.filter((id) => free.has(id) && eligible.has(id));
+
+  const hostIds = formPanel(others, meeting, meeting.teamIds, keep);
+  const roomId = repairRoom(others, meeting);
+
+  if (hostIds === null || roomId === undefined) {
+    return null;
+  }
+
+  const changed = !sameList(hostIds, current) || roomId !== meeting.roomId;
+
+  if (changed && !snapshot.event.autoReassign) {
+    return null;
+  }
+
+  return { hostIds, roomId, changed };
+};
+
+const applyRepair = (
+  snapshot: Snapshot,
+  meetingId: string,
+  repair: Repair,
+  now: number
+): Snapshot => ({
+  ...snapshot,
+  meetings: snapshot.meetings.map((meeting) => {
+    if (meeting.id !== meetingId) {
+      return meeting;
+    }
+
+    return {
+      ...meeting,
+      roomId: repair.roomId,
+      hosts: repair.hostIds.map(
+        (memberId) =>
+          meeting.hosts.find((host) => host.memberId === memberId) ?? {
+            memberId,
+            assignedAt: now,
+          }
+      ),
+    };
+  }),
+});
+
+// Repairs several meetings, earliest first, each against the snapshot left by the ones
+// before it, so a host or room freed up once is never handed to two overlapping meetings.
+// `now` is when new hosts count as assigned, for the fairness order of later repairs.
+export const repairMeetings = (
+  snapshot: Snapshot,
+  meetingIds: string[],
+  now: number
+): { meetingId: string; repair: Repair | null }[] => {
+  const wanted = new Set(meetingIds);
+  const ordered = snapshot.meetings
+    .filter(({ id }) => wanted.has(id))
+    .sort((a, b) => a.startsAt - b.startsAt || compareIds(a.id, b.id));
+  const results: { meetingId: string; repair: Repair | null }[] = [];
+  let current = snapshot;
+
+  for (const { id } of ordered) {
+    const repair = repairMeeting(current, id);
+
+    if (repair?.changed) {
+      current = applyRepair(current, id, repair, now);
+    }
+
+    results.push({ meetingId: id, repair });
+  }
+
+  return results;
+};
