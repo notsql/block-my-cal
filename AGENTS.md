@@ -108,10 +108,23 @@ Request flow: web route → oRPC client (`/rpc`) → `apps/server` (Hono) →
 mounted at `/api/auth/*` on the server; the web app talks to it through
 `apps/web/src/lib/auth-client.ts`.
 
-The server creates a Postgres pool **per request** (Workers cannot share I/O
-between requests) and closes it after the response; Hyperdrive does the real
-pooling. Never hoist a database client or Better Auth instance to module scope
-in `apps/server`.
+The server opens one Postgres `Client` **per request** (Workers cannot share
+I/O between requests) and closes it after the response; Hyperdrive does the
+real pooling. Never hoist a database client or Better Auth instance to module
+scope in `apps/server`.
+
+The client has `pipeline` on: queries started together (`Promise.all`) go out
+in one round trip and run in the order they were sent. Because every query in
+a request shares that one connection:
+
+- Never start a `db.transaction` alongside other queries on `db`; they would
+  run inside it.
+- In a `Promise.all`, a helper (`async (db) => await db...`) sends its query
+  as soon as it is called, but a bare builder (`tx.update(...)`) only when
+  `Promise.all` awaits it, so every builder goes out after every helper,
+  whatever its place in the array. When order matters (a lock, then what it
+  guards), make sure that still holds. Finish async work such as hashing
+  before the `Promise.all`, or the query behind it is sent late.
 
 ---
 

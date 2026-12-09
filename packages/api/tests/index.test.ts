@@ -21,6 +21,10 @@ const memberRole = eventProcedure
   .input(input)
   .handler(({ context }) => context.member.role);
 
+const eventName = eventProcedure
+  .input(input)
+  .handler(({ context }) => context.event.name);
+
 const organiserOnly = organiserProcedure
   .input(input)
   .handler(({ context }) => context.member.id);
@@ -108,6 +112,23 @@ describe("procedure middlewares", () => {
       );
 
       expect(role).toBe("host");
+    });
+
+    it("loads the event with the member", async () => {
+      await insertMember(db, {
+        eventId,
+        user: alice,
+        role: "host",
+        status: "active",
+      });
+
+      const name = await call(
+        eventName,
+        { eventId },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(name).toBe("Committee interviews");
     });
   });
 

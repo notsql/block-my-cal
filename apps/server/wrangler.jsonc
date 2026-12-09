@@ -28,6 +28,12 @@
       "name": "SUBMIT_EMAIL_LIMITER",
       "namespace_id": "1002",
       "simple": { "limit": 3, "period": 60 }
+    },
+    // Limit on guestSlot.list, the most expensive unauthenticated read, per caller IP.
+    {
+      "name": "SLOTS_IP_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 60, "period": 60 }
     }
   ],
   "dev": {

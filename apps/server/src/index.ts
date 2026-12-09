@@ -79,6 +79,7 @@ app.use("/*", async (c, next) => {
       byIp: env.SUBMIT_IP_LIMITER,
       byEmail: env.SUBMIT_EMAIL_LIMITER,
     },
+    slotLimits: { byIp: env.SLOTS_IP_LIMITER },
   };
 
   const rpcResult = await rpcHandler.handle(c.req.raw, {

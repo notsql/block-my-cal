@@ -7,7 +7,7 @@ import { moduleError } from "./lib/errors";
 import { idSchema } from "./lib/id";
 import { eventNotFound } from "./services/event.service";
 import { findActiveMember } from "./services/event-member.service";
-import { findGuestByToken } from "./services/guest.service";
+import { findGuestIdentityByToken } from "./services/guest.service";
 
 export const o = os.$context<Context>();
 
@@ -38,17 +38,19 @@ export const eventProcedure = protectedProcedure.use(
       throw moduleError("event", "BAD_REQUEST", "Expected an event ID");
     }
 
-    const member = await findActiveMember(
+    const found = await findActiveMember(
       context.db,
       parsed.data.eventId,
       context.session.user.id
     );
 
-    if (!member) {
+    if (!found) {
       throw eventNotFound();
     }
 
-    return next({ context: { member } });
+    const { event, ...member } = found;
+
+    return next({ context: { event, member } });
   }
 );
 
@@ -71,7 +73,7 @@ export const guestProcedure = publicProcedure.use(
       throw moduleError("guest", "UNAUTHORIZED", "This link is not valid");
     }
 
-    const guest = await findGuestByToken(context.db, parsed.data.token);
+    const guest = await findGuestIdentityByToken(context.db, parsed.data.token);
 
     if (!guest) {
       throw moduleError("guest", "UNAUTHORIZED", "This link is not valid");

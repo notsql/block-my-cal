@@ -320,6 +320,16 @@ export const findGuestByToken = async (
 ): Promise<Guest | undefined> =>
   await findGuestByTokenHash(db, await hashToken(token));
 
+// Only what a guest's procedures need to know who is calling.
+export const findGuestIdentityByToken = async (
+  db: Database,
+  token: string
+): Promise<Pick<Guest, "eventId" | "id"> | undefined> =>
+  await db.query.guest.findFirst({
+    where: { tokenHash: await hashToken(token) },
+    columns: { id: true, eventId: true },
+  });
+
 export const inviteGuest = async (
   db: Database,
   invite: {

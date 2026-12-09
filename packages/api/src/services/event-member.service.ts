@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import type { Event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
 import { meeting } from "@bmc/db/schema/meeting";
@@ -23,13 +24,15 @@ interface Inviter {
   name: string;
 }
 
+// With the event, so a procedure that shows it needs no second query.
 export const findActiveMember = async (
   db: Database,
   eventId: string,
   userId: string
-): Promise<EventMember | undefined> =>
+): Promise<(EventMember & { event: Event }) | undefined> =>
   await db.query.eventMember.findFirst({
     where: { eventId, userId, status: MemberStatus.Active },
+    with: { event: true },
   });
 
 // Removed members are history, so lookups by ID skip them. Invited members count.

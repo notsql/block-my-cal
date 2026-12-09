@@ -11,7 +11,6 @@ import { idSchema } from "../lib/id";
 import {
   closeEvent,
   createEvent,
-  getEvent,
   getPublicEvent,
   listEventsForUser,
   openEvent,
@@ -101,9 +100,7 @@ export const eventController = {
     ),
   get: eventProcedure
     .input(eventIdInput)
-    .handler(
-      async ({ context }) => await getEvent(context.db, context.member.eventId)
-    ),
+    .handler(({ context }) => context.event),
   update: eventProcedure.input(updateInput).handler(
     async ({ context, input: { eventId: _eventId, ...settings } }) =>
       await updateEventWithRepairs(context.db, {

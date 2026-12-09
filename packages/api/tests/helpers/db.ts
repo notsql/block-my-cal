@@ -94,6 +94,7 @@ export const contextFor = (
   webUrl: WEB_URL,
   clientIp: "203.0.113.7",
   submitLimits: { byIp: allowAll, byEmail: allowAll },
+  slotLimits: { byIp: allowAll },
   ...overrides,
 });
 
