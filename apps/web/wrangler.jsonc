@@ -2,7 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "bmc-web-prd",
   "main": "@tanstack/react-start/server-entry",
-  "compatibility_date": "2026-11-23",
+  "compatibility_date": "2026-12-01",
   // global_fetch_strictly_public: SSR fetches to the API go over the public internet, not same-zone routing.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },

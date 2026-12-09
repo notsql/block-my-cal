@@ -1,0 +1,42 @@
+import { z } from "zod";
+
+import { eventProcedure } from "../index";
+import { idSchema } from "../lib/id";
+import { listBlocks, setBlocks } from "../services/availability-block.service";
+
+const MAX_BLOCKS = 500;
+
+// Exactly one owner: strict objects refuse a member and a room together.
+const ownerSchema = z.union([
+  z.strictObject({ memberId: idSchema("mbr") }),
+  z.strictObject({ roomId: idSchema("room") }),
+]);
+
+const blockSchema = z
+  .object({ startsAt: z.date(), endsAt: z.date() })
+  .refine((block) => block.endsAt > block.startsAt, {
+    message: "endsAt must be after startsAt",
+    path: ["endsAt"],
+  });
+
+const ownerInput = z.object({ eventId: idSchema("evt"), owner: ownerSchema });
+
+export const availabilityBlockController = {
+  list: eventProcedure.input(ownerInput).handler(
+    async ({ context, input }) =>
+      await listBlocks(context.db, {
+        eventId: context.member.eventId,
+        owner: input.owner,
+      })
+  ),
+  set: eventProcedure
+    .input(ownerInput.extend({ blocks: z.array(blockSchema).max(MAX_BLOCKS) }))
+    .handler(
+      async ({ context, input }) =>
+        await setBlocks(context.db, {
+          eventId: context.member.eventId,
+          owner: input.owner,
+          blocks: input.blocks,
+        })
+    ),
+};
