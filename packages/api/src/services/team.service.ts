@@ -8,23 +8,12 @@ import { lockEvent } from "./event.service";
 
 const MODULE = "team";
 
-export type TeamView = Pick<
-  Team,
-  "id" | "eventId" | "name" | "panelMin" | "panelMax"
->;
-
-export interface TeamSettings {
-  name: string;
-  panelMax: number;
-  panelMin: number;
-}
+export type TeamView = Pick<Team, "id" | "eventId" | "name">;
 
 const viewColumns = {
   id: team.id,
   eventId: team.eventId,
   name: team.name,
-  panelMin: team.panelMin,
-  panelMax: team.panelMax,
 };
 
 const teamNotFound = () => moduleError(MODULE, "NOT_FOUND", "Team not found");
@@ -46,15 +35,13 @@ export const listTeams = async (
       id: true,
       eventId: true,
       name: true,
-      panelMin: true,
-      panelMax: true,
     },
     orderBy: { createdAt: "asc", id: "asc" },
   });
 
 export const createTeam = async (
   db: Database,
-  created: TeamSettings & { eventId: string }
+  created: { eventId: string; name: string }
 ): Promise<TeamView> => {
   const [row] = await db
     .insert(team)
@@ -69,18 +56,15 @@ export const createTeam = async (
   return row;
 };
 
-// Raising panelMin will also repair existing meetings once the meeting module exists.
 export const updateTeam = async (
   db: Database,
-  change: TeamSettings & { eventId: string; teamId: string }
+  change: { eventId: string; name: string; teamId: string }
 ): Promise<TeamView> => {
-  const { eventId, teamId, ...settings } = change;
-
   try {
     const [row] = await db
       .update(team)
-      .set(settings)
-      .where(and(eq(team.id, teamId), eq(team.eventId, eventId)))
+      .set({ name: change.name })
+      .where(and(eq(team.id, change.teamId), eq(team.eventId, change.eventId)))
       .returning(viewColumns);
 
     if (!row) {

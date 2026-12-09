@@ -16,6 +16,8 @@ export type EventSettings = Pick<
   | "format"
   | "access"
   | "groupCap"
+  | "hostsPerTeam"
+  | "maxTeams"
   | "requireRoom"
   | "timeZone"
   | "startsOn"

@@ -1,0 +1,230 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "06555ef8-fcd1-4439-becf-b4d44bc96466",
+  "prevIds": [
+    "56c57eae-f24d-4127-a55c-0b700697b6dd"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "team"
+      ],
+      "writes": [
+        "s|ck|public.team.team_panel_min_check",
+        "n|ck|public.team.team_panel_min_check",
+        "e|ck|public.team.team_panel_min_check",
+        "n|con|public.team.team_panel_min_check"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public",
+        "e|col|public.team.panel_min"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "team"
+      ],
+      "writes": [
+        "s|ck|public.team.team_panel_max_check",
+        "n|ck|public.team.team_panel_max_check",
+        "e|ck|public.team.team_panel_max_check",
+        "n|con|public.team.team_panel_max_check"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public",
+        "e|col|public.team.panel_max",
+        "e|col|public.team.panel_min"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "hosts_per_team"
+      ],
+      "writes": [
+        "s|col|public.event.hosts_per_team",
+        "n|col|public.event.hosts_per_team",
+        "e|col|public.event.hosts_per_team"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "max_teams"
+      ],
+      "writes": [
+        "s|col|public.event.max_teams",
+        "n|col|public.event.max_teams",
+        "e|col|public.event.max_teams"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "team",
+        "panel_min"
+      ],
+      "writes": [
+        "s|col|public.team.panel_min",
+        "n|col|public.team.panel_min",
+        "e|col|public.team.panel_min"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "team",
+        "panel_max"
+      ],
+      "writes": [
+        "s|col|public.team.panel_max",
+        "n|col|public.team.panel_max",
+        "e|col|public.team.panel_max"
+      ],
+      "reads": [
+        "n|tbl|public.team",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "event"
+      ],
+      "writes": [
+        "s|ck|public.event.event_hosts_per_team_check",
+        "n|ck|public.event.event_hosts_per_team_check",
+        "e|ck|public.event.event_hosts_per_team_check",
+        "n|con|public.event.event_hosts_per_team_check"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.event.hosts_per_team"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "event"
+      ],
+      "writes": [
+        "s|ck|public.event.event_max_teams_check",
+        "n|ck|public.event.event_max_teams_check",
+        "e|ck|public.event.event_max_teams_check",
+        "n|con|public.event.event_max_teams_check"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.event.max_teams"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "hosts_per_team",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "max_teams",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "event_hosts_per_team_check",
+        "value": "\"hosts_per_team\" >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "event_max_teams_check",
+        "value": "\"max_teams\" >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"team\",\"panel_min\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"team\",\"panel_max\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"team\",\"team_panel_min_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"team\",\"team_panel_max_check\"]"
+    }
+  ]
+}

@@ -45,6 +45,8 @@ const settingsShape = {
   format: z.enum(EventFormat),
   access: z.enum(EventAccess),
   groupCap: z.number().int().min(1),
+  hostsPerTeam: z.number().int().min(1),
+  maxTeams: z.number().int().min(1).nullable(),
   requireRoom: z.boolean(),
   timeZone: z.string().refine(isTimeZone, "Unknown time zone"),
   startsOn: z.iso.date(),

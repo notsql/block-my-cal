@@ -4,8 +4,10 @@ import {
   EventMode,
   EventStatus,
 } from "@bmc/models/event";
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   integer,
   pgEnum,
@@ -21,29 +23,40 @@ export const eventFormat = pgEnum("event_format", EventFormat);
 export const eventAccess = pgEnum("event_access", EventAccess);
 export const eventStatus = pgEnum("event_status", EventStatus);
 
-export const event = pgTable("event", {
-  id: primaryId("evt"),
-  name: text("name").notNull(),
-  publicSlug: text("public_slug").notNull().unique(),
-  slotMinutes: integer("slot_minutes").notNull(),
-  mode: eventMode("mode").notNull(),
-  format: eventFormat("format").notNull(),
-  access: eventAccess("access").notNull(),
-  groupCap: integer("group_cap").default(1).notNull(),
-  requireRoom: boolean("require_room").default(false).notNull(),
-  timeZone: text("time_zone").notNull(),
-  startsOn: date("starts_on").notNull(),
-  endsOn: date("ends_on"),
-  bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
-  autoReassign: boolean("auto_reassign").default(false).notNull(),
-  status: eventStatus("status").default(EventStatus.Draft).notNull(),
-  calendarAccountId: foreignId(
-    "calendar_account_id",
-    () => account.id,
-    "set null"
-  ),
-  ...timestamps,
-});
+export const event = pgTable(
+  "event",
+  {
+    id: primaryId("evt"),
+    name: text("name").notNull(),
+    publicSlug: text("public_slug").notNull().unique(),
+    slotMinutes: integer("slot_minutes").notNull(),
+    mode: eventMode("mode").notNull(),
+    format: eventFormat("format").notNull(),
+    access: eventAccess("access").notNull(),
+    groupCap: integer("group_cap").default(1).notNull(),
+    // Hosts each chosen team needs on a meeting; a host in several chosen teams counts for each.
+    hostsPerTeam: integer("hosts_per_team").default(1).notNull(),
+    // The most teams a guest can choose; null for no limit.
+    maxTeams: integer("max_teams"),
+    requireRoom: boolean("require_room").default(false).notNull(),
+    timeZone: text("time_zone").notNull(),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on"),
+    bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
+    autoReassign: boolean("auto_reassign").default(false).notNull(),
+    status: eventStatus("status").default(EventStatus.Draft).notNull(),
+    calendarAccountId: foreignId(
+      "calendar_account_id",
+      () => account.id,
+      "set null"
+    ),
+    ...timestamps,
+  },
+  (table) => [
+    check("event_hosts_per_team_check", sql`${table.hostsPerTeam} >= 1`),
+    check("event_max_teams_check", sql`${table.maxTeams} >= 1`),
+  ]
+);
 
 export type Event = typeof event.$inferSelect;
 export type NewEvent = typeof event.$inferInsert;
