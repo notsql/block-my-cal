@@ -3,17 +3,28 @@ import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import { relations } from "@bmc/db/relations";
 import { user } from "@bmc/db/schema/auth";
+import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { Event, NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember, NewEventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
+import type { Guest, NewGuest } from "@bmc/db/schema/guest";
+import { guest } from "@bmc/db/schema/guest";
+import type { Meeting, NewMeeting } from "@bmc/db/schema/meeting";
+import { meeting } from "@bmc/db/schema/meeting";
+import { meetingGuest } from "@bmc/db/schema/meeting-guest";
+import { meetingHost } from "@bmc/db/schema/meeting-host";
+import { meetingTeam } from "@bmc/db/schema/meeting-team";
+import { memberTeam } from "@bmc/db/schema/member-team";
+import type { Room } from "@bmc/db/schema/room";
+import { room } from "@bmc/db/schema/room";
 import type { Team } from "@bmc/db/schema/team";
 import { team } from "@bmc/db/schema/team";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
-import type { Context } from "../../src/context";
+import type { Context, RateLimiter } from "../../src/context";
 
 export const WEB_URL = "https://bmc.test";
 
@@ -69,13 +80,21 @@ const sessionFor = (testUser: TestUser): Session => {
   };
 };
 
+const allowAll: RateLimiter = {
+  limit: () => Promise.resolve({ success: true }),
+};
+
 export const contextFor = (
   db: Database,
-  testUser: TestUser | null
+  testUser: TestUser | null,
+  overrides: Partial<Context> = {}
 ): Context => ({
   db,
   session: testUser ? sessionFor(testUser) : null,
   webUrl: WEB_URL,
+  clientIp: "203.0.113.7",
+  submitLimits: { byIp: allowAll, byEmail: allowAll },
+  ...overrides,
 });
 
 export const eventSettings = {
@@ -135,6 +154,138 @@ export const insertTeam = async (
 
   if (!row) {
     throw new Error("Could not create test team");
+  }
+
+  return row;
+};
+
+export const insertRoom = async (
+  db: Database,
+  eventId: string,
+  name: string
+): Promise<Room> => {
+  const [row] = await db.insert(room).values({ eventId, name }).returning();
+
+  if (!row) {
+    throw new Error("Could not create test room");
+  }
+
+  return row;
+};
+
+export const addToTeams = async (
+  db: Database,
+  memberId: string,
+  teamIds: string[]
+): Promise<void> => {
+  await db
+    .insert(memberTeam)
+    .values(teamIds.map((teamId) => ({ memberId, teamId })));
+};
+
+export const insertBlock = async (
+  db: Database,
+  values: {
+    endsAt: string;
+    eventId: string;
+    memberId?: string;
+    roomId?: string;
+    startsAt: string;
+  }
+): Promise<void> => {
+  await db.insert(availabilityBlock).values({
+    eventId: values.eventId,
+    memberId: values.memberId ?? null,
+    roomId: values.roomId ?? null,
+    startsAt: new Date(values.startsAt),
+    endsAt: new Date(values.endsAt),
+  });
+};
+
+export const insertGuest = async (
+  db: Database,
+  values: Pick<NewGuest, "eventId"> & Partial<NewGuest>
+): Promise<Guest> => {
+  const [row] = await db
+    .insert(guest)
+    .values({
+      name: "Gina",
+      email: "gina@example.com",
+      tokenHash: newId("gst"),
+      status: "submitted",
+      ...values,
+    })
+    .returning();
+
+  if (!row) {
+    throw new Error("Could not create test guest");
+  }
+
+  return row;
+};
+
+export const insertMeeting = async (
+  db: Database,
+  values: Pick<NewMeeting, "eventId"> &
+    Partial<Omit<NewMeeting, "startsAt" | "endsAt">> & {
+      endsAt: string;
+      guestIds?: string[];
+      hosts?: EventMember[];
+      startsAt: string;
+      teamIds?: string[];
+    }
+): Promise<Meeting> => {
+  const {
+    guestIds = [],
+    hosts = [],
+    teamIds = [],
+    startsAt,
+    endsAt,
+    ...rest
+  } = values;
+  const [row] = await db
+    .insert(meeting)
+    .values({
+      format: "online",
+      teamSetKey: [...teamIds].sort().join(","),
+      ...rest,
+      startsAt: new Date(startsAt),
+      endsAt: new Date(endsAt),
+    })
+    .returning();
+
+  if (!row) {
+    throw new Error("Could not create test meeting");
+  }
+
+  if (teamIds.length > 0) {
+    await db
+      .insert(meetingTeam)
+      .values(teamIds.map((teamId) => ({ meetingId: row.id, teamId })));
+  }
+
+  if (hosts.length > 0) {
+    await db.insert(meetingHost).values(
+      hosts.map((host) => {
+        if (!host.userId) {
+          throw new Error("Test meeting hosts need a user");
+        }
+
+        return {
+          meetingId: row.id,
+          memberId: host.id,
+          userId: host.userId,
+          startsAt: row.startsAt,
+          endsAt: row.endsAt,
+        };
+      })
+    );
+  }
+
+  if (guestIds.length > 0) {
+    await db
+      .insert(meetingGuest)
+      .values(guestIds.map((guestId) => ({ meetingId: row.id, guestId })));
   }
 
   return row;

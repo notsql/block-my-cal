@@ -162,7 +162,12 @@ changes, expand now and contract in a later PR.
   middleware each uses, its Zod input, and a thin handler that calls services
   and shapes the response. No business logic.
 - `src/services/<module>.service.ts` - business logic; the **only** layer that
-  imports `@bmc/db` or queries through `context.db`.
+  imports `@bmc/db` or queries through `context.db`. A service queries its own
+  table (and its join tables); when it needs another table's data it calls
+  that table's service (`listTeams` from `team.service`) rather than
+  querying it. Ultracite forbids import cycles, so keep these calls one-way.
+- Request and response types (`TeamView`, `Booking`) live in
+  `packages/models/src/<module>.ts`, not in the service.
 
 Mount each module's controller in `src/router.ts` (`appRouter`). Pick a
 procedure from `src/index.ts` (`publicProcedure`, `protectedProcedure`,

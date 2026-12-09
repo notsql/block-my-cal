@@ -17,6 +17,19 @@
       "id": "50264a3589be4f05b2dd7306655be4eb"
     }
   ],
+  // Limits on guest.submit, the only unauthenticated write: per caller IP, and per event and email.
+  "ratelimits": [
+    {
+      "name": "SUBMIT_IP_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "SUBMIT_EMAIL_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 3, "period": 60 }
+    }
+  ],
   "dev": {
     "port": 3000
   }

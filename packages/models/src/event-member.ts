@@ -10,3 +10,15 @@ export const MemberStatus = {
   Removed: "removed",
 } as const;
 export type MemberStatus = (typeof MemberStatus)[keyof typeof MemberStatus];
+
+// What the API returns for a member: never the invite token hash.
+export interface MemberView {
+  allTeams: boolean;
+  email: string;
+  eventId: string;
+  id: string;
+  role: MemberRole;
+  status: MemberStatus;
+  teamIds: string[];
+  userId: string | null;
+}

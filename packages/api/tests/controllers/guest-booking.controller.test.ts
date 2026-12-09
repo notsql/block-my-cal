@@ -1,0 +1,140 @@
+import type { Database } from "@bmc/db";
+import { call } from "@orpc/server";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { RateLimiter } from "../../src/context";
+import { appRouter } from "../../src/router";
+import { contextFor, createTestDb } from "../helpers/db";
+import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
+
+// Far enough ahead that the slots stay in the future.
+const DAY = "2099-01-11";
+const START = slot("01:00", DAY);
+
+// Records the keys it is asked about and refuses them all.
+const refusing = (keys: string[]): RateLimiter => ({
+  limit: ({ key }) => {
+    keys.push(key);
+    return Promise.resolve({ success: false });
+  },
+});
+
+describe("guest booking controller", () => {
+  let db: Database;
+  let slug: string;
+  let techId: string;
+
+  const booking = () => ({
+    slug,
+    name: "Gina",
+    email: " Gina@Example.com ",
+    teamIds: [techId],
+    slotStarts: [START],
+  });
+
+  const submitAnonymously = async (overrides = {}) =>
+    await call(appRouter.guestBooking.submit, booking(), {
+      context: contextFor(db, null, overrides),
+    });
+
+  const emailedToken = async () => await lastEmailedToken(db);
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    ({ slug, techId } = await setUpBookableEvent(
+      db,
+      { startsOn: DAY, endsOn: "2099-01-12" },
+      DAY
+    ));
+  });
+
+  describe("submit", () => {
+    it("books without a session, normalising the email", async () => {
+      const booked = await submitAnonymously();
+
+      expect(booked).toMatchObject({
+        email: "gina@example.com",
+        status: "drafted",
+      });
+    });
+
+    it("is limited by the caller's IP", async () => {
+      const keys: string[] = [];
+
+      await expect(
+        submitAnonymously({
+          submitLimits: {
+            byIp: refusing(keys),
+            byEmail: refusing([]),
+          },
+        })
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      expect(keys).toEqual(["203.0.113.7"]);
+    });
+
+    it("is limited by the email booked", async () => {
+      const keys: string[] = [];
+
+      await expect(
+        submitAnonymously({
+          submitLimits: {
+            byIp: { limit: () => Promise.resolve({ success: true }) },
+            byEmail: refusing(keys),
+          },
+        })
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      expect(keys).toEqual([`${slug}:gina@example.com`]);
+    });
+
+    it.each([
+      ["no teams", { teamIds: [] }],
+      ["no times", { slotStarts: [] }],
+      ["an empty name", { name: " " }],
+      ["an invalid email", { email: "gina" }],
+    ])("rejects %s", async (_case, change) => {
+      await expect(
+        call(
+          appRouter.guestBooking.submit,
+          { ...booking(), ...change },
+          { context: contextFor(db, null) }
+        )
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("by guest token", () => {
+    it("shows the guest their booking", async () => {
+      await submitAnonymously();
+
+      const mine = await call(
+        appRouter.guestBooking.getMine,
+        { token: await emailedToken() },
+        { context: contextFor(db, null) }
+      );
+
+      expect(mine).toMatchObject({ name: "Gina", status: "drafted" });
+    });
+
+    it("lets the guest cancel", async () => {
+      await submitAnonymously();
+
+      const cancelled = await call(
+        appRouter.guestBooking.cancel,
+        { token: await emailedToken() },
+        { context: contextFor(db, null) }
+      );
+
+      expect(cancelled.status).toBe("cancelled");
+    });
+
+    it("refuses a token that matches no guest", async () => {
+      await expect(
+        call(
+          appRouter.guestBooking.getMine,
+          { token: "not-a-token" },
+          { context: contextFor(db, null) }
+        )
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    });
+  });
+});

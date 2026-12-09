@@ -1,19 +1,16 @@
 import type { Database } from "@bmc/db";
-import type { AvailabilityBlock } from "@bmc/db/schema/availability-block";
 import { availabilityBlock } from "@bmc/db/schema/availability-block";
-import { MemberStatus } from "@bmc/models/event-member";
+import type { BlockView, Owner } from "@bmc/models/availability-block";
 import { and, eq } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import type { TimeRange } from "../lib/time";
 import { mergeRanges } from "../lib/time";
-import { eventNotFound, lockEvent } from "./event.service";
+import { eventNotFound, isWithinEventDates, lockEvent } from "./event.service";
+import { findCurrentMember } from "./event-member.service";
+import { findRoom } from "./room.service";
 
 const MODULE = "availabilityBlock";
-
-export type Owner = { memberId: string } | { roomId: string };
-
-export type BlockView = Pick<AvailabilityBlock, "id" | "startsAt" | "endsAt">;
 
 const viewColumns = {
   id: availabilityBlock.id,
@@ -47,71 +44,6 @@ const ownerCondition = (owner: Owner) => {
   return eq(availabilityBlock.roomId, owner.roomId);
 };
 
-// Invited members count: organisers often fill in a host's grid before the host accepts.
-const assertOwnerOnEvent = async (
-  db: Database,
-  eventId: string,
-  owner: Owner
-): Promise<void> => {
-  if ("memberId" in owner) {
-    const member = await db.query.eventMember.findFirst({
-      where: {
-        id: owner.memberId,
-        eventId,
-        status: { ne: MemberStatus.Removed },
-      },
-      columns: { id: true },
-    });
-
-    if (!member) {
-      throw moduleError(MODULE, "NOT_FOUND", "Member not found");
-    }
-
-    return;
-  }
-
-  const room = await db.query.room.findFirst({
-    where: { id: owner.roomId, eventId },
-    columns: { id: true },
-  });
-
-  if (!room) {
-    throw moduleError(MODULE, "NOT_FOUND", "Room not found");
-  }
-};
-
-// The event's dates are whole days in its own time zone, which Postgres converts to instants;
-// with no end date there is no upper limit.
-const assertWithinEventDates = async (
-  db: Database,
-  eventId: string,
-  span: TimeRange
-): Promise<void> => {
-  const startsAt = span.startsAt.toISOString();
-  const endsAt = span.endsAt.toISOString();
-  const found = await db.query.event.findFirst({
-    where: { id: eventId },
-    columns: {},
-    extras: {
-      within: (t, { sql }) =>
-        sql<boolean>`(${t.startsOn}::timestamp at time zone ${t.timeZone}) <= ${startsAt}::timestamptz
-          and (${t.endsOn} is null or ((${t.endsOn} + 1)::timestamp at time zone ${t.timeZone}) >= ${endsAt}::timestamptz)`,
-    },
-  });
-
-  if (!found) {
-    throw eventNotFound();
-  }
-
-  if (!found.within) {
-    throw moduleError(
-      MODULE,
-      "BAD_REQUEST",
-      "Availability must fall within the event's dates"
-    );
-  }
-};
-
 const readBlocks = async (
   db: Database,
   eventId: string,
@@ -122,6 +54,68 @@ const readBlocks = async (
     columns: { id: true, startsAt: true, endsAt: true },
     orderBy: { startsAt: "asc" },
   });
+
+// Replaces the owner's whole list with the given blocks.
+const replaceBlocks = async (
+  db: Database,
+  eventId: string,
+  owner: Owner,
+  blocks: TimeRange[]
+): Promise<BlockView[]> => {
+  await db
+    .delete(availabilityBlock)
+    .where(and(eq(availabilityBlock.eventId, eventId), ownerCondition(owner)));
+
+  if (blocks.length === 0) {
+    return [];
+  }
+
+  return await db
+    .insert(availabilityBlock)
+    .values(
+      blocks.map((block) => ({ ...block, ...ownerColumns(owner), eventId }))
+    )
+    .returning(viewColumns);
+};
+
+// Invited members count: organisers often fill in a host's grid before the host accepts.
+const assertOwnerOnEvent = async (
+  db: Database,
+  eventId: string,
+  owner: Owner
+): Promise<void> => {
+  if ("memberId" in owner) {
+    if (!(await findCurrentMember(db, eventId, owner.memberId))) {
+      throw moduleError(MODULE, "NOT_FOUND", "Member not found");
+    }
+
+    return;
+  }
+
+  if (!(await findRoom(db, eventId, owner.roomId))) {
+    throw moduleError(MODULE, "NOT_FOUND", "Room not found");
+  }
+};
+
+const assertWithinEventDates = async (
+  db: Database,
+  eventId: string,
+  span: TimeRange
+): Promise<void> => {
+  const within = await isWithinEventDates(db, eventId, span);
+
+  if (within === undefined) {
+    throw eventNotFound();
+  }
+
+  if (!within) {
+    throw moduleError(
+      MODULE,
+      "BAD_REQUEST",
+      "Availability must fall within the event's dates"
+    );
+  }
+};
 
 export const listBlocks = async (
   db: Database,
@@ -155,27 +149,5 @@ export const setBlocks = async (
       });
     }
 
-    await tx
-      .delete(availabilityBlock)
-      .where(
-        and(
-          eq(availabilityBlock.eventId, change.eventId),
-          ownerCondition(change.owner)
-        )
-      );
-
-    if (merged.length === 0) {
-      return [];
-    }
-
-    return await tx
-      .insert(availabilityBlock)
-      .values(
-        merged.map((block) => ({
-          ...block,
-          ...ownerColumns(change.owner),
-          eventId: change.eventId,
-        }))
-      )
-      .returning(viewColumns);
+    return await replaceBlocks(tx, change.eventId, change.owner, merged);
   });

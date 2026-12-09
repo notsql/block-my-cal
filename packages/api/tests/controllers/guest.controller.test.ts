@@ -1,0 +1,52 @@
+import type { Database } from "@bmc/db";
+import { call } from "@orpc/server";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { appRouter } from "../../src/router";
+import type { TestUser } from "../helpers/db";
+import { contextFor, createTestDb, createUser } from "../helpers/db";
+import { setUpBookableEvent, slot, submitAs } from "../helpers/guest";
+
+describe("guest controller", () => {
+  let db: Database;
+  let alice: TestUser;
+  let eventId: string;
+  let slug: string;
+  let techId: string;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    ({ alice, eventId, slug, techId } = await setUpBookableEvent(db));
+  });
+
+  describe("list", () => {
+    it("hides the event from someone who is not a member", async () => {
+      const bob = await createUser(db, "bob");
+
+      await expect(
+        call(
+          appRouter.guest.list,
+          { eventId },
+          { context: contextFor(db, bob) }
+        )
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it("lists the event's guests for a member", async () => {
+      await submitAs(db, {
+        slug,
+        email: "gina@example.com",
+        teamIds: [techId],
+        slotStarts: [slot("01:00")],
+      });
+
+      const guests = await call(
+        appRouter.guest.list,
+        { eventId },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(guests.map(({ email }) => email)).toEqual(["gina@example.com"]);
+    });
+  });
+});

@@ -2,107 +2,23 @@ import type { Database } from "@bmc/db";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
 import { memberTeam } from "@bmc/db/schema/member-team";
+import type { MemberView } from "@bmc/models/event-member";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { memberInvitationEmail } from "../emails/member-invitation";
 import { moduleError } from "../lib/errors";
 import { hashToken, newToken } from "../lib/token";
-import { lockEvent } from "./event.service";
+import { findEvent, lockEvent } from "./event.service";
 import { enqueueEmail } from "./job.service";
+import { countEventTeams } from "./team.service";
 
 const MODULE = "eventMember";
-
-// What the API returns for a member: never the invite token hash.
-export interface MemberView {
-  allTeams: boolean;
-  email: string;
-  eventId: string;
-  id: string;
-  role: MemberRole;
-  status: MemberStatus;
-  teamIds: string[];
-  userId: string | null;
-}
 
 interface Inviter {
   email: string;
   name: string;
 }
-
-const memberNotFound = () =>
-  moduleError(MODULE, "NOT_FOUND", "Member not found");
-
-const toView = (member: EventMember, teamIds: string[]): MemberView => ({
-  id: member.id,
-  eventId: member.eventId,
-  userId: member.userId,
-  email: member.email,
-  role: member.role,
-  status: member.status,
-  allTeams: member.allTeams,
-  teamIds,
-});
-
-const teamIdsOf = async (db: Database, memberId: string): Promise<string[]> => {
-  const rows = await db.query.memberTeam.findMany({
-    where: { memberId },
-    columns: { teamId: true },
-    orderBy: { teamId: "asc" },
-  });
-
-  return rows.map(({ teamId }) => teamId);
-};
-
-// Removed members are history, so every lookup by ID skips them.
-const findMember = async (
-  db: Database,
-  eventId: string,
-  memberId: string
-): Promise<EventMember> => {
-  const found = await db.query.eventMember.findFirst({
-    where: { id: memberId, eventId, status: { ne: MemberStatus.Removed } },
-  });
-
-  if (!found) {
-    throw memberNotFound();
-  }
-
-  return found;
-};
-
-const sendInvitation = async (
-  db: Database,
-  invite: {
-    email: string;
-    eventId: string;
-    inviter: Inviter;
-    role: MemberRole;
-    token: string;
-    webUrl: string;
-  }
-): Promise<void> => {
-  const found = await db.query.event.findFirst({
-    where: { id: invite.eventId },
-    columns: { name: true },
-  });
-
-  if (!found) {
-    throw moduleError(MODULE, "NOT_FOUND", "Event not found");
-  }
-
-  await enqueueEmail(
-    db,
-    memberInvitationEmail({
-      to: invite.email,
-      replyTo: invite.inviter.email,
-      inviterName: invite.inviter.name,
-      eventName: found.name,
-      role: invite.role,
-      link: `${invite.webUrl}/invite/${invite.token}`,
-    })
-  );
-};
 
 export const findActiveMember = async (
   db: Database,
@@ -111,6 +27,24 @@ export const findActiveMember = async (
 ): Promise<EventMember | undefined> =>
   await db.query.eventMember.findFirst({
     where: { eventId, userId, status: MemberStatus.Active },
+  });
+
+// Removed members are history, so lookups by ID skip them. Invited members count.
+export const findCurrentMember = async (
+  db: Database,
+  eventId: string,
+  memberId: string
+): Promise<EventMember | undefined> =>
+  await db.query.eventMember.findFirst({
+    where: { id: memberId, eventId, status: { ne: MemberStatus.Removed } },
+  });
+
+export const findInvitedMember = async (
+  db: Database,
+  tokenHash: string
+): Promise<EventMember | undefined> =>
+  await db.query.eventMember.findFirst({
+    where: { inviteTokenHash: tokenHash, status: MemberStatus.Invited },
   });
 
 export const listMembers = async (
@@ -132,6 +66,244 @@ export const listMembers = async (
   }));
 };
 
+export const listMemberTeamIds = async (
+  db: Database,
+  memberId: string
+): Promise<string[]> => {
+  const rows = await db.query.memberTeam.findMany({
+    where: { memberId },
+    columns: { teamId: true },
+    orderBy: { teamId: "asc" },
+  });
+
+  return rows.map(({ teamId }) => teamId);
+};
+
+// One statement: a new email inserts, a removed member is invited again on their row,
+// and anyone else already on the event updates nothing, so nothing comes back.
+export const upsertInvitedMember = async (
+  db: Database,
+  invite: {
+    email: string;
+    eventId: string;
+    inviteTokenHash: string;
+    role: MemberRole;
+  }
+): Promise<EventMember | undefined> => {
+  const invited = {
+    role: invite.role,
+    status: MemberStatus.Invited,
+    userId: null,
+    allTeams: false,
+    inviteTokenHash: invite.inviteTokenHash,
+  };
+  const [row] = await db
+    .insert(eventMember)
+    .values({ ...invited, eventId: invite.eventId, email: invite.email })
+    .onConflictDoUpdate({
+      target: [eventMember.eventId, eventMember.email],
+      set: invited,
+      setWhere: eq(eventMember.status, MemberStatus.Removed),
+    })
+    .returning();
+
+  return row;
+};
+
+export const setInviteToken = async (
+  db: Database,
+  memberId: string,
+  inviteTokenHash: string
+): Promise<EventMember | undefined> => {
+  const [row] = await db
+    .update(eventMember)
+    .set({ inviteTokenHash })
+    .where(eq(eventMember.id, memberId))
+    .returning();
+
+  return row;
+};
+
+export const activateMember = async (
+  db: Database,
+  memberId: string,
+  userId: string
+): Promise<void> => {
+  await db
+    .update(eventMember)
+    .set({ userId, status: MemberStatus.Active, inviteTokenHash: null })
+    .where(eq(eventMember.id, memberId));
+};
+
+export const setAllTeams = async (
+  db: Database,
+  memberId: string,
+  allTeams: boolean
+): Promise<EventMember | undefined> => {
+  const [row] = await db
+    .update(eventMember)
+    .set({ allTeams })
+    .where(eq(eventMember.id, memberId))
+    .returning();
+
+  return row;
+};
+
+export const replaceMemberTeams = async (
+  db: Database,
+  memberId: string,
+  teamIds: string[]
+): Promise<void> => {
+  await db.delete(memberTeam).where(eq(memberTeam.memberId, memberId));
+
+  if (teamIds.length > 0) {
+    await db
+      .insert(memberTeam)
+      .values(teamIds.map((teamId) => ({ memberId, teamId })));
+  }
+};
+
+export const countActiveOrganisers = async (
+  db: Database,
+  eventId: string
+): Promise<number> => {
+  const organisers = await db.query.eventMember.findMany({
+    where: {
+      eventId,
+      role: MemberRole.Organiser,
+      status: MemberStatus.Active,
+    },
+    columns: { id: true },
+  });
+
+  return organisers.length;
+};
+
+// Keeps the row as history; the member loses their teams and any pending invitation.
+export const markMemberRemoved = async (
+  db: Database,
+  memberId: string
+): Promise<void> => {
+  await db
+    .update(eventMember)
+    .set({ status: MemberStatus.Removed, inviteTokenHash: null })
+    .where(eq(eventMember.id, memberId));
+  await db.delete(memberTeam).where(eq(memberTeam.memberId, memberId));
+};
+
+// The longest-serving active organiser's email, as the reply-to for guest emails.
+export const findOrganiserEmail = async (
+  db: Database,
+  eventId: string
+): Promise<string | undefined> => {
+  const organiser = await db.query.eventMember.findFirst({
+    where: {
+      eventId,
+      role: MemberRole.Organiser,
+      status: MemberStatus.Active,
+    },
+    columns: { email: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  return organiser?.email;
+};
+
+// Members who are not removed, with their teams and availability, for the engine.
+export const listSchedulableMembers = async (db: Database, eventId: string) => {
+  const members = await db.query.eventMember.findMany({
+    where: { eventId, status: { ne: MemberStatus.Removed } },
+    columns: { id: true, userId: true, status: true, allTeams: true },
+    orderBy: { id: "asc" },
+    with: {
+      memberTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
+      blocks: {
+        columns: { startsAt: true, endsAt: true },
+        orderBy: { startsAt: "asc" },
+      },
+    },
+  });
+
+  return members.map(({ memberTeams, ...member }) => ({
+    ...member,
+    teamIds: memberTeams.map(({ teamId }) => teamId),
+  }));
+};
+
+// Locks every active host's user of an event, in user ID order so two transactions cannot
+// deadlock. Taken after lockEvent, before the engine picks any host, so the hosts' bookings
+// in other events cannot change between loading the snapshot and committing.
+export const lockActiveHosts = async (
+  db: Database,
+  eventId: string
+): Promise<void> => {
+  await db.execute(sql`
+    select pg_advisory_xact_lock(hashtextextended(user_id, 0))
+    from (
+      select distinct user_id from event_member
+      where event_id = ${eventId} and status = ${MemberStatus.Active} and user_id is not null
+      order by user_id
+    ) as hosts`);
+};
+
+const memberNotFound = () =>
+  moduleError(MODULE, "NOT_FOUND", "Member not found");
+
+const toView = (member: EventMember, teamIds: string[]): MemberView => ({
+  id: member.id,
+  eventId: member.eventId,
+  userId: member.userId,
+  email: member.email,
+  role: member.role,
+  status: member.status,
+  allTeams: member.allTeams,
+  teamIds,
+});
+
+const findMember = async (
+  db: Database,
+  eventId: string,
+  memberId: string
+): Promise<EventMember> => {
+  const found = await findCurrentMember(db, eventId, memberId);
+
+  if (!found) {
+    throw memberNotFound();
+  }
+
+  return found;
+};
+
+const sendInvitation = async (
+  db: Database,
+  invite: {
+    email: string;
+    eventId: string;
+    inviter: Inviter;
+    role: MemberRole;
+    token: string;
+    webUrl: string;
+  }
+): Promise<void> => {
+  const found = await findEvent(db, invite.eventId);
+
+  if (!found) {
+    throw moduleError(MODULE, "NOT_FOUND", "Event not found");
+  }
+
+  await enqueueEmail(
+    db,
+    memberInvitationEmail({
+      to: invite.email,
+      replyTo: invite.inviter.email,
+      inviterName: invite.inviter.name,
+      eventName: found.name,
+      role: invite.role,
+      link: `${invite.webUrl}/invite/${invite.token}`,
+    })
+  );
+};
+
 export const inviteMember = async (
   db: Database,
   invite: {
@@ -146,25 +318,12 @@ export const inviteMember = async (
 
   return await db.transaction(async (tx) => {
     const { token, hash } = await newToken();
-    const invited = {
+    const row = await upsertInvitedMember(tx, {
+      eventId: invite.eventId,
+      email,
       role: invite.role,
-      status: MemberStatus.Invited,
-      userId: null,
-      allTeams: false,
       inviteTokenHash: hash,
-    };
-
-    // One statement: a new email inserts, a removed member is invited again on their row,
-    // and anyone else already on the event updates nothing, so no row comes back.
-    const [row] = await tx
-      .insert(eventMember)
-      .values({ ...invited, eventId: invite.eventId, email })
-      .onConflictDoUpdate({
-        target: [eventMember.eventId, eventMember.email],
-        set: invited,
-        setWhere: eq(eventMember.status, MemberStatus.Removed),
-      })
-      .returning();
+    });
 
     if (!row) {
       throw moduleError(
@@ -201,11 +360,7 @@ export const resendInvite = async (
     }
 
     const { token, hash } = await newToken();
-    const [row] = await tx
-      .update(eventMember)
-      .set({ inviteTokenHash: hash })
-      .where(eq(eventMember.id, member.id))
-      .returning();
+    const row = await setInviteToken(tx, member.id, hash);
 
     if (!row) {
       throw memberNotFound();
@@ -218,17 +373,14 @@ export const resendInvite = async (
       token,
     });
 
-    return toView(row, await teamIdsOf(tx, row.id));
+    return toView(row, await listMemberTeamIds(tx, row.id));
   });
 
 export const acceptInvite = async (
   db: Database,
   accept: { token: string; user: { id: string; email: string } }
 ): Promise<{ eventId: string }> => {
-  const hash = await hashToken(accept.token);
-  const member = await db.query.eventMember.findFirst({
-    where: { inviteTokenHash: hash, status: MemberStatus.Invited },
-  });
+  const member = await findInvitedMember(db, await hashToken(accept.token));
 
   if (!member) {
     throw moduleError(MODULE, "NOT_FOUND", "Invitation not found");
@@ -242,14 +394,7 @@ export const acceptInvite = async (
     );
   }
 
-  await db
-    .update(eventMember)
-    .set({
-      userId: accept.user.id,
-      status: MemberStatus.Active,
-      inviteTokenHash: null,
-    })
-    .where(eq(eventMember.id, member.id));
+  await activateMember(db, member.id, accept.user.id);
 
   return { eventId: member.eventId };
 };
@@ -268,34 +413,20 @@ export const setMemberTeams = async (
   return await db.transaction(async (tx) => {
     const member = await findMember(tx, change.eventId, change.memberId);
 
-    if (teamIds.length > 0) {
-      const found = await tx.query.team.findMany({
-        where: { eventId: change.eventId, id: { in: teamIds } },
-        columns: { id: true },
-      });
-
-      if (found.length !== teamIds.length) {
-        throw moduleError(MODULE, "NOT_FOUND", "Team not found");
-      }
+    if (
+      teamIds.length > 0 &&
+      (await countEventTeams(tx, change.eventId, teamIds)) !== teamIds.length
+    ) {
+      throw moduleError(MODULE, "NOT_FOUND", "Team not found");
     }
 
-    const [row] = await tx
-      .update(eventMember)
-      .set({ allTeams: change.allTeams })
-      .where(eq(eventMember.id, member.id))
-      .returning();
+    const row = await setAllTeams(tx, member.id, change.allTeams);
 
     if (!row) {
       throw memberNotFound();
     }
 
-    await tx.delete(memberTeam).where(eq(memberTeam.memberId, member.id));
-
-    if (teamIds.length > 0) {
-      await tx
-        .insert(memberTeam)
-        .values(teamIds.map((teamId) => ({ memberId: member.id, teamId })));
-    }
+    await replaceMemberTeams(tx, member.id, teamIds);
 
     return toView(row, teamIds);
   });
@@ -310,34 +441,19 @@ export const removeMember = async (
     await lockEvent(tx, removal.eventId);
 
     const member = await findMember(tx, removal.eventId, removal.memberId);
-
-    if (
+    const lastOrganiser =
       member.role === MemberRole.Organiser &&
-      member.status === MemberStatus.Active
-    ) {
-      const organisers = await tx.query.eventMember.findMany({
-        where: {
-          eventId: removal.eventId,
-          role: MemberRole.Organiser,
-          status: MemberStatus.Active,
-        },
-        columns: { id: true },
-      });
+      member.status === MemberStatus.Active &&
+      (await countActiveOrganisers(tx, removal.eventId)) <= 1;
 
-      if (organisers.length <= 1) {
-        throw moduleError(
-          MODULE,
-          "CONFLICT",
-          "An event needs at least one organiser"
-        );
-      }
+    if (lastOrganiser) {
+      throw moduleError(
+        MODULE,
+        "CONFLICT",
+        "An event needs at least one organiser"
+      );
     }
 
-    await tx
-      .update(eventMember)
-      .set({ status: MemberStatus.Removed, inviteTokenHash: null })
-      .where(eq(eventMember.id, member.id));
-
-    await tx.delete(memberTeam).where(eq(memberTeam.memberId, member.id));
+    await markMemberRemoved(tx, member.id);
   });
 };

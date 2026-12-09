@@ -7,6 +7,7 @@ import { moduleError } from "./lib/errors";
 import { idSchema } from "./lib/id";
 import { eventNotFound } from "./services/event.service";
 import { findActiveMember } from "./services/event-member.service";
+import { findGuestByToken } from "./services/guest.service";
 
 export const o = os.$context<Context>();
 
@@ -58,3 +59,24 @@ export const organiserProcedure = eventProcedure.use(({ context, next }) => {
 
   return next();
 });
+
+const guestInput = z.object({ token: z.string().min(1) });
+
+// A guest has no account: the token from their email link is their identity.
+export const guestProcedure = publicProcedure.use(
+  async ({ context, next }, input: unknown) => {
+    const parsed = guestInput.safeParse(input);
+
+    if (!parsed.success) {
+      throw moduleError("guest", "UNAUTHORIZED", "This link is not valid");
+    }
+
+    const guest = await findGuestByToken(context.db, parsed.data.token);
+
+    if (!guest) {
+      throw moduleError("guest", "UNAUTHORIZED", "This link is not valid");
+    }
+
+    return next({ context: { guest } });
+  }
+);

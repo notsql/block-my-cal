@@ -1,6 +1,6 @@
 import { formPanel } from "./panel";
 import { choosePlace } from "./rooms";
-import { isGridStart, slotLength } from "./slots";
+import { gridSlots, isGridStart, slotLength } from "./slots";
 import {
   compareIds,
   indexOf,
@@ -83,6 +83,61 @@ const newPanelOption = (
       ...place,
     },
   };
+};
+
+// The grid starts, from an instant on, where a guest choosing these teams could be placed
+// now: joining an open group meeting or forming a new panel. Candidates come from the
+// blocks of hosts serving a chosen team and from open meetings with the same teams.
+export const feasibleStarts = (
+  snapshot: Snapshot,
+  teamIds: string[],
+  from: number
+): number[] => {
+  const key = teamSetKey(teamIds);
+  const wanted = new Set(teamIds);
+  const length = slotLength(snapshot.event);
+  const candidates = new Set<number>();
+
+  for (const member of snapshot.members) {
+    const serving =
+      member.allTeams || member.teamIds.some((id) => wanted.has(id));
+
+    if (!serving) {
+      continue;
+    }
+
+    for (const block of member.blocks) {
+      if (block.endsAt <= from) {
+        continue;
+      }
+
+      const within = {
+        startsAt: Math.max(block.startsAt, from),
+        endsAt: block.endsAt,
+      };
+
+      for (const { startsAt } of gridSlots(snapshot.event, within)) {
+        candidates.add(startsAt);
+      }
+    }
+  }
+
+  for (const candidate of snapshot.meetings) {
+    if (candidate.teamSetKey === key && candidate.startsAt >= from) {
+      candidates.add(candidate.startsAt);
+    }
+  }
+
+  return [...candidates]
+    .sort((a, b) => a - b)
+    .filter((startsAt) => {
+      const slot = { startsAt, endsAt: startsAt + length };
+
+      return (
+        joinOption(snapshot, slot, key) !== null ||
+        newPanelOption(snapshot, slot, key) !== null
+      );
+    });
 };
 
 // Step 4: of the slots the guest chose, the one whose panel is least loaded, earliest on a

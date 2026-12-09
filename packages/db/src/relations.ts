@@ -50,6 +50,7 @@ export const relations = defineRelations(schema, (r) => ({
     user: r.one.user({ from: r.account.userId, to: r.user.id }),
   },
   event: {
+    teams: r.many.team({ from: r.event.id, to: r.team.eventId }),
     members: r.many.eventMember({
       from: r.event.id,
       to: r.eventMember.eventId,
@@ -66,6 +67,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.eventMember.id,
       to: r.memberTeam.memberId,
     }),
+    blocks: r.many.availabilityBlock({
+      from: r.eventMember.id,
+      to: r.availabilityBlock.memberId,
+    }),
   },
   memberTeam: {
     member: r.one.eventMember({
@@ -79,6 +84,10 @@ export const relations = defineRelations(schema, (r) => ({
   },
   room: {
     event: r.one.event({ from: r.room.eventId, to: r.event.id }),
+    blocks: r.many.availabilityBlock({
+      from: r.room.id,
+      to: r.availabilityBlock.roomId,
+    }),
   },
   availabilityBlock: {
     event: r.one.event({ from: r.availabilityBlock.eventId, to: r.event.id }),
@@ -90,6 +99,18 @@ export const relations = defineRelations(schema, (r) => ({
   },
   guest: {
     event: r.one.event({ from: r.guest.eventId, to: r.event.id }),
+    guestTeams: r.many.guestTeam({
+      from: r.guest.id,
+      to: r.guestTeam.guestId,
+    }),
+    slotChoices: r.many.guestSlotChoice({
+      from: r.guest.id,
+      to: r.guestSlotChoice.guestId,
+    }),
+    meetingGuests: r.many.meetingGuest({
+      from: r.guest.id,
+      to: r.meetingGuest.guestId,
+    }),
   },
   guestTeam: {
     guest: r.one.guest({ from: r.guestTeam.guestId, to: r.guest.id }),
@@ -102,6 +123,18 @@ export const relations = defineRelations(schema, (r) => ({
     event: r.one.event({ from: r.meeting.eventId, to: r.event.id }),
     room: r.one.room({ from: r.meeting.roomId, to: r.room.id }),
     sender: r.one.user({ from: r.meeting.sentBy, to: r.user.id }),
+    meetingTeams: r.many.meetingTeam({
+      from: r.meeting.id,
+      to: r.meetingTeam.meetingId,
+    }),
+    meetingHosts: r.many.meetingHost({
+      from: r.meeting.id,
+      to: r.meetingHost.meetingId,
+    }),
+    meetingGuests: r.many.meetingGuest({
+      from: r.meeting.id,
+      to: r.meetingGuest.meetingId,
+    }),
   },
   meetingTeam: {
     meeting: r.one.meeting({ from: r.meetingTeam.meetingId, to: r.meeting.id }),

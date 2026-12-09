@@ -1,0 +1,143 @@
+import type { Database } from "@bmc/db";
+import type { NewEvent } from "@bmc/db/schema/event";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import {
+  inviteGuest,
+  listGuests,
+  removeGuest,
+} from "../../src/services/guest.service";
+import type { TestUser } from "../helpers/db";
+import { createTestDb, insertEvent, insertGuest, WEB_URL } from "../helpers/db";
+import {
+  lastEmailedGuest,
+  meetingsOf,
+  NOW,
+  setUpBookableEvent,
+  slot,
+  submitAs,
+} from "../helpers/guest";
+
+describe("guest service", () => {
+  let db: Database;
+  let alice: TestUser;
+  let eventId: string;
+  let slug: string;
+  let techId: string;
+
+  const setUp = async (values: Partial<NewEvent> = {}) => {
+    ({ alice, eventId, slug, techId } = await setUpBookableEvent(db, values));
+  };
+
+  const submit = async (
+    email: string,
+    slotStarts: Date[],
+    teamIds = [techId]
+  ) => await submitAs(db, { slug, email, slotStarts, teamIds });
+
+  const guestByToken = async () => await lastEmailedGuest(db);
+
+  const liveMeetings = async () => await meetingsOf(db, eventId);
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  describe("inviteGuest", () => {
+    it("invites a guest to an invite-only event and emails their link", async () => {
+      await setUp({ access: "invite_only" });
+
+      const invited = await inviteGuest(db, {
+        eventId,
+        name: "Gina",
+        email: "gina@example.com",
+        inviter: alice,
+        webUrl: WEB_URL,
+      });
+
+      expect(invited).toMatchObject({
+        eventId,
+        name: "Gina",
+        email: "gina@example.com",
+        status: "invited",
+        teamIds: [],
+        slotStarts: [],
+      });
+      expect((await guestByToken()).id).toBe(invited.id);
+    });
+
+    it("refuses an open event", async () => {
+      await setUp();
+
+      await expect(
+        inviteGuest(db, {
+          eventId,
+          name: "Gina",
+          email: "gina@example.com",
+          inviter: alice,
+          webUrl: WEB_URL,
+        })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("refuses an email already invited", async () => {
+      await setUp({ access: "invite_only" });
+      const invite = {
+        eventId,
+        name: "Gina",
+        email: "gina@example.com",
+        inviter: alice,
+        webUrl: WEB_URL,
+      };
+      await inviteGuest(db, invite);
+
+      await expect(inviteGuest(db, invite)).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+    });
+  });
+
+  describe("listGuests and removeGuest", () => {
+    beforeEach(async () => {
+      await setUp();
+    });
+
+    it("lists the event's guests with their choices", async () => {
+      await submit("gina@example.com", [slot("01:00")]);
+      const [drafted] = await liveMeetings();
+
+      expect(await listGuests(db, eventId)).toEqual([
+        {
+          id: expect.any(String) as string,
+          eventId,
+          name: "Gina",
+          email: "gina@example.com",
+          status: "drafted",
+          submittedAt: NOW,
+          teamIds: [techId],
+          slotStarts: [slot("01:00")],
+          meetingId: drafted?.id,
+        },
+      ]);
+    });
+
+    it("removes a guest and the draft meeting they leave empty", async () => {
+      await submit("gina@example.com", [slot("01:00")]);
+      const guest = await guestByToken();
+
+      await removeGuest(db, { eventId, guestId: guest.id });
+
+      expect(await listGuests(db, eventId)).toEqual([]);
+      expect(await liveMeetings()).toEqual([]);
+    });
+
+    it("cannot reach a guest of another event", async () => {
+      const otherEvent = await insertEvent(db);
+      const stranger = await insertGuest(db, { eventId: otherEvent.id });
+
+      await expect(
+        removeGuest(db, { eventId, guestId: stranger.id })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+});

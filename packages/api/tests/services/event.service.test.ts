@@ -20,6 +20,7 @@ import {
   eventSettings,
   insertEvent,
   insertMember,
+  insertTeam,
 } from "../helpers/db";
 
 const PUBLIC_SLUG = /^[0-9a-hjkmnp-tv-z]{10}$/u;
@@ -27,6 +28,30 @@ const PUBLIC_SLUG = /^[0-9a-hjkmnp-tv-z]{10}$/u;
 describe("event service", () => {
   let db: Database;
   let alice: TestUser;
+
+  // Runs a change inside an outer transaction, so the advisory locks it takes are still held
+  // when we look; true when it took this event's lock.
+  const takesEventLock = async (
+    eventId: string,
+    change: (tx: Database) => Promise<unknown>
+  ): Promise<boolean> =>
+    await db.transaction(async (tx) => {
+      await change(tx);
+
+      const found = await tx.query.event.findFirst({
+        where: { id: eventId },
+        columns: {},
+        extras: {
+          held: (t, { sql: raw }) => raw<boolean>`exists (
+            select 1 from pg_locks
+            where locktype = 'advisory' and granted
+              and ((classid::bigint << 32) | objid::bigint) = hashtextextended(${t.id}, 0)
+          )`,
+        },
+      });
+
+      return found?.held === true;
+    });
   let bob: TestUser;
 
   beforeEach(async () => {
@@ -150,9 +175,24 @@ describe("event service", () => {
         publicSlug: created.publicSlug,
       });
     });
+
+    it("takes the event lock, so it waits for an assignment in progress", async () => {
+      const { id } = await insertEvent(db);
+
+      expect(
+        await takesEventLock(id, (tx) => updateEvent(tx, id, eventSettings))
+      ).toBe(true);
+    });
   });
 
   describe("openEvent and closeEvent", () => {
+    it("takes the event lock, so a booking in progress finishes first", async () => {
+      const { id } = await insertEvent(db, { status: "open" });
+
+      expect(await takesEventLock(id, (tx) => closeEvent(tx, id))).toBe(true);
+      expect(await takesEventLock(id, (tx) => openEvent(tx, id))).toBe(true);
+    });
+
     it("opens a draft, closes it, then opens it again", async () => {
       const { id } = await createEvent(db, alice, eventSettings);
 
@@ -199,18 +239,27 @@ describe("event service", () => {
     it.each(["open", "closed"] as const)(
       "returns only public fields of an event that is %s",
       async (status) => {
-        const created = await insertEvent(db, { status });
+        const created = await insertEvent(db, { status, maxTeams: 2 });
+        const tech = await insertTeam(db, created.id, "Tech");
+        const design = await insertTeam(db, created.id, "Design");
 
         expect(await getPublicEvent(db, created.publicSlug)).toEqual({
           name: created.name,
           publicSlug: created.publicSlug,
           slotMinutes: created.slotMinutes,
+          mode: created.mode,
           format: created.format,
           access: created.access,
+          maxTeams: 2,
           timeZone: created.timeZone,
           startsOn: created.startsOn,
           endsOn: created.endsOn,
+          bulkDeadline: null,
           status,
+          teams: [
+            { id: design.id, name: "Design" },
+            { id: tech.id, name: "Tech" },
+          ],
         });
       }
     );

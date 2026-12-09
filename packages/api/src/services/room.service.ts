@@ -1,26 +1,15 @@
 import type { Database } from "@bmc/db";
-import type { Room } from "@bmc/db/schema/room";
 import { room } from "@bmc/db/schema/room";
-import { MeetingStatus } from "@bmc/models/meeting";
+import type { RoomView } from "@bmc/models/room";
 import { and, eq } from "drizzle-orm";
 
 import { isUniqueViolation, moduleError } from "../lib/errors";
 import { lockEvent } from "./event.service";
+import { roomHasLiveMeetings } from "./meeting.service";
 
 const MODULE = "room";
 
-export type RoomView = Pick<Room, "id" | "eventId" | "name">;
-
 const viewColumns = { id: room.id, eventId: room.eventId, name: room.name };
-
-const roomNotFound = () => moduleError(MODULE, "NOT_FOUND", "Room not found");
-
-const duplicateName = () =>
-  moduleError(
-    MODULE,
-    "CONFLICT",
-    "This event already has a room with that name"
-  );
 
 export const listRooms = async (
   db: Database,
@@ -32,15 +21,79 @@ export const listRooms = async (
     orderBy: { createdAt: "asc", id: "asc" },
   });
 
+export const findRoom = async (
+  db: Database,
+  eventId: string,
+  roomId: string
+): Promise<{ id: string } | undefined> =>
+  await db.query.room.findFirst({
+    where: { id: roomId, eventId },
+    columns: { id: true },
+  });
+
+// Undefined when the event already has a room with that name.
+export const insertRoom = async (
+  db: Database,
+  values: { eventId: string; name: string }
+): Promise<RoomView | undefined> => {
+  const [row] = await db
+    .insert(room)
+    .values(values)
+    .onConflictDoNothing({ target: [room.eventId, room.name] })
+    .returning(viewColumns);
+
+  return row;
+};
+
+// Throws a unique violation when the event already has a room with that name.
+export const renameRoom = async (
+  db: Database,
+  change: { eventId: string; name: string; roomId: string }
+): Promise<RoomView | undefined> => {
+  const [row] = await db
+    .update(room)
+    .set({ name: change.name })
+    .where(and(eq(room.id, change.roomId), eq(room.eventId, change.eventId)))
+    .returning(viewColumns);
+
+  return row;
+};
+
+export const deleteRoomRow = async (
+  db: Database,
+  roomId: string
+): Promise<void> => {
+  await db.delete(room).where(eq(room.id, roomId));
+};
+
+// The event's rooms with their availability, for the engine.
+export const listRoomsWithBlocks = async (db: Database, eventId: string) =>
+  await db.query.room.findMany({
+    where: { eventId },
+    columns: { id: true },
+    orderBy: { id: "asc" },
+    with: {
+      blocks: {
+        columns: { startsAt: true, endsAt: true },
+        orderBy: { startsAt: "asc" },
+      },
+    },
+  });
+
+const roomNotFound = () => moduleError(MODULE, "NOT_FOUND", "Room not found");
+
+const duplicateName = () =>
+  moduleError(
+    MODULE,
+    "CONFLICT",
+    "This event already has a room with that name"
+  );
+
 export const createRoom = async (
   db: Database,
   created: { eventId: string; name: string }
 ): Promise<RoomView> => {
-  const [row] = await db
-    .insert(room)
-    .values(created)
-    .onConflictDoNothing({ target: [room.eventId, room.name] })
-    .returning(viewColumns);
+  const row = await insertRoom(db, created);
 
   if (!row) {
     throw duplicateName();
@@ -54,11 +107,7 @@ export const updateRoom = async (
   change: { eventId: string; name: string; roomId: string }
 ): Promise<RoomView> => {
   try {
-    const [row] = await db
-      .update(room)
-      .set({ name: change.name })
-      .where(and(eq(room.id, change.roomId), eq(room.eventId, change.eventId)))
-      .returning(viewColumns);
+    const row = await renameRoom(db, change);
 
     if (!row) {
       throw roomNotFound();
@@ -82,25 +131,16 @@ export const deleteRoom = async (
     // The lock stops a meeting being placed in the room between the check and the delete.
     await lockEvent(tx, removal.eventId);
 
-    const found = await tx.query.room.findFirst({
-      where: { id: removal.roomId, eventId: removal.eventId },
-      columns: { id: true },
-    });
+    const found = await findRoom(tx, removal.eventId, removal.roomId);
 
     if (!found) {
       throw roomNotFound();
     }
 
-    // Cancelled meetings just lose the room; any other meeting would silently have none.
-    const inUse = await tx.query.meeting.findFirst({
-      where: { roomId: found.id, status: { ne: MeetingStatus.Cancelled } },
-      columns: { id: true },
-    });
-
-    if (inUse) {
+    if (await roomHasLiveMeetings(tx, found.id)) {
       throw moduleError(MODULE, "CONFLICT", "This room has meetings");
     }
 
-    await tx.delete(room).where(eq(room.id, found.id));
+    await deleteRoomRow(tx, found.id);
   });
 };

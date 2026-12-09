@@ -1,19 +1,88 @@
 import type { Database } from "@bmc/db";
-import type { Team } from "@bmc/db/schema/team";
 import { team } from "@bmc/db/schema/team";
+import type { TeamView } from "@bmc/models/team";
 import { and, eq } from "drizzle-orm";
 
 import { isUniqueViolation, moduleError } from "../lib/errors";
 import { lockEvent } from "./event.service";
+import { teamChosenByGuests } from "./guest.service";
+import { teamHasMeetings } from "./meeting.service";
 
 const MODULE = "team";
-
-export type TeamView = Pick<Team, "id" | "eventId" | "name">;
 
 const viewColumns = {
   id: team.id,
   eventId: team.eventId,
   name: team.name,
+};
+
+export const listTeams = async (
+  db: Database,
+  eventId: string
+): Promise<TeamView[]> =>
+  await db.query.team.findMany({
+    where: { eventId },
+    columns: { id: true, eventId: true, name: true },
+    orderBy: { createdAt: "asc", id: "asc" },
+  });
+
+export const findTeam = async (
+  db: Database,
+  eventId: string,
+  teamId: string
+): Promise<{ id: string } | undefined> =>
+  await db.query.team.findFirst({
+    where: { id: teamId, eventId },
+    columns: { id: true },
+  });
+
+// How many of these team IDs are teams of the event.
+export const countEventTeams = async (
+  db: Database,
+  eventId: string,
+  teamIds: string[]
+): Promise<number> => {
+  const found = await db.query.team.findMany({
+    where: { eventId, id: { in: teamIds } },
+    columns: { id: true },
+  });
+
+  return found.length;
+};
+
+// Undefined when the event already has a team with that name.
+export const insertTeam = async (
+  db: Database,
+  values: { eventId: string; name: string }
+): Promise<TeamView | undefined> => {
+  const [row] = await db
+    .insert(team)
+    .values(values)
+    .onConflictDoNothing({ target: [team.eventId, team.name] })
+    .returning(viewColumns);
+
+  return row;
+};
+
+// Throws a unique violation when the event already has a team with that name.
+export const renameTeam = async (
+  db: Database,
+  change: { eventId: string; name: string; teamId: string }
+): Promise<TeamView | undefined> => {
+  const [row] = await db
+    .update(team)
+    .set({ name: change.name })
+    .where(and(eq(team.id, change.teamId), eq(team.eventId, change.eventId)))
+    .returning(viewColumns);
+
+  return row;
+};
+
+export const deleteTeamRow = async (
+  db: Database,
+  teamId: string
+): Promise<void> => {
+  await db.delete(team).where(eq(team.id, teamId));
 };
 
 const teamNotFound = () => moduleError(MODULE, "NOT_FOUND", "Team not found");
@@ -25,29 +94,11 @@ const duplicateName = () =>
     "This event already has a team with that name"
   );
 
-export const listTeams = async (
-  db: Database,
-  eventId: string
-): Promise<TeamView[]> =>
-  await db.query.team.findMany({
-    where: { eventId },
-    columns: {
-      id: true,
-      eventId: true,
-      name: true,
-    },
-    orderBy: { createdAt: "asc", id: "asc" },
-  });
-
 export const createTeam = async (
   db: Database,
   created: { eventId: string; name: string }
 ): Promise<TeamView> => {
-  const [row] = await db
-    .insert(team)
-    .values(created)
-    .onConflictDoNothing({ target: [team.eventId, team.name] })
-    .returning(viewColumns);
+  const row = await insertTeam(db, created);
 
   if (!row) {
     throw duplicateName();
@@ -61,11 +112,7 @@ export const updateTeam = async (
   change: { eventId: string; name: string; teamId: string }
 ): Promise<TeamView> => {
   try {
-    const [row] = await db
-      .update(team)
-      .set({ name: change.name })
-      .where(and(eq(team.id, change.teamId), eq(team.eventId, change.eventId)))
-      .returning(viewColumns);
+    const row = await renameTeam(db, change);
 
     if (!row) {
       throw teamNotFound();
@@ -89,33 +136,20 @@ export const deleteTeam = async (
     // The lock stops a guest choosing the team between the check and the delete.
     await lockEvent(tx, removal.eventId);
 
-    const found = await tx.query.team.findFirst({
-      where: { id: removal.teamId, eventId: removal.eventId },
-      columns: { id: true },
-    });
+    const found = await findTeam(tx, removal.eventId, removal.teamId);
 
     if (!found) {
       throw teamNotFound();
     }
 
-    const chosen = await tx.query.guestTeam.findFirst({
-      where: { teamId: found.id },
-      columns: { guestId: true },
-    });
-
-    if (chosen) {
+    if (await teamChosenByGuests(tx, found.id)) {
       throw moduleError(MODULE, "CONFLICT", "Guests have chosen this team");
     }
 
-    const scheduled = await tx.query.meetingTeam.findFirst({
-      where: { teamId: found.id },
-      columns: { meetingId: true },
-    });
-
-    if (scheduled) {
+    if (await teamHasMeetings(tx, found.id)) {
       throw moduleError(MODULE, "CONFLICT", "This team has meetings");
     }
 
-    await tx.delete(team).where(eq(team.id, found.id));
+    await deleteTeamRow(tx, found.id);
   });
 };

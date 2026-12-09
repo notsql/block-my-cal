@@ -70,7 +70,16 @@ app.use("/*", async (c, next) => {
   const session = await c.var.auth.api.getSession({
     headers: c.req.raw.headers,
   });
-  const context = { db: c.var.db, session, webUrl: env.CORS_ORIGIN };
+  const context = {
+    db: c.var.db,
+    session,
+    webUrl: env.CORS_ORIGIN,
+    clientIp: c.req.header("cf-connecting-ip") ?? null,
+    submitLimits: {
+      byIp: env.SUBMIT_IP_LIMITER,
+      byEmail: env.SUBMIT_EMAIL_LIMITER,
+    },
+  };
 
   const rpcResult = await rpcHandler.handle(c.req.raw, {
     prefix: "/rpc",

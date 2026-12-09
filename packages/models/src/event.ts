@@ -23,3 +23,39 @@ export const EventStatus = {
   Closed: "closed",
 } as const;
 export type EventStatus = (typeof EventStatus)[keyof typeof EventStatus];
+
+// What an organiser sets when creating or updating an event.
+export interface EventSettings {
+  access: EventAccess;
+  autoReassign?: boolean;
+  bulkDeadline?: Date | null;
+  // YYYY-MM-DD in the event's time zone; null for an ongoing event.
+  endsOn?: string | null;
+  format: EventFormat;
+  groupCap?: number;
+  hostsPerTeam?: number;
+  maxTeams?: number | null;
+  mode: EventMode;
+  name: string;
+  requireRoom?: boolean;
+  slotMinutes: number;
+  startsOn: string;
+  timeZone: string;
+}
+
+// What a guest sees on the booking page, with the teams to choose from.
+export interface PublicEvent {
+  access: EventAccess;
+  bulkDeadline: Date | null;
+  endsOn: string | null;
+  format: EventFormat;
+  maxTeams: number | null;
+  mode: EventMode;
+  name: string;
+  publicSlug: string;
+  slotMinutes: number;
+  startsOn: string;
+  status: EventStatus;
+  teams: { id: string; name: string }[];
+  timeZone: string;
+}

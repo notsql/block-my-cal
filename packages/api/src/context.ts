@@ -1,9 +1,18 @@
 import type { Session } from "@bmc/auth";
 import type { Database } from "@bmc/db";
 
+// The Workers Rate Limiting binding's shape, so tests can pass a stub.
+export interface RateLimiter {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>;
+}
+
 export interface Context {
+  // The caller's IP as Cloudflare saw it; null outside Cloudflare.
+  clientIp: string | null;
   db: Database;
   session: Session | null;
+  // Limits on the open booking link, the only unauthenticated write.
+  submitLimits: { byEmail: RateLimiter; byIp: RateLimiter };
   // The web app's origin, for links in emails.
   webUrl: string;
 }
