@@ -185,9 +185,7 @@ describe("event service", () => {
   describe("deleteEvent", () => {
     it("deletes the event and its rows", async () => {
       const { id } = await createEvent(db, alice, eventSettings);
-      await db
-        .insert(team)
-        .values({ eventId: id, name: "Tech", panelMin: 1, panelMax: 2 });
+      await db.insert(team).values({ eventId: id, name: "Tech" });
 
       await deleteEvent(db, id);
 

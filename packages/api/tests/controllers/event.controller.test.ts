@@ -38,6 +38,9 @@ describe("event controller", () => {
       ["a slot over 480 minutes", { slotMinutes: 485 }],
       ["a slot that is not a multiple of 5", { slotMinutes: 32 }],
       ["a group cap under 1", { groupCap: 0 }],
+      ["hosts per team under 1", { hostsPerTeam: 0 }],
+      ["hosts per team that is not whole", { hostsPerTeam: 1.5 }],
+      ["a team limit under 1", { maxTeams: 0 }],
       ["an unknown time zone", { timeZone: "Mars/Olympus_Mons" }],
       ["an end before the start", { endsOn: "2027-01-10" }],
       ["bulk mode without a deadline", { mode: "bulk" } as const],
@@ -53,6 +56,16 @@ describe("event controller", () => {
           { context: contextFor(db, alice) }
         )
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("stores hosts per team and the team limit", async () => {
+      const created = await call(
+        appRouter.event.create,
+        { ...eventSettings, hostsPerTeam: 2, maxTeams: 3 },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(created).toMatchObject({ hostsPerTeam: 2, maxTeams: 3 });
     });
 
     it("accepts an ongoing event with no end date", async () => {

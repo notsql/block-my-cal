@@ -22,8 +22,6 @@ import {
   insertTeam,
 } from "../helpers/db";
 
-const panel = { panelMin: 1, panelMax: 2 };
-
 describe("team service", () => {
   let db: Database;
   let alice: TestUser;
@@ -37,22 +35,16 @@ describe("team service", () => {
 
   describe("createTeam", () => {
     it("adds a team to the event", async () => {
-      const created = await createTeam(db, { eventId, name: "Tech", ...panel });
+      const created = await createTeam(db, { eventId, name: "Tech" });
 
-      expect(created).toEqual({
-        id: created.id,
-        eventId,
-        name: "Tech",
-        panelMin: 1,
-        panelMax: 2,
-      });
+      expect(created).toEqual({ id: created.id, eventId, name: "Tech" });
     });
 
     it("refuses a name the event already uses", async () => {
       await insertTeam(db, eventId, "Tech");
 
       await expect(
-        createTeam(db, { eventId, name: "Tech", ...panel })
+        createTeam(db, { eventId, name: "Tech" })
       ).rejects.toMatchObject({
         code: "CONFLICT",
         message: "[team] This event already has a team with that name",
@@ -63,7 +55,7 @@ describe("team service", () => {
       const other = await insertEvent(db);
       await insertTeam(db, other.id, "Tech");
 
-      const created = await createTeam(db, { eventId, name: "Tech", ...panel });
+      const created = await createTeam(db, { eventId, name: "Tech" });
 
       expect(created.name).toBe("Tech");
     });
@@ -84,24 +76,16 @@ describe("team service", () => {
   });
 
   describe("updateTeam", () => {
-    it("replaces the name and panel size", async () => {
+    it("renames the team", async () => {
       const tech = await insertTeam(db, eventId, "Tech");
 
       const updated = await updateTeam(db, {
         eventId,
         teamId: tech.id,
         name: "Engineering",
-        panelMin: 2,
-        panelMax: 3,
       });
 
-      expect(updated).toEqual({
-        id: tech.id,
-        eventId,
-        name: "Engineering",
-        panelMin: 2,
-        panelMax: 3,
-      });
+      expect(updated).toEqual({ id: tech.id, eventId, name: "Engineering" });
     });
 
     it("refuses a name another team uses", async () => {
@@ -109,7 +93,7 @@ describe("team service", () => {
       const design = await insertTeam(db, eventId, "Design");
 
       await expect(
-        updateTeam(db, { eventId, teamId: design.id, name: "Tech", ...panel })
+        updateTeam(db, { eventId, teamId: design.id, name: "Tech" })
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
@@ -118,7 +102,7 @@ describe("team service", () => {
       const foreign = await insertTeam(db, other.id, "Elsewhere");
 
       await expect(
-        updateTeam(db, { eventId, teamId: foreign.id, name: "Mine", ...panel })
+        updateTeam(db, { eventId, teamId: foreign.id, name: "Mine" })
       ).rejects.toMatchObject({
         code: "NOT_FOUND",
         message: "[team] Team not found",

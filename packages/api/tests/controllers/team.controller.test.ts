@@ -35,7 +35,7 @@ describe("team controller", () => {
     it("lets a host create a team, trimming the name", async () => {
       const created = await call(
         appRouter.team.create,
-        { eventId, name: " Tech ", panelMin: 1, panelMax: 2 },
+        { eventId, name: " Tech " },
         { context: contextFor(db, alice) }
       );
 
@@ -45,14 +45,11 @@ describe("team controller", () => {
     it.each([
       ["an empty name", { name: " " }],
       ["a name over 100 characters", { name: "x".repeat(101) }],
-      ["a panel minimum under 1", { panelMin: 0 }],
-      ["a panel maximum under the minimum", { panelMin: 3, panelMax: 2 }],
-      ["a panel size that is not whole", { panelMax: 1.5 }],
     ])("rejects %s", async (_case, change) => {
       await expect(
         call(
           appRouter.team.create,
-          { eventId, name: "Tech", panelMin: 1, panelMax: 2, ...change },
+          { eventId, ...change },
           { context: contextFor(db, alice) }
         )
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -68,8 +65,6 @@ describe("team controller", () => {
             eventId,
             teamId: newId("mbr"),
             name: "Tech",
-            panelMin: 1,
-            panelMax: 2,
           },
           { context: contextFor(db, alice) }
         )
