@@ -272,7 +272,10 @@ before finishing. What follows is what tooling cannot check.
   since they check the values that cross the wire.
 - Read with drizzle's relational query API (`db.query.<table>.findFirst` /
   `findMany`, with `columns`, `with`, `where`, `orderBy`), not
-  `db.select()`. Writes use `insert` / `update` / `delete`.
+  `db.select()`. The exception is aggregates (counts, sums): the relational
+  API has no `GROUP BY`, so use `db.select()` with `groupBy` and aggregate in
+  SQL, never by loading rows and tallying in JS. Writes use `insert` /
+  `update` / `delete`.
 - Separate a function's sections with a blank line: setup, each guard
   (`if ... throw/return`), the main work, and the final `return`.
 - **No barrel files.** Import from the specific module. `packages/api/src/router.ts`

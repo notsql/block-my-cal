@@ -11,3 +11,17 @@ export const enqueueEmail = async (
 ): Promise<void> => {
   await db.insert(job).values({ kind: JobKind.EmailSend, payload: email });
 };
+
+// One insert, so the emails queue in the order given.
+export const enqueueEmails = async (
+  db: Database,
+  emails: Email[]
+): Promise<void> => {
+  if (emails.length === 0) {
+    return;
+  }
+
+  await db
+    .insert(job)
+    .values(emails.map((payload) => ({ kind: JobKind.EmailSend, payload })));
+};

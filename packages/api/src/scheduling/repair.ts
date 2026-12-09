@@ -1,5 +1,7 @@
-import { MeetingFormat } from "@bmc/models/meeting";
+import type { MeetingIssue } from "@bmc/models/meeting";
+import { MeetingFormat, MeetingIssueKind } from "@bmc/models/meeting";
 
+import { checkMeeting } from "./check";
 import { formPanel } from "./panel";
 import { freeRooms } from "./rooms";
 import { freeHosts } from "./slots";
@@ -141,3 +143,53 @@ export const repairMeetings = (
 
   return results;
 };
+
+// What changed: a member's availability or teams, a room's availability, or the hosts
+// each team needs.
+export type RepairCause =
+  | { memberId: string }
+  | { roomId: string }
+  | { teamsShort: true };
+
+const HOST_PROBLEMS: MeetingIssue["kind"][] = [
+  MeetingIssueKind.HostInactive,
+  MeetingIssueKind.HostUnavailable,
+  MeetingIssueKind.HostNotInTeams,
+];
+
+const causedBy = (issue: MeetingIssue, cause: RepairCause): boolean => {
+  if ("memberId" in cause) {
+    return (
+      issue.memberId === cause.memberId && HOST_PROBLEMS.includes(issue.kind)
+    );
+  }
+
+  if ("roomId" in cause) {
+    return (
+      issue.roomId === cause.roomId &&
+      issue.kind === MeetingIssueKind.RoomUnavailable
+    );
+  }
+
+  return issue.kind === MeetingIssueKind.TeamShort;
+};
+
+// The meetings not yet started that the change has broken, earliest first. Meetings it did
+// not touch are left alone, even if they break a rule, so arrangements made by hand stay.
+export const affectedMeetings = (
+  snapshot: Snapshot,
+  cause: RepairCause,
+  from: number
+): string[] =>
+  snapshot.meetings
+    .filter((meeting) => meeting.startsAt >= from)
+    .filter((meeting) => {
+      const { warnings } = checkMeeting(snapshot, {
+        ...meeting,
+        hostIds: meeting.hosts.map(({ memberId }) => memberId),
+      });
+
+      return warnings.some((issue) => causedBy(issue, cause));
+    })
+    .sort((a, b) => a.startsAt - b.startsAt || compareIds(a.id, b.id))
+    .map(({ id }) => id);

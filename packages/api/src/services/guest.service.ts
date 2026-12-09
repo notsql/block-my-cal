@@ -7,9 +7,10 @@ import { EventAccess } from "@bmc/models/event";
 import type { Booking, GuestView } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
-import { eq } from "drizzle-orm";
+import { count, eq, inArray } from "drizzle-orm";
 
 import { guestInvitationEmail } from "../emails/guest-invitation";
+import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
 import { hashToken, newToken } from "../lib/token";
 import type { BookableEvent } from "./event.service";
@@ -20,15 +21,10 @@ import {
   lockEvent,
 } from "./event.service";
 import { enqueueEmail } from "./job.service";
-import { leaveDraftMeetings } from "./meeting.service";
+import { leaveMeeting } from "./meeting.service";
 
 // Guests as organisers and hosts manage them.
 const MODULE = "guest";
-
-export const WITH_SENT_MEETING: GuestStatus[] = [
-  GuestStatus.Sent,
-  GuestStatus.Accepted,
-];
 
 export const guestNotFound = () =>
   moduleError(MODULE, "NOT_FOUND", "Guest not found");
@@ -68,8 +64,7 @@ export const findGuestWithEvent = async (
   db: Database,
   guestId: string
 ): Promise<
-  | { email: string; event: BookableEvent | null; status: GuestStatus }
-  | undefined
+  { email: string; event: BookableEvent; status: GuestStatus } | undefined
 > =>
   await db.query.guest.findFirst({
     where: { id: guestId },
@@ -142,7 +137,7 @@ export const findBooking = async (
     },
   });
 
-  if (!found?.event) {
+  if (!found) {
     return;
   }
 
@@ -235,6 +230,58 @@ export const teamChosenByGuests = async (
   return chosen !== undefined;
 };
 
+// An aggregate, so a select with GROUP BY rather than the relational query API.
+export const countGuestsByStatus = async (
+  db: Database,
+  eventId: string
+): Promise<Record<GuestStatus, number>> => {
+  const rows = await db
+    .select({ status: guest.status, total: count() })
+    .from(guest)
+    .where(eq(guest.eventId, eventId))
+    .groupBy(guest.status);
+  const counts: Record<GuestStatus, number> = {
+    [GuestStatus.Invited]: 0,
+    [GuestStatus.Submitted]: 0,
+    [GuestStatus.Drafted]: 0,
+    [GuestStatus.Sent]: 0,
+    [GuestStatus.Accepted]: 0,
+    [GuestStatus.Unassigned]: 0,
+    [GuestStatus.Cancelled]: 0,
+  };
+
+  for (const { status, total } of rows) {
+    counts[status] = total;
+  }
+
+  return counts;
+};
+
+export const setGuestsStatus = async (
+  db: Database,
+  guestIds: string[],
+  status: GuestStatus
+): Promise<void> => {
+  if (guestIds.length === 0) {
+    return;
+  }
+
+  await db.update(guest).set({ status }).where(inArray(guest.id, guestIds));
+};
+
+// Gives the guest a new link; the old one stops working. Only the hash is stored, so an
+// email that needs the guest's link has to issue a new one.
+export const rotateGuestToken = async (
+  db: Database,
+  guestId: string
+): Promise<string> => {
+  const { token, hash } = await newToken();
+
+  await db.update(guest).set({ tokenHash: hash }).where(eq(guest.id, guestId));
+
+  return token;
+};
+
 export const findGuestByToken = async (
   db: Database,
   token: string
@@ -298,10 +345,11 @@ export const inviteGuest = async (
   });
 };
 
-// Deletes the guest and their choices; their personal data goes with them.
+// Deletes the guest and their choices; their personal data goes with them. A guest whose
+// meeting was sent is told it is cancelled.
 export const removeGuest = async (
   db: Database,
-  removal: { eventId: string; guestId: string }
+  removal: { eventId: string; guestId: string; replyTo: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
     await lockEvent(tx, removal.eventId);
@@ -312,15 +360,19 @@ export const removeGuest = async (
       throw guestNotFound();
     }
 
-    if (WITH_SENT_MEETING.includes(found.status)) {
-      throw moduleError(
-        MODULE,
-        "CONFLICT",
-        "This guest's meeting has been sent; cancel it first"
+    const left = await leaveMeeting(tx, found.id, removal.replyTo);
+
+    if (left) {
+      await enqueueEmail(
+        tx,
+        meetingCancelledEmail({
+          ...left,
+          to: found.email,
+          replyTo: removal.replyTo,
+        })
       );
     }
 
-    await leaveDraftMeetings(tx, removal.guestId);
-    await deleteGuestRow(tx, removal.guestId);
+    await deleteGuestRow(tx, found.id);
   });
 };

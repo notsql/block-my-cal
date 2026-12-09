@@ -8,6 +8,7 @@ import {
   getBooking,
   submitBooking,
 } from "../services/guest-booking.service";
+import { acceptMeeting } from "../services/meeting-status.service";
 import { emailSchema, nameSchema } from "./guest.controller";
 import { teamIdsSchema } from "./guest-slot.controller";
 
@@ -82,4 +83,11 @@ export const guestBookingController = {
     .handler(
       async ({ context }) => await cancelBooking(context.db, context.guest.id)
     ),
+  accept: guestProcedure.input(tokenInput).handler(
+    async ({ context }) =>
+      await acceptMeeting(context.db, {
+        guestId: context.guest.id,
+        now: new Date(),
+      })
+  ),
 };

@@ -4,6 +4,7 @@ import type { Booking } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 
 import { guestChoicesEmail } from "../emails/guest-choices";
+import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
 import { newToken } from "../lib/token";
 import type { BookableEvent } from "./event.service";
@@ -17,12 +18,11 @@ import {
   guestNotFound,
   insertGuest,
   setGuestStatus,
-  WITH_SENT_MEETING,
 } from "./guest.service";
 import type { Choices } from "./guest-slot.service";
 import { findPublicEvent, placeChoices } from "./guest-slot.service";
 import { enqueueEmail } from "./job.service";
-import { leaveDraftMeetings } from "./meeting.service";
+import { leaveMeeting } from "./meeting.service";
 
 // A guest's own booking, reached through the open booking link or their emailed link.
 const MODULE = "guestBooking";
@@ -131,7 +131,7 @@ export const changeChoices = async (
   await db.transaction(async (tx) => {
     const current = await findGuestWithEvent(tx, request.guestId);
 
-    if (!current?.event) {
+    if (!current) {
       throw guestNotFound();
     }
 
@@ -154,6 +154,8 @@ export const changeChoices = async (
     return await getBooking(tx, request.guestId);
   });
 
+// A guest whose meeting was sent leaves it: they are told it is cancelled, and so is the
+// panel if nobody else is in it.
 export const cancelBooking = async (
   db: Database,
   guestId: string
@@ -167,18 +169,23 @@ export const cancelBooking = async (
 
     await lockEvent(tx, found.eventId);
 
-    // Read again under the lock: the meeting may have been sent while we waited.
-    const current = await findGuest(tx, guestId);
+    const replyTo = await findOrganiserEmail(tx, found.eventId);
 
-    if (current && WITH_SENT_MEETING.includes(current.status)) {
-      throw moduleError(
-        MODULE,
-        "CONFLICT",
-        "Your meeting has been sent; ask the organiser to cancel it"
+    if (!replyTo) {
+      throw new Error(
+        `[${MODULE}] Event ${found.eventId} has no active organiser`
       );
     }
 
-    await leaveDraftMeetings(tx, guestId);
+    const left = await leaveMeeting(tx, guestId, replyTo);
+
+    if (left) {
+      await enqueueEmail(
+        tx,
+        meetingCancelledEmail({ ...left, to: found.email, replyTo })
+      );
+    }
+
     await setGuestStatus(tx, guestId, GuestStatus.Cancelled);
 
     return await getBooking(tx, guestId);

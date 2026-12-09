@@ -1,10 +1,13 @@
 import type { Database } from "@bmc/db";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
+import { meeting } from "@bmc/db/schema/meeting";
+import { meetingHost } from "@bmc/db/schema/meeting-host";
 import { memberTeam } from "@bmc/db/schema/member-team";
 import type { MemberView } from "@bmc/models/event-member";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
-import { eq, sql } from "drizzle-orm";
+import { MeetingStatus } from "@bmc/models/meeting";
+import { and, count, eq, ne, sql } from "drizzle-orm";
 
 import { memberInvitationEmail } from "../emails/member-invitation";
 import { moduleError } from "../lib/errors";
@@ -65,6 +68,36 @@ export const listMembers = async (
     teamIds: memberTeams.map(({ teamId }) => teamId),
   }));
 };
+
+// Each active member's draft and sent meetings, for the dashboard. An aggregate, so a
+// select with GROUP BY; the left joins keep members with no meetings, counted as 0.
+export const listHostLoads = async (
+  db: Database,
+  eventId: string
+): Promise<{ email: string; meetingCount: number; memberId: string }[]> =>
+  await db
+    .select({
+      memberId: eventMember.id,
+      email: eventMember.email,
+      meetingCount: count(meeting.id),
+    })
+    .from(eventMember)
+    .leftJoin(meetingHost, eq(meetingHost.memberId, eventMember.id))
+    .leftJoin(
+      meeting,
+      and(
+        eq(meeting.id, meetingHost.meetingId),
+        ne(meeting.status, MeetingStatus.Cancelled)
+      )
+    )
+    .where(
+      and(
+        eq(eventMember.eventId, eventId),
+        eq(eventMember.status, MemberStatus.Active)
+      )
+    )
+    .groupBy(eventMember.id)
+    .orderBy(eventMember.email, eventMember.id);
 
 export const listMemberTeamIds = async (
   db: Database,

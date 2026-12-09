@@ -7,10 +7,12 @@ import {
   acceptInvite,
   inviteMember,
   listMembers,
-  removeMember,
   resendInvite,
-  setMemberTeams,
 } from "../services/event-member.service";
+import {
+  removeMemberWithRepairs,
+  setMemberTeamsWithRepairs,
+} from "../services/meeting-repair.service";
 
 const eventIdInput = z.object({ eventId: idSchema("evt") });
 
@@ -71,19 +73,23 @@ export const eventMemberController = {
     )
     .handler(
       async ({ context, input }) =>
-        await setMemberTeams(context.db, {
+        await setMemberTeamsWithRepairs(context.db, {
           eventId: context.member.eventId,
           memberId: input.memberId,
           teamIds: input.teamIds,
           allTeams: input.allTeams,
+          replyTo: context.member.email,
+          now: new Date(),
         })
     ),
   remove: eventProcedure
     .input(memberInput)
     .handler(async ({ context, input }) => {
-      await removeMember(context.db, {
+      await removeMemberWithRepairs(context.db, {
         eventId: context.member.eventId,
         memberId: input.memberId,
+        replyTo: context.member.email,
+        now: new Date(),
       });
     }),
 };

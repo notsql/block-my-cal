@@ -40,6 +40,7 @@ export const guestController = {
       await removeGuest(context.db, {
         eventId: context.member.eventId,
         guestId: input.guestId,
+        replyTo: context.member.email,
       });
     }),
 };

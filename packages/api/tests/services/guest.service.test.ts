@@ -7,9 +7,11 @@ import {
   listGuests,
   removeGuest,
 } from "../../src/services/guest.service";
+import { sendMeetings } from "../../src/services/meeting-status.service";
 import type { TestUser } from "../helpers/db";
 import { createTestDb, insertEvent, insertGuest, WEB_URL } from "../helpers/db";
 import {
+  emailsSent,
   lastEmailedGuest,
   meetingsOf,
   NOW,
@@ -125,10 +127,41 @@ describe("guest service", () => {
       await submit("gina@example.com", [slot("01:00")]);
       const guest = await guestByToken();
 
-      await removeGuest(db, { eventId, guestId: guest.id });
+      await removeGuest(db, {
+        eventId,
+        guestId: guest.id,
+        replyTo: alice.email,
+      });
 
       expect(await listGuests(db, eventId)).toEqual([]);
       expect(await liveMeetings()).toEqual([]);
+    });
+
+    it("removes a guest whose meeting was sent, cancelling it and telling them and the panel", async () => {
+      await submit("gina@example.com", [slot("01:00")]);
+      const guest = await guestByToken();
+      const [drafted] = await liveMeetings();
+      await sendMeetings(db, {
+        eventId,
+        meetingIds: [drafted?.id ?? ""],
+        sender: { userId: alice.id, email: alice.email },
+        now: NOW,
+        webUrl: WEB_URL,
+      });
+      const before = (await emailsSent(db)).length;
+
+      await removeGuest(db, {
+        eventId,
+        guestId: guest.id,
+        replyTo: alice.email,
+      });
+
+      expect(await listGuests(db, eventId)).toEqual([]);
+      expect((await liveMeetings())[0]?.status).toBe("cancelled");
+      expect((await emailsSent(db)).slice(before).map(({ to }) => to)).toEqual([
+        alice.email,
+        "gina@example.com",
+      ]);
     });
 
     it("cannot reach a guest of another event", async () => {
@@ -136,7 +169,11 @@ describe("guest service", () => {
       const stranger = await insertGuest(db, { eventId: otherEvent.id });
 
       await expect(
-        removeGuest(db, { eventId, guestId: stranger.id })
+        removeGuest(db, {
+          eventId,
+          guestId: stranger.id,
+          replyTo: alice.email,
+        })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });

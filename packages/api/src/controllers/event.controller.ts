@@ -11,13 +11,14 @@ import { idSchema } from "../lib/id";
 import {
   closeEvent,
   createEvent,
-  deleteEvent,
   getEvent,
   getPublicEvent,
   listEventsForUser,
   openEvent,
-  updateEvent,
 } from "../services/event.service";
+import { getDashboard } from "../services/event-dashboard.service";
+import { updateEventWithRepairs } from "../services/meeting-repair.service";
+import { deleteEventAndMeetings } from "../services/meeting-status.service";
 
 const MAX_NAME_LENGTH = 200;
 const MIN_SLOT_MINUTES = 5;
@@ -103,12 +104,15 @@ export const eventController = {
     .handler(
       async ({ context }) => await getEvent(context.db, context.member.eventId)
     ),
-  update: eventProcedure
-    .input(updateInput)
-    .handler(
-      async ({ context, input: { eventId: _eventId, ...settings } }) =>
-        await updateEvent(context.db, context.member.eventId, settings)
-    ),
+  update: eventProcedure.input(updateInput).handler(
+    async ({ context, input: { eventId: _eventId, ...settings } }) =>
+      await updateEventWithRepairs(context.db, {
+        eventId: context.member.eventId,
+        settings,
+        replyTo: context.member.email,
+        now: new Date(),
+      })
+  ),
   open: eventProcedure
     .input(eventIdInput)
     .handler(
@@ -124,8 +128,18 @@ export const eventController = {
   delete: organiserProcedure
     .input(eventIdInput)
     .handler(async ({ context }) => {
-      await deleteEvent(context.db, context.member.eventId);
+      await deleteEventAndMeetings(context.db, {
+        eventId: context.member.eventId,
+        replyTo: context.member.email,
+        now: new Date(),
+      });
     }),
+  dashboard: eventProcedure
+    .input(eventIdInput)
+    .handler(
+      async ({ context }) =>
+        await getDashboard(context.db, context.member.eventId)
+    ),
   getPublic: publicProcedure
     .input(z.object({ slug: z.string().min(1) }))
     .handler(

@@ -20,7 +20,7 @@ export const DAY = "2027-01-11";
 // The event runs in Singapore; 01:00Z is 09:00 there.
 export const NOW = new Date("2027-01-10T00:00:00Z");
 
-const TOKEN_IN_LINK = /\/g\/(?<token>[\w-]+)/u;
+export const TOKEN_IN_LINK = /\/g\/(?<token>[\w-]+)/u;
 
 export const slot = (time: string, day = DAY): Date =>
   new Date(`${day}T${time}:00Z`);
@@ -84,7 +84,10 @@ export const emailsSent = async (db: Database) =>
 
 export const lastEmailedToken = async (db: Database): Promise<string> => {
   const sent = await emailsSent(db);
-  const token = sent.at(-1)?.text.match(TOKEN_IN_LINK)?.groups?.token;
+  // The latest email carrying a guest link; hosts' emails have none.
+  const token = sent
+    .map(({ text }) => text.match(TOKEN_IN_LINK)?.groups?.token)
+    .findLast((found) => found !== undefined);
 
   if (!token) {
     throw new Error("No guest link was emailed");

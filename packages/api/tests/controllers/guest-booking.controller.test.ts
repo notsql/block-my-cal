@@ -4,8 +4,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { RateLimiter } from "../../src/context";
 import { appRouter } from "../../src/router";
+import type { TestUser } from "../helpers/db";
 import { contextFor, createTestDb } from "../helpers/db";
-import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
+import {
+  lastEmailedToken,
+  meetingsOf,
+  setUpBookableEvent,
+  slot,
+} from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
@@ -21,6 +27,8 @@ const refusing = (keys: string[]): RateLimiter => ({
 
 describe("guest booking controller", () => {
   let db: Database;
+  let alice: TestUser;
+  let eventId: string;
   let slug: string;
   let techId: string;
 
@@ -41,7 +49,7 @@ describe("guest booking controller", () => {
 
   beforeEach(async () => {
     db = await createTestDb();
-    ({ slug, techId } = await setUpBookableEvent(
+    ({ alice, eventId, slug, techId } = await setUpBookableEvent(
       db,
       { startsOn: DAY, endsOn: "2099-01-12" },
       DAY
@@ -125,6 +133,24 @@ describe("guest booking controller", () => {
       );
 
       expect(cancelled.status).toBe("cancelled");
+    });
+
+    it("lets the guest accept their sent meeting", async () => {
+      await submitAnonymously();
+      const [drafted] = await meetingsOf(db, eventId);
+      await call(
+        appRouter.meeting.send,
+        { eventId, meetingIds: [drafted?.id ?? ""] },
+        { context: contextFor(db, alice) }
+      );
+
+      const accepted = await call(
+        appRouter.guestBooking.accept,
+        { token: await emailedToken() },
+        { context: contextFor(db, null) }
+      );
+
+      expect(accepted.status).toBe("accepted");
     });
 
     it("refuses a token that matches no guest", async () => {

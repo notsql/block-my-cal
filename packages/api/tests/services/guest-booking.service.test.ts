@@ -10,6 +10,7 @@ import {
   getBooking,
   submitBooking,
 } from "../../src/services/guest-booking.service";
+import { sendMeetings } from "../../src/services/meeting-status.service";
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
@@ -302,6 +303,30 @@ describe("guest booking service", () => {
       const [kept] = await liveMeetings();
 
       expect(kept?.meetingGuests).toHaveLength(1);
+    });
+
+    it("lets a guest whose meeting was sent cancel, telling them and the panel", async () => {
+      await setUp();
+      await submit("gina@example.com", [slot("01:00")]);
+      const guest = await guestByToken();
+      const [drafted] = await liveMeetings();
+      await sendMeetings(db, {
+        eventId,
+        meetingIds: [drafted?.id ?? ""],
+        sender: { userId: alice.id, email: alice.email },
+        now: NOW,
+        webUrl: WEB_URL,
+      });
+      const before = (await emails()).length;
+
+      const booking = await cancelBooking(db, guest.id);
+
+      expect(booking.status).toBe("cancelled");
+      expect((await liveMeetings())[0]?.status).toBe("cancelled");
+      expect((await emails()).slice(before).map(({ to }) => to)).toEqual([
+        alice.email,
+        "gina@example.com",
+      ]);
     });
   });
 

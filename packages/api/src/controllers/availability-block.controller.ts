@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import { eventProcedure } from "../index";
 import { idSchema } from "../lib/id";
-import { listBlocks, setBlocks } from "../services/availability-block.service";
+import { listBlocks } from "../services/availability-block.service";
+import { setBlocksWithRepairs } from "../services/meeting-repair.service";
 
 const MAX_BLOCKS = 500;
 
@@ -33,10 +34,12 @@ export const availabilityBlockController = {
     .input(ownerInput.extend({ blocks: z.array(blockSchema).max(MAX_BLOCKS) }))
     .handler(
       async ({ context, input }) =>
-        await setBlocks(context.db, {
+        await setBlocksWithRepairs(context.db, {
           eventId: context.member.eventId,
           owner: input.owner,
           blocks: input.blocks,
+          replyTo: context.member.email,
+          now: new Date(),
         })
     ),
 };

@@ -1,3 +1,4 @@
+import type { GuestStatus } from "./guest";
 export const EventMode = {
   Immediate: "immediate",
   Bulk: "bulk",
@@ -58,4 +59,11 @@ export interface PublicEvent {
   status: EventStatus;
   teams: { id: string; name: string }[];
   timeZone: string;
+}
+
+// What an organiser sees first: where guests stand, how busy each host is, and what to fix.
+export interface EventDashboard {
+  guestCounts: Record<GuestStatus, number>;
+  hostLoads: { email: string; meetingCount: number; memberId: string }[];
+  meetingsNeedingAttention: string[];
 }
