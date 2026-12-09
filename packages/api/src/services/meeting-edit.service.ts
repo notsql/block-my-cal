@@ -21,8 +21,7 @@ import { checkMeeting } from "../scheduling/check";
 import { repairMeeting } from "../scheduling/repair";
 import type { Snapshot } from "../scheduling/types";
 import { eventNotFound, findEvent, isWithinEventDates } from "./event.service";
-import { findCurrentMember } from "./event-member.service";
-import { guestLink, rotateGuestToken, setGuestsStatus } from "./guest.service";
+import { guestLink, rotateGuestTokens, setGuestsStatus } from "./guest.service";
 import { enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
@@ -30,6 +29,7 @@ import {
   listMeetings,
   removeMeetingHosts,
   retimeMeetingHosts,
+  setMeetingRooms,
   updateMeeting,
 } from "./meeting.service";
 import { findRoom } from "./room.service";
@@ -73,22 +73,28 @@ const findMeeting = async (
 };
 
 // Locks as the engine does, so an edit and an assignment cannot both take the same host.
+// The reads are sent behind the locks in one round trip, and run once the locks are held.
 const startEdit = async (db: Database, request: Request): Promise<Editing> => {
-  await lockForAssignment(db, request.eventId);
-
-  const event = await findEvent(db, request.eventId);
+  const [, event, [found], snapshot] = await Promise.all([
+    lockForAssignment(db, request.eventId),
+    findEvent(db, request.eventId),
+    listMeetings(db, request.eventId, { meetingIds: [request.meetingId] }),
+    loadSnapshot(db, request.eventId),
+  ]);
 
   if (!event) {
     throw eventNotFound();
   }
 
-  const found = await findMeeting(db, request.eventId, request.meetingId);
+  if (!found) {
+    throw meetingNotFound();
+  }
 
   if (found.status === MeetingStatus.Cancelled) {
     throw moduleError(MODULE, "CONFLICT", "This meeting is cancelled");
   }
 
-  return { event, found, snapshot: await loadSnapshot(db, request.eventId) };
+  return { event, found, snapshot };
 };
 
 export const hostIdsOf = (found: MeetingView): string[] =>
@@ -151,6 +157,19 @@ export const userIdsOf = (
     return { memberId, userId };
   });
 };
+
+// New host rows for the meeting, copying its times.
+export const hostingsOf = (
+  snapshot: Snapshot,
+  found: MeetingView,
+  memberIds: string[]
+) =>
+  userIdsOf(snapshot, memberIds).map((host) => ({
+    ...host,
+    meetingId: found.id,
+    startsAt: found.startsAt,
+    endsAt: found.endsAt,
+  }));
 
 // Swaps and reassignments keep the time: guests are told the panel changed, and hosts
 // that joined or left are told too.
@@ -223,10 +242,8 @@ export const swapHost = async (
       );
     }
 
-    const incoming = await findCurrentMember(
-      tx,
-      request.eventId,
-      request.toMemberId
+    const incoming = editing.snapshot.members.find(
+      ({ id }) => id === request.toMemberId
     );
 
     if (!incoming) {
@@ -251,20 +268,20 @@ export const swapHost = async (
       hostIds,
     });
 
-    await removeMeetingHosts(tx, found.id, [request.fromMemberId]);
-    await addMeetingHosts(tx, found.id, {
-      startsAt: found.startsAt,
-      endsAt: found.endsAt,
-      hosts: userIdsOf(editing.snapshot, [request.toMemberId]),
-    });
-    await updateMeeting(tx, found.id, {
-      startsAt: found.startsAt,
-      endsAt: found.endsAt,
-      roomId: found.room?.id ?? null,
-      needsAttention: false,
-    });
-
-    const edited = await finishEdit(tx, editing, warnings);
+    // Sent in one round trip, in this order, so the re-read sees the writes.
+    const [, , , edited] = await Promise.all([
+      removeMeetingHosts(tx, [
+        { meetingId: found.id, memberId: request.fromMemberId },
+      ]),
+      addMeetingHosts(
+        tx,
+        hostingsOf(editing.snapshot, found, [request.toMemberId])
+      ),
+      setMeetingRooms(tx, [
+        { meetingId: found.id, roomId: found.room?.id ?? null },
+      ]),
+      finishEdit(tx, editing, warnings),
+    ]);
 
     if (found.status === MeetingStatus.Sent) {
       await enqueueEmails(
@@ -295,10 +312,14 @@ export const moveMeeting = async (
       endsAt: new Date(request.startsAt.getTime() + length),
     };
 
-    if (
-      request.roomId !== null &&
-      !(await findRoom(tx, request.eventId, request.roomId))
-    ) {
+    const [room, within] = await Promise.all([
+      request.roomId === null
+        ? null
+        : findRoom(tx, request.eventId, request.roomId),
+      isWithinEventDates(tx, event.id, moved),
+    ]);
+
+    if (request.roomId !== null && !room) {
       throw moduleError(MODULE, "NOT_FOUND", "Room not found");
     }
 
@@ -312,41 +333,47 @@ export const moveMeeting = async (
       hostIds: hostIdsOf(found),
     });
 
-    if ((await isWithinEventDates(tx, event.id, moved)) === false) {
+    if (within === false) {
       warnings.push({ kind: MeetingIssueKind.OutsideEventDates });
     }
 
-    await updateMeeting(tx, found.id, {
-      ...moved,
-      roomId: request.roomId,
-      needsAttention: false,
-    });
-    await retimeMeetingHosts(tx, found.id, moved);
+    const writeMove = () =>
+      Promise.all([
+        updateMeeting(tx, found.id, {
+          ...moved,
+          roomId: request.roomId,
+          needsAttention: false,
+        }),
+        retimeMeetingHosts(tx, found.id, moved),
+      ]);
 
+    // Each set of writes is sent in one round trip, in order, so the re-read sees them.
     if (found.status !== MeetingStatus.Sent) {
-      return await finishEdit(tx, editing, warnings);
+      const [, edited] = await Promise.all([
+        writeMove(),
+        finishEdit(tx, editing, warnings),
+      ]);
+
+      return edited;
     }
 
-    await clearAcceptance(tx, found.id);
-    await setGuestsStatus(
-      tx,
-      found.guests.map(({ id }) => id),
-      GuestStatus.Sent
-    );
-
-    const edited = await finishEdit(tx, editing, warnings);
+    const guestIds = found.guests.map(({ id }) => id);
+    const [, , , edited, tokens] = await Promise.all([
+      writeMove(),
+      clearAcceptance(tx, found.id),
+      setGuestsStatus(tx, guestIds, GuestStatus.Sent),
+      finishEdit(tx, editing, warnings),
+      rotateGuestTokens(tx, guestIds),
+    ]);
     const time = timeOf(event, moved, edited.meeting.room?.name ?? null);
-    const tokens = await Promise.all(
-      found.guests.map(async ({ id }) => await rotateGuestToken(tx, id))
-    );
-    const toGuests = found.guests.map((guest, index) =>
+    const toGuests = found.guests.map((guest) =>
       meetingChangedEmail({
         to: guest.email,
         replyTo: request.replyTo,
         eventName: event.name,
         time,
         note: "The time or room has changed. Please accept the new details.",
-        link: guestLink(request.webUrl, tokens[index] ?? ""),
+        link: guestLink(request.webUrl, tokens.get(guest.id) ?? ""),
       })
     );
     const toHosts = edited.meeting.hosts.map(({ email }) =>
@@ -389,20 +416,16 @@ export const reassignMeeting = async (
     const added = repair.hostIds.filter((id) => !current.includes(id));
     const removed = current.filter((id) => !repair.hostIds.includes(id));
 
-    await removeMeetingHosts(tx, found.id, removed);
-    await addMeetingHosts(tx, found.id, {
-      startsAt: found.startsAt,
-      endsAt: found.endsAt,
-      hosts: userIdsOf(snapshot, added),
-    });
-    await updateMeeting(tx, found.id, {
-      startsAt: found.startsAt,
-      endsAt: found.endsAt,
-      roomId: repair.roomId,
-      needsAttention: false,
-    });
-
-    const edited = await finishEdit(tx, editing, []);
+    // Sent in one round trip, in this order, so the re-read sees the writes.
+    const [, , , edited] = await Promise.all([
+      removeMeetingHosts(
+        tx,
+        removed.map((memberId) => ({ meetingId: found.id, memberId }))
+      ),
+      addMeetingHosts(tx, hostingsOf(snapshot, found, added)),
+      setMeetingRooms(tx, [{ meetingId: found.id, roomId: repair.roomId }]),
+      finishEdit(tx, editing, []),
+    ]);
 
     if (found.status === MeetingStatus.Sent && repair.changed) {
       await enqueueEmails(

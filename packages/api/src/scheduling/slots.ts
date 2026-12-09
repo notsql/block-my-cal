@@ -114,6 +114,24 @@ const dayStarts = (date: Temporal.PlainDate, event: EngineEvent): number[] => {
   return starts;
 };
 
+// The position of the first start at or after an instant, in starts sorted ascending.
+const firstAtOrAfter = (starts: number[], instant: number): number => {
+  let low = 0;
+  let high = starts.length;
+
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+
+    if ((starts[middle] ?? Number.POSITIVE_INFINITY) < instant) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+
+  return low;
+};
+
 // Step 1: the grid slots lying wholly inside a range.
 export const gridSlots = (event: EngineEvent, within: Range): Range[] => {
   const length = slotLength(event);
@@ -125,12 +143,22 @@ export const gridSlots = (event: EngineEvent, within: Range): Range[] => {
     Temporal.PlainDate.compare(date, last) <= 0;
     date = date.add({ days: 1 })
   ) {
-    for (const startsAt of dayStarts(date, event)) {
+    const starts = dayStarts(date, event);
+
+    // Starts are ascending, so the first one past the range ends the day.
+    for (
+      let at = firstAtOrAfter(starts, within.startsAt);
+      at < starts.length;
+      at += 1
+    ) {
+      const startsAt = starts[at] ?? Number.POSITIVE_INFINITY;
       const endsAt = startsAt + length;
 
-      if (startsAt >= within.startsAt && endsAt <= within.endsAt) {
-        slots.push({ startsAt, endsAt });
+      if (endsAt > within.endsAt) {
+        break;
       }
+
+      slots.push({ startsAt, endsAt });
     }
   }
 
@@ -154,11 +182,15 @@ const checkGridStart = (event: EngineEvent, startsAt: number): boolean => {
 };
 
 // Active members whose availability covers the slot and who are on no overlapping
-// live meeting, in this event or any other.
-export const freeHosts = (snapshot: Snapshot, slot: Range): EngineMember[] => {
+// live meeting, in this event or any other. `among` narrows the members considered.
+export const freeHosts = (
+  snapshot: Snapshot,
+  slot: Range,
+  among: EngineMember[] = snapshot.members
+): EngineMember[] => {
   const { byHost } = indexOf(snapshot);
 
-  return snapshot.members.filter((member) => {
+  return among.filter((member) => {
     if (member.status !== ACTIVE || member.userId === null) {
       return false;
     }
@@ -167,10 +199,13 @@ export const freeHosts = (snapshot: Snapshot, slot: Range): EngineMember[] => {
       return false;
     }
 
+    const inEvent = byHost.get(member.id) ?? [];
     const elsewhere = snapshot.busy[member.userId] ?? [];
-    const taken = [...(byHost.get(member.id) ?? []), ...elsewhere];
 
-    return !taken.some((range) => overlaps(range, slot));
+    return !(
+      inEvent.some((range) => overlaps(range, slot)) ||
+      elsewhere.some((range) => overlaps(range, slot))
+    );
   });
 };
 

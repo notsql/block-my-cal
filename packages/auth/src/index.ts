@@ -19,6 +19,9 @@ export const createAuth = (env: AuthConfig, database: Database) =>
     }),
     trustedOrigins: [env.CORS_ORIGIN],
     emailAndPassword: { enabled: true },
+    // Every RPC request reads the session; a signed cookie spares the database most of them.
+    // A revoked session can stay usable until the cookie expires.
+    session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     advanced: {

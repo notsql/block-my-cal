@@ -25,24 +25,29 @@ export interface MeetingCheck {
 const serves = (member: EngineMember, teamId: string): boolean =>
   member.allTeams || member.teamIds.includes(teamId);
 
+// The proposed meeting is judged against every other meeting, never against itself.
 const hostBusy = (
-  others: Snapshot,
+  snapshot: Snapshot,
   member: EngineMember,
-  slot: Range
+  proposed: ProposedMeeting
 ): boolean => {
-  const inEvent = indexOf(others).byHost.get(member.id) ?? [];
+  const inEvent = indexOf(snapshot).byHost.get(member.id) ?? [];
   const elsewhere =
-    member.userId === null ? [] : (others.busy[member.userId] ?? []);
+    member.userId === null ? [] : (snapshot.busy[member.userId] ?? []);
 
-  return [...inEvent, ...elsewhere].some((range) => overlaps(range, slot));
+  return (
+    inEvent.some(
+      (meeting) => meeting.id !== proposed.id && overlaps(meeting, proposed)
+    ) || elsewhere.some((range) => overlaps(range, proposed))
+  );
 };
 
 const checkHosts = (
-  others: Snapshot,
+  snapshot: Snapshot,
   proposed: ProposedMeeting,
   check: MeetingCheck
 ): EngineMember[] => {
-  const members = new Map(others.members.map((member) => [member.id, member]));
+  const { members } = indexOf(snapshot);
   const active: EngineMember[] = [];
 
   for (const memberId of proposed.hostIds) {
@@ -55,7 +60,7 @@ const checkHosts = (
 
     active.push(member);
 
-    if (hostBusy(others, member, proposed)) {
+    if (hostBusy(snapshot, member, proposed)) {
       check.conflicts.push({ kind: MeetingIssueKind.HostBusy, memberId });
     }
 
@@ -72,7 +77,7 @@ const checkHosts = (
 };
 
 const checkRoom = (
-  others: Snapshot,
+  snapshot: Snapshot,
   proposed: ProposedMeeting,
   check: MeetingCheck
 ): void => {
@@ -80,7 +85,7 @@ const checkRoom = (
 
   if (roomId === null) {
     const missing =
-      proposed.format === MeetingFormat.InPerson && others.event.requireRoom;
+      proposed.format === MeetingFormat.InPerson && snapshot.event.requireRoom;
 
     if (missing) {
       check.warnings.push({ kind: MeetingIssueKind.RoomMissing });
@@ -89,13 +94,16 @@ const checkRoom = (
     return;
   }
 
-  const taken = indexOf(others).byRoom.get(roomId) ?? [];
+  const taken = indexOf(snapshot).byRoom.get(roomId) ?? [];
+  const busy = taken.some(
+    (meeting) => meeting.id !== proposed.id && overlaps(meeting, proposed)
+  );
 
-  if (taken.some((meeting) => overlaps(meeting, proposed))) {
+  if (busy) {
     check.conflicts.push({ kind: MeetingIssueKind.RoomBusy, roomId });
   }
 
-  const room = others.rooms.find(({ id }) => id === roomId);
+  const room = snapshot.rooms.find(({ id }) => id === roomId);
 
   if (!(room && covers(room.blocks, proposed))) {
     check.warnings.push({ kind: MeetingIssueKind.RoomUnavailable, roomId });
@@ -103,32 +111,29 @@ const checkRoom = (
 };
 
 // Checks a meeting against everything else in the event, as the engine would place it,
-// without refusing what an organiser may choose to do by hand.
+// without refusing what an organiser may choose to do by hand. The snapshot's index is
+// shared across calls, so checking every meeting in turn builds it only once.
 export const checkMeeting = (
   snapshot: Snapshot,
   proposed: ProposedMeeting
 ): MeetingCheck => {
-  const others = {
-    ...snapshot,
-    meetings: snapshot.meetings.filter(({ id }) => id !== proposed.id),
-  };
   const check: MeetingCheck = { conflicts: [], warnings: [] };
 
-  if (!isGridStart(others.event, proposed.startsAt)) {
+  if (!isGridStart(snapshot.event, proposed.startsAt)) {
     check.warnings.push({ kind: MeetingIssueKind.OffGrid });
   }
 
-  const hosts = checkHosts(others, proposed, check);
+  const hosts = checkHosts(snapshot, proposed, check);
 
   for (const teamId of proposed.teamIds) {
     const serving = hosts.filter((member) => serves(member, teamId)).length;
 
-    if (serving < others.event.hostsPerTeam) {
+    if (serving < snapshot.event.hostsPerTeam) {
       check.warnings.push({ kind: MeetingIssueKind.TeamShort, teamId });
     }
   }
 
-  checkRoom(others, proposed, check);
+  checkRoom(snapshot, proposed, check);
 
   return check;
 };

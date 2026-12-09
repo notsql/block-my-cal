@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import type { Event } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import { eventMember } from "@bmc/db/schema/event-member";
@@ -46,21 +47,21 @@ export const findEvent = async (
 ): Promise<Event | undefined> =>
   await db.query.event.findFirst({ where: { id: eventId } });
 
+export const findEventName = async (
+  db: Database,
+  eventId: string
+): Promise<{ name: string } | undefined> =>
+  await db.query.event.findFirst({
+    where: { id: eventId },
+    columns: { name: true },
+  });
+
 export const findBookableEvent = async (
   db: Database,
   slug: string
 ): Promise<BookableEvent | undefined> =>
   await db.query.event.findFirst({
     where: { publicSlug: slug, status: { in: PUBLIC_STATUSES } },
-    columns: bookableColumns,
-  });
-
-export const findBookableEventById = async (
-  db: Database,
-  eventId: string
-): Promise<BookableEvent | undefined> =>
-  await db.query.event.findFirst({
-    where: { id: eventId },
     columns: bookableColumns,
   });
 
@@ -119,27 +120,32 @@ export const createEvent = async (
   db: Database,
   creator: { id: string; email: string },
   settings: EventSettings
-): Promise<Event> =>
-  await db.transaction(async (tx) => {
-    const [created] = await tx
-      .insert(event)
-      .values({ ...settings, publicSlug: newPublicSlug() })
-      .returning();
+): Promise<Event> => {
+  // The ID is made here so both rows can be sent together.
+  const eventId = newId("evt");
+
+  return await db.transaction(async (tx) => {
+    const [[created]] = await Promise.all([
+      tx
+        .insert(event)
+        .values({ ...settings, id: eventId, publicSlug: newPublicSlug() })
+        .returning(),
+      tx.insert(eventMember).values({
+        eventId,
+        userId: creator.id,
+        email: creator.email,
+        role: MemberRole.Organiser,
+        status: MemberStatus.Active,
+      }),
+    ]);
 
     if (!created) {
       throw new Error("Event insert returned no row");
     }
 
-    await tx.insert(eventMember).values({
-      eventId: created.id,
-      userId: creator.id,
-      email: creator.email,
-      role: MemberRole.Organiser,
-      status: MemberStatus.Active,
-    });
-
     return created;
   });
+};
 
 export const listEventsForUser = async (
   db: Database,
@@ -183,13 +189,11 @@ export const updateEvent = async (
   settings: EventSettings
 ): Promise<Event> =>
   await db.transaction(async (tx) => {
-    await lockEvent(tx, eventId);
-
-    const [updated] = await tx
-      .update(event)
-      .set(settings)
-      .where(eq(event.id, eventId))
-      .returning();
+    // The update is sent behind the lock on the same connection, so it runs once it is held.
+    const [, [updated]] = await Promise.all([
+      lockEvent(tx, eventId),
+      tx.update(event).set(settings).where(eq(event.id, eventId)).returning(),
+    ]);
 
     if (!updated) {
       throw eventNotFound();
@@ -205,13 +209,15 @@ const moveStatus = async (
   to: EventStatus
 ): Promise<Event> =>
   await db.transaction(async (tx) => {
-    await lockEvent(tx, eventId);
-
-    const [moved] = await tx
-      .update(event)
-      .set({ status: to })
-      .where(and(eq(event.id, eventId), inArray(event.status, from)))
-      .returning();
+    // The update is sent behind the lock on the same connection, so it runs once it is held.
+    const [, [moved]] = await Promise.all([
+      lockEvent(tx, eventId),
+      tx
+        .update(event)
+        .set({ status: to })
+        .where(and(eq(event.id, eventId), inArray(event.status, from)))
+        .returning(),
+    ]);
 
     if (moved) {
       return moved;

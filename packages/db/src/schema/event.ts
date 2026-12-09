@@ -9,6 +9,7 @@ import {
   boolean,
   check,
   date,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -55,6 +56,7 @@ export const event = pgTable(
   (table) => [
     check("event_hosts_per_team_check", sql`${table.hostsPerTeam} >= 1`),
     check("event_max_teams_check", sql`${table.maxTeams} >= 1`),
+    index("event_calendar_account_id_idx").on(table.calendarAccountId),
   ]
 );
 

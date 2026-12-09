@@ -1,5 +1,5 @@
 import { freeHosts } from "./slots";
-import { byLoad, compareIds } from "./snapshot-index";
+import { byLoad, compareIds, indexOf } from "./snapshot-index";
 import type { EngineMember, EngineTeam, Range, Snapshot } from "./types";
 
 // A host counts for every team they belong to; a host in All belongs to every team.
@@ -44,10 +44,12 @@ export const formPanel = (
   }
 
   const { hostsPerTeam } = snapshot.event;
-  const free = freeHosts(snapshot, slot);
-  const members = new Map(
-    snapshot.members.map((member) => [member.id, member])
+  const { members } = indexOf(snapshot);
+  // Only hosts serving a chosen team can join, so the rest are never checked for freeness.
+  const serving = snapshot.members.filter(
+    (member) => member.allTeams || member.teamIds.some((id) => wanted.has(id))
   );
+  const free = freeHosts(snapshot, slot, serving);
   const leastLoaded = byLoad(snapshot);
   const scarcity = new Map(
     teams.map(({ id }) => [
@@ -60,39 +62,61 @@ export const formPanel = (
       (scarcity.get(a.id) ?? 0) - (scarcity.get(b.id) ?? 0) ||
       compareIds(a.id, b.id)
   );
-  const panel: EngineMember[] = keep.flatMap((id) => {
-    const member = members.get(id);
+  const panel: string[] = [];
+  const onPanel = new Set<string>();
+  // Hosts on the panel serving each chosen team, kept as the panel grows.
+  const served = new Map(teams.map(({ id }) => [id, 0]));
 
-    return member ? [member] : [];
-  });
-  const onPanel = new Set(panel.map(({ id }) => id));
+  const add = (member: EngineMember): void => {
+    panel.push(member.id);
+    onPanel.add(member.id);
+
+    for (const { id } of teams) {
+      if (serves(member, id)) {
+        served.set(id, (served.get(id) ?? 0) + 1);
+      }
+    }
+  };
 
   const short = (team: EngineTeam): boolean =>
-    panel.filter((member) => serves(member, team.id)).length < hostsPerTeam;
+    (served.get(team.id) ?? 0) < hostsPerTeam;
+
+  for (const id of keep) {
+    const member = members.get(id);
+
+    if (member) {
+      add(member);
+    }
+  }
 
   for (const team of scarcestFirst) {
     while (short(team)) {
       const stillShort = teams.filter(short);
-      const covering = (member: EngineMember): number =>
-        stillShort.filter(({ id }) => serves(member, id)).length;
-      const preferred = (a: EngineMember, b: EngineMember): number =>
-        covering(b) - covering(a) || leastLoaded(a.id, b.id);
       const available = free.filter(({ id }) => !onPanel.has(id));
       // Hosts in All are a last resort, after every host in the team itself.
       const own = available.filter((member) => inTeam(member, team.id));
       const allRounders = available.filter(
         (member) => !inTeam(member, team.id) && member.allTeams
       );
-      const next = first(own.length > 0 ? own : allRounders, preferred);
+      const candidates = own.length > 0 ? own : allRounders;
+      const covering = new Map(
+        candidates.map((member) => [
+          member.id,
+          stillShort.filter(({ id }) => serves(member, id)).length,
+        ])
+      );
+      const preferred = (a: EngineMember, b: EngineMember): number =>
+        (covering.get(b.id) ?? 0) - (covering.get(a.id) ?? 0) ||
+        leastLoaded(a.id, b.id);
+      const next = first(candidates, preferred);
 
       if (!next) {
         return null;
       }
 
-      panel.push(next);
-      onPanel.add(next.id);
+      add(next);
     }
   }
 
-  return panel.map(({ id }) => id);
+  return panel;
 };

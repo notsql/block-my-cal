@@ -54,10 +54,10 @@ app.use(
   })
 );
 
-// Workers cannot share I/O objects between requests, so each request gets its own pool,
+// Workers cannot share I/O objects between requests, so each request gets its own client,
 // closed once the response is sent. Hyperdrive does the real connection pooling.
 app.use("/*", async (c, next) => {
-  const db = createDb(env.HYPERDRIVE.connectionString);
+  const db = await createDb(env.HYPERDRIVE.connectionString);
   c.set("db", db);
   c.set("auth", createAuth(env, db));
   await next();

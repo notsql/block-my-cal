@@ -18,8 +18,14 @@ export const availabilityBlock = pgTable(
   },
   (table) => [
     index("availability_block_event_id_idx").on(table.eventId),
-    index("availability_block_member_id_idx").on(table.memberId),
-    index("availability_block_room_id_idx").on(table.roomId),
+    index("availability_block_member_id_starts_at_idx").on(
+      table.memberId,
+      table.startsAt
+    ),
+    index("availability_block_room_id_starts_at_idx").on(
+      table.roomId,
+      table.startsAt
+    ),
     check(
       "availability_block_one_owner_check",
       sql`(${table.memberId} is null) <> (${table.roomId} is null)`

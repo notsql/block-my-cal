@@ -3,9 +3,11 @@ import type { NewEvent } from "@bmc/db/schema/event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  findGuestByToken,
   inviteGuest,
   listGuests,
   removeGuest,
+  rotateGuestTokens,
 } from "../../src/services/guest.service";
 import { sendMeetings } from "../../src/services/meeting-status.service";
 import type { TestUser } from "../helpers/db";
@@ -175,6 +177,27 @@ describe("guest service", () => {
           replyTo: alice.email,
         })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("rotateGuestTokens", () => {
+    it("gives each guest its own new working token", async () => {
+      eventId = (await insertEvent(db)).id;
+      const gina = await insertGuest(db, { eventId });
+      const hal = await insertGuest(db, {
+        eventId,
+        name: "Hal",
+        email: "hal@example.com",
+      });
+
+      const tokens = await rotateGuestTokens(db, [gina.id, hal.id]);
+
+      expect((await findGuestByToken(db, tokens.get(gina.id) ?? ""))?.id).toBe(
+        gina.id
+      );
+      expect((await findGuestByToken(db, tokens.get(hal.id) ?? ""))?.id).toBe(
+        hal.id
+      );
     });
   });
 });

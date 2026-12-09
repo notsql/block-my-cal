@@ -54,16 +54,17 @@ const newPanelOption = (
   slot: Range,
   key: string
 ): Option | null => {
+  // The room is the cheaper check, so a slot with none free skips forming a panel.
+  const place = choosePlace(snapshot, slot);
+
+  if (!place) {
+    return null;
+  }
+
   const teamIds = key.split(",");
   const hostIds = formPanel(snapshot, slot, teamIds);
 
   if (!hostIds) {
-    return null;
-  }
-
-  const place = choosePlace(snapshot, slot);
-
-  if (!place) {
     return null;
   }
 
@@ -84,6 +85,11 @@ const newPanelOption = (
     },
   };
 };
+
+// Whether a new meeting could be formed at the slot, without weighing its load.
+const canFormPanel = (snapshot: Snapshot, slot: Range, key: string): boolean =>
+  choosePlace(snapshot, slot) !== null &&
+  formPanel(snapshot, slot, key.split(",")) !== null;
 
 // The grid starts, from an instant on, where a guest choosing these teams could be placed
 // now: joining an open group meeting or forming a new panel. Candidates come from the
@@ -135,7 +141,7 @@ export const feasibleStarts = (
 
       return (
         joinOption(snapshot, slot, key) !== null ||
-        newPanelOption(snapshot, slot, key) !== null
+        canFormPanel(snapshot, slot, key)
       );
     });
 };

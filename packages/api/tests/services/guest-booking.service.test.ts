@@ -2,7 +2,8 @@ import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
-import { beforeEach, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inviteGuest } from "../../src/services/guest.service";
 import {
   cancelBooking,
@@ -30,6 +31,34 @@ import {
   slot,
   submitAs,
 } from "../helpers/guest";
+
+// Advisory locks held when changeChoices reads the guest's status, to show the read is
+// made under the event lock, after which an organiser cannot send the guest's meeting.
+const locksAtStatusRead: number[] = [];
+
+vi.mock("../../src/services/guest.service", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../../src/services/guest.service")>();
+
+  return {
+    ...original,
+    findGuestWithEvent: async (db: Database, guestId: string) => {
+      const result: unknown = await db.execute(
+        sql`select 1 from pg_locks where locktype = 'advisory'`
+      );
+      const held =
+        typeof result === "object" &&
+        result !== null &&
+        "rows" in result &&
+        Array.isArray(result.rows)
+          ? result.rows.length
+          : -1;
+      locksAtStatusRead.push(held);
+
+      return await original.findGuestWithEvent(db, guestId);
+    },
+  };
+});
 
 describe("guest booking service", () => {
   let db: Database;
@@ -223,6 +252,7 @@ describe("guest booking service", () => {
       const guest = await guestByToken();
 
       const booking = await changeChoices(db, {
+        eventId,
         guestId: guest.id,
         token: await lastToken(),
         teamIds: [techId],
@@ -252,6 +282,7 @@ describe("guest booking service", () => {
       });
 
       const booking = await changeChoices(db, {
+        eventId,
         guestId: invited.id,
         token: await lastToken(),
         teamIds: [techId],
@@ -263,12 +294,32 @@ describe("guest booking service", () => {
       expect(booking.status).toBe("drafted");
     });
 
+    it("reads the guest's status under the event lock", async () => {
+      await setUp();
+      await submit("gina@example.com", [slot("01:00")]);
+      const guest = await guestByToken();
+      locksAtStatusRead.length = 0;
+
+      await changeChoices(db, {
+        eventId,
+        guestId: guest.id,
+        token: await lastToken(),
+        teamIds: [techId],
+        slotStarts: [slot("02:30")],
+        now: NOW,
+        webUrl: WEB_URL,
+      });
+
+      expect(locksAtStatusRead).toEqual([1]);
+    });
+
     it("refuses a guest whose meeting has been sent", async () => {
       await setUp();
       const sent = await insertGuest(db, { eventId, status: "sent" });
 
       await expect(
         changeChoices(db, {
+          eventId,
           guestId: sent.id,
           token: "unused",
           teamIds: [techId],

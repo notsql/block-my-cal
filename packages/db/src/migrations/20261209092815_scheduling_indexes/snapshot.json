@@ -1,0 +1,353 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "cacf1806-0431-4228-be82-dd0df06597f6",
+  "prevIds": [
+    "06555ef8-fcd1-4439-becf-b4d44bc96466"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "availability_block",
+        "availability_block_member_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_member_id_idx",
+        "n|idx|public.availability_block_member_id_idx",
+        "e|idx|public.availability_block_member_id_idx",
+        "n|rel|public.availability_block_member_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.availability_block",
+        "n|sch|public",
+        "e|col|public.availability_block.member_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "availability_block",
+        "availability_block_room_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_room_id_idx",
+        "n|idx|public.availability_block_room_id_idx",
+        "e|idx|public.availability_block_room_id_idx",
+        "n|rel|public.availability_block_room_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.availability_block",
+        "n|sch|public",
+        "e|col|public.availability_block.room_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting",
+        "meeting_event_id_team_set_key_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_event_id_team_set_key_idx",
+        "n|idx|public.meeting_event_id_team_set_key_idx",
+        "e|idx|public.meeting_event_id_team_set_key_idx",
+        "n|rel|public.meeting_event_id_team_set_key_idx"
+      ],
+      "reads": [
+        "e|tbl|public.meeting",
+        "n|sch|public",
+        "e|col|public.meeting.event_id",
+        "e|col|public.meeting.team_set_key"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "team",
+        "team_event_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.team_event_id_idx",
+        "n|idx|public.team_event_id_idx",
+        "e|idx|public.team_event_id_idx",
+        "n|rel|public.team_event_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.team",
+        "n|sch|public",
+        "e|col|public.team.event_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "availability_block",
+        "availability_block_member_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_member_id_starts_at_idx",
+        "n|idx|public.availability_block_member_id_starts_at_idx",
+        "e|idx|public.availability_block_member_id_starts_at_idx",
+        "n|rel|public.availability_block_member_id_starts_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|col|public.availability_block.member_id",
+        "n|col|public.availability_block.starts_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "availability_block",
+        "availability_block_room_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_room_id_starts_at_idx",
+        "n|idx|public.availability_block_room_id_starts_at_idx",
+        "e|idx|public.availability_block_room_id_starts_at_idx",
+        "n|rel|public.availability_block_room_id_starts_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.availability_block",
+        "n|sch|public",
+        "n|col|public.availability_block.room_id",
+        "n|col|public.availability_block.starts_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event",
+        "event_calendar_account_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.event_calendar_account_id_idx",
+        "n|idx|public.event_calendar_account_id_idx",
+        "e|idx|public.event_calendar_account_id_idx",
+        "n|rel|public.event_calendar_account_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.event.calendar_account_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting",
+        "meeting_event_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_event_id_starts_at_idx",
+        "n|idx|public.meeting_event_id_starts_at_idx",
+        "e|idx|public.meeting_event_id_starts_at_idx",
+        "n|rel|public.meeting_event_id_starts_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting.event_id",
+        "n|col|public.meeting.starts_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting",
+        "meeting_sent_by_idx"
+      ],
+      "writes": [
+        "s|idx|public.meeting_sent_by_idx",
+        "n|idx|public.meeting_sent_by_idx",
+        "e|idx|public.meeting_sent_by_idx",
+        "n|rel|public.meeting_sent_by_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting.sent_by"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "availability_block",
+        "name": "availability_block_member_id_starts_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "starts_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "availability_block",
+        "name": "availability_block_room_id_starts_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "room_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "starts_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "event_calendar_account_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "calendar_account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting",
+        "name": "meeting_event_id_starts_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "starts_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting",
+        "name": "meeting_sent_by_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "sent_by",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"availability_block_member_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"availability_block_room_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"meeting_event_id_team_set_key_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"team_event_id_idx\"]"
+    }
+  ]
+}

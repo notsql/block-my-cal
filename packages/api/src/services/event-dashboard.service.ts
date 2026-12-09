@@ -8,8 +8,13 @@ import { listMeetingIdsNeedingAttention } from "./meeting.service";
 export const getDashboard = async (
   db: Database,
   eventId: string
-): Promise<EventDashboard> => ({
-  guestCounts: await countGuestsByStatus(db, eventId),
-  hostLoads: await listHostLoads(db, eventId),
-  meetingsNeedingAttention: await listMeetingIdsNeedingAttention(db, eventId),
-});
+): Promise<EventDashboard> => {
+  // Independent reads outside a transaction, so each can take its own pooled connection.
+  const [guestCounts, hostLoads, meetingsNeedingAttention] = await Promise.all([
+    countGuestsByStatus(db, eventId),
+    listHostLoads(db, eventId),
+    listMeetingIdsNeedingAttention(db, eventId),
+  ]);
+
+  return { guestCounts, hostLoads, meetingsNeedingAttention };
+};

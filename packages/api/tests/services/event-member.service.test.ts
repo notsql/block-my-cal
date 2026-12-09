@@ -1,10 +1,13 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
+import { eventMember } from "@bmc/db/schema/event-member";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { hashToken } from "../../src/lib/token";
 import {
   acceptInvite,
+  activateMember,
   inviteMember,
   listMembers,
   removeMember,
@@ -270,6 +273,49 @@ describe("event member service", () => {
         code: "NOT_FOUND",
         message: "[eventMember] Invitation not found",
       });
+    });
+  });
+
+  describe("activateMember", () => {
+    it("activates the invited member the token belongs to", async () => {
+      const invited = await inviteBob();
+      const [sent] = await db.query.job.findMany();
+
+      const activated = await activateMember(db, {
+        tokenHash: await hashToken(tokenFromJob(sent?.payload)),
+        email: bob.email,
+        userId: bob.id,
+      });
+
+      const row = await db.query.eventMember.findFirst({
+        where: { id: invited.id },
+      });
+
+      expect(activated).toEqual({ eventId });
+      expect(row).toMatchObject({ userId: bob.id, status: "active" });
+    });
+
+    it("leaves a member removed after their invitation was looked up", async () => {
+      const invited = await inviteBob();
+      const [sent] = await db.query.job.findMany();
+      const tokenHash = await hashToken(tokenFromJob(sent?.payload));
+      await db
+        .update(eventMember)
+        .set({ status: "removed" })
+        .where(eq(eventMember.id, invited.id));
+
+      const activated = await activateMember(db, {
+        tokenHash,
+        email: bob.email,
+        userId: bob.id,
+      });
+
+      const row = await db.query.eventMember.findFirst({
+        where: { id: invited.id },
+      });
+
+      expect(activated).toBeUndefined();
+      expect(row).toMatchObject({ userId: null, status: "removed" });
     });
   });
 

@@ -62,20 +62,27 @@ const replaceBlocks = async (
   owner: Owner,
   blocks: TimeRange[]
 ): Promise<BlockView[]> => {
-  await db
+  const cleared = db
     .delete(availabilityBlock)
     .where(and(eq(availabilityBlock.eventId, eventId), ownerCondition(owner)));
 
   if (blocks.length === 0) {
+    await cleared;
     return [];
   }
 
-  return await db
-    .insert(availabilityBlock)
-    .values(
-      blocks.map((block) => ({ ...block, ...ownerColumns(owner), eventId }))
-    )
-    .returning(viewColumns);
+  // Sent together: the insert runs after the delete on the same connection.
+  const [, inserted] = await Promise.all([
+    cleared,
+    db
+      .insert(availabilityBlock)
+      .values(
+        blocks.map((block) => ({ ...block, ...ownerColumns(owner), eventId }))
+      )
+      .returning(viewColumns),
+  ]);
+
+  return inserted;
 };
 
 // Invited members count: organisers often fill in a host's grid before the host accepts.
@@ -121,9 +128,13 @@ export const listBlocks = async (
   db: Database,
   query: { eventId: string; owner: Owner }
 ): Promise<BlockView[]> => {
-  await assertOwnerOnEvent(db, query.eventId, query.owner);
+  // Read together: an owner not on the event throws, whatever the blocks read found.
+  const [, blocks] = await Promise.all([
+    assertOwnerOnEvent(db, query.eventId, query.owner),
+    readBlocks(db, query.eventId, query.owner),
+  ]);
 
-  return await readBlocks(db, query.eventId, query.owner);
+  return blocks;
 };
 
 // Withdrawn availability will also repair existing meetings once the meeting module exists.
@@ -132,22 +143,23 @@ export const setBlocks = async (
   change: { blocks: TimeRange[]; eventId: string; owner: Owner }
 ): Promise<BlockView[]> =>
   await db.transaction(async (tx) => {
-    // The engine reads availability under the same lock, so it never sees half a replacement.
-    await lockEvent(tx, change.eventId);
-
     const merged = mergeRanges(change.blocks);
     const [first] = merged;
     const last = merged.at(-1);
 
-    await assertOwnerOnEvent(tx, change.eventId, change.owner);
-
+    // The engine reads availability under the same lock, so it never sees half a replacement.
+    // The checks are sent behind it on the same connection, so they run once it is held.
     // Merged ranges are sorted and apart, so the first start and last end bound them all.
-    if (first && last) {
-      await assertWithinEventDates(tx, change.eventId, {
-        startsAt: first.startsAt,
-        endsAt: last.endsAt,
-      });
-    }
+    await Promise.all([
+      lockEvent(tx, change.eventId),
+      assertOwnerOnEvent(tx, change.eventId, change.owner),
+      first && last
+        ? assertWithinEventDates(tx, change.eventId, {
+            startsAt: first.startsAt,
+            endsAt: last.endsAt,
+          })
+        : undefined,
+    ]);
 
     return await replaceBlocks(tx, change.eventId, change.owner, merged);
   });

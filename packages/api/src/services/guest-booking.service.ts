@@ -107,14 +107,19 @@ export const submitBooking = async (
     }
 
     await placeChoices(tx, found.id, created.id, request);
-    await sendChoicesEmail(
-      tx,
-      found,
-      request.email,
-      guestLink(request.webUrl, token)
-    );
 
-    return await getBooking(tx, created.id);
+    // The booking read does not touch the email queue, so it is sent alongside.
+    const [, booking] = await Promise.all([
+      sendChoicesEmail(
+        tx,
+        found,
+        request.email,
+        guestLink(request.webUrl, token)
+      ),
+      getBooking(tx, created.id),
+    ]);
+
+    return booking;
   });
 };
 
@@ -122,6 +127,7 @@ export const submitBooking = async (
 export const changeChoices = async (
   db: Database,
   request: Choices & {
+    eventId: string;
     guestId: string;
     now: Date;
     token: string;
@@ -129,7 +135,12 @@ export const changeChoices = async (
   }
 ): Promise<Booking> =>
   await db.transaction(async (tx) => {
-    const current = await findGuestWithEvent(tx, request.guestId);
+    // The lock comes before the status read, so an organiser cannot send the guest's meeting in
+    // between. The read is sent behind it on the same connection, so it runs once it is held.
+    const [, current] = await Promise.all([
+      lockEvent(tx, request.eventId),
+      findGuestWithEvent(tx, request.guestId),
+    ]);
 
     if (!current) {
       throw guestNotFound();
@@ -144,14 +155,19 @@ export const changeChoices = async (
     }
 
     await placeChoices(tx, current.event.id, request.guestId, request);
-    await sendChoicesEmail(
-      tx,
-      current.event,
-      current.email,
-      guestLink(request.webUrl, request.token)
-    );
 
-    return await getBooking(tx, request.guestId);
+    // The booking read does not touch the email queue, so it is sent alongside.
+    const [, booking] = await Promise.all([
+      sendChoicesEmail(
+        tx,
+        current.event,
+        current.email,
+        guestLink(request.webUrl, request.token)
+      ),
+      getBooking(tx, request.guestId),
+    ]);
+
+    return booking;
   });
 
 // A guest whose meeting was sent leaves it: they are told it is cancelled, and so is the
@@ -167,9 +183,10 @@ export const cancelBooking = async (
       throw guestNotFound();
     }
 
-    await lockEvent(tx, found.eventId);
-
-    const replyTo = await findOrganiserEmail(tx, found.eventId);
+    const [, replyTo] = await Promise.all([
+      lockEvent(tx, found.eventId),
+      findOrganiserEmail(tx, found.eventId),
+    ]);
 
     if (!replyTo) {
       throw new Error(
@@ -179,14 +196,17 @@ export const cancelBooking = async (
 
     const left = await leaveMeeting(tx, guestId, replyTo);
 
-    if (left) {
-      await enqueueEmail(
-        tx,
-        meetingCancelledEmail({ ...left, to: found.email, replyTo })
-      );
-    }
+    // Single statements, run in this order on the one connection: the booking is read last.
+    const [, , booking] = await Promise.all([
+      left
+        ? enqueueEmail(
+            tx,
+            meetingCancelledEmail({ ...left, to: found.email, replyTo })
+          )
+        : undefined,
+      setGuestStatus(tx, guestId, GuestStatus.Cancelled),
+      getBooking(tx, guestId),
+    ]);
 
-    await setGuestStatus(tx, guestId, GuestStatus.Cancelled);
-
-    return await getBooking(tx, guestId);
+    return booking;
   });

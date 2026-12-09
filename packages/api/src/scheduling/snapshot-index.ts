@@ -1,4 +1,4 @@
-import type { EngineMeeting, Snapshot } from "./types";
+import type { EngineMeeting, EngineMember, Snapshot } from "./types";
 
 interface Load {
   count: number;
@@ -12,6 +12,7 @@ export interface SnapshotIndex {
   // Live meetings by start and team set, for joining group meetings.
   bySlotAndTeams: Map<string, EngineMeeting[]>;
   loads: Map<string, Load>;
+  members: Map<string, EngineMember>;
 }
 
 const NEVER: Load = { count: 0, lastAssignedAt: Number.NEGATIVE_INFINITY };
@@ -50,6 +51,21 @@ const push = <T>(map: Map<string, T[]>, key: string, value: T): void => {
   map.set(key, [value]);
 };
 
+const pull = <T extends { id: string }>(
+  map: Map<string, T[]>,
+  key: string,
+  id: string
+): void => {
+  const list = map.get(key)?.filter((item) => item.id !== id) ?? [];
+
+  if (list.length === 0) {
+    map.delete(key);
+    return;
+  }
+
+  map.set(key, list);
+};
+
 // Adds one meeting to an index; a run calls it directly as it records each meeting.
 export const addToIndex = (
   index: SnapshotIndex,
@@ -76,12 +92,53 @@ export const addToIndex = (
   }
 };
 
+// Takes one meeting back out of an index, as if it had never been added. Each of its hosts'
+// load is recounted from the meetings they still have, since a latest time cannot be undone.
+export const removeFromIndex = (
+  index: SnapshotIndex,
+  meeting: EngineMeeting
+): void => {
+  if (meeting.roomId !== null) {
+    pull(index.byRoom, meeting.roomId, meeting.id);
+  }
+
+  pull(
+    index.bySlotAndTeams,
+    slotAndTeamsKey(meeting.startsAt, meeting.teamSetKey),
+    meeting.id
+  );
+
+  for (const { memberId } of meeting.hosts) {
+    pull(index.byHost, memberId, meeting.id);
+
+    const left = index.byHost.get(memberId) ?? [];
+
+    if (left.length === 0) {
+      index.loads.delete(memberId);
+      continue;
+    }
+
+    let lastAssignedAt = Number.NEGATIVE_INFINITY;
+
+    for (const { hosts } of left) {
+      for (const host of hosts) {
+        if (host.memberId === memberId) {
+          lastAssignedAt = Math.max(lastAssignedAt, host.assignedAt);
+        }
+      }
+    }
+
+    index.loads.set(memberId, { count: left.length, lastAssignedAt });
+  }
+};
+
 const build = (snapshot: Snapshot): SnapshotIndex => {
   const index: SnapshotIndex = {
     byHost: new Map(),
     byRoom: new Map(),
     bySlotAndTeams: new Map(),
     loads: new Map(),
+    members: new Map(snapshot.members.map((member) => [member.id, member])),
   };
 
   for (const meeting of snapshot.meetings) {

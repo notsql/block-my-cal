@@ -21,12 +21,12 @@ import {
   listUpcomingHostedIds,
   removeHostFromMeetings,
   removeMeetingHosts,
-  updateMeeting,
+  setMeetingRooms,
 } from "./meeting.service";
 import {
   hostIdsOf,
+  hostingsOf,
   panelChangeEmails,
-  userIdsOf,
 } from "./meeting-edit.service";
 import { loadSnapshot, lockForAssignment } from "./scheduling.service";
 
@@ -39,12 +39,7 @@ interface Repairing {
   replyTo: string;
 }
 
-const findEventOrThrow = async (
-  db: Database,
-  eventId: string
-): Promise<Event> => {
-  const found = await findEvent(db, eventId);
-
+const orNotFound = (found: Event | undefined): Event => {
   if (!found) {
     throw eventNotFound();
   }
@@ -52,13 +47,18 @@ const findEventOrThrow = async (
   return found;
 };
 
+const findEventOrThrow = async (
+  db: Database,
+  eventId: string
+): Promise<Event> => orNotFound(await findEvent(db, eventId));
+
 // Repairs the meetings, earliest first. One that cannot be repaired, or needs a change while
 // auto-reassign is off, is flagged for attention. Sent meetings whose panel changed are
-// announced.
+// announced. Each kind of write covers every meeting in one statement.
 const repairAll = async (
   db: Database,
   request: Repairing & {
-    eventId: string;
+    event: Event;
     meetingIds: string[];
     snapshot: Snapshot;
   }
@@ -67,78 +67,100 @@ const repairAll = async (
     return;
   }
 
-  const event = await findEventOrThrow(db, request.eventId);
+  const { event, snapshot } = request;
   const before = new Map(
-    (
-      await listMeetings(db, request.eventId, {
-        meetingIds: request.meetingIds,
-      })
-    ).map((found) => [found.id, found])
+    (await listMeetings(db, event.id, { meetingIds: request.meetingIds })).map(
+      (found) => [found.id, found]
+    )
   );
   const results = repairMeetings(
-    request.snapshot,
+    snapshot,
     request.meetingIds,
     request.now.getTime()
   );
+  const repaired = results.flatMap(({ meetingId, repair }) => {
+    const found = before.get(meetingId);
 
-  await flagMeetings(
-    db,
-    results.flatMap(({ meetingId, repair }) => (repair ? [] : [meetingId]))
+    if (!(repair && found)) {
+      return [];
+    }
+
+    const current = hostIdsOf(found);
+
+    return [
+      {
+        found,
+        repair,
+        added: repair.hostIds.filter((id) => !current.includes(id)),
+        removed: current.filter((id) => !repair.hostIds.includes(id)),
+      },
+    ];
+  });
+
+  const announced = repaired.filter(
+    ({ found, repair }) => repair.changed && found.status === MeetingStatus.Sent
   );
 
-  const emails = await Promise.all(
-    results.map(async ({ meetingId, repair }): Promise<Email[]> => {
-      const found = before.get(meetingId);
-
-      if (!(repair && found)) {
-        return [];
-      }
-
-      const current = hostIdsOf(found);
-      const added = repair.hostIds.filter((id) => !current.includes(id));
-      const removed = current.filter((id) => !repair.hostIds.includes(id));
-
-      await removeMeetingHosts(db, meetingId, removed);
-      await addMeetingHosts(db, meetingId, {
-        startsAt: found.startsAt,
-        endsAt: found.endsAt,
-        hosts: userIdsOf(request.snapshot, added),
-      });
-      await updateMeeting(db, meetingId, {
-        startsAt: found.startsAt,
-        endsAt: found.endsAt,
+  // The writes and the re-read of the announced meetings go in one round trip, in this
+  // order, so the re-read sees the writes.
+  const [, , , , updatedMeetings] = await Promise.all([
+    flagMeetings(
+      db,
+      results.flatMap(({ meetingId, repair }) => (repair ? [] : [meetingId]))
+    ),
+    removeMeetingHosts(
+      db,
+      repaired.flatMap(({ found, removed }) =>
+        removed.map((memberId) => ({ meetingId: found.id, memberId }))
+      )
+    ),
+    addMeetingHosts(
+      db,
+      repaired.flatMap(({ found, added }) => hostingsOf(snapshot, found, added))
+    ),
+    setMeetingRooms(
+      db,
+      repaired.map(({ found, repair }) => ({
+        meetingId: found.id,
         roomId: repair.roomId,
-        needsAttention: false,
-      });
+      }))
+    ),
+    announced.length === 0
+      ? []
+      : listMeetings(db, event.id, {
+          meetingIds: announced.map(({ found }) => found.id),
+        }),
+  ]);
 
-      if (!repair.changed || found.status !== MeetingStatus.Sent) {
-        return [];
-      }
+  if (announced.length === 0) {
+    return;
+  }
 
-      const [updated] = await listMeetings(db, request.eventId, {
-        meetingIds: [meetingId],
-      });
-
-      if (!updated) {
-        return [];
-      }
-
-      return panelChangeEmails(
-        { event, found, snapshot: request.snapshot },
-        updated,
-        { added, removed, replyTo: request.replyTo }
-      );
-    })
+  const after = new Map(
+    updatedMeetings.map((updated) => [updated.id, updated])
   );
+  const emails = announced.flatMap(({ found, added, removed }): Email[] => {
+    const updated = after.get(found.id);
 
-  await enqueueEmails(db, emails.flat());
+    if (!updated) {
+      return [];
+    }
+
+    return panelChangeEmails({ event, found, snapshot }, updated, {
+      added,
+      removed,
+      replyTo: request.replyTo,
+    });
+  });
+
+  await enqueueEmails(db, emails);
 };
 
 const repairCause = async (
   db: Database,
-  request: Repairing & { cause: RepairCause; eventId: string }
+  request: Repairing & { cause: RepairCause; event: Event }
 ): Promise<void> => {
-  const snapshot = await loadSnapshot(db, request.eventId);
+  const snapshot = await loadSnapshot(db, request.event.id, request.event);
 
   await repairAll(db, {
     ...request,
@@ -157,7 +179,11 @@ export const removeMemberWithRepairs = async (
   request: Repairing & { eventId: string; memberId: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    await lockForAssignment(tx, request.eventId);
+    const [, found] = await Promise.all([
+      lockForAssignment(tx, request.eventId),
+      findEvent(tx, request.eventId),
+    ]);
+
     await removeMember(tx, request);
 
     const meetingIds = await listUpcomingHostedIds(
@@ -167,10 +193,18 @@ export const removeMemberWithRepairs = async (
     );
 
     await removeHostFromMeetings(tx, request.memberId, meetingIds);
+
+    if (meetingIds.length === 0) {
+      return;
+    }
+
+    const event = orNotFound(found);
+
     await repairAll(tx, {
       ...request,
+      event,
       meetingIds,
-      snapshot: await loadSnapshot(tx, request.eventId),
+      snapshot: await loadSnapshot(tx, event.id, event),
     });
   });
 };
@@ -180,11 +214,17 @@ export const setBlocksWithRepairs = async (
   request: Repairing & { blocks: TimeRange[]; eventId: string; owner: Owner }
 ): Promise<BlockView[]> =>
   await db.transaction(async (tx) => {
-    await lockForAssignment(tx, request.eventId);
-
+    const [, event] = await Promise.all([
+      lockForAssignment(tx, request.eventId),
+      findEvent(tx, request.eventId),
+    ]);
     const blocks = await setBlocks(tx, request);
 
-    await repairCause(tx, { ...request, cause: request.owner });
+    await repairCause(tx, {
+      ...request,
+      event: orNotFound(event),
+      cause: request.owner,
+    });
 
     return blocks;
   });
@@ -199,11 +239,17 @@ export const setMemberTeamsWithRepairs = async (
   }
 ): Promise<MemberView> =>
   await db.transaction(async (tx) => {
-    await lockForAssignment(tx, request.eventId);
-
+    const [, event] = await Promise.all([
+      lockForAssignment(tx, request.eventId),
+      findEvent(tx, request.eventId),
+    ]);
     const member = await setMemberTeams(tx, request);
 
-    await repairCause(tx, { ...request, cause: { memberId: member.id } });
+    await repairCause(tx, {
+      ...request,
+      event: orNotFound(event),
+      cause: { memberId: member.id },
+    });
 
     return member;
   });
@@ -214,13 +260,19 @@ export const updateEventWithRepairs = async (
   request: Repairing & { eventId: string; settings: EventSettings }
 ): Promise<Event> =>
   await db.transaction(async (tx) => {
-    await lockForAssignment(tx, request.eventId);
-
-    const previous = await findEventOrThrow(tx, request.eventId);
+    // updateEvent opens a savepoint, so it is not sent alongside the reads.
+    const [, previous] = await Promise.all([
+      lockForAssignment(tx, request.eventId),
+      findEventOrThrow(tx, request.eventId),
+    ]);
     const updated = await updateEvent(tx, request.eventId, request.settings);
 
     if (updated.hostsPerTeam > previous.hostsPerTeam) {
-      await repairCause(tx, { ...request, cause: { teamsShort: true } });
+      await repairCause(tx, {
+        ...request,
+        event: updated,
+        cause: { teamsShort: true },
+      });
     }
 
     return updated;

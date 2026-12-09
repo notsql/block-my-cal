@@ -6,11 +6,7 @@ import { moduleError } from "../lib/errors";
 import { assignImmediate, feasibleStarts } from "../scheduling/assign";
 import type { DraftMeeting, Snapshot } from "../scheduling/types";
 import type { BookableEvent } from "./event.service";
-import {
-  eventNotFound,
-  findBookableEvent,
-  findBookableEventById,
-} from "./event.service";
+import { eventNotFound, findBookableEvent, findEvent } from "./event.service";
 import { replaceGuestChoices } from "./guest.service";
 import {
   addMeetingGuest,
@@ -65,13 +61,12 @@ const assertTakingChoices = (found: BookableEvent, now: Date): void => {
   }
 };
 
-const assertTeams = async (
-  db: Database,
+// `counted` is how many of the wanted teams belong to the event.
+const assertTeamCount = (
   found: BookableEvent,
-  teamIds: string[]
-): Promise<void> => {
-  const wanted = [...new Set(teamIds)];
-
+  wanted: string[],
+  counted: number
+): void => {
   if (found.maxTeams !== null && wanted.length > found.maxTeams) {
     throw moduleError(
       MODULE,
@@ -80,9 +75,19 @@ const assertTeams = async (
     );
   }
 
-  if ((await countEventTeams(db, found.id, wanted)) !== wanted.length) {
+  if (counted !== wanted.length) {
     throw moduleError(MODULE, "NOT_FOUND", "Team not found");
   }
+};
+
+const assertTeams = async (
+  db: Database,
+  found: BookableEvent,
+  teamIds: string[]
+): Promise<void> => {
+  const wanted = [...new Set(teamIds)];
+
+  assertTeamCount(found, wanted, await countEventTeams(db, found.id, wanted));
 };
 
 const writeDraft = async (
@@ -137,34 +142,36 @@ export const placeChoices = async (
     ...new Set(choices.slotStarts.map((start) => start.getTime())),
   ].sort((a, b) => a - b);
 
-  await lockForAssignment(db, eventId);
+  const wanted = [...new Set(choices.teamIds)];
 
-  const found = await findBookableEventById(db, eventId);
+  // One round trip: the reads and the draft cleanup are sent behind the locks, and run once
+  // they are held. A failed check below rolls the cleanup back with the transaction. The
+  // whole event row is read, so the snapshot need not read it again; the snapshot waits for
+  // the cleanup, so it does not count the guest's old draft.
+  const [, found, counted] = await Promise.all([
+    lockForAssignment(db, eventId),
+    findEvent(db, eventId),
+    countEventTeams(db, eventId, wanted),
+    leaveDraftMeetings(db, guestId),
+  ]);
 
   if (!found) {
     throw eventNotFound();
   }
 
   assertTakingChoices(found, choices.now);
-  await assertTeams(db, found, choices.teamIds);
-  await leaveDraftMeetings(db, guestId);
+  assertTeamCount(found, wanted, counted);
 
-  const snapshot = await loadSnapshot(db, found.id);
-  let status: GuestStatus = GuestStatus.Submitted;
-
-  if (found.mode === EventMode.Immediate) {
-    const draft = assignImmediate(snapshot, {
-      teamIds: choices.teamIds,
-      slotStarts: starts.filter((start) => start >= from),
+  const snapshot = await loadSnapshot(db, found.id, found);
+  const replaceChoices = (status: GuestStatus) =>
+    replaceGuestChoices(db, guestId, {
+      teamIds: wanted,
+      slotStarts: starts.map((start) => new Date(start)),
+      status,
+      submittedAt: choices.now,
     });
 
-    if (!draft) {
-      throw moduleError(MODULE, "CONFLICT", "Those times are no longer free");
-    }
-
-    await writeDraft(db, snapshot, draft, found.id, guestId);
-    status = GuestStatus.Drafted;
-  } else {
+  if (found.mode === EventMode.Bulk) {
     const feasible = new Set(feasibleStarts(snapshot, choices.teamIds, from));
 
     if (!starts.every((start) => feasible.has(start))) {
@@ -174,14 +181,26 @@ export const placeChoices = async (
         "Some of those times are no longer free"
       );
     }
+
+    await replaceChoices(GuestStatus.Submitted);
+
+    return;
   }
 
-  await replaceGuestChoices(db, guestId, {
-    teamIds: [...new Set(choices.teamIds)],
-    slotStarts: starts.map((start) => new Date(start)),
-    status,
-    submittedAt: choices.now,
+  const draft = assignImmediate(snapshot, {
+    teamIds: choices.teamIds,
+    slotStarts: starts.filter((start) => start >= from),
   });
+
+  if (!draft) {
+    throw moduleError(MODULE, "CONFLICT", "Those times are no longer free");
+  }
+
+  // The draft and the choices are written in one round trip.
+  await Promise.all([
+    writeDraft(db, snapshot, draft, found.id, guestId),
+    replaceChoices(GuestStatus.Drafted),
+  ]);
 };
 
 export const listSlots = async (

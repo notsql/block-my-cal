@@ -128,16 +128,19 @@ export const deleteRoom = async (
   removal: { eventId: string; roomId: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    // The lock stops a meeting being placed in the room between the check and the delete.
-    await lockEvent(tx, removal.eventId);
-
-    const found = await findRoom(tx, removal.eventId, removal.roomId);
+    // The lock stops a meeting being placed in the room between the check and the delete. The
+    // reads are sent behind it on the same connection, so they run once it is held.
+    const [, found, hasMeetings] = await Promise.all([
+      lockEvent(tx, removal.eventId),
+      findRoom(tx, removal.eventId, removal.roomId),
+      roomHasLiveMeetings(tx, removal.roomId),
+    ]);
 
     if (!found) {
       throw roomNotFound();
     }
 
-    if (await roomHasLiveMeetings(tx, found.id)) {
+    if (hasMeetings) {
       throw moduleError(MODULE, "CONFLICT", "This room has meetings");
     }
 

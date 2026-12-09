@@ -1,7 +1,7 @@
 import type { Database } from "@bmc/db";
 import { team } from "@bmc/db/schema/team";
 import type { TeamView } from "@bmc/models/team";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { isUniqueViolation, moduleError } from "../lib/errors";
 import { lockEvent } from "./event.service";
@@ -41,14 +41,11 @@ export const countEventTeams = async (
   db: Database,
   eventId: string,
   teamIds: string[]
-): Promise<number> => {
-  const found = await db.query.team.findMany({
-    where: { eventId, id: { in: teamIds } },
-    columns: { id: true },
-  });
-
-  return found.length;
-};
+): Promise<number> =>
+  await db.$count(
+    team,
+    and(eq(team.eventId, eventId), inArray(team.id, teamIds))
+  );
 
 // Undefined when the event already has a team with that name.
 export const insertTeam = async (
@@ -133,20 +130,24 @@ export const deleteTeam = async (
   removal: { eventId: string; teamId: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    // The lock stops a guest choosing the team between the check and the delete.
-    await lockEvent(tx, removal.eventId);
-
-    const found = await findTeam(tx, removal.eventId, removal.teamId);
+    // The lock stops a guest choosing the team between the check and the delete. The reads are
+    // sent behind it on the same connection, so they run once it is held.
+    const [, found, chosen, hasMeetings] = await Promise.all([
+      lockEvent(tx, removal.eventId),
+      findTeam(tx, removal.eventId, removal.teamId),
+      teamChosenByGuests(tx, removal.teamId),
+      teamHasMeetings(tx, removal.teamId),
+    ]);
 
     if (!found) {
       throw teamNotFound();
     }
 
-    if (await teamChosenByGuests(tx, found.id)) {
+    if (chosen) {
       throw moduleError(MODULE, "CONFLICT", "Guests have chosen this team");
     }
 
-    if (await teamHasMeetings(tx, found.id)) {
+    if (hasMeetings) {
       throw moduleError(MODULE, "CONFLICT", "This team has meetings");
     }
 

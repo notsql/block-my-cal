@@ -12,7 +12,7 @@ import { and, count, eq, ne, sql } from "drizzle-orm";
 import { memberInvitationEmail } from "../emails/member-invitation";
 import { moduleError } from "../lib/errors";
 import { hashToken, newToken } from "../lib/token";
-import { findEvent, lockEvent } from "./event.service";
+import { findEventName, lockEvent } from "./event.service";
 import { enqueueEmail } from "./job.service";
 import { countEventTeams } from "./team.service";
 
@@ -143,40 +143,66 @@ export const upsertInvitedMember = async (
   return row;
 };
 
+// Only an invited member of the event gets a new token.
 export const setInviteToken = async (
   db: Database,
-  memberId: string,
-  inviteTokenHash: string
+  change: { eventId: string; inviteTokenHash: string; memberId: string }
 ): Promise<EventMember | undefined> => {
   const [row] = await db
     .update(eventMember)
-    .set({ inviteTokenHash })
-    .where(eq(eventMember.id, memberId))
+    .set({ inviteTokenHash: change.inviteTokenHash })
+    .where(
+      and(
+        eq(eventMember.id, change.memberId),
+        eq(eventMember.eventId, change.eventId),
+        eq(eventMember.status, MemberStatus.Invited)
+      )
+    )
     .returning();
 
   return row;
 };
 
+// Guarded on the invitation itself, so a member removed or re-invited since the token was
+// looked up is never made active. Undefined when no invitation matches.
 export const activateMember = async (
   db: Database,
-  memberId: string,
-  userId: string
-): Promise<void> => {
-  await db
+  accept: { email: string; tokenHash: string; userId: string }
+): Promise<{ eventId: string } | undefined> => {
+  const [row] = await db
     .update(eventMember)
-    .set({ userId, status: MemberStatus.Active, inviteTokenHash: null })
-    .where(eq(eventMember.id, memberId));
+    .set({
+      userId: accept.userId,
+      status: MemberStatus.Active,
+      inviteTokenHash: null,
+    })
+    .where(
+      and(
+        eq(eventMember.inviteTokenHash, accept.tokenHash),
+        eq(eventMember.status, MemberStatus.Invited),
+        eq(eventMember.email, accept.email)
+      )
+    )
+    .returning({ eventId: eventMember.eventId });
+
+  return row;
 };
 
+// Members who are removed, or on another event, are not changed.
 export const setAllTeams = async (
   db: Database,
-  memberId: string,
-  allTeams: boolean
+  change: { allTeams: boolean; eventId: string; memberId: string }
 ): Promise<EventMember | undefined> => {
   const [row] = await db
     .update(eventMember)
-    .set({ allTeams })
-    .where(eq(eventMember.id, memberId))
+    .set({ allTeams: change.allTeams })
+    .where(
+      and(
+        eq(eventMember.id, change.memberId),
+        eq(eventMember.eventId, change.eventId),
+        ne(eventMember.status, MemberStatus.Removed)
+      )
+    )
     .returning();
 
   return row;
@@ -187,29 +213,40 @@ export const replaceMemberTeams = async (
   memberId: string,
   teamIds: string[]
 ): Promise<void> => {
-  await db.delete(memberTeam).where(eq(memberTeam.memberId, memberId));
+  const cleared = db
+    .delete(memberTeam)
+    .where(eq(memberTeam.memberId, memberId));
 
-  if (teamIds.length > 0) {
-    await db
-      .insert(memberTeam)
-      .values(teamIds.map((teamId) => ({ memberId, teamId })));
+  if (teamIds.length === 0) {
+    await cleared;
+    return;
   }
+
+  // Sent together: the insert runs after the delete on the same connection.
+  await Promise.all([
+    cleared,
+    db
+      .insert(memberTeam)
+      .values(teamIds.map((teamId) => ({ memberId, teamId }))),
+  ]);
 };
 
-export const countActiveOrganisers = async (
+export const hasOtherActiveOrganiser = async (
   db: Database,
-  eventId: string
-): Promise<number> => {
-  const organisers = await db.query.eventMember.findMany({
+  eventId: string,
+  memberId: string
+): Promise<boolean> => {
+  const other = await db.query.eventMember.findFirst({
     where: {
       eventId,
+      id: { ne: memberId },
       role: MemberRole.Organiser,
       status: MemberStatus.Active,
     },
     columns: { id: true },
   });
 
-  return organisers.length;
+  return other !== undefined;
 };
 
 // Keeps the row as history; the member loses their teams and any pending invitation.
@@ -318,7 +355,7 @@ const sendInvitation = async (
     webUrl: string;
   }
 ): Promise<void> => {
-  const found = await findEvent(db, invite.eventId);
+  const found = await findEventName(db, invite.eventId);
 
   if (!found) {
     throw moduleError(MODULE, "NOT_FOUND", "Event not found");
@@ -382,9 +419,16 @@ export const resendInvite = async (
   }
 ): Promise<MemberView> =>
   await db.transaction(async (tx) => {
-    const member = await findMember(tx, resend.eventId, resend.memberId);
+    const { token, hash } = await newToken();
+    const row = await setInviteToken(tx, {
+      eventId: resend.eventId,
+      memberId: resend.memberId,
+      inviteTokenHash: hash,
+    });
 
-    if (member.status !== MemberStatus.Invited) {
+    if (!row) {
+      await findMember(tx, resend.eventId, resend.memberId);
+
       throw moduleError(
         MODULE,
         "CONFLICT",
@@ -392,34 +436,36 @@ export const resendInvite = async (
       );
     }
 
-    const { token, hash } = await newToken();
-    const row = await setInviteToken(tx, member.id, hash);
+    const [, teamIds] = await Promise.all([
+      sendInvitation(tx, {
+        ...resend,
+        email: row.email,
+        role: row.role,
+        token,
+      }),
+      listMemberTeamIds(tx, row.id),
+    ]);
 
-    if (!row) {
-      throw memberNotFound();
-    }
-
-    await sendInvitation(tx, {
-      ...resend,
-      email: row.email,
-      role: row.role,
-      token,
-    });
-
-    return toView(row, await listMemberTeamIds(tx, row.id));
+    return toView(row, teamIds);
   });
 
 export const acceptInvite = async (
   db: Database,
   accept: { token: string; user: { id: string; email: string } }
 ): Promise<{ eventId: string }> => {
-  const member = await findInvitedMember(db, await hashToken(accept.token));
+  const tokenHash = await hashToken(accept.token);
+  const activated = await activateMember(db, {
+    tokenHash,
+    email: accept.user.email.toLowerCase(),
+    userId: accept.user.id,
+  });
 
-  if (!member) {
-    throw moduleError(MODULE, "NOT_FOUND", "Invitation not found");
+  if (activated) {
+    return activated;
   }
 
-  if (member.email !== accept.user.email.toLowerCase()) {
+  // Nothing was activated: say whether the invitation is gone or for someone else.
+  if (await findInvitedMember(db, tokenHash)) {
     throw moduleError(
       MODULE,
       "FORBIDDEN",
@@ -427,9 +473,7 @@ export const acceptInvite = async (
     );
   }
 
-  await activateMember(db, member.id, accept.user.id);
-
-  return { eventId: member.eventId };
+  throw moduleError(MODULE, "NOT_FOUND", "Invitation not found");
 };
 
 export const setMemberTeams = async (
@@ -444,22 +488,20 @@ export const setMemberTeams = async (
   const teamIds = [...new Set(change.teamIds)].sort();
 
   return await db.transaction(async (tx) => {
-    const member = await findMember(tx, change.eventId, change.memberId);
-
-    if (
-      teamIds.length > 0 &&
-      (await countEventTeams(tx, change.eventId, teamIds)) !== teamIds.length
-    ) {
-      throw moduleError(MODULE, "NOT_FOUND", "Team not found");
-    }
-
-    const row = await setAllTeams(tx, member.id, change.allTeams);
+    const [row, known] = await Promise.all([
+      setAllTeams(tx, change),
+      teamIds.length > 0 ? countEventTeams(tx, change.eventId, teamIds) : 0,
+    ]);
 
     if (!row) {
       throw memberNotFound();
     }
 
-    await replaceMemberTeams(tx, member.id, teamIds);
+    if (known !== teamIds.length) {
+      throw moduleError(MODULE, "NOT_FOUND", "Team not found");
+    }
+
+    await replaceMemberTeams(tx, row.id, teamIds);
 
     return toView(row, teamIds);
   });
@@ -470,14 +512,22 @@ export const removeMember = async (
   removal: { eventId: string; memberId: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    // The lock stops two removals from each leaving the other as the last organiser.
-    await lockEvent(tx, removal.eventId);
+    // The lock stops two removals from each leaving the other as the last organiser. The reads
+    // are sent behind it on the same connection, so they run once it is held.
+    const [, member, otherOrganiser] = await Promise.all([
+      lockEvent(tx, removal.eventId),
+      findCurrentMember(tx, removal.eventId, removal.memberId),
+      hasOtherActiveOrganiser(tx, removal.eventId, removal.memberId),
+    ]);
 
-    const member = await findMember(tx, removal.eventId, removal.memberId);
+    if (!member) {
+      throw memberNotFound();
+    }
+
     const lastOrganiser =
       member.role === MemberRole.Organiser &&
       member.status === MemberStatus.Active &&
-      (await countActiveOrganisers(tx, removal.eventId)) <= 1;
+      !otherOrganiser;
 
     if (lastOrganiser) {
       throw moduleError(

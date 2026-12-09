@@ -1,8 +1,8 @@
 import { describe, test } from "vitest";
 
-import { assignImmediate } from "../../src/scheduling/assign";
+import { assignImmediate, feasibleStarts } from "../../src/scheduling/assign";
 import { formPanel } from "../../src/scheduling/panel";
-import { repairMeetings } from "../../src/scheduling/repair";
+import { affectedMeetings, repairMeetings } from "../../src/scheduling/repair";
 import { startRun } from "../../src/scheduling/run";
 import { freeHosts, gridSlots } from "../../src/scheduling/slots";
 import type { EngineMember, Range, Snapshot } from "../../src/scheduling/types";
@@ -180,6 +180,20 @@ describe(`engine at design size (${loaded.meetings.length} meetings)`, () => {
   }) => {
     await bench("repairMeetings", () => {
       repairMeetings({ ...afterRemoval }, brokenMeetings, 0);
+    }).run();
+  });
+
+  test("feasibleStarts for one guest's teams", async ({ bench }) => {
+    await bench("feasibleStarts", () => {
+      feasibleStarts({ ...loaded }, firstGuest.teamIds, 0);
+    }).run();
+  });
+
+  test(`affectedMeetings across ${loaded.meetings.length} meetings`, async ({
+    bench,
+  }) => {
+    await bench("affectedMeetings", () => {
+      affectedMeetings({ ...afterRemoval }, { memberId: "mbr_00" }, 0);
     }).run();
   });
 

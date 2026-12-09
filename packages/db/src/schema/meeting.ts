@@ -36,11 +36,9 @@ export const meeting = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("meeting_event_id_team_set_key_idx").on(
-      table.eventId,
-      table.teamSetKey
-    ),
+    index("meeting_event_id_starts_at_idx").on(table.eventId, table.startsAt),
     index("meeting_room_id_starts_at_idx").on(table.roomId, table.startsAt),
+    index("meeting_sent_by_idx").on(table.sentBy),
     check("meeting_range_check", sql`${table.endsAt} > ${table.startsAt}`),
   ]
 );

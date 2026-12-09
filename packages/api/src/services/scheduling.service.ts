@@ -1,6 +1,6 @@
 import type { Database } from "@bmc/db";
 
-import type { Range, Snapshot } from "../scheduling/types";
+import type { EngineEvent, Range, Snapshot } from "../scheduling/types";
 import { eventNotFound, findEngineEvent, lockEvent } from "./event.service";
 import {
   listSchedulableMembers,
@@ -17,23 +17,27 @@ const toRange = (row: { endsAt: Date; startsAt: Date }): Range => ({
 
 // Locks the event, then every active host's user. Hosts are locked before the engine picks
 // any, so their bookings in other events cannot change between loading the snapshot and
-// committing. Rooms belong to one event, so the event lock covers them.
+// committing. Rooms belong to one event, so the event lock covers them. Both are sent in one
+// round trip; a transaction runs them in the order they are issued, so the event lock is
+// still held before the host list is read.
 export const lockForAssignment = async (
   db: Database,
   eventId: string
 ): Promise<void> => {
-  await lockEvent(db, eventId);
-  await lockActiveHosts(db, eventId);
+  await Promise.all([lockEvent(db, eventId), lockActiveHosts(db, eventId)]);
 };
 
+// The engine only weighs times from now on, and the event's own meetings, which can be
+// earlier; busy time that ended before both can never clash.
 const loadBusy = async (
   db: Database,
   eventId: string,
-  userIds: string[]
+  userIds: string[],
+  from: Date
 ): Promise<Snapshot["busy"]> => {
   const busy: Snapshot["busy"] = {};
 
-  for (const row of await listBusyElsewhere(db, eventId, userIds)) {
+  for (const row of await listBusyElsewhere(db, eventId, userIds, from)) {
     const ranges = busy[row.userId] ?? [];
     ranges.push(toRange(row));
     busy[row.userId] = ranges;
@@ -42,25 +46,38 @@ const loadBusy = async (
   return busy;
 };
 
-// Everything the engine needs about one event. Call it after lockForAssignment, inside the
-// same transaction, so the snapshot cannot go stale before the result is written.
-export const loadSnapshot = async (
+const findEngineEventOrThrow = async (
   db: Database,
   eventId: string
-): Promise<Snapshot> => {
-  const event = await findEngineEvent(db, eventId);
+): Promise<EngineEvent> => {
+  const found = await findEngineEvent(db, eventId);
 
-  if (!event) {
+  if (!found) {
     throw eventNotFound();
   }
 
-  const [teams, members, rooms, meetings] = await Promise.all([
+  return found;
+};
+
+// Everything the engine needs about one event. Call it after lockForAssignment, inside the
+// same transaction, so the snapshot cannot go stale before the result is written. A caller
+// that has already read the event passes it in, saving a read.
+export const loadSnapshot = async (
+  db: Database,
+  eventId: string,
+  known?: EngineEvent
+): Promise<Snapshot> => {
+  const [event, teams, members, rooms, meetings] = await Promise.all([
+    known ?? findEngineEventOrThrow(db, eventId),
     listTeams(db, eventId),
     listSchedulableMembers(db, eventId),
     listRoomsWithBlocks(db, eventId),
     listLiveMeetings(db, eventId),
   ]);
   const userIds = members.flatMap(({ userId }) => (userId ? [userId] : []));
+  const now = new Date();
+  const earliest = meetings[0]?.startsAt;
+  const from = earliest && earliest < now ? earliest : now;
 
   return {
     event,
@@ -78,6 +95,6 @@ export const loadSnapshot = async (
         assignedAt: createdAt.getTime(),
       })),
     })),
-    busy: await loadBusy(db, eventId, userIds),
+    busy: await loadBusy(db, eventId, userIds, from),
   };
 };

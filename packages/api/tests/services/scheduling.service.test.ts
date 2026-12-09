@@ -203,6 +203,51 @@ describe("scheduling service", () => {
         ],
       });
     });
+
+    it("leaves out meetings elsewhere that ended before now and before the event's meetings", async () => {
+      const host = await insertMember(db, {
+        eventId,
+        user: alice,
+        role: "host",
+        status: "active",
+      });
+      const otherEventId = (await insertEvent(db)).id;
+      const elsewhere = await insertMember(db, {
+        eventId: otherEventId,
+        user: alice,
+        role: "host",
+        status: "active",
+      });
+      await insertMeeting(db, {
+        eventId: otherEventId,
+        startsAt: "2020-01-06T05:00:00Z",
+        endsAt: "2020-01-06T05:30:00Z",
+        hosts: [elsewhere],
+      });
+      await insertMeeting(db, {
+        eventId: otherEventId,
+        startsAt: "2021-01-06T05:00:00Z",
+        endsAt: "2021-01-06T05:30:00Z",
+        hosts: [elsewhere],
+      });
+      await insertMeeting(db, {
+        eventId,
+        startsAt: "2021-01-06T05:00:00Z",
+        endsAt: "2021-01-06T05:30:00Z",
+        hosts: [host],
+      });
+
+      const snapshot = await loadSnapshot(db, eventId);
+
+      expect(snapshot.busy).toEqual({
+        [alice.id]: [
+          {
+            startsAt: ms("2021-01-06T05:00:00Z"),
+            endsAt: ms("2021-01-06T05:30:00Z"),
+          },
+        ],
+      });
+    });
   });
 
   describe("lockForAssignment", () => {

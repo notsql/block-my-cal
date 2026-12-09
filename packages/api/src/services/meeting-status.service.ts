@@ -26,12 +26,12 @@ import {
   guestLink,
   guestNotFound,
   rotateGuestToken,
+  rotateGuestTokens,
   setGuestStatus,
   setGuestsStatus,
 } from "./guest.service";
 import { enqueueEmails } from "./job.service";
 import {
-  findGuestMeeting,
   leaveMeeting,
   listMeetings,
   markMeetingsSent,
@@ -52,13 +52,16 @@ const timeOf = (found: MeetingView, event: Event): MeetingTime => ({
   roomName: found.room?.name ?? null,
 });
 
+// The read is sent behind the lock in one round trip, and runs once the lock is held. Reads a
+// caller starts right after it go in the same round trip.
 const findLockedEvent = async (
   db: Database,
   eventId: string
 ): Promise<Event> => {
-  await lockEvent(db, eventId);
-
-  const found = await findEvent(db, eventId);
+  const [, found] = await Promise.all([
+    lockEvent(db, eventId),
+    findEvent(db, eventId),
+  ]);
 
   if (!found) {
     throw eventNotFound();
@@ -82,24 +85,20 @@ const findEventMeeting = async (
 };
 
 // Each guest gets a new link to accept with; each host is told they are on the panel.
-const sentEmails = async (
-  db: Database,
+const sentEmails = (
   event: Event,
   found: MeetingView,
-  sent: { replyTo: string; webUrl: string }
-): Promise<Email[]> => {
+  sent: { replyTo: string; tokens: Map<string, string>; webUrl: string }
+): Email[] => {
   const time = timeOf(found, event);
-  const tokens = await Promise.all(
-    found.guests.map(async ({ id }) => await rotateGuestToken(db, id))
-  );
 
-  const toGuests = found.guests.map((guest, index) =>
+  const toGuests = found.guests.map((guest) =>
     meetingSentEmail({
       to: guest.email,
       replyTo: sent.replyTo,
       eventName: event.name,
       time,
-      link: guestLink(sent.webUrl, tokens[index] ?? ""),
+      link: guestLink(sent.webUrl, sent.tokens.get(guest.id) ?? ""),
     })
   );
   const toHosts = found.hosts.map(({ email }) =>
@@ -127,8 +126,10 @@ export const sendMeetings = async (
 ): Promise<MeetingView[]> =>
   await db.transaction(async (tx) => {
     const meetingIds = [...new Set(request.meetingIds)];
-    const event = await findLockedEvent(tx, request.eventId);
-    const meetings = await listMeetings(tx, request.eventId, { meetingIds });
+    const [event, meetings] = await Promise.all([
+      findLockedEvent(tx, request.eventId),
+      listMeetings(tx, request.eventId, { meetingIds }),
+    ]);
 
     if (meetings.length !== meetingIds.length) {
       throw meetingNotFound();
@@ -146,29 +147,36 @@ export const sendMeetings = async (
       );
     }
 
-    await markMeetingsSent(tx, {
-      meetingIds,
-      sentAt: request.now,
-      sentBy: request.sender.userId,
-    });
-    await setGuestsStatus(
-      tx,
-      meetings.flatMap(({ guests }) => guests.map(({ id }) => id)),
-      GuestStatus.Sent
+    const guestIds = meetings.flatMap(({ guests }) =>
+      guests.map(({ id }) => id)
     );
 
-    const emails = await Promise.all(
-      meetings.map(
-        async (found) =>
-          await sentEmails(tx, event, found, {
-            replyTo: request.sender.email,
-            webUrl: request.webUrl,
-          })
+    const [, , tokens] = await Promise.all([
+      markMeetingsSent(tx, {
+        meetingIds,
+        sentAt: request.now,
+        sentBy: request.sender.userId,
+      }),
+      setGuestsStatus(tx, guestIds, GuestStatus.Sent),
+      rotateGuestTokens(tx, guestIds),
+    ]);
+
+    await enqueueEmails(
+      tx,
+      meetings.flatMap((found) =>
+        sentEmails(event, found, {
+          replyTo: request.sender.email,
+          webUrl: request.webUrl,
+          tokens,
+        })
       )
     );
-    await enqueueEmails(tx, emails.flat());
 
-    return await listMeetings(tx, request.eventId, { meetingIds });
+    return meetings.map((found) => ({
+      ...found,
+      status: MeetingStatus.Sent,
+      sentAt: request.now,
+    }));
   });
 
 // Its guests see their booking as cancelled. The panel is told only if the meeting was sent:
@@ -178,12 +186,14 @@ export const cancelMeeting = async (
   request: { eventId: string; meetingId: string; replyTo: string }
 ): Promise<MeetingView> =>
   await db.transaction(async (tx) => {
-    const event = await findLockedEvent(tx, request.eventId);
-    const found = await findEventMeeting(
-      tx,
-      request.eventId,
-      request.meetingId
-    );
+    const [event, [found]] = await Promise.all([
+      findLockedEvent(tx, request.eventId),
+      listMeetings(tx, request.eventId, { meetingIds: [request.meetingId] }),
+    ]);
+
+    if (!found) {
+      throw meetingNotFound();
+    }
 
     if (found.status === MeetingStatus.Cancelled) {
       throw moduleError(
@@ -193,13 +203,6 @@ export const cancelMeeting = async (
       );
     }
 
-    await setMeetingStatus(tx, found.id, MeetingStatus.Cancelled);
-    await setGuestsStatus(
-      tx,
-      found.guests.map(({ id }) => id),
-      GuestStatus.Cancelled
-    );
-
     const time = timeOf(found, event);
     const told = found.guests.map(({ email }) => email);
 
@@ -207,19 +210,29 @@ export const cancelMeeting = async (
       told.push(...found.hosts.map(({ email }) => email));
     }
 
-    await enqueueEmails(
-      tx,
-      told.map((to) =>
-        meetingCancelledEmail({
-          to,
-          replyTo: request.replyTo,
-          eventName: event.name,
-          time,
-        })
-      )
-    );
+    // Sent in one round trip, in this order, so the re-read sees the writes.
+    const [, , , cancelled] = await Promise.all([
+      setMeetingStatus(tx, found.id, MeetingStatus.Cancelled),
+      setGuestsStatus(
+        tx,
+        found.guests.map(({ id }) => id),
+        GuestStatus.Cancelled
+      ),
+      enqueueEmails(
+        tx,
+        told.map((to) =>
+          meetingCancelledEmail({
+            to,
+            replyTo: request.replyTo,
+            eventName: event.name,
+            time,
+          })
+        )
+      ),
+      findEventMeeting(tx, request.eventId, found.id),
+    ]);
 
-    return await findEventMeeting(tx, request.eventId, found.id);
+    return cancelled;
   });
 
 // Takes one guest out of their meeting and sends them a new link to choose again.
@@ -234,22 +247,26 @@ export const releaseGuest = async (
   }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    const event = await findLockedEvent(tx, request.eventId);
-    const found = await findEventMeeting(
-      tx,
-      request.eventId,
-      request.meetingId
-    );
+    const [event, [found]] = await Promise.all([
+      findLockedEvent(tx, request.eventId),
+      listMeetings(tx, request.eventId, { meetingIds: [request.meetingId] }),
+    ]);
+
+    if (!found) {
+      throw meetingNotFound();
+    }
+
     const guest = found.guests.find(({ id }) => id === request.guestId);
 
     if (found.status === MeetingStatus.Cancelled || !guest) {
       throw guestNotFound();
     }
 
-    await leaveMeeting(tx, guest.id, request.replyTo);
-    await setGuestStatus(tx, guest.id, GuestStatus.Unassigned);
-
-    const token = await rotateGuestToken(tx, guest.id);
+    const [, , token] = await Promise.all([
+      leaveMeeting(tx, guest.id, request.replyTo),
+      setGuestStatus(tx, guest.id, GuestStatus.Unassigned),
+      rotateGuestToken(tx, guest.id),
+    ]);
 
     await enqueueEmails(tx, [
       slotReleasedEmail({
@@ -275,10 +292,17 @@ export const acceptMeeting = async (
       throw guestNotFound();
     }
 
-    const event = await findLockedEvent(tx, guest.eventId);
-    const joined = await findGuestMeeting(tx, guest.id);
+    const [event, [found], replyTo] = await Promise.all([
+      findLockedEvent(tx, guest.eventId),
+      listMeetings(tx, guest.eventId, {
+        guestId: guest.id,
+        status: MeetingStatus.Sent,
+      }),
+      findOrganiserEmail(tx, guest.eventId),
+    ]);
+    const joined = found?.guests.find(({ id }) => id === guest.id);
 
-    if (joined?.status !== MeetingStatus.Sent) {
+    if (!(found && joined)) {
       throw moduleError(
         MODULE,
         "CONFLICT",
@@ -286,33 +310,38 @@ export const acceptMeeting = async (
       );
     }
 
-    if (joined.acceptedAt === null) {
-      const replyTo = await findOrganiserEmail(tx, event.id);
-
-      if (!replyTo) {
-        throw new Error(
-          `[${MODULE}] Event ${event.id} has no active organiser`
-        );
-      }
-
-      const found = await findEventMeeting(tx, event.id, joined.meetingId);
-      const time = timeOf(found, event);
-
-      await setAccepted(tx, {
-        meetingId: joined.meetingId,
-        guestId: guest.id,
-        acceptedAt: request.now,
-      });
-      await setGuestStatus(tx, guest.id, GuestStatus.Accepted);
-      await enqueueEmails(
-        tx,
-        [guest.email, ...found.hosts.map(({ email }) => email)].map((to) =>
-          meetingConfirmedEmail({ to, replyTo, eventName: event.name, time })
-        )
-      );
+    if (joined.acceptedAt === null && !replyTo) {
+      throw new Error(`[${MODULE}] Event ${event.id} has no active organiser`);
     }
 
-    const booking = await findBooking(tx, guest.id);
+    // Sent in one round trip, in this order, so the booking read sees the writes.
+    const writes =
+      joined.acceptedAt === null && replyTo
+        ? [
+            setAccepted(tx, {
+              meetingId: found.id,
+              guestId: guest.id,
+              acceptedAt: request.now,
+            }),
+            setGuestStatus(tx, guest.id, GuestStatus.Accepted),
+            enqueueEmails(
+              tx,
+              [guest.email, ...found.hosts.map(({ email }) => email)].map(
+                (to) =>
+                  meetingConfirmedEmail({
+                    to,
+                    replyTo,
+                    eventName: event.name,
+                    time: timeOf(found, event),
+                  })
+              )
+            ),
+          ]
+        : [];
+    const [, booking] = await Promise.all([
+      Promise.all(writes),
+      findBooking(tx, guest.id),
+    ]);
 
     if (!booking) {
       throw guestNotFound();
@@ -328,11 +357,13 @@ export const deleteEventAndMeetings = async (
   request: { eventId: string; now: Date; replyTo: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    const event = await findLockedEvent(tx, request.eventId);
-    const meetings = await listMeetings(tx, request.eventId, {
-      status: MeetingStatus.Sent,
-      endsAfter: request.now,
-    });
+    const [event, meetings] = await Promise.all([
+      findLockedEvent(tx, request.eventId),
+      listMeetings(tx, request.eventId, {
+        status: MeetingStatus.Sent,
+        endsAfter: request.now,
+      }),
+    ]);
     const told = meetings.flatMap((found) =>
       [...found.guests, ...found.hosts].map(({ email }) =>
         meetingCancelledEmail({
@@ -344,7 +375,9 @@ export const deleteEventAndMeetings = async (
       )
     );
 
-    await enqueueEmails(tx, told);
-    await deleteEvent(tx, request.eventId);
+    await Promise.all([
+      enqueueEmails(tx, told),
+      deleteEvent(tx, request.eventId),
+    ]);
   });
 };
