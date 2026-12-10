@@ -1,11 +1,9 @@
 import { Button } from "@bmc/ui/components/button";
 import { useNavigate } from "@tanstack/react-router";
-
+import { MessageCard } from "@/components/message-card";
 import { authClient } from "@/lib/auth-client";
 import { AuthMode } from "@/lib/auth-mode";
-
 import { EventsLink } from "./events-link";
-import { InviteCard } from "./invite-card";
 
 export const WrongAccount = ({
   signedInAs,
@@ -30,7 +28,7 @@ export const WrongAccount = ({
   };
 
   return (
-    <InviteCard
+    <MessageCard
       description={
         <>
           You're signed in as{" "}
@@ -47,6 +45,6 @@ export const WrongAccount = ({
         Sign in with another account
       </Button>
       <EventsLink variant="ghost" />
-    </InviteCard>
+    </MessageCard>
   );
 };

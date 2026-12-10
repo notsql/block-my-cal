@@ -1,16 +1,14 @@
 import { buttonVariants } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-
+import { MessageCard } from "@/components/message-card";
 import { AuthMode } from "@/lib/auth-mode";
-
-import { InviteCard } from "./invite-card";
 
 export const SignedOutInvite = ({ token }: { token: string }) => {
   const redirect = `/invite/${token}`;
 
   return (
-    <InviteCard
+    <MessageCard
       description="An organiser has asked you to help run their event on Block My Cal. Use the email address this invitation was sent to."
       title="You're invited to an event"
     >
@@ -28,6 +26,6 @@ export const SignedOutInvite = ({ token }: { token: string }) => {
       >
         Sign in
       </Link>
-    </InviteCard>
+    </MessageCard>
   );
 };

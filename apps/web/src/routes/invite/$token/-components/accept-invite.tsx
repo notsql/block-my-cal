@@ -3,11 +3,9 @@ import { Spinner } from "@bmc/ui/components/spinner";
 import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate } from "@tanstack/react-router";
-
+import { MessageCard } from "@/components/message-card";
 import { orpc } from "@/utils/orpc";
-
 import { EventsLink } from "./events-link";
-import { InviteCard } from "./invite-card";
 import { WrongAccount } from "./wrong-account";
 
 export const AcceptInvite = ({
@@ -47,30 +45,30 @@ export const AcceptInvite = ({
 
   if (error instanceof ORPCError && error.code === "NOT_FOUND") {
     return (
-      <InviteCard
+      <MessageCard
         description="It may have been used already, or the organiser may have withdrawn it. Ask them to send you a new one."
         title="This invitation no longer works"
       >
         <EventsLink />
-      </InviteCard>
+      </MessageCard>
     );
   }
 
   if (error !== null) {
     return (
-      <InviteCard
+      <MessageCard
         description="Check your connection and try again."
         title="We couldn't reach Block My Cal"
       >
         <Button className="w-full" onClick={retry}>
           Try again
         </Button>
-      </InviteCard>
+      </MessageCard>
     );
   }
 
   return (
-    <InviteCard
+    <MessageCard
       description={
         <span className="flex items-center gap-2">
           <Spinner />

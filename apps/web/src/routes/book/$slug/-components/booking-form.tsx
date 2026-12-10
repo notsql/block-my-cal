@@ -7,6 +7,7 @@ import { useState } from "react";
 import { z } from "zod";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { ChoicesFields } from "@/components/booking/choices-fields";
+import { PrivacyNote } from "@/components/booking/privacy-note";
 import { useChoices } from "@/components/booking/use-choices";
 import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
@@ -117,8 +118,11 @@ export const BookingForm = ({
             </form.AppField>
           </FieldGroup>
           {submitError === null ? null : <FieldError>{submitError}</FieldError>}
-          <div className="flex justify-end">
-            <form.SubmitButton label="Book" pendingLabel="Booking…" />
+          <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+            <PrivacyNote eventName={event.name} />
+            <div className="shrink-0 self-end sm:self-start">
+              <form.SubmitButton label="Book" pendingLabel="Booking…" />
+            </div>
           </div>
         </form.AppForm>
       </section>

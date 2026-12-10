@@ -7,7 +7,8 @@ import {
 } from "@bmc/ui/components/card";
 import type { ReactNode } from "react";
 
-export const InviteCard = ({
+// One message and its next steps, for the framed public pages.
+export const MessageCard = ({
   children,
   description,
   title,

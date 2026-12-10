@@ -73,6 +73,14 @@ describe("BookingContent", () => {
     calls.submit.mockReset().mockResolvedValue({});
   });
 
+  it("tells guests who sees their details", async () => {
+    renderContent();
+
+    await screen.findByText(
+      "The organisers and hosts of Robotics Society Recruitment see your name, email and the times you pick, and use them only to arrange your meeting. Everything you enter here is deleted when the organiser deletes the event."
+    );
+  });
+
   it("asks for a team before showing times", async () => {
     renderContent();
 

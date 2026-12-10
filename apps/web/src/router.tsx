@@ -2,6 +2,8 @@ import { Spinner } from "@bmc/ui/components/spinner";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
+import { ErrorPage } from "./components/error-page";
+import { NotFoundPage } from "./components/not-found-page";
 import { routeTree } from "./routeTree.gen";
 import { orpc } from "./utils/orpc";
 import { createQueryClient } from "./utils/query-client";
@@ -19,7 +21,8 @@ export const getRouter = () => {
         <Spinner className="size-6" />
       </div>
     ),
-    defaultNotFoundComponent: () => <div>Not Found</div>,
+    defaultNotFoundComponent: NotFoundPage,
+    defaultErrorComponent: ErrorPage,
   });
 
   setupRouterSsrQueryIntegration({
