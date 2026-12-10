@@ -1,0 +1,45 @@
+import { GuestStatus } from "@bmc/models/guest";
+
+import type { PublicEvent } from "@/components/booking/booking-types";
+
+import { CancelBookingButton } from "./cancel-booking-button";
+import { ChangeTimesForm } from "./change-times-form";
+import type { GuestBooking } from "./guest-booking-types";
+import { StatusPanel } from "./status-panel";
+
+// An invited guest's first choices, or new ones after no meeting fitted.
+export const ChooseTimes = ({
+  booking,
+  event,
+  localTimeZone,
+  token,
+}: {
+  booking: GuestBooking;
+  event: PublicEvent;
+  localTimeZone: string;
+  token: string;
+}) => {
+  const isInvited = booking.status === GuestStatus.Invited;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <StatusPanel
+        description={
+          isInvited
+            ? `Hi ${booking.name}, pick who you'd like to meet and every time that works for you.`
+            : "We couldn't fit a meeting into the times you picked. Pick the times that work for you now."
+        }
+        title={isInvited ? "Choose your times" : "Choose new times"}
+      />
+      <ChangeTimesForm
+        booking={booking}
+        event={event}
+        localTimeZone={localTimeZone}
+        token={token}
+      />
+      <div className="flex justify-start">
+        <CancelBookingButton hasMeeting={false} token={token} />
+      </div>
+    </div>
+  );
+};

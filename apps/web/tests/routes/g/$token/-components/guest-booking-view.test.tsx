@@ -1,0 +1,201 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { PublicEvent } from "@/components/booking/booking-types";
+import type { GuestBooking } from "@/routes/g/$token/-components/guest-booking-types";
+import { GuestBookingView } from "@/routes/g/$token/-components/guest-booking-view";
+
+import {
+  publicEventFixture,
+  SLUG,
+  SOFTWARE,
+} from "../../../../components/booking/public-event-fixture";
+import { renderWithRouter } from "../../../../render-with-router";
+
+const { calls } = vi.hoisted(() => ({
+  calls: {
+    accept: vi.fn(),
+    cancel: vi.fn(),
+    changeSlots: vi.fn(),
+    slots: vi.fn(),
+  },
+}));
+
+vi.mock("@/utils/orpc", () => {
+  const mutation = (fn: unknown) => ({
+    mutationOptions: (options: object) => ({ ...options, mutationFn: fn }),
+  });
+
+  return {
+    orpc: {
+      guestSlot: {
+        list: {
+          queryOptions: ({ input }: { input: object }) => ({
+            queryKey: ["guestSlot", "list", input],
+            queryFn: () => calls.slots(input),
+          }),
+        },
+      },
+      guestBooking: {
+        accept: mutation(calls.accept),
+        cancel: mutation(calls.cancel),
+        changeSlots: mutation(calls.changeSlots),
+        getMine: { key: () => ["guestBooking", "getMine"] },
+      },
+    },
+  };
+});
+
+const TOKEN = "tok_abc";
+const TEN = new Date("2027-01-09T02:00:00Z");
+const HALF_TEN = new Date("2027-01-09T02:30:00Z");
+const LEAVE_MEETING = /leave the meeting/u;
+
+const bookingFixture = (
+  overrides: Partial<GuestBooking> = {}
+): GuestBooking => ({
+  email: "grace@example.com",
+  eventName: "Robotics Society Recruitment",
+  meeting: null,
+  name: "Grace Hopper",
+  publicSlug: SLUG,
+  slotStarts: [TEN, HALF_TEN],
+  status: "submitted",
+  teamIds: [SOFTWARE],
+  ...overrides,
+});
+
+const sentMeeting = {
+  startsAt: TEN,
+  endsAt: HALF_TEN,
+  format: "in_person" as const,
+  roomName: "Seminar Room 1",
+};
+
+const renderView = (
+  booking: GuestBooking = bookingFixture(),
+  event: PublicEvent = publicEventFixture()
+) =>
+  renderWithRouter(
+    <GuestBookingView
+      booking={booking}
+      event={event}
+      localTimeZone="Asia/Singapore"
+      token={TOKEN}
+    />
+  );
+
+const dayGroup = (name: string) => screen.findByRole("group", { name });
+
+describe("GuestBookingView", () => {
+  beforeEach(() => {
+    calls.accept.mockReset().mockResolvedValue({});
+    calls.cancel.mockReset().mockResolvedValue({});
+    calls.changeSlots.mockReset().mockResolvedValue({});
+    calls.slots.mockReset().mockResolvedValue([TEN, HALF_TEN]);
+  });
+
+  it("shows the times and teams a guest chose", async () => {
+    renderView();
+
+    await screen.findByRole("heading", { name: "We have your times" });
+    screen.getByText("Software");
+    screen.getByText("Sat 09/01");
+    screen.getByText("10:00, 10:30");
+  });
+
+  it("changes the times, starting from the ones chosen", async () => {
+    renderView();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change times" })
+    );
+    const day = await dayGroup("Sat 09/01");
+    const halfTen = within(day).getByRole("button", { name: "10:30" });
+    expect(halfTen.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(halfTen);
+    fireEvent.click(screen.getByRole("button", { name: "Save times" }));
+
+    await waitFor(() => {
+      expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
+        token: TOKEN,
+        teamIds: [SOFTWARE],
+        slotStarts: [TEN],
+      });
+    });
+  });
+
+  it("asks an invited guest for their times straight away", async () => {
+    renderView(
+      bookingFixture({ status: "invited", slotStarts: [], teamIds: [] })
+    );
+
+    await screen.findByRole("heading", { name: "Choose your times" });
+    screen.getByRole("checkbox", { name: "Software" });
+    screen.getByRole("button", { name: "Save times" });
+  });
+
+  it("asks for new times when no meeting fitted", async () => {
+    renderView(bookingFixture({ status: "unassigned" }));
+
+    await screen.findByRole("heading", { name: "Choose new times" });
+    screen.getByRole("button", { name: "Save times" });
+  });
+
+  it("accepts a sent meeting", async () => {
+    renderView(bookingFixture({ status: "sent", meeting: sentMeeting }));
+
+    await screen.findByRole("heading", { name: "Your meeting is ready" });
+    screen.getByText("Sat 09/01/2027, 10:00–10:30");
+    screen.getByText("Seminar Room 1");
+    expect(screen.queryByRole("button", { name: "Change times" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Accept meeting" }));
+
+    await waitFor(() => {
+      expect(calls.accept.mock.calls[0]?.[0]).toEqual({ token: TOKEN });
+    });
+  });
+
+  it("confirms an accepted meeting", async () => {
+    renderView(bookingFixture({ status: "accepted", meeting: sentMeeting }));
+
+    await screen.findByRole("heading", { name: "You're confirmed" });
+    expect(screen.queryByRole("button", { name: "Accept meeting" })).toBeNull();
+  });
+
+  it("cancels after asking, saying the guest leaves their meeting", async () => {
+    renderView(bookingFixture({ status: "sent", meeting: sentMeeting }));
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Cancel booking" })
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Cancel your booking?",
+    });
+    within(dialog).getByText(LEAVE_MEETING);
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Cancel booking" })
+    );
+
+    await waitFor(() => {
+      expect(calls.cancel.mock.calls[0]?.[0]).toEqual({ token: TOKEN });
+    });
+  });
+
+  it("offers nothing more once cancelled", async () => {
+    renderView(bookingFixture({ status: "cancelled" }));
+
+    await screen.findByRole("heading", { name: "Your booking is cancelled" });
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("stops changes once the event stops taking choices", async () => {
+    renderView(bookingFixture(), publicEventFixture({ status: "closed" }));
+
+    await screen.findByRole("heading", { name: "We have your times" });
+    expect(screen.queryByRole("button", { name: "Change times" })).toBeNull();
+    screen.getByRole("button", { name: "Cancel booking" });
+  });
+});

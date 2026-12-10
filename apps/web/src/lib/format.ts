@@ -55,3 +55,17 @@ export const formatDateTime = (instant: Date, timeZone: string): string => {
 
   return `${formatDate(date)} ${time}`;
 };
+
+// A meeting in the given zone: "Sat 09/01/2027, 10:00–10:30".
+export const formatMeetingTime = (
+  startsAt: Date,
+  endsAt: Date,
+  timeZone: string
+): string => {
+  const [day = "", start = ""] = toZonedClockTime(startsAt, timeZone).split(
+    "T"
+  );
+  const end = toZonedClockTime(endsAt, timeZone).split("T")[1] ?? "";
+
+  return `${dayHeadingFormat.format(new Date(day))} ${formatDate(day)}, ${start}–${end}`;
+};

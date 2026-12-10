@@ -5,6 +5,7 @@ import {
   formatDateRange,
   formatDateTime,
   formatDayHeading,
+  formatMeetingTime,
   formatTime,
 } from "@/lib/format";
 
@@ -48,5 +49,17 @@ describe("formatDateTime", () => {
     expect(
       formatDateTime(new Date("2027-01-08T10:05:00Z"), "Asia/Singapore")
     ).toBe("08/01/2027 18:05");
+  });
+});
+
+describe("formatMeetingTime", () => {
+  it("writes a meeting's day and times in the zone given", () => {
+    expect(
+      formatMeetingTime(
+        new Date("2027-01-09T02:00:00Z"),
+        new Date("2027-01-09T02:30:00Z"),
+        "Asia/Singapore"
+      )
+    ).toBe("Sat 09/01/2027, 10:00–10:30");
   });
 });
