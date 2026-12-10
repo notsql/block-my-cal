@@ -95,6 +95,24 @@ describe("event controller", () => {
   });
 
   describe("get", () => {
+    it("includes the caller's role on the event", async () => {
+      const created = await insertEvent(db);
+      await insertMember(db, {
+        eventId: created.id,
+        role: "host",
+        status: "active",
+        user: alice,
+      });
+
+      const found = await call(
+        appRouter.event.get,
+        { eventId: created.id },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(found).toMatchObject({ id: created.id, role: "host" });
+    });
+
     it("rejects an ID of another kind", async () => {
       await expect(
         call(

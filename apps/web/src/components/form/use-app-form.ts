@@ -10,7 +10,7 @@ import { TextField } from "./text-field";
 import { TimeZoneField } from "./time-zone-field";
 
 // Every form in the app: fields come from here, so they all look and behave alike.
-export const { useAppForm } = createFormHook({
+export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: {

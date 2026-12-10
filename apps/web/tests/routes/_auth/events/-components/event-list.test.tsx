@@ -30,6 +30,16 @@ const event: EventListItem = {
 };
 
 describe("EventList", () => {
+  it("links each event to its page", async () => {
+    renderWithRouter(<EventList events={[event]} />);
+
+    const link = await screen.findByRole("link", {
+      name: "Robotics Society Recruitment",
+    });
+
+    expect(link.getAttribute("href")).toBe(`/events/${event.id}`);
+  });
+
   it("shows each event with its role, dates and status", async () => {
     renderWithRouter(<EventList events={[event]} />);
 

@@ -17,9 +17,11 @@ export const renderWithRouter = (ui: ReactNode, initialPath = "/") => {
   });
   const queryClient = new QueryClient();
 
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>
   );
+
+  return { ...result, router };
 };

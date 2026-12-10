@@ -42,7 +42,10 @@ export const eventController = {
     ),
   get: eventProcedure
     .input(eventIdInput)
-    .handler(({ context }) => context.event),
+    .handler(({ context }) => ({
+      ...context.event,
+      role: context.member.role,
+    })),
   update: eventProcedure.input(updateInput).handler(
     async ({ context, input: { eventId: _eventId, ...settings } }) =>
       await updateEventWithRepairs(context.db, {

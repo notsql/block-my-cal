@@ -207,4 +207,19 @@ describe("CreateEventForm", () => {
       autoReassign: false,
     });
   });
+
+  it("opens the new event's page once it is created", async () => {
+    const { router } = renderWithRouter(<CreateEventForm />);
+
+    fireEvent.change(await screen.findByLabelText("Event name"), {
+      target: { value: "Robotics Society Recruitment" },
+    });
+    await pickDay("Dates", 20);
+    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/events/evt_1");
+    });
+  });
 });
