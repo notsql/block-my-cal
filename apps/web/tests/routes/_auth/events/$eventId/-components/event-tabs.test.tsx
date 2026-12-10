@@ -18,6 +18,9 @@ describe("EventTabs", () => {
       screen.getByRole("tab", { name: "Hosts" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/hosts`);
     expect(
+      screen.getByRole("tab", { name: "Availability" }).getAttribute("href")
+    ).toBe(`/events/${EVENT_ID}/availability`);
+    expect(
       screen.getByRole("tab", { name: "Settings" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/settings`);
   });

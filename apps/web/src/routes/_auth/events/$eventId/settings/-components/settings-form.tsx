@@ -13,8 +13,8 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../-components/event-detail";
+import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
 import { eventToSettings } from "./event-to-settings";
-import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 // The blocker's handlers only exist while a navigation is held.
 const doNothing = () => undefined;
@@ -95,6 +95,7 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
         </div>
       </form.AppForm>
       <UnsavedChangesDialog
+        description="Your changes to this event's settings will be lost."
         onLeave={blocker.proceed ?? doNothing}
         onStay={blocker.reset ?? doNothing}
         open={blocker.status === "blocked"}

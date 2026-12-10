@@ -10,10 +10,12 @@ import {
 } from "@bmc/ui/components/alert-dialog";
 
 export const UnsavedChangesDialog = ({
+  description,
   onLeave,
   onStay,
   open,
 }: {
+  description: string;
   onLeave: () => void;
   onStay: () => void;
   open: boolean;
@@ -29,9 +31,7 @@ export const UnsavedChangesDialog = ({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Your changes to this event's settings will be lost.
-          </AlertDialogDescription>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep editing</AlertDialogCancel>

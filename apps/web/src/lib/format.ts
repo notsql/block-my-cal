@@ -34,3 +34,15 @@ export const formatDateRange = (
 // Minutes after midnight → "09:30".
 export const formatTime = (minutes: number): string =>
   timeFormat.format(new Date(minutes * MS_PER_MINUTE));
+
+const dayHeadingFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  timeZone: "UTC",
+});
+
+// "2027-01-20" → "Wed 20/01".
+export const formatDayHeading = (isoDate: string): string => {
+  const [, month, day] = isoDate.split("-");
+
+  return `${dayHeadingFormat.format(new Date(isoDate))} ${day}/${month}`;
+};

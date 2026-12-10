@@ -1,0 +1,114 @@
+import type { MouseEvent, PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import type { Range } from "./ranges";
+import { addRange, isCovered, removeRange } from "./ranges";
+
+export interface Point {
+  col: number;
+  row: number;
+}
+
+interface Drag {
+  anchor: Point;
+  current: Point;
+  fill: boolean;
+}
+
+type SpanOf = (point: Point) => Range;
+
+// Each day in the box gets one unbroken span, from its top cell to its bottom one.
+const paint = (blocks: Range[], drag: Drag, spanOf: SpanOf): Range[] => {
+  const top = Math.min(drag.anchor.row, drag.current.row);
+  const bottom = Math.max(drag.anchor.row, drag.current.row);
+  const left = Math.min(drag.anchor.col, drag.current.col);
+  const right = Math.max(drag.anchor.col, drag.current.col);
+  let painted = blocks;
+
+  for (let col = left; col <= right; col += 1) {
+    const span = {
+      startsAt: spanOf({ col, row: top }).startsAt,
+      endsAt: spanOf({ col, row: bottom }).endsAt,
+    };
+    painted = drag.fill ? addRange(painted, span) : removeRange(painted, span);
+  }
+
+  return painted;
+};
+
+// A mouse or pen drags out a box; touch taps one cell at a time, so the page still scrolls.
+export const useDragPaint = ({
+  blocks,
+  onChange,
+  spanOf,
+}: {
+  blocks: Range[];
+  onChange: (blocks: Range[]) => void;
+  spanOf: SpanOf;
+}) => {
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const pointerType = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (drag === null) {
+      return;
+    }
+
+    const commit = () => {
+      onChange(paint(blocks, drag, spanOf));
+      setDrag(null);
+    };
+    window.addEventListener("pointerup", commit);
+    window.addEventListener("pointercancel", commit);
+
+    return () => {
+      window.removeEventListener("pointerup", commit);
+      window.removeEventListener("pointercancel", commit);
+    };
+  }, [blocks, drag, onChange, spanOf]);
+
+  const start = (point: Point, event: PointerEvent) => {
+    pointerType.current = event.pointerType;
+
+    if (event.pointerType === "touch" || event.button !== 0) {
+      return;
+    }
+
+    setDrag({
+      anchor: point,
+      current: point,
+      fill: !isCovered(blocks, spanOf(point)),
+    });
+  };
+
+  const extend = (point: Point) => {
+    setDrag((current) =>
+      current === null ? null : { ...current, current: point }
+    );
+  };
+
+  // A mouse click is the end of a drag already painted; keyboard and touch toggle here.
+  const toggle = (point: Point, event: MouseEvent) => {
+    const fromDrag =
+      event.detail > 0 &&
+      (pointerType.current === "mouse" || pointerType.current === "pen");
+
+    if (fromDrag) {
+      return;
+    }
+
+    const span = spanOf(point);
+    onChange(
+      isCovered(blocks, span)
+        ? removeRange(blocks, span)
+        : addRange(blocks, span)
+    );
+  };
+
+  return {
+    extend,
+    preview: drag === null ? blocks : paint(blocks, drag, spanOf),
+    start,
+    toggle,
+  };
+};

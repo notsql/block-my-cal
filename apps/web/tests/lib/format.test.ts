@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateRange, formatTime } from "@/lib/format";
+import {
+  formatDate,
+  formatDateRange,
+  formatDayHeading,
+  formatTime,
+} from "@/lib/format";
 
 describe("formatDate", () => {
   it("writes an ISO date as DD/MM/YYYY", () => {
@@ -28,5 +33,11 @@ describe("formatTime", () => {
   it("writes minutes after midnight as 24-hour time", () => {
     expect(formatTime(570)).toBe("09:30");
     expect(formatTime(1050)).toBe("17:30");
+  });
+});
+
+describe("formatDayHeading", () => {
+  it("writes an ISO date as a short weekday and DD/MM", () => {
+    expect(formatDayHeading("2027-01-20")).toBe("Wed 20/01");
   });
 });
