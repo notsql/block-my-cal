@@ -163,7 +163,7 @@ describe("event service", () => {
         ...eventSettings,
         name: "Renamed",
         mode: "bulk",
-        bulkDeadline: new Date("2027-01-08T10:00:00Z"),
+        bulkDeadline: "2027-01-08T18:00",
         autoReassign: true,
       } as const;
 
@@ -171,6 +171,8 @@ describe("event service", () => {
 
       expect(updated).toMatchObject({
         ...settings,
+        // Typed as 18:00 in the event's zone, Singapore, so 10:00 UTC.
+        bulkDeadline: new Date("2027-01-08T10:00:00Z"),
         status: "draft",
         publicSlug: created.publicSlug,
       });

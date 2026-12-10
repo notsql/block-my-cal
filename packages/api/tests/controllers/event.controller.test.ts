@@ -44,9 +44,14 @@ describe("event controller", () => {
       ["an unknown time zone", { timeZone: "Mars/Olympus_Mons" }],
       ["an end before the start", { endsOn: "2027-01-10" }],
       ["bulk mode without a deadline", { mode: "bulk" } as const],
+      ["a deadline in immediate mode", { bulkDeadline: "2027-01-08T18:00" }],
       [
-        "a deadline in immediate mode",
-        { bulkDeadline: new Date("2027-01-08T10:00:00Z") },
+        "a deadline that is not a date and time",
+        { mode: "bulk", bulkDeadline: "next Friday" } as const,
+      ],
+      [
+        "a deadline that is already an exact moment",
+        { mode: "bulk", bulkDeadline: "2027-01-08T10:00:00Z" } as const,
       ],
     ])("rejects %s", async (_case, change) => {
       await expect(
@@ -56,6 +61,16 @@ describe("event controller", () => {
           { context: contextFor(db, alice) }
         )
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("stores a bulk deadline typed in the event's time zone", async () => {
+      const created = await call(
+        appRouter.event.create,
+        { ...eventSettings, mode: "bulk", bulkDeadline: "2027-01-08T18:00" },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(created.bulkDeadline).toEqual(new Date("2027-01-08T10:00:00Z"));
     });
 
     it("stores hosts per team and the team limit", async () => {

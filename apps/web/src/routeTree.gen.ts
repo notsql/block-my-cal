@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as AuthEventsIndexRouteImport } from './routes/_auth/events/index'
+import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/new/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -33,16 +34,23 @@ const AuthEventsIndexRoute = AuthEventsIndexRouteImport.update({
   path: '/events/',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthEventsNewIndexRoute = AuthEventsNewIndexRouteImport.update({
+  id: '/events/new/',
+  path: '/events/new/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login/': typeof LoginIndexRoute
   '/events/': typeof AuthEventsIndexRoute
+  '/events/new/': typeof AuthEventsNewIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginIndexRoute
   '/events': typeof AuthEventsIndexRoute
+  '/events/new': typeof AuthEventsNewIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -50,13 +58,20 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteRouteWithChildren
   '/login/': typeof LoginIndexRoute
   '/_auth/events/': typeof AuthEventsIndexRoute
+  '/_auth/events/new/': typeof AuthEventsNewIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login/' | '/events/'
+  fullPaths: '/' | '/login/' | '/events/' | '/events/new/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/events'
-  id: '__root__' | '/' | '/_auth' | '/login/' | '/_auth/events/'
+  to: '/' | '/login' | '/events' | '/events/new'
+  id:
+    | '__root__'
+    | '/'
+    | '/_auth'
+    | '/login/'
+    | '/_auth/events/'
+    | '/_auth/events/new/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,15 +110,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsIndexRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/events/new/': {
+      id: '/_auth/events/new/'
+      path: '/events/new'
+      fullPath: '/events/new/'
+      preLoaderRoute: typeof AuthEventsNewIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
   }
 }
 
 interface AuthRouteRouteChildren {
   AuthEventsIndexRoute: typeof AuthEventsIndexRoute
+  AuthEventsNewIndexRoute: typeof AuthEventsNewIndexRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthEventsIndexRoute: AuthEventsIndexRoute,
+  AuthEventsNewIndexRoute: AuthEventsNewIndexRoute,
 }
 
 const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(

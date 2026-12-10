@@ -50,8 +50,10 @@ export const EventRow = ({ event }: { event: EventListItem }) => {
           {FORMAT[event.format]}
         </ItemDescription>
       </ItemContent>
-      <ItemActions className="gap-2">
-        <Badge variant="outline">{ROLE[event.role]}</Badge>
+      <ItemActions className="gap-3">
+        <span className="text-muted-foreground text-sm">
+          {ROLE[event.role]}
+        </span>
         <Badge variant={status.variant}>{status.label}</Badge>
       </ItemActions>
     </Item>

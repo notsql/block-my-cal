@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { GuestStatus } from "./guest";
 export const EventMode = {
   Immediate: "immediate",
@@ -25,24 +27,87 @@ export const EventStatus = {
 } as const;
 export type EventStatus = (typeof EventStatus)[keyof typeof EventStatus];
 
-// What an organiser sets when creating or updating an event.
-export interface EventSettings {
-  access: EventAccess;
-  autoReassign?: boolean;
-  bulkDeadline?: Date | null;
-  // YYYY-MM-DD in the event's time zone; null for an ongoing event.
-  endsOn?: string | null;
-  format: EventFormat;
-  groupCap?: number;
-  hostsPerTeam?: number;
-  maxTeams?: number | null;
+const MAX_NAME_LENGTH = 200;
+const MIN_SLOT_MINUTES = 5;
+const MAX_SLOT_MINUTES = 480;
+const SLOT_RULE = `Interviews run ${MIN_SLOT_MINUTES} to ${MAX_SLOT_MINUTES} minutes, in steps of ${MIN_SLOT_MINUTES}`;
+
+const isTimeZone = (timeZone: string): boolean => {
+  try {
+    const formatter = new Intl.DateTimeFormat("en-GB", { timeZone });
+
+    return formatter.resolvedOptions().timeZone !== "";
+  } catch {
+    return false;
+  }
+};
+
+// What an organiser sets when creating or updating an event. Dates and the
+// bulk deadline are clock times in the event's own time zone, as typed.
+export const eventSettingsShape = {
+  name: z
+    .string()
+    .trim()
+    .min(1, "Give your event a name")
+    .max(MAX_NAME_LENGTH, `Keep the name under ${MAX_NAME_LENGTH} characters`),
+  slotMinutes: z
+    .number(SLOT_RULE)
+    .int(SLOT_RULE)
+    .min(MIN_SLOT_MINUTES, SLOT_RULE)
+    .max(MAX_SLOT_MINUTES, SLOT_RULE)
+    .multipleOf(MIN_SLOT_MINUTES, SLOT_RULE),
+  mode: z.enum(EventMode),
+  format: z.enum(EventFormat),
+  access: z.enum(EventAccess),
+  groupCap: z.number().int().min(1, "Allow at least one guest per meeting"),
+  hostsPerTeam: z.number().int().min(1, "Ask for at least one host per team"),
+  maxTeams: z
+    .number()
+    .int()
+    .min(1, "Let guests pick at least one team")
+    .nullable(),
+  requireRoom: z.boolean(),
+  timeZone: z.string().refine(isTimeZone, "Choose a time zone from the list"),
+  startsOn: z.iso.date("Choose a start date"),
+  endsOn: z.iso.date("Choose an end date").nullable(),
+  // "2027-01-20T18:00": minutes, no zone. The server turns it into an exact moment.
+  bulkDeadline: z.iso
+    .datetime({ local: true, precision: -1, message: "Choose a date and time" })
+    .nullable(),
+  autoReassign: z.boolean(),
+};
+
+interface RuledSettings {
+  bulkDeadline: string | null;
+  endsOn: string | null;
   mode: EventMode;
-  name: string;
-  requireRoom?: boolean;
-  slotMinutes: number;
   startsOn: string;
-  timeZone: string;
 }
+
+// The rules that span fields; the update input reuses them around its own shape.
+export const withEventRules = <Schema extends z.ZodType<RuledSettings>>(
+  schema: Schema
+) =>
+  schema
+    .refine(
+      (settings) =>
+        settings.endsOn === null || settings.endsOn >= settings.startsOn,
+      { message: "End on or after the start date", path: ["endsOn"] }
+    )
+    .refine(
+      (settings) =>
+        settings.mode !== EventMode.Bulk || settings.bulkDeadline !== null,
+      { message: "Choose when bookings close", path: ["bulkDeadline"] }
+    )
+    .refine(
+      (settings) =>
+        settings.mode === EventMode.Bulk || settings.bulkDeadline === null,
+      { message: "Only bulk mode has a deadline", path: ["bulkDeadline"] }
+    );
+
+export const eventSettingsSchema = withEventRules(z.object(eventSettingsShape));
+
+export type EventSettings = z.infer<typeof eventSettingsSchema>;
 
 // What a guest sees on the booking page, with the teams to choose from.
 export interface PublicEvent {

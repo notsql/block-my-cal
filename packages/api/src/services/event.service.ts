@@ -10,6 +10,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import type { TimeRange } from "../lib/time";
+import { zonedToInstant } from "../lib/time";
 import type { EngineEvent } from "../scheduling/types";
 
 const SLUG_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
@@ -116,6 +117,15 @@ export const lockEvent = async (
 
 // The creator becomes the event's first organiser in the same transaction. The member row is
 // written here rather than through eventMember, which itself depends on this service.
+// Settings arrive as typed; the deadline becomes an exact moment in the event's zone.
+const toColumns = (settings: EventSettings) => ({
+  ...settings,
+  bulkDeadline:
+    settings.bulkDeadline === null
+      ? null
+      : zonedToInstant(settings.bulkDeadline, settings.timeZone),
+});
+
 export const createEvent = async (
   db: Database,
   creator: { id: string; email: string },
@@ -128,7 +138,11 @@ export const createEvent = async (
     const [[created]] = await Promise.all([
       tx
         .insert(event)
-        .values({ ...settings, id: eventId, publicSlug: newPublicSlug() })
+        .values({
+          ...toColumns(settings),
+          id: eventId,
+          publicSlug: newPublicSlug(),
+        })
         .returning(),
       tx.insert(eventMember).values({
         eventId,
@@ -192,7 +206,11 @@ export const updateEvent = async (
     // The update is sent behind the lock on the same connection, so it runs once it is held.
     const [, [updated]] = await Promise.all([
       lockEvent(tx, eventId),
-      tx.update(event).set(settings).where(eq(event.id, eventId)).returning(),
+      tx
+        .update(event)
+        .set(toColumns(settings))
+        .where(eq(event.id, eventId))
+        .returning(),
     ]);
 
     if (!updated) {

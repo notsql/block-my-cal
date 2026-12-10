@@ -1,0 +1,25 @@
+import { createFormHook } from "@tanstack/react-form";
+
+import { ChoiceField } from "./choice-field";
+import { DateField } from "./date-field";
+import { fieldContext, formContext } from "./form-context";
+import { NumberField } from "./number-field";
+import { SubmitButton } from "./submit-button";
+import { SwitchField } from "./switch-field";
+import { TextField } from "./text-field";
+import { TimeZoneField } from "./time-zone-field";
+
+// Every form in the app: fields come from here, so they all look and behave alike.
+export const { useAppForm } = createFormHook({
+  fieldContext,
+  formContext,
+  fieldComponents: {
+    ChoiceField,
+    DateField,
+    NumberField,
+    SwitchField,
+    TextField,
+    TimeZoneField,
+  },
+  formComponents: { SubmitButton },
+});

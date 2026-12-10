@@ -26,3 +26,11 @@ export const mergeRanges = (ranges: TimeRange[]): TimeRange[] => {
 
   return merged;
 };
+
+// "2027-01-20T18:00" typed in Asia/Singapore → 10:00 UTC. A clock time skipped
+// by a clock change moves forward to the next real one (Temporal's default).
+export const zonedToInstant = (clockTime: string, timeZone: string): Date =>
+  new Date(
+    Temporal.PlainDateTime.from(clockTime).toZonedDateTime(timeZone).toInstant()
+      .epochMilliseconds
+  );

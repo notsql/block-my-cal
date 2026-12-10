@@ -1,0 +1,75 @@
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@bmc/ui/components/field";
+import { RadioGroup, RadioGroupItem } from "@bmc/ui/components/radio-group";
+import { cn } from "@bmc/ui/lib/utils";
+
+import { fieldMessages } from "./field-messages";
+import { useFieldContext } from "./form-context";
+
+export interface Choice<Value extends string> {
+  description?: string;
+  label: string;
+  value: Value;
+}
+
+interface ChoiceFieldProps<Value extends string> {
+  choices: Choice<Value>[];
+  // Short choices sit side by side; described ones stack.
+  columns?: 1 | 3;
+  label: string;
+}
+
+export const ChoiceField = <Value extends string>({
+  choices,
+  columns = 1,
+  label,
+}: ChoiceFieldProps<Value>) => {
+  const field = useFieldContext<Value>();
+  const messages = fieldMessages(field.state.meta.errors);
+  const handleChange = (value: unknown) => {
+    const picked = choices.find((choice) => choice.value === value);
+
+    if (picked !== undefined) {
+      field.handleChange(picked.value);
+    }
+  };
+
+  return (
+    <FieldSet>
+      <FieldLegend variant="label">{label}</FieldLegend>
+      <RadioGroup
+        className={cn("gap-2", columns === 3 && "sm:grid-cols-3")}
+        name={field.name}
+        onValueChange={handleChange}
+        value={field.state.value}
+      >
+        {choices.map((choice) => {
+          const id = `${field.name}-${choice.value}`;
+
+          return (
+            <FieldLabel htmlFor={id} key={choice.value}>
+              <Field orientation="horizontal">
+                <RadioGroupItem id={id} value={choice.value} />
+                <FieldContent>
+                  <FieldTitle>{choice.label}</FieldTitle>
+                  {choice.description === undefined ? null : (
+                    <FieldDescription>{choice.description}</FieldDescription>
+                  )}
+                </FieldContent>
+              </Field>
+            </FieldLabel>
+          );
+        })}
+      </RadioGroup>
+      <FieldError errors={messages} />
+    </FieldSet>
+  );
+};

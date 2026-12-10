@@ -1,5 +1,4 @@
 import { Alert, AlertDescription } from "@bmc/ui/components/alert";
-import { Button } from "@bmc/ui/components/button";
 import {
   Card,
   CardContent,
@@ -9,16 +8,14 @@ import {
   CardTitle,
 } from "@bmc/ui/components/card";
 import { FieldGroup } from "@bmc/ui/components/field";
-import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import z from "zod";
 
+import { useAppForm } from "@/components/form/use-app-form";
 import { authClient } from "@/lib/auth-client";
 import { AuthMode } from "@/lib/auth-mode";
-
-import { TextField } from "./text-field";
 
 const MIN_PASSWORD = 8;
 const UNREACHABLE =
@@ -59,16 +56,13 @@ const COPY = {
   },
 } as const;
 
-const selectSubmitting = (state: { isSubmitting: boolean }): boolean =>
-  state.isSubmitting;
-
 export const LoginPanel = ({ mode }: { mode: AuthMode }) => {
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
   const copy = COPY[mode];
   const isSignUp = mode === AuthMode.SignUp;
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { name: "", email: "", password: "" },
     validators: { onSubmit: isSignUp ? signUpSchema : signInSchema },
     onSubmit: async ({ value }) => {
@@ -116,49 +110,31 @@ export const LoginPanel = ({ mode }: { mode: AuthMode }) => {
         <form noValidate onSubmit={handleSubmit}>
           <FieldGroup className="gap-5">
             {isSignUp ? (
-              <form.Field name="name">
+              <form.AppField name="name">
                 {(field) => (
-                  <TextField
-                    autoComplete="name"
-                    errors={field.state.meta.errors}
-                    label="Name"
-                    name="name"
-                    onBlur={field.handleBlur}
-                    onValueChange={field.handleChange}
-                    value={field.state.value}
-                  />
+                  <field.TextField autoComplete="name" label="Name" />
                 )}
-              </form.Field>
+              </form.AppField>
             ) : null}
-            <form.Field name="email">
+            <form.AppField name="email">
               {(field) => (
-                <TextField
+                <field.TextField
                   autoComplete="email"
-                  errors={field.state.meta.errors}
                   inputMode="email"
                   label="Email"
-                  name="email"
-                  onBlur={field.handleBlur}
-                  onValueChange={field.handleChange}
                   type="email"
-                  value={field.state.value}
                 />
               )}
-            </form.Field>
-            <form.Field name="password">
+            </form.AppField>
+            <form.AppField name="password">
               {(field) => (
-                <TextField
+                <field.TextField
                   autoComplete={isSignUp ? "new-password" : "current-password"}
-                  errors={field.state.meta.errors}
                   label="Password"
-                  name="password"
-                  onBlur={field.handleBlur}
-                  onValueChange={field.handleChange}
                   type="password"
-                  value={field.state.value}
                 />
               )}
-            </form.Field>
+            </form.AppField>
 
             {formError === null ? null : (
               <Alert variant="destructive">
@@ -166,13 +142,12 @@ export const LoginPanel = ({ mode }: { mode: AuthMode }) => {
               </Alert>
             )}
 
-            <form.Subscribe selector={selectSubmitting}>
-              {(isSubmitting) => (
-                <Button className="h-10" disabled={isSubmitting} type="submit">
-                  {isSubmitting ? copy.pending : copy.submit}
-                </Button>
-              )}
-            </form.Subscribe>
+            <form.AppForm>
+              <form.SubmitButton
+                label={copy.submit}
+                pendingLabel={copy.pending}
+              />
+            </form.AppForm>
           </FieldGroup>
         </form>
       </CardContent>
