@@ -1,0 +1,36 @@
+const MS_PER_MINUTE = 60_000;
+
+// Both formatters work in UTC: a date-only ISO string parses as UTC midnight,
+// so the viewer's own time zone can never shift the day or the time.
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const timeFormat = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+});
+
+// "2027-01-09" → "09/01/2027".
+export const formatDate = (isoDate: string): string =>
+  dateFormat.format(new Date(isoDate));
+
+export const formatDateRange = (
+  startsOn: string,
+  endsOn: string | null
+): string => {
+  if (endsOn === null) {
+    return `From ${formatDate(startsOn)}`;
+  }
+
+  return dateFormat.formatRange(new Date(startsOn), new Date(endsOn));
+};
+
+// Minutes after midnight → "09:30".
+export const formatTime = (minutes: number): string =>
+  timeFormat.format(new Date(minutes * MS_PER_MINUTE));

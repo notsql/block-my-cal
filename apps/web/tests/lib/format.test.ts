@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+
+import { formatDate, formatDateRange, formatTime } from "@/lib/format";
+
+describe("formatDate", () => {
+  it("writes an ISO date as DD/MM/YYYY", () => {
+    expect(formatDate("2027-01-09")).toBe("09/01/2027");
+  });
+});
+
+describe("formatDateRange", () => {
+  it("joins a start and end date the way Intl does, with thin spaces", () => {
+    expect(formatDateRange("2027-01-09", "2027-01-23")).toBe(
+      "09/01/2027\u2009–\u200923/01/2027"
+    );
+  });
+
+  it("shows a one-day event as a single date", () => {
+    expect(formatDateRange("2027-01-09", "2027-01-09")).toBe("09/01/2027");
+  });
+
+  it("marks an event with no end date as ongoing", () => {
+    expect(formatDateRange("2027-01-09", null)).toBe("From 09/01/2027");
+  });
+});
+
+describe("formatTime", () => {
+  it("writes minutes after midnight as 24-hour time", () => {
+    expect(formatTime(570)).toBe("09:30");
+    expect(formatTime(1050)).toBe("17:30");
+  });
+});

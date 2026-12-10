@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@bmc/api": "workspace:*",
+    "@bmc/models": "workspace:*",
     "@bmc/ui": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/tanstack-query": "catalog:",
