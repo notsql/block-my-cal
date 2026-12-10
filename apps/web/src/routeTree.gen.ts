@@ -16,6 +16,7 @@ import { Route as AuthEventsIndexRouteImport } from './routes/_auth/events/index
 import { Route as AuthEventsEventIdRouteRouteImport } from './routes/_auth/events/$eventId/route'
 import { Route as BookSlugIndexRouteImport } from './routes/book/$slug/index'
 import { Route as GTokenIndexRouteImport } from './routes/g/$token/index'
+import { Route as InviteTokenIndexRouteImport } from './routes/invite/$token/index'
 import { Route as AuthEventsEventIdIndexRouteImport } from './routes/_auth/events/$eventId/index'
 import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/new/index'
 import { Route as AuthEventsEventIdAvailabilityIndexRouteImport } from './routes/_auth/events/$eventId/availability/index'
@@ -59,6 +60,11 @@ const BookSlugIndexRoute = BookSlugIndexRouteImport.update({
 const GTokenIndexRoute = GTokenIndexRouteImport.update({
   id: '/g/$token/',
   path: '/g/$token/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteTokenIndexRoute = InviteTokenIndexRouteImport.update({
+  id: '/invite/$token/',
+  path: '/invite/$token/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthEventsEventIdIndexRoute = AuthEventsEventIdIndexRouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/events/': typeof AuthEventsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
   '/g/$token/': typeof GTokenIndexRoute
+  '/invite/$token/': typeof InviteTokenIndexRoute
   '/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/events/new/': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/events': typeof AuthEventsIndexRoute
   '/book/$slug': typeof BookSlugIndexRoute
   '/g/$token': typeof GTokenIndexRoute
+  '/invite/$token': typeof InviteTokenIndexRoute
   '/events/$eventId': typeof AuthEventsEventIdIndexRoute
   '/events/new': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability': typeof AuthEventsEventIdAvailabilityIndexRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/_auth/events/': typeof AuthEventsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
   '/g/$token/': typeof GTokenIndexRoute
+  '/invite/$token/': typeof InviteTokenIndexRoute
   '/_auth/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/_auth/events/new/': typeof AuthEventsNewIndexRoute
   '/_auth/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/events/'
     | '/book/$slug/'
     | '/g/$token/'
+    | '/invite/$token/'
     | '/events/$eventId/'
     | '/events/new/'
     | '/events/$eventId/availability/'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/events'
     | '/book/$slug'
     | '/g/$token'
+    | '/invite/$token'
     | '/events/$eventId'
     | '/events/new'
     | '/events/$eventId/availability'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/_auth/events/'
     | '/book/$slug/'
     | '/g/$token/'
+    | '/invite/$token/'
     | '/_auth/events/$eventId/'
     | '/_auth/events/new/'
     | '/_auth/events/$eventId/availability/'
@@ -238,6 +250,7 @@ export interface RootRouteChildren {
   LoginIndexRoute: typeof LoginIndexRoute
   BookSlugIndexRoute: typeof BookSlugIndexRoute
   GTokenIndexRoute: typeof GTokenIndexRoute
+  InviteTokenIndexRoute: typeof InviteTokenIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -289,6 +302,13 @@ declare module '@tanstack/react-router' {
       path: '/g/$token'
       fullPath: '/g/$token/'
       preLoaderRoute: typeof GTokenIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$token/': {
+      id: '/invite/$token/'
+      path: '/invite/$token'
+      fullPath: '/invite/$token/'
+      preLoaderRoute: typeof InviteTokenIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/events/$eventId/': {
@@ -418,6 +438,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginIndexRoute: LoginIndexRoute,
   BookSlugIndexRoute: BookSlugIndexRoute,
   GTokenIndexRoute: GTokenIndexRoute,
+  InviteTokenIndexRoute: InviteTokenIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

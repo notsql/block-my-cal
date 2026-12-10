@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
@@ -78,6 +78,40 @@ describe("LoginPanel", () => {
 
     expect(alert.textContent).toBe(
       "We couldn't reach Block My Cal. Check your connection and try again."
+    );
+  });
+
+  it("returns to where the visitor came from after signing in", async () => {
+    vi.mocked(authClient.signIn.email).mockImplementationOnce(
+      async (_body, options) => {
+        await options?.onSuccess?.({} as never);
+        return { data: null, error: null } as never;
+      }
+    );
+    const { router } = renderWithRouter(
+      <LoginPanel mode="signin" redirect="/invite/tok_abc" />
+    );
+
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "ada@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "correct-horse" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/invite/tok_abc");
+    });
+  });
+
+  it("keeps the return path when switching to sign-up", async () => {
+    renderWithRouter(<LoginPanel mode="signin" redirect="/invite/tok_abc" />);
+
+    const link = await screen.findByRole("link", { name: "Create an account" });
+
+    expect(link.getAttribute("href")).toBe(
+      "/login?mode=signup&redirect=%2Finvite%2Ftok_abc"
     );
   });
 });

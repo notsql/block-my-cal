@@ -56,7 +56,13 @@ const COPY = {
   },
 } as const;
 
-export const LoginPanel = ({ mode }: { mode: AuthMode }) => {
+export const LoginPanel = ({
+  mode,
+  redirect,
+}: {
+  mode: AuthMode;
+  redirect?: string;
+}) => {
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
   const copy = COPY[mode];
@@ -69,7 +75,12 @@ export const LoginPanel = ({ mode }: { mode: AuthMode }) => {
       setFormError(null);
       const callbacks = {
         onSuccess: () => {
-          navigate({ to: "/events" });
+          if (redirect === undefined) {
+            navigate({ to: "/events" });
+            return;
+          }
+
+          navigate({ href: redirect });
         },
         onError: (context: {
           error: { message?: string; statusText: string };
@@ -157,7 +168,7 @@ export const LoginPanel = ({ mode }: { mode: AuthMode }) => {
           {copy.switchPrompt}{" "}
           <Link
             className="text-foreground font-medium underline underline-offset-4 hover:decoration-2"
-            search={{ mode: copy.switchTo }}
+            search={{ mode: copy.switchTo, redirect }}
             to="/login"
           >
             {copy.switchLabel}

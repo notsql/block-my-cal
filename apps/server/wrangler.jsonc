@@ -3,7 +3,7 @@
   "name": "bmc-server-prd",
   "main": "./src/index.ts",
   "compatibility_date": "2026-11-30",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "temporal"],
   "observability": { "enabled": true },
   "routes": [{ "pattern": "api.bmc.notdns.me", "custom_domain": true }],
   // Values come from Infisical: `infisical run` in dev, Infisical secret sync to Cloudflare in production.
