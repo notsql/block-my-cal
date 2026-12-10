@@ -34,6 +34,6 @@ export const EventBar = ({ event }: { event: EventDetail }) => (
         <UserMenu />
       </div>
     </div>
-    <EventTabs eventId={event.id} />
+    <EventTabs event={event} />
   </header>
 );

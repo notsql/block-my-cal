@@ -1,0 +1,29 @@
+import { Skeleton } from "@bmc/ui/components/skeleton";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { orpc } from "@/utils/orpc";
+
+import { RoomsSection } from "./-components/rooms-section";
+
+const RoomsPage = () => {
+  const { eventId } = Route.useParams();
+  const event = useQuery(orpc.event.get.queryOptions({ input: { eventId } }));
+  const rooms = useQuery(orpc.room.list.queryOptions({ input: { eventId } }));
+
+  if (event.data === undefined || rooms.data === undefined) {
+    return <Skeleton className="h-64 w-full" />;
+  }
+
+  return (
+    <RoomsSection
+      eventId={eventId}
+      requireRoom={event.data.requireRoom}
+      rooms={rooms.data}
+    />
+  );
+};
+
+export const Route = createFileRoute("/_auth/events/$eventId/rooms/")({
+  component: RoomsPage,
+});

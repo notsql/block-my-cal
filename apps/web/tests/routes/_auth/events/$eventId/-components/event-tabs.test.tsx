@@ -4,12 +4,13 @@ import { describe, expect, it } from "vitest";
 import { EventTabs } from "@/routes/_auth/events/$eventId/-components/event-tabs";
 
 import { renderWithRouter } from "../../../../../render-with-router";
+import { eventFixture } from "./event-fixture";
 
 const EVENT_ID = "evt_01jh0000000000000000000000";
 
 describe("EventTabs", () => {
   it("links to each part of the event", async () => {
-    renderWithRouter(<EventTabs eventId={EVENT_ID} />);
+    renderWithRouter(<EventTabs event={eventFixture({ format: "online" })} />);
 
     const teams = await screen.findByRole("tab", { name: "Teams" });
 
@@ -23,5 +24,25 @@ describe("EventTabs", () => {
     expect(
       screen.getByRole("tab", { name: "Settings" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/settings`);
+  });
+
+  it("offers rooms to organisers of events that meet in person", async () => {
+    renderWithRouter(
+      <EventTabs event={eventFixture({ format: "in_person" })} />
+    );
+
+    const rooms = await screen.findByRole("tab", { name: "Rooms" });
+
+    expect(rooms.getAttribute("href")).toBe(`/events/${EVENT_ID}/rooms`);
+  });
+
+  it.each([
+    ["an online event", eventFixture({ format: "online" })],
+    ["a host", eventFixture({ format: "hybrid", role: "host" })],
+  ])("hides rooms from %s", async (_case, event) => {
+    renderWithRouter(<EventTabs event={event} />);
+
+    await screen.findByRole("tab", { name: "Teams" });
+    expect(screen.queryByRole("tab", { name: "Rooms" })).toBeNull();
   });
 });

@@ -39,7 +39,11 @@ const at = (time: string) => new Date(`2027-01-09T${time}:00+08:00`);
 
 const renderEditor = (role: "host" | "organiser" = "organiser") =>
   renderWithRouter(
-    <AvailabilityEditor event={eventFixture({ role })} memberId={MEMBER_ID} />
+    <AvailabilityEditor
+      event={eventFixture({ role })}
+      label="Your availability"
+      owner={{ memberId: MEMBER_ID }}
+    />
   );
 
 describe("AvailabilityEditor", () => {
@@ -127,4 +131,27 @@ describe("AvailabilityEditor", () => {
       ).toBeNull();
     }
   );
+
+  it("saves a room's availability to that room", async () => {
+    const roomId = "room_01jh0000000000000000000001";
+    renderWithRouter(
+      <AvailabilityEditor
+        event={eventFixture()}
+        label="Availability for Lab 2"
+        owner={{ roomId }}
+      />
+    );
+
+    await screen.findByRole("table", { name: "Availability for Lab 2" });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
+
+    await waitFor(() => {
+      expect(calls.set.mock.calls[0]?.[0]).toMatchObject({
+        owner: { roomId },
+      });
+    });
+  });
 });

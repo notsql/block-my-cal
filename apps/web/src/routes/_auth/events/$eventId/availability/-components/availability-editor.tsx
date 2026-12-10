@@ -1,3 +1,4 @@
+import type { Owner } from "@bmc/models/availability-block";
 import { Alert, AlertDescription } from "@bmc/ui/components/alert";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
@@ -20,17 +21,19 @@ import { WeekNav } from "./week-nav";
 
 const COULD_NOT_SAVE =
   "We couldn't save this availability. Check your connection and try again.";
-const UNSAVED = "The time you marked since saving will be lost.";
+const UNSAVED = "The time marked since you last saved will be lost.";
 
 // The blocker's handlers only exist while a navigation is held.
 const doNothing = () => undefined;
 
 export const AvailabilityEditor = ({
   event,
-  memberId,
+  label,
+  owner,
 }: {
   event: EventDetail;
-  memberId: string;
+  label: string;
+  owner: Owner;
 }) => {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Range[] | null>(null);
@@ -40,7 +43,7 @@ export const AvailabilityEditor = ({
 
   const saved = useQuery(
     orpc.availabilityBlock.list.queryOptions({
-      input: { eventId: event.id, owner: { memberId } },
+      input: { eventId: event.id, owner },
     })
   );
   const save = useMutation(
@@ -85,7 +88,7 @@ export const AvailabilityEditor = ({
       return;
     }
 
-    save.mutate({ eventId: event.id, owner: { memberId }, blocks: draft });
+    save.mutate({ eventId: event.id, owner, blocks: draft });
   };
 
   return (
@@ -106,7 +109,7 @@ export const AvailabilityEditor = ({
           blocks={draft ?? savedBlocks}
           cell={cell}
           days={days}
-          label="Your availability"
+          label={label}
           onChange={setDraft}
           rows={rowStarts(cell, allHours)}
           timeZone={event.timeZone}

@@ -21,6 +21,10 @@ export const AvailabilitySection = ({
         to clear it. Times are in {event.timeZone}.
       </p>
     </div>
-    <AvailabilityEditor event={event} memberId={memberId} />
+    <AvailabilityEditor
+      event={event}
+      label="Your availability"
+      owner={{ memberId }}
+    />
   </section>
 );
