@@ -487,6 +487,9 @@ importers:
       '@bmc/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@bmc/models':
+        specifier: workspace:*
+        version: link:../../packages/models
       '@bmc/ui':
         specifier: workspace:*
         version: link:../../packages/ui
