@@ -1,8 +1,9 @@
 import { formatDateTime } from "@/lib/format";
 
 import type { Team } from "../../-components/people-types";
+import { TeamNames } from "../../-components/team-names";
 import { GuestStatusBadge } from "./guest-status-badge";
-import { GuestTeams } from "./guest-teams";
+
 import type { Guest } from "./guest-types";
 import { RemoveGuestButton } from "./remove-guest-button";
 
@@ -32,7 +33,7 @@ export const GuestRow = ({
         {guest.email}
       </span>
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <GuestTeams teamIds={guest.teamIds} teams={teams} />
+        <TeamNames teamIds={guest.teamIds} teams={teams} />
         {guest.slotStarts.length > 0 ? (
           <span className="tabular-nums">
             {slotCount(guest.slotStarts.length)}

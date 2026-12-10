@@ -35,6 +35,7 @@ describe("EventTabs", () => {
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Overview",
       "Guests",
+      "Meetings",
       "Teams",
       "Hosts",
       "Availability",
@@ -44,6 +45,14 @@ describe("EventTabs", () => {
     expect(
       screen.getByRole("tab", { name: "Guests" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/guests`);
+  });
+
+  it("shows hosts their meetings", async () => {
+    renderWithRouter(<EventTabs event={eventFixture({ role: "host" })} />);
+
+    const meetings = await screen.findByRole("tab", { name: "Meetings" });
+
+    expect(meetings.getAttribute("href")).toBe(`/events/${EVENT_ID}/meetings`);
   });
 
   it("offers rooms to organisers of events that meet in person", async () => {

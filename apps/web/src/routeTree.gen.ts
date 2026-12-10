@@ -19,6 +19,7 @@ import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/ne
 import { Route as AuthEventsEventIdAvailabilityIndexRouteImport } from './routes/_auth/events/$eventId/availability/index'
 import { Route as AuthEventsEventIdGuestsIndexRouteImport } from './routes/_auth/events/$eventId/guests/index'
 import { Route as AuthEventsEventIdHostsIndexRouteImport } from './routes/_auth/events/$eventId/hosts/index'
+import { Route as AuthEventsEventIdMeetingsIndexRouteImport } from './routes/_auth/events/$eventId/meetings/index'
 import { Route as AuthEventsEventIdRoomsIndexRouteImport } from './routes/_auth/events/$eventId/rooms/index'
 import { Route as AuthEventsEventIdSettingsIndexRouteImport } from './routes/_auth/events/$eventId/settings/index'
 import { Route as AuthEventsEventIdTeamsIndexRouteImport } from './routes/_auth/events/$eventId/teams/index'
@@ -76,6 +77,12 @@ const AuthEventsEventIdHostsIndexRoute =
     path: '/hosts/',
     getParentRoute: () => AuthEventsEventIdRouteRoute,
   } as any)
+const AuthEventsEventIdMeetingsIndexRoute =
+  AuthEventsEventIdMeetingsIndexRouteImport.update({
+    id: '/meetings/',
+    path: '/meetings/',
+    getParentRoute: () => AuthEventsEventIdRouteRoute,
+  } as any)
 const AuthEventsEventIdRoomsIndexRoute =
   AuthEventsEventIdRoomsIndexRouteImport.update({
     id: '/rooms/',
@@ -111,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/guests/': typeof AuthEventsEventIdGuestsIndexRoute
   '/events/$eventId/hosts/': typeof AuthEventsEventIdHostsIndexRoute
+  '/events/$eventId/meetings/': typeof AuthEventsEventIdMeetingsIndexRoute
   '/events/$eventId/rooms/': typeof AuthEventsEventIdRoomsIndexRoute
   '/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
   '/events/$eventId/teams/': typeof AuthEventsEventIdTeamsIndexRoute
@@ -125,6 +133,7 @@ export interface FileRoutesByTo {
   '/events/$eventId/availability': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/guests': typeof AuthEventsEventIdGuestsIndexRoute
   '/events/$eventId/hosts': typeof AuthEventsEventIdHostsIndexRoute
+  '/events/$eventId/meetings': typeof AuthEventsEventIdMeetingsIndexRoute
   '/events/$eventId/rooms': typeof AuthEventsEventIdRoomsIndexRoute
   '/events/$eventId/settings': typeof AuthEventsEventIdSettingsIndexRoute
   '/events/$eventId/teams': typeof AuthEventsEventIdTeamsIndexRoute
@@ -142,6 +151,7 @@ export interface FileRoutesById {
   '/_auth/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/_auth/events/$eventId/guests/': typeof AuthEventsEventIdGuestsIndexRoute
   '/_auth/events/$eventId/hosts/': typeof AuthEventsEventIdHostsIndexRoute
+  '/_auth/events/$eventId/meetings/': typeof AuthEventsEventIdMeetingsIndexRoute
   '/_auth/events/$eventId/rooms/': typeof AuthEventsEventIdRoomsIndexRoute
   '/_auth/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
   '/_auth/events/$eventId/teams/': typeof AuthEventsEventIdTeamsIndexRoute
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/availability/'
     | '/events/$eventId/guests/'
     | '/events/$eventId/hosts/'
+    | '/events/$eventId/meetings/'
     | '/events/$eventId/rooms/'
     | '/events/$eventId/settings/'
     | '/events/$eventId/teams/'
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/availability'
     | '/events/$eventId/guests'
     | '/events/$eventId/hosts'
+    | '/events/$eventId/meetings'
     | '/events/$eventId/rooms'
     | '/events/$eventId/settings'
     | '/events/$eventId/teams'
@@ -189,6 +201,7 @@ export interface FileRouteTypes {
     | '/_auth/events/$eventId/availability/'
     | '/_auth/events/$eventId/guests/'
     | '/_auth/events/$eventId/hosts/'
+    | '/_auth/events/$eventId/meetings/'
     | '/_auth/events/$eventId/rooms/'
     | '/_auth/events/$eventId/settings/'
     | '/_auth/events/$eventId/teams/'
@@ -273,6 +286,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdHostsIndexRouteImport
       parentRoute: typeof AuthEventsEventIdRouteRoute
     }
+    '/_auth/events/$eventId/meetings/': {
+      id: '/_auth/events/$eventId/meetings/'
+      path: '/meetings'
+      fullPath: '/events/$eventId/meetings/'
+      preLoaderRoute: typeof AuthEventsEventIdMeetingsIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdRouteRoute
+    }
     '/_auth/events/$eventId/rooms/': {
       id: '/_auth/events/$eventId/rooms/'
       path: '/rooms'
@@ -309,6 +329,7 @@ interface AuthEventsEventIdRouteRouteChildren {
   AuthEventsEventIdAvailabilityIndexRoute: typeof AuthEventsEventIdAvailabilityIndexRoute
   AuthEventsEventIdGuestsIndexRoute: typeof AuthEventsEventIdGuestsIndexRoute
   AuthEventsEventIdHostsIndexRoute: typeof AuthEventsEventIdHostsIndexRoute
+  AuthEventsEventIdMeetingsIndexRoute: typeof AuthEventsEventIdMeetingsIndexRoute
   AuthEventsEventIdRoomsIndexRoute: typeof AuthEventsEventIdRoomsIndexRoute
   AuthEventsEventIdSettingsIndexRoute: typeof AuthEventsEventIdSettingsIndexRoute
   AuthEventsEventIdTeamsIndexRoute: typeof AuthEventsEventIdTeamsIndexRoute
@@ -322,6 +343,7 @@ const AuthEventsEventIdRouteRouteChildren: AuthEventsEventIdRouteRouteChildren =
       AuthEventsEventIdAvailabilityIndexRoute,
     AuthEventsEventIdGuestsIndexRoute: AuthEventsEventIdGuestsIndexRoute,
     AuthEventsEventIdHostsIndexRoute: AuthEventsEventIdHostsIndexRoute,
+    AuthEventsEventIdMeetingsIndexRoute: AuthEventsEventIdMeetingsIndexRoute,
     AuthEventsEventIdRoomsIndexRoute: AuthEventsEventIdRoomsIndexRoute,
     AuthEventsEventIdSettingsIndexRoute: AuthEventsEventIdSettingsIndexRoute,
     AuthEventsEventIdTeamsIndexRoute: AuthEventsEventIdTeamsIndexRoute,

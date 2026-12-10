@@ -1,0 +1,81 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@bmc/ui/components/alert-dialog";
+import { Button } from "@bmc/ui/components/button";
+import { Spinner } from "@bmc/ui/components/spinner";
+import { useMutation } from "@tanstack/react-query";
+import { SendIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { errorMessage } from "@/lib/error-message";
+import { orpc } from "@/utils/orpc";
+
+import { meetingCount } from "./filter-meetings";
+import { useRefreshMeetings } from "./use-refresh-meetings";
+
+export const SendMeetingsDialog = ({
+  eventId,
+  meetingIds,
+  onSent,
+}: {
+  eventId: string;
+  meetingIds: string[];
+  onSent: () => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const refresh = useRefreshMeetings();
+  const count = meetingCount(meetingIds.length);
+  const send = useMutation(
+    orpc.meeting.send.mutationOptions({
+      onSuccess: async () => {
+        await refresh();
+        setOpen(false);
+        onSent();
+        toast.success(`${count} sent`);
+      },
+      onError: (error) => {
+        toast.error(errorMessage(error, "We couldn't send the meetings."));
+      },
+    })
+  );
+  const confirm = () => {
+    send.mutate({ eventId, meetingIds });
+  };
+
+  return (
+    <AlertDialog onOpenChange={setOpen} open={open}>
+      <AlertDialogTrigger
+        render={<Button disabled={meetingIds.length === 0} />}
+      >
+        <SendIcon aria-hidden="true" />
+        {meetingIds.length === 0 ? "Send meetings" : `Send ${count}`}
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Send {count}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Each guest is emailed the time and a link to accept it, and each
+            host is emailed the meeting. You can still cancel a meeting or find
+            it a new panel afterwards.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep as drafts</AlertDialogCancel>
+          <AlertDialogAction disabled={send.isPending} onClick={confirm}>
+            {send.isPending ? <Spinner /> : null}
+            Send
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};

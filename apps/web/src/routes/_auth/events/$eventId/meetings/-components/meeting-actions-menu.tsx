@@ -1,0 +1,111 @@
+import { MeetingStatus } from "@bmc/models/meeting";
+import { Button } from "@bmc/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@bmc/ui/components/dropdown-menu";
+import { EllipsisVerticalIcon } from "lucide-react";
+import { useState } from "react";
+
+import { WithTooltip } from "@/components/with-tooltip";
+
+import { CancelMeetingDialog } from "./cancel-meeting-dialog";
+import type { Meeting, MeetingGuest } from "./meeting-types";
+import { ReassignMeetingDialog } from "./reassign-meeting-dialog";
+import { ReleaseGuestDialog } from "./release-guest-dialog";
+import { ReleaseGuestItem } from "./release-guest-item";
+import { useReassignMeeting } from "./use-reassign-meeting";
+
+export const MeetingActionsMenu = ({
+  meeting,
+  name,
+}: {
+  meeting: Meeting;
+  name: string;
+}) => {
+  const reassign = useReassignMeeting(meeting);
+  const [reassigning, setReassigning] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [releasing, setReleasing] = useState<MeetingGuest | null>(null);
+  const isSent = meeting.status === MeetingStatus.Sent;
+
+  const askToReassign = () => {
+    if (isSent) {
+      setReassigning(true);
+      return;
+    }
+
+    reassign.run();
+  };
+  const confirmReassign = () => {
+    reassign.run();
+    setReassigning(false);
+  };
+  const askToCancel = () => {
+    setCancelling(true);
+  };
+  const stopReleasing = () => {
+    setReleasing(null);
+  };
+
+  return (
+    <>
+      <DropdownMenu>
+        <WithTooltip label="Meeting actions">
+          <DropdownMenuTrigger
+            render={
+              <Button
+                aria-label={`Meeting actions, ${name}`}
+                size="icon"
+                variant="ghost"
+              />
+            }
+          >
+            <EllipsisVerticalIcon aria-hidden="true" />
+          </DropdownMenuTrigger>
+        </WithTooltip>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              disabled={reassign.pending}
+              onClick={askToReassign}
+            >
+              Find a new panel
+            </DropdownMenuItem>
+            {meeting.guests.map((guest) => (
+              <ReleaseGuestItem
+                guest={guest}
+                key={guest.id}
+                onRelease={setReleasing}
+              />
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={askToCancel} variant="destructive">
+            Cancel meeting
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ReassignMeetingDialog
+        onConfirm={confirmReassign}
+        onOpenChange={setReassigning}
+        open={reassigning}
+        pending={reassign.pending}
+      />
+      <CancelMeetingDialog
+        meeting={meeting}
+        onOpenChange={setCancelling}
+        open={cancelling}
+      />
+      <ReleaseGuestDialog
+        guest={releasing}
+        meeting={meeting}
+        onClose={stopReleasing}
+      />
+    </>
+  );
+};

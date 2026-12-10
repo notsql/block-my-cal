@@ -1,8 +1,8 @@
 import { TeamSwatch } from "@/components/event/team-swatch";
 
-import type { Team } from "../../-components/people-types";
+import type { Team } from "./people-types";
 
-export const GuestTeams = ({
+export const TeamNames = ({
   teamIds,
   teams,
 }: {
