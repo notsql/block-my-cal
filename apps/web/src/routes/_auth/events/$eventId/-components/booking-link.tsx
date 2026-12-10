@@ -1,4 +1,4 @@
-import { EventAccess } from "@bmc/models/event";
+import { EventAccess, EventStatus } from "@bmc/models/event";
 import { Button } from "@bmc/ui/components/button";
 import {
   Item,
@@ -8,8 +8,8 @@ import {
   ItemTitle,
 } from "@bmc/ui/components/item";
 import { CopyIcon } from "lucide-react";
-import { toast } from "sonner";
 
+import { bookingUrl, copyBookingLink } from "./copy-booking-link";
 import type { EventDetail } from "./event-detail";
 
 export const BookingLink = ({ event }: { event: EventDetail }) => {
@@ -26,14 +26,9 @@ export const BookingLink = ({ event }: { event: EventDetail }) => {
     );
   }
 
-  const url = new URL(`/book/${event.publicSlug}`, window.location.origin).href;
+  const url = bookingUrl(event.publicSlug);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
-    } catch {
-      toast.error("Couldn't copy the link. Select it and copy it instead.");
-    }
+    await copyBookingLink(url);
   };
 
   return (
@@ -41,6 +36,9 @@ export const BookingLink = ({ event }: { event: EventDetail }) => {
       <ItemContent className="min-w-0">
         <ItemTitle>Booking link</ItemTitle>
         <ItemDescription className="truncate select-all">{url}</ItemDescription>
+        {event.status === EventStatus.Draft ? (
+          <ItemDescription>Works once you open bookings.</ItemDescription>
+        ) : null}
       </ItemContent>
       <ItemActions>
         <Button onClick={copy} variant="outline">

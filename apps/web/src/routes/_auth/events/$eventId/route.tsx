@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-
+import { AppHeader } from "@/components/app-header";
 import { orpc } from "@/utils/orpc";
 
-import { EventHeader } from "./-components/event-header";
+import { EventBar } from "./-components/event-bar";
 import { EventLoading } from "./-components/event-loading";
 import { EventNotFound } from "./-components/event-not-found";
-import { EventTabs } from "./-components/event-tabs";
 
 const EventLayout = () => {
   const { eventId } = Route.useParams();
@@ -14,18 +13,24 @@ const EventLayout = () => {
     orpc.event.get.queryOptions({ input: { eventId } })
   );
 
+  if (event === undefined) {
+    return (
+      <>
+        <AppHeader />
+        <main className="mx-auto w-full max-w-2xl px-5 pt-6 pb-10 sm:px-8">
+          {isError ? <EventNotFound /> : <EventLoading />}
+        </main>
+      </>
+    );
+  }
+
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 pt-6 pb-10 sm:px-8 sm:pt-10">
-      {isError ? <EventNotFound /> : null}
-      {!isError && event === undefined ? <EventLoading /> : null}
-      {event === undefined ? null : (
-        <>
-          <EventHeader event={event} />
-          <EventTabs eventId={eventId} />
-          <Outlet />
-        </>
-      )}
-    </main>
+    <>
+      <EventBar event={event} />
+      <main className="mx-auto w-full max-w-2xl px-5 pt-6 pb-10 sm:px-8">
+        <Outlet />
+      </main>
+    </>
   );
 };
 

@@ -1,16 +1,23 @@
 import { eventSettingsSchema } from "@bmc/models/event";
 import { Alert, AlertDescription } from "@bmc/ui/components/alert";
-import { revalidateLogic } from "@tanstack/react-form";
+import { Button } from "@bmc/ui/components/button";
+import { revalidateLogic, useStore } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useBlocker } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 
 import { EventSettingsFields } from "@/components/event-settings/event-settings-fields";
 import { useAppForm } from "@/components/form/use-app-form";
+import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../-components/event-detail";
 import { eventToSettings } from "./event-to-settings";
+import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
+
+// The blocker's handlers only exist while a navigation is held.
+const doNothing = () => undefined;
 
 const COULD_NOT_SAVE =
   "We couldn't save your changes. Check your connection and try again.";
@@ -33,12 +40,25 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
     defaultValues: eventToSettings(event),
     validationLogic: revalidateLogic(),
     validators: { onDynamic: eventSettingsSchema },
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, formApi }) => {
       await updateEvent
         .mutateAsync({ eventId: event.id, ...value })
+        .then(() => {
+          // The saved values become the new baseline, so nothing reads as unsaved.
+          formApi.reset(value);
+        })
         .catch(() => undefined);
     },
   });
+  const hasChanges = useStore(form.store, (state) => !state.isDefaultValue);
+  const blocker = useBlocker({
+    shouldBlockFn: () => !form.state.isDefaultValue,
+    enableBeforeUnload: hasChanges,
+    withResolver: true,
+  });
+  const discard = () => {
+    form.reset();
+  };
 
   const handleSubmit = (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
@@ -53,15 +73,32 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
         {updateEvent.isError ? (
           <Alert variant="destructive">
             <AlertDescription>
-              {updateEvent.error.message || COULD_NOT_SAVE}
+              {errorMessage(updateEvent.error, COULD_NOT_SAVE)}
             </AlertDescription>
           </Alert>
         ) : null}
 
         <div className="bg-background/95 sticky bottom-0 -mx-5 flex items-center justify-end gap-3 border-t px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8">
-          <form.SubmitButton label="Save changes" pendingLabel="Saving…" />
+          <Button
+            disabled={!hasChanges}
+            onClick={discard}
+            type="button"
+            variant="ghost"
+          >
+            Discard changes
+          </Button>
+          <form.SubmitButton
+            disabled={!hasChanges}
+            label="Save changes"
+            pendingLabel="Saving…"
+          />
         </div>
       </form.AppForm>
+      <UnsavedChangesDialog
+        onLeave={blocker.proceed ?? doNothing}
+        onStay={blocker.reset ?? doNothing}
+        open={blocker.status === "blocked"}
+      />
     </form>
   );
 };

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { eventDefaults } from "@/components/event-settings/event-form-options";
 import { EventSettingsFields } from "@/components/event-settings/event-settings-fields";
 import { useAppForm } from "@/components/form/use-app-form";
+import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 const COULD_NOT_CREATE =
@@ -58,16 +59,13 @@ export const CreateEventForm = () => {
         {createEvent.isError ? (
           <Alert variant="destructive">
             <AlertDescription>
-              {createEvent.error.message || COULD_NOT_CREATE}
+              {errorMessage(createEvent.error, COULD_NOT_CREATE)}
             </AlertDescription>
           </Alert>
         ) : null}
 
         <div className="bg-background/95 sticky bottom-0 -mx-5 flex items-center justify-end gap-3 border-t px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8">
-          <Link
-            className={buttonVariants({ variant: "ghost", className: "h-10" })}
-            to="/events"
-          >
+          <Link className={buttonVariants({ variant: "ghost" })} to="/events">
             Cancel
           </Link>
           <form.SubmitButton label="Create event" pendingLabel="Creating…" />

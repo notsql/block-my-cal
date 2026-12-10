@@ -18,7 +18,7 @@ const SettingsPage = () => {
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-10">
+    <div className="flex flex-col gap-10">
       <SettingsForm event={event} />
       <FieldSeparator />
       <DeleteEvent event={event} />

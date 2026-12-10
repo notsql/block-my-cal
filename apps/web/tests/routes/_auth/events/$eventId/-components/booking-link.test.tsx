@@ -31,4 +31,21 @@ describe("BookingLink", () => {
     );
     expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
   });
+
+  it("says the link only works once the event is open", async () => {
+    renderWithRouter(
+      <BookingLink event={eventFixture({ access: "open", status: "draft" })} />
+    );
+
+    await screen.findByText("Works once you open bookings.");
+  });
+
+  it("drops the note once the event is open", async () => {
+    renderWithRouter(
+      <BookingLink event={eventFixture({ access: "open", status: "open" })} />
+    );
+
+    await screen.findByRole("button", { name: "Copy link" });
+    expect(screen.queryByText("Works once you open bookings.")).toBeNull();
+  });
 });

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { orpc } from "@/utils/orpc";
 
+import { isUnplacedHost } from "./member-access";
 import { SetupChecklist } from "./setup-checklist";
 
 export const SetupSection = ({ eventId }: { eventId: string }) => {
@@ -16,9 +17,17 @@ export const SetupSection = ({ eventId }: { eventId: string }) => {
     return <Skeleton className="h-48 w-full" />;
   }
 
-  const hostCount = members.data.filter(
+  const hosts = members.data.filter(
     (member) => member.role === MemberRole.Host
-  ).length;
+  );
+  const unplacedHostCount = hosts.filter(isUnplacedHost).length;
 
-  return <SetupChecklist hostCount={hostCount} teamCount={teams.data.length} />;
+  return (
+    <SetupChecklist
+      eventId={eventId}
+      hostCount={hosts.length}
+      teamCount={teams.data.length}
+      unplacedHostCount={unplacedHostCount}
+    />
+  );
 };

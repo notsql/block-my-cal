@@ -25,7 +25,7 @@ export const EventRow = ({ event }: { event: EventListItem }) => (
     role="listitem"
     variant="outline"
   >
-    <ItemContent className="min-w-0 gap-1.5">
+    <ItemContent className="min-w-0 basis-full gap-1.5 sm:basis-0">
       <ItemTitle className="w-full">
         <h2 className="truncate text-base font-semibold">
           {/* The link covers the whole row, so the row is one click target. */}

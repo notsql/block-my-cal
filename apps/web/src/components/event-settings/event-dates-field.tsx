@@ -91,7 +91,7 @@ export const EventDatesField = () => {
           aria-invalid={invalid}
           className={cn(
             buttonVariants({ variant: "outline" }),
-            "h-10 w-full justify-start gap-2 font-normal tabular-nums sm:w-80",
+            "w-full justify-start gap-2 font-normal tabular-nums sm:w-80",
             startsOn === "" && "text-muted-foreground"
           )}
           id={field.name}

@@ -44,7 +44,6 @@ export const TimeZoneField = ({
       >
         <ComboboxInput
           aria-invalid={invalid}
-          className="h-10"
           id={field.name}
           placeholder="Search time zones"
         />

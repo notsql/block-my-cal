@@ -6,6 +6,7 @@ import { fieldContext, formContext } from "./form-context";
 import { NumberField } from "./number-field";
 import { SubmitButton } from "./submit-button";
 import { SwitchField } from "./switch-field";
+import { TextAreaField } from "./text-area-field";
 import { TextField } from "./text-field";
 import { TimeZoneField } from "./time-zone-field";
 
@@ -18,6 +19,7 @@ export const { useAppForm, withForm } = createFormHook({
     DateField,
     NumberField,
     SwitchField,
+    TextAreaField,
     TextField,
     TimeZoneField,
   },

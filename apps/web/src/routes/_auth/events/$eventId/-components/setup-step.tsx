@@ -5,15 +5,23 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@bmc/ui/components/item";
+import { Link } from "@tanstack/react-router";
 import { CircleCheckIcon, CircleIcon } from "lucide-react";
 
 export interface Step {
   description: string;
   done: boolean;
   title: string;
+  to?: "/events/$eventId/hosts" | "/events/$eventId/teams";
 }
 
-export const SetupStep = ({ step }: { step: Step }) => (
+export const SetupStep = ({
+  eventId,
+  step,
+}: {
+  eventId: string;
+  step: Step;
+}) => (
   <Item render={<li />} size="sm">
     <ItemMedia>
       {step.done ? (
@@ -29,7 +37,17 @@ export const SetupStep = ({ step }: { step: Step }) => (
       <ItemTitle
         className={step.done ? "text-muted-foreground line-through" : ""}
       >
-        {step.title}
+        {step.to === undefined ? (
+          step.title
+        ) : (
+          <Link
+            className="underline-offset-4 hover:underline"
+            params={{ eventId }}
+            to={step.to}
+          >
+            {step.title}
+          </Link>
+        )}
       </ItemTitle>
       <ItemDescription>{step.description}</ItemDescription>
     </ItemContent>

@@ -5,12 +5,14 @@ import {
   FieldLabel,
 } from "@bmc/ui/components/field";
 import { Input } from "@bmc/ui/components/input";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
+import { useId } from "react";
 
 import { fieldMessages } from "./field-messages";
 import { useFieldContext } from "./form-context";
 
 interface TextFieldProps {
+  action?: ReactNode;
   autoComplete?: string;
   description?: string;
   inputMode?: "email";
@@ -19,6 +21,7 @@ interface TextFieldProps {
 }
 
 export const TextField = ({
+  action,
   autoComplete,
   description,
   inputMode,
@@ -26,27 +29,39 @@ export const TextField = ({
   type = "text",
 }: TextFieldProps) => {
   const field = useFieldContext<string>();
+  // Unique per input, so two forms on one page never share an id.
+  const id = useId();
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     field.handleChange(event.target.value);
   };
+  const input = (
+    <Input
+      aria-invalid={invalid}
+      autoComplete={autoComplete}
+      id={id}
+      inputMode={inputMode}
+      name={field.name}
+      onBlur={field.handleBlur}
+      onChange={handleChange}
+      type={type}
+      value={field.state.value}
+    />
+  );
 
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-      <Input
-        aria-invalid={invalid}
-        autoComplete={autoComplete}
-        className="h-10"
-        id={field.name}
-        inputMode={inputMode}
-        name={field.name}
-        onBlur={field.handleBlur}
-        onChange={handleChange}
-        type={type}
-        value={field.state.value}
-      />
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {action === undefined ? (
+        input
+      ) : (
+        // The action shares the input's row, so the two line up exactly.
+        <div className="flex gap-2">
+          {input}
+          {action}
+        </div>
+      )}
       {description === undefined ? null : (
         <FieldDescription>{description}</FieldDescription>
       )}

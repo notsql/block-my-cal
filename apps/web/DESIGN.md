@@ -59,7 +59,7 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.33
-    fontFeature: "\"tnum\" 1"
+    fontFeature: '"tnum" 1'
 rounded:
   sm: "6px"
   md: "8px"
@@ -151,6 +151,7 @@ The system is shadcn's Vega style on base-ui, used as shipped and tuned rather t
 Archivo, a single variable grotesque, carries everything: tightly tracked at display sizes, plain at body, tabular wherever a time or date appears.
 
 **Key Characteristics:**
+
 - White paper, cool-grey grid lines (the timetable ruling recurs as a background on the login screen, the empty state and the closing band).
 - One ink for type, primary actions and bookable slots.
 - Colour only ever means a team.
@@ -163,12 +164,15 @@ Archivo, a single variable grotesque, carries everything: tightly tracked at dis
 A cool, near-monochrome ink-on-paper palette with four team hues held in reserve for meaning.
 
 ### Primary
+
 - **Timetable Ink** (`ink`): text, primary buttons, default badges ("Taking bookings"), bookable slot blocks, the focus ring and the wordmark. Its partner **Ink-On White** (`ink-on`) is the text on ink.
 
 ### Tertiary: team hues
+
 - **Panel Violet** (`team-1`), **Amber Lane** (`team-2`), **Teal Lane** (`team-3`), **Rose Lane** (`team-4`): one per team, as availability lanes, toggle swatches and legend ticks. Each has a pale **tint** used only as the pressed fill of that team's toggle. Rose is defined for a fourth team. The chart tokens alias these four, so any future chart inherits the same meaning.
 
 ### Neutral
+
 - **Paper** (`paper`): page, card and input background.
 - **Mist** (`mist`): secondary and muted surfaces, hover fills, secondary badges.
 - **Muted Slate** (`slate-muted`): secondary text, ledes, hour labels, footers.
@@ -179,6 +183,7 @@ A cool, near-monochrome ink-on-paper palette with four team hues held in reserve
 - **Destructive Red** (`destructive`): form errors and destructive alerts only, applied at 10% fill with red text.
 
 ### Named Rules
+
 **The Team Colour Rule.** Colour only ever means a team. Status, emphasis, links and decoration are ink, slate or mist; a hue appearing anywhere else is a bug.
 
 **The Ink Slot Rule.** A bookable or sent slot is a solid ink block with a white tabular time. Drafts are dashed ink outlines; unpicked options are hairline outlines. Slots are never tinted a team colour.
@@ -192,6 +197,7 @@ A cool, near-monochrome ink-on-paper palette with four team hues held in reserve
 **Character:** One variable grotesque, self-hosted (latin and latin-ext, weights 100 to 900). Semibold with tight negative tracking gives the headlines a printed-timetable firmness; body stays at regular weight and relaxed leading.
 
 ### Hierarchy
+
 - **Display** (600, 2.25rem on phones, 3.75rem from sm; leading 1.02; tracking -0.035em; balanced): the landing hero headline only.
 - **Headline** (600, 1.875rem to 2.25rem, 3rem for the closing band; tracking -0.025em; balanced): landing section heads.
 - **Page title** (600, 1.875rem to 2.25rem; tracking -0.02em): app page h1 ("My events"); 1.5rem on the login card.
@@ -202,6 +208,7 @@ A cool, near-monochrome ink-on-paper palette with four team hues held in reserve
 - **Wordmark** (600, 16px, tracking -0.02em) beside the 24px logo mark.
 
 ### Named Rules
+
 **The Tabular Time Rule.** Every time and date is set with tabular figures, times as 24-hour `HH:MM`, dates as `DD/MM/YYYY`, and any surface showing times names its zone (e.g. "Times in SGT (GMT+8)").
 
 ## Layout
@@ -219,6 +226,7 @@ Breakpoints are Tailwind's defaults: sm 640px, md 768px, lg 1024px.
 Near-flat. Depth comes from hairline borders and the 1px ink-at-10% ring on cards, plus shadcn Vega's extra-small shadow on cards, outline buttons, inputs and outline toggles. Nothing lifts on hover; buttons press down 1px on active. Menus and popovers use shadcn's own popover treatment.
 
 ### Named Rules
+
 **The Hairline Rule.** Separate with hairlines, not shadows or background grids. The only shadow is Vega's extra-small one (the hero glimpse's soft drop shadows are the single exception).
 
 **The Frame (public pages only).** The landing page and sign in sit in a column (`PageFrame`) framed by hairline rails (12px from the viewport edge on phones, 24px from sm, max 72rem). Section boundaries are hairlines that run the full viewport width, with a small muted plus where each meets a rail (`FrameDivider`, `FrameCross`). Inside a section, cells split with inset hairlines, and figure cells (the product glimpse, the role sketches) sit on mist (`bg-muted/50`) so the white product pictures lift off them. Sign in puts its card on a mist cell between two full-width dividers. Signed-in app screens (My events onward) do not use the frame: they keep a plain bar with a bottom hairline, a 56rem column, outline rows and a rounded empty state. Lines only: never a ruled or dotted background pattern.
@@ -232,6 +240,7 @@ Gently curved, from a 10px base radius: 6px on slot blocks and sketch blocks, 8p
 All components are shadcn Vega (base-ui) from `packages/ui`; app code composes and sizes them but does not hand-roll primitives.
 
 ### Buttons
+
 - **Shape:** gently curved (8px).
 - **Primary:** ink fill, white label at 500; 44px tall with 20px sides for hero calls to action, 40px for in-app and form submits, 36px in the bar.
 - **Hover / Focus:** hover drops the ink to 80%; focus shows a 3px ring of ink at 50%; active nudges down 1px.
@@ -239,36 +248,44 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 - **Ghost:** no border; hovers to mist. Used for "Sign in" and the account menu trigger.
 
 ### Chips (badges and team toggles)
+
 - **Badges:** 20px pills, 12px label. Status reads by fill, never hue: ink for "Taking bookings", outline for "Not open yet" and roles, mist for "Closed".
 - **Team toggles:** outline toggles in a multi-select group, each with a 10px team swatch. Unpressed: slate text, swatch at 30%. Pressed: the team's tint fill, ink text, border ink at 40%.
 
 ### Cards / Containers
+
 - **Corner Style:** 14px.
 - **Background:** paper with a 1px ink-at-10% ring and extra-small shadow.
 - **Internal Padding:** 24px default; header and footer separated by hairlines where the card holds a grid.
 - **Quiet containers:** the login page, the empty events state and the closing band sit on mist (40–50%), never on a grid pattern.
 
 ### Inputs / Fields
+
 - **Style:** paper, input-stroke border, 8px radius, 40px tall in forms, 16px text on phones and 14px from md.
 - **Focus:** ink border plus 3px ring of ink at 50%.
 - **Error:** destructive border and ring at 20%, message below in destructive red; form-level errors use a destructive Alert.
 
 ### Navigation
+
 - **Style:** wordmark at left linking home; actions at right as ghost and primary buttons. "Start an event" in the bar appears from sm; on phones it lives in the hero. The app bar carries the account menu (ghost trigger showing the user's name, dropdown with email and "Sign out").
 
 ### Lists
+
 - **Event rows:** outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
 - **Loading:** skeleton rows in the same Item shape.
 
 ### Product Glimpse (hero)
+
 A still, inert picture of the real product inside a labelled `figure`: the organiser's Meetings screen (a shadcn Card with the event name, tabs, "3 drafts ready to send", a Send button, and rows of guest, team dots, DD/MM time and a Draft/Sent/Accepted badge) with the guest's booking page in an ink phone frame overlapping its lower right. Both carry soft ink-tinted drop shadows, the only shadows on the page. Status badges sit on the row's second line so the phone never hides them. A muted caption says the event is a sample and the names are made up. It is `aria-hidden` and `inert`, so its controls never take focus.
 
 ### Module Timetable (signature)
+
 Three-hour slices of an hour-ruled grid (role sketches) explain each role on the landing page: a dashed draft block and an ink sent block for organisers, a single team lane matching its "Free" label for hosts, and ink picked slots for guests. The full week grid returns as the working availability and booking screens. Under reduced motion every transition and animation collapses to instant.
 
 ## Do's and Don'ts
 
 ### Do:
+
 - **Do** use only shadcn Vega components from `packages/ui`, sized and composed with utilities.
 - **Do** reserve the four team hues for teams, and give each team one hue for lanes, swatch and tinted toggle.
 - **Do** mark bookable or sent slots as solid ink blocks with white tabular 24-hour times; drafts as dashed ink outlines.
@@ -278,6 +295,7 @@ Three-hour slices of an hour-ruled grid (role sketches) explain each role on the
 - **Do** write UI copy in British spelling.
 
 ### Don't:
+
 - **Don't** use a team hue for status, links, emphasis or decoration; status badges are ink, outline or mist.
 - **Don't** tint a bookable slot with a team colour.
 - **Don't** add a second accent colour or a brand gradient.

@@ -3,7 +3,8 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { routeTree } from "./routeTree.gen";
-import { createQueryClient, orpc } from "./utils/orpc";
+import { orpc } from "./utils/orpc";
+import { createQueryClient } from "./utils/query-client";
 
 export const getRouter = () => {
   const queryClient = createQueryClient();

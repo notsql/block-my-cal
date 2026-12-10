@@ -36,7 +36,7 @@ export const NumberField = ({
       <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
       <Input
         aria-invalid={invalid}
-        className="h-10 w-32 tabular-nums"
+        className="w-32 tabular-nums"
         id={field.name}
         inputMode="numeric"
         min={1}

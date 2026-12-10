@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsForm } from "@/routes/_auth/events/$eventId/settings/-components/settings-form";
@@ -61,5 +61,57 @@ describe("SettingsForm", () => {
       requireRoom: false,
       autoReassign: false,
     });
+  });
+
+  it("only offers Save once something has changed", async () => {
+    renderWithRouter(<SettingsForm event={eventFixture()} />);
+
+    const save = await screen.findByRole("button", { name: "Save changes" });
+    expect(save).toHaveProperty("disabled", true);
+
+    fireEvent.change(screen.getByLabelText("Event name"), {
+      target: { value: "Robotics 2027" },
+    });
+
+    await waitFor(() => {
+      expect(save).toHaveProperty("disabled", false);
+    });
+  });
+
+  it("discards changes", async () => {
+    renderWithRouter(<SettingsForm event={eventFixture()} />);
+
+    const name = await screen.findByLabelText("Event name");
+    fireEvent.change(name, { target: { value: "Robotics 2027" } });
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    await waitFor(() => {
+      expect(name).toHaveProperty("value", "Robotics Society Recruitment");
+    });
+    expect(screen.getByRole("button", { name: "Save changes" })).toHaveProperty(
+      "disabled",
+      true
+    );
+  });
+
+  it("asks before leaving with unsaved changes", async () => {
+    const { router } = renderWithRouter(
+      <SettingsForm event={eventFixture()} />
+    );
+
+    fireEvent.change(await screen.findByLabelText("Event name"), {
+      target: { value: "Robotics 2027" },
+    });
+    act(() => {
+      router.navigate({ to: "/events" });
+    });
+
+    await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(router.state.location.pathname).toBe("/");
   });
 });

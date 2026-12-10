@@ -1,0 +1,110 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@bmc/ui/components/alert-dialog";
+import { Button } from "@bmc/ui/components/button";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { UserMinusIcon } from "lucide-react";
+import { toast } from "sonner";
+
+import { WithTooltip } from "@/components/with-tooltip";
+import { errorMessage } from "@/lib/error-message";
+import { orpc } from "@/utils/orpc";
+
+import type { Member } from "../../-components/people-types";
+import { useRefreshPeople } from "../../-components/use-refresh-people";
+
+const COPY = {
+  you: {
+    title: "Leave this event?",
+    description:
+      "You will lose access to this event. Meetings you are on are fixed or flagged for the organisers.",
+    action: "Leave event",
+  },
+  other: {
+    title: "",
+    description:
+      "They lose access to this event. Meetings they are on are fixed or flagged for you.",
+    action: "Remove",
+  },
+} as const;
+
+export const RemoveMemberButton = ({
+  isYou,
+  member,
+}: {
+  isYou: boolean;
+  member: Member;
+}) => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const refresh = useRefreshPeople();
+  const remove = useMutation(
+    orpc.eventMember.remove.mutationOptions({
+      onSuccess: async () => {
+        if (!isYou) {
+          await refresh();
+          return;
+        }
+
+        await queryClient.invalidateQueries({
+          queryKey: orpc.event.list.key(),
+        });
+        navigate({ to: "/events" });
+      },
+      onError: (error) => {
+        toast.error(errorMessage(error, "We couldn't remove them."));
+      },
+    })
+  );
+  const copy = isYou ? COPY.you : COPY.other;
+  const confirm = () => {
+    remove.mutate({ eventId: member.eventId, memberId: member.id });
+  };
+
+  return (
+    <AlertDialog>
+      {isYou ? (
+        <AlertDialogTrigger render={<Button variant="ghost" />}>
+          Leave event
+        </AlertDialogTrigger>
+      ) : (
+        <WithTooltip label={`Remove ${member.email}`}>
+          <AlertDialogTrigger
+            render={
+              <Button
+                aria-label={`Remove ${member.email}`}
+                size="icon"
+                variant="ghost"
+              />
+            }
+          >
+            <UserMinusIcon aria-hidden="true" />
+          </AlertDialogTrigger>
+        </WithTooltip>
+      )}
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {isYou ? copy.title : `Remove ${member.email}?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{copy.description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={confirm} variant="destructive">
+            {copy.action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};

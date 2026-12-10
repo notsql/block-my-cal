@@ -1,5 +1,5 @@
 import { Alert, AlertDescription } from "@bmc/ui/components/alert";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 
 import type { EventDashboardData } from "./event-detail";
 import {
@@ -15,11 +15,12 @@ export const EventDashboard = ({
   dashboard: EventDashboardData;
 }) => {
   const attention = dashboard.meetingsNeedingAttention.length;
+  const AttentionIcon = attention === 0 ? CircleCheckIcon : CircleAlertIcon;
 
   return (
     <div className="flex flex-col gap-8">
-      <Alert variant={attention > 0 ? "destructive" : "default"}>
-        <CircleAlertIcon aria-hidden="true" />
+      <Alert>
+        <AttentionIcon aria-hidden="true" />
         <AlertDescription>{attentionMessage(attention)}</AlertDescription>
       </Alert>
 
@@ -29,7 +30,10 @@ export const EventDashboard = ({
         </h2>
         <dl className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-xl border sm:grid-cols-4">
           {GUEST_STATUS_LABELS.map(([status, label]) => (
-            <div className="bg-background flex flex-col gap-1 p-4" key={status}>
+            <div
+              className="bg-background flex flex-col gap-1 p-4 last:col-span-2"
+              key={status}
+            >
               <dt className="text-muted-foreground text-sm">{label}</dt>
               <dd className="text-2xl font-semibold tabular-nums">
                 {dashboard.guestCounts[status]}

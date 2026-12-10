@@ -56,7 +56,7 @@ export const DeadlineField = () => {
         <Field>
           <FieldLabel htmlFor={TIME_ID}>Time</FieldLabel>
           <NativeSelect
-            className="h-10 w-full tabular-nums"
+            className="w-full tabular-nums"
             id={TIME_ID}
             onChange={handleTime}
             value={time}

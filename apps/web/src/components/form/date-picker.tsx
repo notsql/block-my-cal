@@ -46,7 +46,7 @@ export const DatePicker = ({
         aria-invalid={invalid}
         className={cn(
           buttonVariants({ variant: "outline" }),
-          "h-10 w-full justify-start gap-2 font-normal tabular-nums",
+          "w-full justify-start gap-2 font-normal tabular-nums",
           value === "" && "text-muted-foreground"
         )}
         id={id}

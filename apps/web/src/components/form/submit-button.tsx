@@ -6,9 +6,11 @@ const selectSubmitting = (state: { isSubmitting: boolean }): boolean =>
   state.isSubmitting;
 
 export const SubmitButton = ({
+  disabled = false,
   label,
   pendingLabel,
 }: {
+  disabled?: boolean;
   label: string;
   pendingLabel: string;
 }) => {
@@ -20,7 +22,7 @@ export const SubmitButton = ({
         const text = isSubmitting ? pendingLabel : label;
 
         return (
-          <Button className="h-10 px-5" disabled={isSubmitting} type="submit">
+          <Button disabled={disabled || isSubmitting} type="submit">
             {text}
           </Button>
         );

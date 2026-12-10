@@ -62,7 +62,7 @@ export const SlotLengthField = () => {
       >
         {SLOT_PRESETS.map((minutes) => (
           <ToggleGroupItem
-            className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground h-10 px-3.5 tabular-nums"
+            className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground px-3.5 tabular-nums"
             key={minutes}
             value={String(minutes)}
           >
@@ -70,7 +70,7 @@ export const SlotLengthField = () => {
           </ToggleGroupItem>
         ))}
         <ToggleGroupItem
-          className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground h-10 px-3.5"
+          className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground px-3.5"
           value={OTHER}
         >
           Other
@@ -80,7 +80,7 @@ export const SlotLengthField = () => {
         <Field className="w-40">
           <NativeSelect
             aria-label="Minutes per interview"
-            className="h-10 w-full tabular-nums"
+            className="w-full tabular-nums"
             onBlur={field.handleBlur}
             onChange={handleMinutes}
             value={String(field.state.value)}

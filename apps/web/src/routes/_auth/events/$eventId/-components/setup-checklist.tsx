@@ -1,24 +1,31 @@
+import { hostsDescription } from "./setup-copy";
 import type { Step } from "./setup-step";
 import { SetupStep } from "./setup-step";
 
 // What a new organiser does next, ticked from the event's real data.
 export const SetupChecklist = ({
+  eventId,
   hostCount,
   teamCount,
+  unplacedHostCount,
 }: {
+  eventId: string;
   hostCount: number;
   teamCount: number;
+  unplacedHostCount: number;
 }) => {
   const steps: Step[] = [
     {
       title: "Add the teams guests choose from",
       description: "Guests pick every team they would like to meet.",
       done: teamCount > 0,
+      to: "/events/$eventId/teams",
     },
     {
       title: "Invite your hosts",
-      description: "Hosts join free and mark the hours they can interview.",
-      done: hostCount > 0,
+      description: hostsDescription(unplacedHostCount),
+      done: hostCount > 0 && unplacedHostCount === 0,
+      to: "/events/$eventId/hosts",
     },
     {
       title: "Open for bookings",
@@ -34,7 +41,7 @@ export const SetupChecklist = ({
       </h2>
       <ol className="flex flex-col rounded-xl border">
         {steps.map((step) => (
-          <SetupStep key={step.title} step={step} />
+          <SetupStep eventId={eventId} key={step.title} step={step} />
         ))}
       </ol>
     </section>

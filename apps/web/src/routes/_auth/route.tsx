@@ -1,27 +1,27 @@
 import {
   createFileRoute,
-  Link,
   Outlet,
   redirect,
+  useMatch,
 } from "@tanstack/react-router";
 
-import UserMenu from "@/components/user-menu";
-import { Wordmark } from "@/components/wordmark";
+import { AppHeader } from "@/components/app-header";
 import { authClient } from "@/lib/auth-client";
 
-const AuthLayout = () => (
-  <div className="flex min-h-svh flex-col">
-    <header className="border-border border-b">
-      <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-5 sm:px-8">
-        <Link to="/events">
-          <Wordmark />
-        </Link>
-        <UserMenu />
-      </div>
-    </header>
-    <Outlet />
-  </div>
-);
+const AuthLayout = () => {
+  // An event page brings its own bar, named after the event.
+  const inEvent = useMatch({
+    from: "/_auth/events/$eventId",
+    shouldThrow: false,
+  });
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      {inEvent === undefined ? <AppHeader /> : null}
+      <Outlet />
+    </div>
+  );
+};
 
 export const Route = createFileRoute("/_auth")({
   ssr: false,
