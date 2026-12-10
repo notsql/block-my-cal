@@ -1,3 +1,5 @@
+import { toZonedClockTime } from "./zoned-clock-time";
+
 const MS_PER_MINUTE = 60_000;
 
 // Both formatters work in UTC: a date-only ISO string parses as UTC midnight,
@@ -45,4 +47,11 @@ export const formatDayHeading = (isoDate: string): string => {
   const [, month, day] = isoDate.split("-");
 
   return `${dayHeadingFormat.format(new Date(isoDate))} ${day}/${month}`;
+};
+
+// A stored moment shown in the event's zone: "08/01/2027 18:05".
+export const formatDateTime = (instant: Date, timeZone: string): string => {
+  const [date = "", time = ""] = toZonedClockTime(instant, timeZone).split("T");
+
+  return `${formatDate(date)} ${time}`;
 };

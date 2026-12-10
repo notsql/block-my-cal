@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatDate,
   formatDateRange,
+  formatDateTime,
   formatDayHeading,
   formatTime,
 } from "@/lib/format";
@@ -39,5 +40,13 @@ describe("formatTime", () => {
 describe("formatDayHeading", () => {
   it("writes an ISO date as a short weekday and DD/MM", () => {
     expect(formatDayHeading("2027-01-20")).toBe("Wed 20/01");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("writes a moment as DD/MM/YYYY HH:mm in the given zone", () => {
+    expect(
+      formatDateTime(new Date("2027-01-08T10:05:00Z"), "Asia/Singapore")
+    ).toBe("08/01/2027 18:05");
   });
 });

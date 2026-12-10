@@ -26,6 +26,26 @@ describe("EventTabs", () => {
     ).toBe(`/events/${EVENT_ID}/settings`);
   });
 
+  it("puts guests straight after the overview", async () => {
+    renderWithRouter(
+      <EventTabs event={eventFixture({ format: "in_person" })} />
+    );
+
+    await screen.findByRole("tab", { name: "Guests" });
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Overview",
+      "Guests",
+      "Teams",
+      "Hosts",
+      "Availability",
+      "Rooms",
+      "Settings",
+    ]);
+    expect(
+      screen.getByRole("tab", { name: "Guests" }).getAttribute("href")
+    ).toBe(`/events/${EVENT_ID}/guests`);
+  });
+
   it("offers rooms to organisers of events that meet in person", async () => {
     renderWithRouter(
       <EventTabs event={eventFixture({ format: "in_person" })} />

@@ -7,6 +7,7 @@ const ROOMS = "/events/$eventId/rooms";
 
 export const EVENT_TABS = [
   { label: "Overview", to: "/events/$eventId" },
+  { label: "Guests", to: "/events/$eventId/guests" },
   { label: "Teams", to: "/events/$eventId/teams" },
   { label: "Hosts", to: "/events/$eventId/hosts" },
   { label: "Availability", to: "/events/$eventId/availability" },
