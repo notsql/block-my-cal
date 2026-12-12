@@ -20,6 +20,7 @@ import type { MeetingTime } from "../emails/meeting-time";
 import { moduleError } from "../lib/errors";
 import { checkMeeting } from "../scheduling/check";
 import { availableStarts, meetingOptions } from "../scheduling/options";
+import { isPanelShort } from "../scheduling/panel";
 import { repairMeeting } from "../scheduling/repair";
 import type { Snapshot } from "../scheduling/types";
 import { eventNotFound, findEvent, isWithinEventDates } from "./event.service";
@@ -228,17 +229,38 @@ const finishEdit = async (
   warnings,
 });
 
+const hostNotOnMeeting = () =>
+  moduleError(MODULE, "NOT_FOUND", "Host not on this meeting");
+
+// Keeps the meeting's time and room, flagging it while a team is short of hosts.
+const setPanelFlag = async (
+  db: Database,
+  editing: Editing,
+  needsAttention: boolean
+): Promise<void> => {
+  const { found } = editing;
+
+  await updateMeeting(db, found.id, {
+    startsAt: found.startsAt,
+    endsAt: found.endsAt,
+    roomId: found.room?.id ?? null,
+    needsAttention,
+  });
+};
+
+// Without fromMemberId the new host fills an empty seat instead of taking someone's.
 export const swapHost = async (
   db: Database,
-  request: Request & { fromMemberId: string; toMemberId: string }
+  request: Request & { fromMemberId?: string; toMemberId: string }
 ): Promise<MeetingEdit> =>
   await db.transaction(async (tx) => {
     const editing = await startEdit(tx, request);
     const { found } = editing;
     const current = hostIdsOf(found);
+    const { fromMemberId } = request;
 
-    if (!current.includes(request.fromMemberId)) {
-      throw moduleError(MODULE, "NOT_FOUND", "Host not on this meeting");
+    if (fromMemberId !== undefined && !current.includes(fromMemberId)) {
+      throw hostNotOnMeeting();
     }
 
     if (current.includes(request.toMemberId)) {
@@ -265,9 +287,11 @@ export const swapHost = async (
       );
     }
 
-    const hostIds = current.map((id) =>
-      id === request.fromMemberId ? request.toMemberId : id
-    );
+    const hostIds =
+      fromMemberId === undefined
+        ? [...current, request.toMemberId]
+        : current.map((id) => (id === fromMemberId ? request.toMemberId : id));
+    const removed = fromMemberId === undefined ? [] : [fromMemberId];
     const warnings = assertNoDoubleBooking(editing, {
       startsAt: found.startsAt,
       endsAt: found.endsAt,
@@ -277,16 +301,19 @@ export const swapHost = async (
 
     // Sent in one round trip, in this order, so the re-read sees the writes.
     const [, , , edited] = await Promise.all([
-      removeMeetingHosts(tx, [
-        { meetingId: found.id, memberId: request.fromMemberId },
-      ]),
+      removeMeetingHosts(
+        tx,
+        removed.map((memberId) => ({ meetingId: found.id, memberId }))
+      ),
       addMeetingHosts(
         tx,
         hostingsOf(editing.snapshot, found, [request.toMemberId])
       ),
-      setMeetingRooms(tx, [
-        { meetingId: found.id, roomId: found.room?.id ?? null },
-      ]),
+      setPanelFlag(
+        tx,
+        editing,
+        isPanelShort(editing.snapshot, found.teamIds, hostIds)
+      ),
       finishEdit(tx, editing, warnings),
     ]);
 
@@ -295,7 +322,48 @@ export const swapHost = async (
         tx,
         panelChangeEmails(editing, edited.meeting, {
           added: [request.toMemberId],
-          removed: [request.fromMemberId],
+          removed,
+          replyTo: request.replyTo,
+        })
+      );
+    }
+
+    return edited;
+  });
+
+// Leaves the host's seat empty. A team left short flags the meeting, which then cannot be
+// sent until the seat is filled; any flag it already had stays.
+export const clearHost = async (
+  db: Database,
+  request: Request & { memberId: string }
+): Promise<MeetingEdit> =>
+  await db.transaction(async (tx) => {
+    const editing = await startEdit(tx, request);
+    const { found } = editing;
+    const current = hostIdsOf(found);
+
+    if (!current.includes(request.memberId)) {
+      throw hostNotOnMeeting();
+    }
+
+    const hostIds = current.filter((id) => id !== request.memberId);
+    const short = isPanelShort(editing.snapshot, found.teamIds, hostIds);
+
+    // Sent in one round trip, in this order, so the re-read sees the writes.
+    const [, , edited] = await Promise.all([
+      removeMeetingHosts(tx, [
+        { meetingId: found.id, memberId: request.memberId },
+      ]),
+      setPanelFlag(tx, editing, short || found.needsAttention),
+      finishEdit(tx, editing, []),
+    ]);
+
+    if (found.status === MeetingStatus.Sent) {
+      await enqueueEmails(
+        tx,
+        panelChangeEmails(editing, edited.meeting, {
+          added: [],
+          removed: [request.memberId],
           replyTo: request.replyTo,
         })
       );

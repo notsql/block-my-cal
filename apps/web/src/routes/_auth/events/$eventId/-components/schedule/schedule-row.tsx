@@ -1,26 +1,25 @@
-import { Badge } from "@bmc/ui/components/badge";
 import { TableCell, TableRow } from "@bmc/ui/components/table";
 
 import type { EventDetail } from "../event-detail";
 import type { Member, Team } from "../people-types";
-import { TeamNames } from "../team-names";
 import { meetingName, needsAttention } from "./filter-meetings";
+import { GuestCell } from "./guest-cell";
+import { GuestSelect } from "./guest-select";
 import { GuestStatusBadge } from "./guest-status-badge";
-import { InterviewerCell } from "./interviewer-cell";
 import { MeetingActionsMenu } from "./meeting-actions-menu";
-import { MeetingSelect } from "./meeting-select";
 import type { MeetingOptions } from "./meeting-types";
-import { RemoveGuestButton } from "./remove-guest-button";
+import { PanelCell } from "./panel-cell";
 import { RoomCell } from "./room-cell";
 import type { Room } from "./room-types";
 import type { ScheduleRow as Row } from "./schedule-rows";
-import { interviewerHeading } from "./schedule-rows";
+import { openSeats } from "./schedule-rows";
+import { WaitingSlot } from "./waiting-slot";
+import { WarningIcon } from "./warning-icon";
 import { WhenCell } from "./when-cell";
 
 export const ScheduleRow = ({
   canManage,
   event,
-  interviewers,
   members,
   onSelectedChange,
   options,
@@ -32,9 +31,8 @@ export const ScheduleRow = ({
 }: {
   canManage: boolean;
   event: EventDetail;
-  interviewers: number;
   members: Member[];
-  onSelectedChange: (meetingId: string, selected: boolean) => void;
+  onSelectedChange: (guestId: string, selected: boolean) => void;
   // What the meeting could change to; undefined until loaded, or for hosts.
   options: MeetingOptions | undefined;
   rooms: Room[];
@@ -45,34 +43,52 @@ export const ScheduleRow = ({
 }) => {
   const { guest, meeting } = row;
   const name = meeting === null ? null : meetingName(meeting, event.timeZone);
-  // A panel's seats are positions, so each column is its seat number.
-  const seats = Array.from({ length: interviewers }, (_, index) => ({
-    host: meeting?.hosts[index] ?? null,
-    seat: index + 1,
-  }));
+  const empty =
+    meeting === null ? 0 : openSeats(meeting, members, event.hostsPerTeam);
+  // Options are judged against the other meetings, so a host or room missing from them
+  // is taken elsewhere at this meeting's time.
+  // Freeness is known only for hosts on the meeting's teams; one picked by hand from
+  // another team gets no warning.
+  const servesMeeting = (memberId: string): boolean =>
+    members.some(
+      (member) =>
+        member.id === memberId &&
+        (member.allTeams ||
+          member.teamIds.some((id) => meeting?.teamIds.includes(id)))
+    );
+  const isHostBusy = (memberId: string): boolean =>
+    options !== undefined &&
+    servesMeeting(memberId) &&
+    !options.hostIds.includes(memberId);
+  const room = meeting?.room ?? null;
+  const roomBusy =
+    options !== undefined &&
+    room !== null &&
+    !options.roomIds.includes(room.id);
+  // A flag with nothing busy or empty to point at still gets a dot, beside the status.
+  const unexplained =
+    meeting !== null &&
+    needsAttention(meeting) &&
+    empty === 0 &&
+    !roomBusy &&
+    !meeting.hosts.some(({ memberId }) => isHostBusy(memberId));
 
   return (
     <TableRow data-meeting={meeting?.id}>
       {canManage ? (
         <TableCell className="w-8">
-          {meeting === null || name === null ? null : (
-            <MeetingSelect
-              meeting={meeting}
-              name={name}
-              onSelectedChange={onSelectedChange}
-              selected={selected}
-            />
-          )}
+          <GuestSelect
+            guest={guest}
+            onSelectedChange={onSelectedChange}
+            selected={selected}
+          />
         </TableCell>
       ) : null}
-      <th className="px-2 py-2 text-left font-normal" scope="row">
-        <span className="block font-medium">{guest.name}</span>
-        <span className="text-muted-foreground block text-xs">
-          {guest.email}
-        </span>
-      </th>
+      <GuestCell guest={guest} meeting={meeting} teams={teams} />
       <TableCell>
-        {meeting === null || name === null ? null : (
+        {meeting === null || name === null ? (
+          <WaitingSlot picked={guest.slotStarts.length} />
+        ) : (
           <WhenCell
             canManage={canManage}
             event={event}
@@ -82,28 +98,25 @@ export const ScheduleRow = ({
           />
         )}
       </TableCell>
-      <TableCell className="text-muted-foreground">
-        <TeamNames teamIds={meeting?.teamIds ?? guest.teamIds} teams={teams} />
+      <TableCell>
+        {meeting === null || name === null ? null : (
+          <PanelCell
+            canManage={canManage}
+            empty={empty}
+            isHostBusy={isHostBusy}
+            meeting={meeting}
+            members={members}
+            name={name}
+            options={options}
+            teams={teams}
+          />
+        )}
       </TableCell>
-      {seats.map(({ host, seat }) => (
-        <TableCell key={seat}>
-          {host === null || meeting === null || name === null ? null : (
-            <InterviewerCell
-              canManage={canManage}
-              free={options?.hostIds}
-              host={host}
-              label={interviewerHeading(seat, interviewers)}
-              meeting={meeting}
-              meetingName={name}
-              members={members}
-            />
-          )}
-        </TableCell>
-      ))}
       {showRoom ? (
-        <TableCell className="text-muted-foreground">
+        <TableCell>
           {meeting === null || name === null ? null : (
             <RoomCell
+              busy={roomBusy}
               canManage={canManage}
               free={options?.roomIds}
               meeting={meeting}
@@ -114,21 +127,18 @@ export const ScheduleRow = ({
         </TableCell>
       ) : null}
       <TableCell>
-        <span className="flex items-center gap-1">
+        <span className="flex h-7 items-center gap-1">
           <GuestStatusBadge status={guest.status} />
-          {meeting !== null && needsAttention(meeting) ? (
-            <Badge variant="destructive">Needs attention</Badge>
-          ) : null}
+          {unexplained ? <WarningIcon label="Needs attention" /> : null}
         </span>
       </TableCell>
       {canManage ? (
         <TableCell className="w-px">
-          <span className="flex justify-end">
-            {meeting === null || name === null ? null : (
+          {meeting === null || name === null ? null : (
+            <span className="flex justify-end">
               <MeetingActionsMenu meeting={meeting} name={name} />
-            )}
-            <RemoveGuestButton guest={guest} />
-          </span>
+            </span>
+          )}
         </TableCell>
       ) : null}
     </TableRow>

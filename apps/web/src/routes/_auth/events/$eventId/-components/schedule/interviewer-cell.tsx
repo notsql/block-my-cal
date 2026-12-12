@@ -6,61 +6,138 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@bmc/ui/components/select";
+import { cn } from "@bmc/ui/lib/utils";
 import { useState } from "react";
 
-import type { Member } from "../people-types";
-import { BusyLabel } from "./busy-label";
-import { INLINE_TRIGGER } from "./inline-trigger";
+import { teamTintClass } from "@/components/event/team-hue";
+import { TeamSwatch } from "@/components/event/team-swatch";
+import { WithTooltip } from "@/components/with-tooltip";
+
+import type { Member, Team } from "../people-types";
+import { ClearHostDialog } from "./clear-host-dialog";
+import { CURRENT_ITEM, CurrentChoice } from "./current-choice";
+import { HostGroupItems } from "./host-group-items";
+import { hostGroups, nameOf } from "./host-groups";
+import { TAG_TRIGGER, TAG_VALUE } from "./inline-trigger";
 import type { Meeting } from "./meeting-types";
-import { eligibleHosts } from "./schedule-rows";
+import { eligibleHosts, otherTeamHosts } from "./schedule-rows";
+import { SeatDot } from "./seat-dot";
+import { ShowAllItem } from "./show-all-item";
 import { SwapHostDialog } from "./swap-host-dialog";
+import { useClearHost } from "./use-clear-host";
 import { useSwapHost } from "./use-swap-host";
+import { WarningIcon } from "./warning-icon";
 
 type Host = Meeting["hosts"][number];
 
-const nameOf = (person: { email: string; name: string | null }): string =>
-  person.name ?? person.email;
+interface SeatProps {
+  // The seat's own host is taken at the meeting's time.
+  busy: boolean;
+  // Hosts on the meeting's teams free at its time; undefined until known.
+  free: string[] | undefined;
+  // Null for a seat left empty.
+  host: Host | null;
+  label: string;
+  meeting: Meeting;
+  meetingName: string;
+  members: Member[];
+  // The team the seat covers, as its place in the event's list, for the tag's tint.
+  teamIndex: number | null;
+  // That team's name, or "All teams", for the dot's tooltip.
+  teamName: string | null;
+  teams: Team[];
+}
 
-// One seat on the panel. Organisers pick who sits in it: hosts free at the meeting's time
-// first, then busy ones greyed out, who can still be picked by hand.
-export const InterviewerCell = ({
-  canManage,
+// A sent meeting asks before its panel changes: its guest and hosts already know it.
+const SeatDialogs = ({
+  clearing,
+  confirming,
+  current,
+  onClearingChange,
+  onConfirm,
+  onConfirmClear,
+  onConfirmingChange,
+}: {
+  clearing: boolean;
+  confirming: Member | null;
+  current: string | null;
+  onClearingChange: (open: boolean) => void;
+  onConfirm: () => void;
+  onConfirmClear: () => void;
+  onConfirmingChange: (open: boolean) => void;
+}) => {
+  if (current === null) {
+    return null;
+  }
+
+  return (
+    <>
+      <SwapHostDialog
+        from={current}
+        onConfirm={onConfirm}
+        onOpenChange={onConfirmingChange}
+        open={confirming !== null}
+        to={confirming === null ? "" : nameOf(confirming)}
+      />
+      <ClearHostDialog
+        name={current}
+        onConfirm={onConfirmClear}
+        onOpenChange={onClearingChange}
+        open={clearing}
+      />
+    </>
+  );
+};
+
+// One seat on the panel. Organisers pick who sits in it from the hosts free at the
+// meeting's time, grouped by team; busy hosts and other teams' hosts are shown on request
+// and can still be picked. A seat is cleared with the × in its field or by pressing its
+// host again, and an empty seat filled.
+const ManagedSeat = ({
+  busy,
   free,
   host,
   label,
   meeting,
   meetingName,
   members,
-}: {
-  canManage: boolean;
-  // Hosts on the meeting's teams free at its time; undefined until known.
-  free: string[] | undefined;
-  host: Host;
-  label: string;
-  meeting: Meeting;
-  meetingName: string;
-  members: Member[];
-}) => {
+  teamIndex,
+  teamName,
+  teams,
+}: SeatProps) => {
   const swap = useSwapHost(meeting);
+  const clear = useClearHost(meeting);
   const [confirming, setConfirming] = useState<Member | null>(null);
-  const current = nameOf(host);
-
-  if (!canManage) {
-    return <span className="text-muted-foreground">{current}</span>;
-  }
+  const [clearing, setClearing] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const current = host === null ? null : nameOf(host);
+  const isSent = meeting.status === MeetingStatus.Sent;
 
   const eligible = eligibleHosts(meeting, members);
   const isFree = (member: Member): boolean =>
     free === undefined || free.includes(member.id);
-  const options = [
-    ...eligible.filter(isFree),
-    ...eligible.filter((member) => !isFree(member)),
-  ];
-  const items = [
-    { value: host.memberId, label: current },
-    ...options.map((member) => ({ value: member.id, label: nameOf(member) })),
-  ];
+  const others = otherTeamHosts(meeting, members);
+  const hidden = [...eligible.filter((member) => !isFree(member)), ...others];
+  const options = [...eligible.filter(isFree), ...(showAll ? hidden : [])];
+  const groups = hostGroups(meeting, teams, options, others);
+  // Other teams' hosts are not checked for freeness, so they are never marked busy.
+  const isBusy = (member: Member): boolean =>
+    !(isFree(member) || others.includes(member));
+  const items = [...(host === null ? [] : [host]), ...options].map(
+    (person) => ({
+      value: "memberId" in person ? person.memberId : person.id,
+      label: nameOf(person),
+    })
+  );
 
+  const askToClear = () => {
+    if (isSent) {
+      setClearing(true);
+      return;
+    }
+
+    clear.run(host?.memberId);
+  };
   const choose = (value: string | null) => {
     const member = options.find(({ id }) => id === value);
 
@@ -68,20 +145,32 @@ export const InterviewerCell = ({
       return;
     }
 
-    if (meeting.status === MeetingStatus.Sent) {
+    if (isSent && host !== null) {
       setConfirming(member);
       return;
     }
 
-    swap.run(host.memberId, member.id);
+    swap.run(host?.memberId, member.id);
   };
   const confirm = () => {
     if (confirming === null) {
       return;
     }
 
-    swap.run(host.memberId, confirming.id);
+    swap.run(host?.memberId, confirming.id);
     setConfirming(null);
+  };
+  const confirmClear = () => {
+    clear.run(host?.memberId);
+    setClearing(false);
+  };
+  const changeOpen = (open: boolean) => {
+    if (!open) {
+      setShowAll(false);
+    }
+  };
+  const show = () => {
+    setShowAll(true);
   };
   const closeConfirm = (open: boolean) => {
     if (!open) {
@@ -91,39 +180,113 @@ export const InterviewerCell = ({
 
   return (
     <>
-      <Select
-        disabled={swap.pending}
-        items={items}
-        onValueChange={choose}
-        value={host.memberId}
-      >
-        <SelectTrigger
-          aria-label={`${label}, ${meetingName}`}
-          className={INLINE_TRIGGER}
-          size="sm"
+      <span className="group/cell relative inline-flex max-w-full items-center gap-0.5">
+        <Select
+          disabled={swap.pending || clear.pending}
+          items={items}
+          onOpenChange={changeOpen}
+          onValueChange={choose}
+          value={host?.memberId ?? null}
         >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent align="start" alignItemWithTrigger={false}>
-          <SelectItem value={host.memberId}>{current}</SelectItem>
-          {options.map((member) => (
-            <SelectItem key={member.id} value={member.id}>
-              {isFree(member) ? (
-                nameOf(member)
-              ) : (
-                <BusyLabel>{nameOf(member)}</BusyLabel>
+          <SelectTrigger
+            aria-label={`${label}, ${meetingName}`}
+            className={TAG_TRIGGER}
+            size="sm"
+          >
+            <SelectValue
+              className={cn(
+                TAG_VALUE,
+                host === null ? "border" : teamTintClass(teamIndex),
+                host === null || busy ? "text-destructive" : undefined
               )}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <SwapHostDialog
-        from={current}
+              placeholder="No interviewer"
+            />
+          </SelectTrigger>
+          <SelectContent
+            align="start"
+            alignItemWithTrigger={false}
+            className="w-auto"
+          >
+            {host === null || current === null ? null : (
+              // Pressing the seat's own host again clears the seat.
+              <SelectItem
+                className={CURRENT_ITEM}
+                onClick={askToClear}
+                value={host.memberId}
+              >
+                <CurrentChoice>
+                  <TeamSwatch index={teamIndex ?? -1} />
+                  {current}
+                </CurrentChoice>
+              </SelectItem>
+            )}
+            <HostGroupItems groups={groups} isBusy={isBusy} />
+            {showAll ? null : (
+              <ShowAllItem
+                count={hidden.length}
+                none="no one else"
+                onShow={show}
+              />
+            )}
+          </SelectContent>
+        </Select>
+        <span className="absolute top-1/2 left-1 flex -translate-y-1/2">
+          {host === null ? (
+            <WarningIcon label="No interviewer" />
+          ) : (
+            <SeatDot
+              disabled={swap.pending || clear.pending}
+              label={`Clear ${label}, ${meetingName}`}
+              onClear={askToClear}
+              teamIndex={teamIndex}
+              teamName={teamName}
+            />
+          )}
+        </span>
+        {busy && current !== null ? (
+          <WarningIcon label={`${current} is busy at this time`} />
+        ) : null}
+      </span>
+      <SeatDialogs
+        clearing={clearing}
+        confirming={confirming}
+        current={current}
+        onClearingChange={setClearing}
         onConfirm={confirm}
-        onOpenChange={closeConfirm}
-        open={confirming !== null}
-        to={confirming === null ? "" : nameOf(confirming)}
+        onConfirmClear={confirmClear}
+        onConfirmingChange={closeConfirm}
       />
     </>
+  );
+};
+
+export const InterviewerCell = ({
+  canManage,
+  ...seat
+}: SeatProps & { canManage: boolean }) => {
+  if (canManage) {
+    return <ManagedSeat {...seat} />;
+  }
+
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full pr-2.5 pl-2",
+        seat.host === null ? "border" : teamTintClass(seat.teamIndex)
+      )}
+    >
+      {seat.host === null ? null : (
+        <WithTooltip label={seat.teamName ?? "No one team"}>
+          <span
+            aria-label={seat.teamName ?? "No one team"}
+            className="flex"
+            role="img"
+          >
+            <TeamSwatch index={seat.teamIndex ?? -1} />
+          </span>
+        </WithTooltip>
+      )}
+      {seat.host === null ? "No interviewer" : nameOf(seat.host)}
+    </span>
   );
 };

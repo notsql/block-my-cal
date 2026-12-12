@@ -3,6 +3,7 @@ import { z } from "zod";
 import { eventProcedure } from "../index";
 import { idSchema } from "../lib/id";
 import {
+  clearHost,
   listAvailableStarts,
   listMeetingOptions,
   moveMeeting,
@@ -34,7 +35,8 @@ export const meetingEditController = {
   swapHost: eventProcedure
     .input(
       meetingInput.extend({
-        fromMemberId: idSchema("mbr"),
+        // Left out to fill an empty seat.
+        fromMemberId: idSchema("mbr").optional(),
         toMemberId: idSchema("mbr"),
       })
     )
@@ -45,6 +47,17 @@ export const meetingEditController = {
           meetingId: input.meetingId,
           fromMemberId: input.fromMemberId,
           toMemberId: input.toMemberId,
+          replyTo: context.member.email,
+        })
+    ),
+  clearHost: eventProcedure
+    .input(meetingInput.extend({ memberId: idSchema("mbr") }))
+    .handler(
+      async ({ context, input }) =>
+        await clearHost(context.db, {
+          eventId: context.member.eventId,
+          meetingId: input.meetingId,
+          memberId: input.memberId,
           replyTo: context.member.email,
         })
     ),

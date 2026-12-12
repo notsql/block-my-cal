@@ -169,7 +169,7 @@ A cool, near-monochrome ink-on-paper palette with four team hues held in reserve
 
 ### Tertiary: team hues
 
-- **Panel Violet** (`team-1`), **Amber Lane** (`team-2`), **Teal Lane** (`team-3`), **Rose Lane** (`team-4`): one per team, as availability lanes, toggle swatches and legend ticks. Each has a pale **tint** used only as the pressed fill of that team's toggle. Rose is defined for a fourth team. The chart tokens alias these four, so any future chart inherits the same meaning.
+- **Panel Violet** (`team-1`), **Amber Lane** (`team-2`), **Teal Lane** (`team-3`), **Rose Lane** (`team-4`): one per team, as availability lanes, toggle swatches and legend ticks. Each has a pale **tint** used as the pressed fill of that team's toggle and behind that team's interviewer tags. Rose is defined for a fourth team. The chart tokens alias these four, so any future chart inherits the same meaning.
 
 ### Neutral
 
@@ -251,6 +251,8 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 
 - **Badges:** 20px pills, 12px label. Status reads by fill, never hue: ink for "Taking bookings", outline for "Not open yet" and roles, mist for "Closed".
 - **Team toggles:** outline toggles in a multi-select group, each with a 10px team swatch. Unpressed: slate text, swatch at 30%. Pressed: the team's tint fill, ink text, border ink at 40%.
+- **Team dots and interviewer tags:** in the schedule, a guest's teams are 10px swatch dots beside their name, named on hover. Each interviewer is a rounded tag in the tint of the team they cover (mist for All or past four teams); an empty seat is a hairline-outlined tag. Rooms and times are plain text.
+- **Warnings:** a busy interviewer or room, or an empty seat, shows a small destructive-red triangle icon inside its chip and turns the chip's text red. Never amber: amber is a team.
 
 ### Cards / Containers
 

@@ -23,3 +23,8 @@ export const freeTintClass = (teamIndexes: number[]): string => {
 
   return TINTS[only] ?? "bg-overlap-tint";
 };
+
+// A team's tag or chip: its pale tint behind ink text. Past four teams, or for no one
+// team, mist.
+export const teamTintClass = (index: number | null): string =>
+  (index === null ? undefined : TINTS[index]) ?? "bg-muted";

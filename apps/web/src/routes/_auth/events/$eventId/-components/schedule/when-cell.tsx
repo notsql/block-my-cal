@@ -1,21 +1,20 @@
-import { buttonVariants } from "@bmc/ui/components/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@bmc/ui/components/popover";
-import { cn } from "@bmc/ui/lib/utils";
-import { ChevronDownIcon } from "lucide-react";
+import type { MouseEvent } from "react";
 import { useState } from "react";
 
-import { INLINE_TRIGGER } from "./inline-trigger";
+import { MeetingSlot } from "./meeting-slot";
 import type { Meeting } from "./meeting-types";
 import { MoveMeetingDialog } from "./move-meeting-dialog";
 import { useMoveMeeting } from "./use-move-meeting";
 import type { WhenEvent } from "./when-picker";
 import { WhenPicker } from "./when-picker";
 
-// When the meeting is. Organisers open a picker straight from the table.
+// When the meeting is. Organisers press the time to pick another on the same day, or the
+// day to pick another day first.
 export const WhenCell = ({
   canManage,
   event,
@@ -31,11 +30,23 @@ export const WhenCell = ({
 }) => {
   const move = useMoveMeeting(meeting);
   const [open, setOpen] = useState(false);
+  const [startWithTimes, setStartWithTimes] = useState(true);
 
   if (!canManage) {
-    return <span className="tabular-nums">{name}</span>;
+    return <MeetingSlot meeting={meeting} timeZone={event.timeZone} />;
   }
 
+  // Pressing the day opens the calendar; anything else, the keyboard included, goes
+  // straight to the meeting's day and its times.
+  const choosePart = (pressed: MouseEvent<HTMLButtonElement>) => {
+    const { target } = pressed;
+    const part =
+      target instanceof Element
+        ? target.closest("[data-when-part]")?.getAttribute("data-when-part")
+        : null;
+
+    setStartWithTimes(part !== "day");
+  };
   const pick = (startsAt: Date) => {
     setOpen(false);
     move.request({ startsAt, roomId: meeting.room?.id ?? null });
@@ -46,24 +57,18 @@ export const WhenCell = ({
       <Popover onOpenChange={setOpen} open={open}>
         <PopoverTrigger
           aria-label={`When, ${name}`}
-          className={cn(
-            buttonVariants({ variant: "ghost", size: "sm" }),
-            INLINE_TRIGGER,
-            "tabular-nums"
-          )}
+          className="focus-visible:ring-ring/50 hover:bg-muted -mx-2 rounded-md px-2 outline-none focus-visible:ring-3 disabled:opacity-50"
           disabled={move.pending}
+          onClick={choosePart}
         >
-          {name}
-          <ChevronDownIcon
-            aria-hidden="true"
-            className="text-muted-foreground"
-          />
+          <MeetingSlot meeting={meeting} timeZone={event.timeZone} />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto gap-0 p-0">
           <WhenPicker
             event={event}
             meeting={meeting}
             onPick={pick}
+            startWithTimes={startWithTimes}
             suggested={suggested}
           />
         </PopoverContent>

@@ -15,15 +15,10 @@ const plural = new Intl.PluralRules("en-GB");
 const guestCount = (count: number): string =>
   plural.select(count) === "one" ? "1 guest" : `${count} guests`;
 
-const label = (waiting: number): string => {
-  if (waiting === 0) {
-    return "No guests waiting";
-  }
-
-  return plural.select(waiting) === "one"
+const label = (waiting: number): string =>
+  plural.select(waiting) === "one"
     ? "Schedule 1 waiting guest"
     : `Schedule ${waiting} waiting guests`;
-};
 
 const announce = ({ scheduled, unplaced }: ScheduleResult) => {
   const stuck = `${guestCount(unplaced)} couldn't be placed: none of their times are free any more.`;
@@ -43,7 +38,8 @@ const announce = ({ scheduled, unplaced }: ScheduleResult) => {
   toast.success(drafted, { description: "Check them, then send." });
 };
 
-// Drafts a meeting for every guest waiting for one, as their bookings would have.
+// Drafts a meeting for every guest waiting for one, as their bookings would have. With no
+// one waiting there is nothing to offer.
 export const ScheduleAllButton = ({
   eventId,
   waiting,
@@ -68,8 +64,12 @@ export const ScheduleAllButton = ({
     schedule.mutate({ eventId });
   };
 
+  if (waiting === 0) {
+    return null;
+  }
+
   return (
-    <Button disabled={waiting === 0 || schedule.isPending} onClick={run}>
+    <Button disabled={schedule.isPending} onClick={run}>
       {schedule.isPending ? (
         <Spinner aria-hidden="true" />
       ) : (

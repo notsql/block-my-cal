@@ -1,3 +1,4 @@
+import { Checkbox } from "@bmc/ui/components/checkbox";
 import {
   Table,
   TableBody,
@@ -12,11 +13,7 @@ import type { MeetingOptions } from "./meeting-types";
 import type { Room } from "./room-types";
 import { ScheduleRow } from "./schedule-row";
 import type { ScheduleRow as Row, RowSort } from "./schedule-rows";
-import {
-  interviewerColumns,
-  interviewerHeading,
-  SortColumn,
-} from "./schedule-rows";
+import { SortColumn } from "./schedule-rows";
 import { SortHeader } from "./sort-header";
 
 export const ScheduleTable = ({
@@ -24,6 +21,7 @@ export const ScheduleTable = ({
   event,
   members,
   onSelectedChange,
+  onSelectPage,
   onSort,
   options,
   rooms,
@@ -36,7 +34,8 @@ export const ScheduleTable = ({
   canManage: boolean;
   event: EventDetail;
   members: Member[];
-  onSelectedChange: (meetingId: string, selected: boolean) => void;
+  onSelectedChange: (guestId: string, selected: boolean) => void;
+  onSelectPage: (guestIds: string[], selected: boolean) => void;
   onSort: (column: SortColumn) => void;
   options: Map<string, MeetingOptions>;
   rooms: Room[];
@@ -46,8 +45,12 @@ export const ScheduleTable = ({
   showRoom: boolean;
   teams: Team[];
 }) => {
-  const interviewers = interviewerColumns(rows);
-  const seats = Array.from({ length: interviewers }, (_, index) => index + 1);
+  const pageIds = rows.map(({ guest }) => guest.id);
+  const pickedOnPage = pageIds.filter((id) => selected.has(id)).length;
+
+  const selectPage = (checked: boolean) => {
+    onSelectPage(pageIds, checked);
+  };
 
   return (
     <div className="rounded-xl border">
@@ -55,8 +58,13 @@ export const ScheduleTable = ({
         <TableHeader>
           <TableRow>
             {canManage ? (
-              <TableHead>
-                <span className="sr-only">Select</span>
+              <TableHead className="w-8">
+                <Checkbox
+                  aria-label="Select all on this page"
+                  checked={pickedOnPage === pageIds.length}
+                  className="mt-0.5"
+                  onCheckedChange={selectPage}
+                />
               </TableHead>
             ) : null}
             <SortHeader
@@ -71,12 +79,7 @@ export const ScheduleTable = ({
               onSort={onSort}
               sort={sort}
             />
-            <TableHead>Teams</TableHead>
-            {seats.map((seat) => (
-              <TableHead key={seat}>
-                {interviewerHeading(seat, interviewers)}
-              </TableHead>
-            ))}
+            <TableHead>Panel</TableHead>
             {showRoom ? <TableHead>Room</TableHead> : null}
             <SortHeader
               column={SortColumn.Status}
@@ -96,7 +99,6 @@ export const ScheduleTable = ({
             <ScheduleRow
               canManage={canManage}
               event={event}
-              interviewers={interviewers}
               key={row.guest.id}
               members={members}
               onSelectedChange={onSelectedChange}
@@ -105,7 +107,7 @@ export const ScheduleTable = ({
               }
               rooms={rooms}
               row={row}
-              selected={row.meeting !== null && selected.has(row.meeting.id)}
+              selected={selected.has(row.guest.id)}
               showRoom={showRoom}
               teams={teams}
             />

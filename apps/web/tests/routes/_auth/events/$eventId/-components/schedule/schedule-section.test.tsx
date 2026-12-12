@@ -14,6 +14,7 @@ import { EVENT_ID, meetingFixture, teams } from "./meeting-fixture";
 const { calls } = vi.hoisted(() => ({
   calls: {
     cancel: vi.fn(),
+    clearHost: vi.fn(),
     invite: vi.fn(),
     move: vi.fn(),
     options: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock("@/utils/orpc", () => {
         listMine: { key: () => ["meeting", "listMine"] },
       },
       meetingEdit: {
+        clearHost: mutation(calls.clearHost),
         move: mutation(calls.move),
         options: {
           key: () => ["meetingEdit", "options"],
@@ -73,7 +75,6 @@ const HOSTS_TOLD = /hosts/u;
 const CANCELLED_EMAIL = /email them that it is cancelled/u;
 const ANY_ACTIONS = /Meeting actions/u;
 const DRAFT_NAME = "Sat 09/01 10:00–10:30";
-const FLAGGED_NAME = "Sat 09/01 11:00–11:30";
 const SENT_NAME = "Sun 10/01 09:00–09:30";
 const WAITING = /waiting/u;
 const EDITABLE = /^(?:Interviewer|Room)/u;
@@ -81,6 +82,10 @@ const WHEN = /^When, /u;
 const JAN_9 = /January 9th/u;
 const JAN_10 = /January 10th/u;
 const JAN_11 = /January 11th/u;
+const SHOW_ALL = /^Show all/u;
+const REMOVE = /^Remove/u;
+const SEND = /^Send/u;
+const INTERVIEWER = /^Interviewer/u;
 
 const draft = meetingFixture();
 const flagged = meetingFixture({
@@ -151,6 +156,7 @@ const linus = guestFixture({
 const HEDY = "mbr_01jh0000000000000000000001";
 const KATHERINE = "mbr_01jh0000000000000000000003";
 const SEMINAR_ROOM = "room_01jh0000000000000000000001";
+const LECTURE_THEATRE = "room_01jh0000000000000000000002";
 
 // What each meeting could change to: the draft could also be at 14:00, with Hedy or
 // Katherine free; the sent meeting at 11:00, with only the Seminar Room free.
@@ -284,12 +290,23 @@ const rowOf = async (guestName: string): Promise<HTMLElement> => {
   return row;
 };
 
-// Each row's guest cell: their name, then their email under it.
-const guestCells = (): (string | undefined)[] =>
+// Each row's guest cell: their name (tagged with their teams), then their email under it.
+const searchFor = async (query: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: "Search guests" }));
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search guests" }), {
+    target: { value: query },
+  });
+};
+
+const guestCells = (): string[] =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((row) => row.querySelector("th")?.textContent);
+    .map((row) => {
+      const [nameLine, email] = row.querySelector("th")?.children ?? [];
+
+      return `${nameLine?.firstElementChild?.textContent ?? ""}${email?.textContent ?? ""}`;
+    });
 
 const cell = (guest: Guest): string => `${guest.name}${guest.email}`;
 
@@ -311,20 +328,45 @@ const openSelect = async (name: string): Promise<HTMLElement> => {
   return await screen.findByRole("listbox");
 };
 
-const pickOption = async (select: string, option: string) => {
-  const list = await openSelect(select);
-  const item = within(list).getByRole("option", { name: option });
-
-  // A mouse pick starts on the item, so the press comes before the click.
+// A mouse pick starts on the item, so the press comes before the click.
+const press = (item: HTMLElement) => {
   fireEvent.pointerDown(item);
   fireEvent.click(item);
 };
 
+const pickOption = async (select: string, option: string) => {
+  const list = await openSelect(select);
+
+  press(within(list).getByRole("option", { name: option }));
+};
+
+// Busy choices stay hidden until asked for, then can still be picked by hand.
+const pickBusyOption = async (select: string, option: string) => {
+  const list = await openSelect(select);
+
+  press(within(list).getByRole("option", { name: SHOW_ALL }));
+  press(await within(list).findByRole("option", { name: option }));
+};
+
 // Opens a meeting's When picker and picks a day, leaving its times showing.
-const pickDay = async (meetingName: string, day: RegExp) => {
+// Pressing the day opens the calendar; pressing the time goes straight to that day's times.
+const openWhen = async (meetingName: string, part: "day" | "time") => {
+  const trigger = await screen.findByRole("button", {
+    name: `When, ${meetingName}`,
+  });
+  const [dayText = "", dateText = "", timeText = ""] = meetingName.split(" ");
+
   fireEvent.click(
-    await screen.findByRole("button", { name: `When, ${meetingName}` })
+    within(trigger).getByText(
+      part === "day" ? `${dayText} ${dateText}` : timeText
+    )
   );
+
+  return await screen.findByRole("dialog");
+};
+
+const pickDay = async (meetingName: string, day: RegExp) => {
+  await openWhen(meetingName, "day");
   const picker = await screen.findByRole("dialog");
   await waitFor(() => {
     expect(within(picker).getByRole("button", { name: day })).toHaveProperty(
@@ -366,7 +408,7 @@ describe("ScheduleSection", () => {
     renderSection();
 
     const row = await rowOf("Ada Lovelace");
-    expect(row.querySelector("th")?.textContent).toBe(cell(ada));
+    expect(guestCells()).toContain(cell(ada));
     within(row).getByRole("button", { name: `When, ${SENT_NAME}` });
     for (const [select, value] of [
       [`Interviewer 1, ${SENT_NAME}`, "Hedy Lamarr"],
@@ -377,17 +419,21 @@ describe("ScheduleSection", () => {
         value
       );
     }
-    within(row).getByText("Accepted");
+    within(row).getByText("Confirmed");
     expect(columnHeadings()).toEqual(
-      expect.arrayContaining([
-        "Guest",
-        "When",
-        "Interviewer 1",
-        "Interviewer 2",
-        "Room",
-        "Status",
-      ])
+      expect.arrayContaining(["Guest", "When", "Panel", "Room", "Status"])
     );
+    expect(columnHeadings()).not.toContain("Teams");
+    within(row.querySelector("th") ?? row).getByRole("img", {
+      name: "Software",
+    });
+    expect(within(row).queryByText("Software")).toBeNull();
+  });
+
+  it("tells how many times a waiting guest picked", async () => {
+    renderSection();
+
+    within(await rowOf("Linus Torvalds")).getByText("2 times picked");
   });
 
   it("puts meetings in time order, then guests still waiting", async () => {
@@ -399,6 +445,24 @@ describe("ScheduleSection", () => {
     within(await rowOf("Linus Torvalds")).getByText("Waiting for a meeting");
   });
 
+  it("marks a guest meeting every team as All teams", async () => {
+    const everyTeam = meetingFixture({ teamIds: [MECHANICAL, SOFTWARE] });
+    renderSection({
+      guests: [grace, { ...linus, teamIds: [MECHANICAL, SOFTWARE] }],
+      meetings: [everyTeam],
+    });
+
+    within(await rowOf("Grace Hopper")).getByRole("img", { name: "All teams" });
+    within(await rowOf("Linus Torvalds")).getByRole("img", {
+      name: "All teams",
+    });
+    expect(
+      within(await rowOf("Grace Hopper")).queryByRole("img", {
+        name: "Mechanical",
+      })
+    ).toBeNull();
+  });
+
   it("drops the room column for online events", async () => {
     renderSection({ event: eventFixture({ format: "online" }) });
 
@@ -406,12 +470,45 @@ describe("ScheduleSection", () => {
     expect(columnHeadings()).not.toContain("Room");
   });
 
-  it("flags meetings that need attention", async () => {
+  it("puts a warning dot beside an interviewer busy at the meeting's time", async () => {
+    calls.options.mockResolvedValue([
+      { ...meetingOptions[0], hostIds: [KATHERINE] },
+      meetingOptions[1],
+    ]);
     renderSection();
 
-    within(await rowOf("Alan Turing")).getByText("Needs attention");
+    await within(await rowOf("Grace Hopper")).findByRole("img", {
+      name: "Hedy Lamarr is busy at this time",
+    });
     expect(
-      within(await rowOf("Grace Hopper")).queryByText("Needs attention")
+      within(await rowOf("Ada Lovelace")).queryByRole("img", {
+        name: "Hedy Lamarr is busy at this time",
+      })
+    ).toBeNull();
+  });
+
+  it("puts a warning dot beside a room taken at the meeting's time", async () => {
+    calls.options.mockResolvedValue([
+      meetingOptions[0],
+      { ...meetingOptions[1], roomIds: [] },
+    ]);
+    renderSection();
+
+    await within(await rowOf("Ada Lovelace")).findByRole("img", {
+      name: "Seminar Room 1 is busy at this time",
+    });
+  });
+
+  it("marks a meeting that needs attention with a dot, not a badge", async () => {
+    renderSection();
+
+    const row = await rowOf("Alan Turing");
+    within(row).getByRole("img", { name: "Needs attention" });
+    expect(within(row).queryByText("Needs attention")).toBeNull();
+    expect(
+      within(await rowOf("Grace Hopper")).queryByRole("img", {
+        name: "Needs attention",
+      })
     ).toBeNull();
   });
 
@@ -442,10 +539,7 @@ describe("ScheduleSection", () => {
   it("finds guests by name or email", async () => {
     renderSection();
 
-    fireEvent.change(
-      await screen.findByRole("searchbox", { name: "Search guests" }),
-      { target: { value: "turing" } }
-    );
+    await searchFor("turing");
 
     screen.getByText("Alan Turing");
     expect(screen.queryByText("Grace Hopper")).toBeNull();
@@ -454,24 +548,31 @@ describe("ScheduleSection", () => {
   it("filters by status, with a count for each", async () => {
     renderSection();
 
-    const status = await screen.findByRole("combobox", { name: "Status" });
-    within(status).getByRole("option", { name: "Everyone (4)" });
-    within(status).getByRole("option", { name: "Needs attention (1)" });
-    within(status).getByRole("option", { name: "Meeting drafted (2)" });
+    fireEvent.click(await screen.findByRole("combobox", { name: "Status" }));
+    const list = await screen.findByRole("listbox");
+    expect(optionsOf(list)).toEqual([
+      "All (4)",
+      "Invited (0)",
+      "Waiting for a meeting (1)",
+      "Scheduled (2)",
+      "Contacted (0)",
+      "Confirmed (1)",
+      "No slot found (0)",
+      "Cancelled (0)",
+    ]);
+    press(within(list).getByRole("option", { name: "Scheduled (2)" }));
 
-    fireEvent.change(status, { target: { value: "attention" } });
-
+    await waitFor(() => {
+      expect(screen.queryByText("Ada Lovelace")).toBeNull();
+    });
+    screen.getByText("Grace Hopper");
     screen.getByText("Alan Turing");
-    expect(screen.queryByText("Grace Hopper")).toBeNull();
   });
 
   it("says when nothing matches", async () => {
     renderSection();
 
-    fireEvent.change(
-      await screen.findByRole("searchbox", { name: "Search guests" }),
-      { target: { value: "nobody" } }
-    );
+    await searchFor("nobody");
 
     screen.getByText("No guests match.");
   });
@@ -480,7 +581,7 @@ describe("ScheduleSection", () => {
     renderSection();
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Select all drafts" })
+      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
     );
     fireEvent.click(screen.getByRole("button", { name: "Send 1 meeting" }));
     const dialog = await screen.findByRole("alertdialog", {
@@ -500,9 +601,7 @@ describe("ScheduleSection", () => {
     renderSection();
 
     fireEvent.click(
-      await screen.findByRole("checkbox", {
-        name: `Select meeting, ${DRAFT_NAME}`,
-      })
+      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
     );
     fireEvent.click(screen.getByRole("button", { name: "Send 1 meeting" }));
     fireEvent.click(
@@ -516,16 +615,105 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("will not select a draft that needs attention", async () => {
+  it("gives every guest a checkbox", async () => {
     renderSection();
 
-    const box = await screen.findByRole("checkbox", {
-      name: `Select meeting, ${FLAGGED_NAME}`,
-    });
+    await rowOf("Grace Hopper");
 
+    for (const guest of [grace, alan, ada, linus]) {
+      screen.getByRole("checkbox", { name: `Select ${guest.name}` });
+    }
+  });
+
+  it("selects every guest on the page from the header, then clears them", async () => {
+    renderSection();
+
+    const all = await screen.findByRole("checkbox", {
+      name: "Select all on this page",
+    });
+    fireEvent.click(all);
+
+    for (const guest of [grace, alan, ada, linus]) {
+      expect(
+        screen
+          .getByRole("checkbox", { name: `Select ${guest.name}` })
+          .getAttribute("aria-checked")
+      ).toBe("true");
+    }
+    screen.getByRole("button", { name: "Remove 4 guests" });
+
+    fireEvent.click(all);
+
+    expect(screen.queryByRole("button", { name: REMOVE })).toBeNull();
+  });
+
+  it("shows no selection actions until a guest is ticked", async () => {
+    renderSection();
+
+    await rowOf("Grace Hopper");
+    expect(screen.queryByRole("button", { name: REMOVE })).toBeNull();
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
     expect(
-      box.getAttribute("aria-disabled") ?? box.getAttribute("disabled")
-    ).not.toBeNull();
+      screen.queryByRole("button", { name: "Select all drafts" })
+    ).toBeNull();
+  });
+
+  it("swaps the search, status and view controls for the selection actions while guests are ticked", async () => {
+    renderSection();
+
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
+    );
+
+    screen.getByText("1 selected");
+    screen.getByRole("button", { name: "Send 1 meeting" });
+    expect(screen.queryByRole("button", { name: "Search guests" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "View" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+
+    screen.getByRole("button", { name: "Search guests" });
+    screen.getByRole("combobox", { name: "Status" });
+    screen.getByRole("group", { name: "View" });
+  });
+
+  it("shows the search box only once the search button is pressed", async () => {
+    renderSection();
+
+    await rowOf("Grace Hopper");
+    expect(screen.queryByRole("searchbox")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Search guests" }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("searchbox", { name: "Search guests" })
+    );
+  });
+
+  it("leaves a ticked draft that needs attention out of sending", async () => {
+    renderSection();
+
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Alan Turing" })
+    );
+
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    screen.getByRole("button", { name: "Remove 1 guest" });
+  });
+
+  it("offers only the actions every ticked guest shares", async () => {
+    renderSection();
+
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Select Alan Turing" })
+    );
+
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    screen.getByRole("button", { name: "Remove 2 guests" });
   });
 
   it("cancels a sent meeting, warning that its hosts are told", async () => {
@@ -581,25 +769,38 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("warns that removing a guest with a sent meeting emails them", async () => {
+  it("has no remove button on each row", async () => {
+    renderSection();
+
+    await rowOf("Ada Lovelace");
+    expect(
+      screen.queryByRole("button", { name: "Remove Ada Lovelace" })
+    ).toBeNull();
+  });
+
+  it("removes the ticked guests, warning that sent meetings email them", async () => {
     renderSection();
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remove Ada Lovelace" })
+      await screen.findByRole("checkbox", { name: "Select Ada Lovelace" })
     );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Select Linus Torvalds" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove 2 guests" }));
     const dialog = await screen.findByRole("alertdialog", {
-      name: "Remove Ada Lovelace?",
+      name: "Remove 2 guests?",
     });
     within(dialog).getByText(CANCELLED_EMAIL);
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Remove guest" })
+      within(dialog).getByRole("button", { name: "Remove guests" })
     );
 
     await waitFor(() => {
-      expect(calls.remove.mock.calls[0]?.[0]).toEqual({
-        eventId: EVENT_ID,
-        guestId: ada.id,
-      });
+      expect(calls.remove.mock.calls.map(([input]) => input)).toEqual([
+        { eventId: EVENT_ID, guestId: ada.id },
+        { eventId: EVENT_ID, guestId: linus.id },
+      ]);
     });
   });
 
@@ -680,10 +881,7 @@ describe("ScheduleSection", () => {
   it("shows the meetings of the guests shown on the calendar", async () => {
     renderSection({ view: "calendar" });
 
-    fireEvent.change(
-      await screen.findByRole("searchbox", { name: "Search guests" }),
-      { target: { value: "ada" } }
-    );
+    await searchFor("ada");
 
     await screen.findByRole("table", { name: "Meetings by day and time" });
     screen.getByRole("button", { name: `Ada Lovelace, ${SENT_NAME}` });
@@ -695,7 +893,7 @@ describe("ScheduleSection", () => {
   it("swaps an interviewer on a draft straight away", async () => {
     renderSection();
 
-    await pickOption(`Interviewer 1, ${DRAFT_NAME}`, "Katherine Johnson");
+    await pickOption(`Interviewer, ${DRAFT_NAME}`, "Katherine Johnson");
 
     await waitFor(() => {
       expect(calls.swapHost.mock.calls[0]?.[0]).toEqual({
@@ -707,28 +905,156 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("lists the seat's interviewer, then hosts free at the meeting's time, then busy ones greyed out", async () => {
+  it("lists the seat's interviewer and hosts free at the meeting's time, with busy and other teams' hosts on request", async () => {
     renderSection();
 
-    const list = await openSelect(`Interviewer 1, ${DRAFT_NAME}`);
+    const list = await openSelect(`Interviewer, ${DRAFT_NAME}`);
 
     expect(optionsOf(list)).toEqual([
       "Hedy Lamarr",
       "Katherine Johnson",
-      "second@example.comBusy",
+      "Show all (2 more)",
     ]);
+    press(within(list).getByRole("option", { name: SHOW_ALL }));
+
+    await waitFor(() => {
+      expect(optionsOf(list)).toEqual([
+        "Hedy Lamarr",
+        "Katherine Johnson",
+        "second@example.comBusy",
+        "Margaret Hamilton",
+      ]);
+    });
+    within(list).getByRole("group", { name: "Software" });
+    within(list).getByRole("group", { name: "All teams" });
+    within(list).getByRole("group", { name: "Other teams" });
+    expect(calls.swapHost).not.toHaveBeenCalled();
   });
 
   it("still swaps in a busy interviewer when picked", async () => {
     renderSection();
 
-    await pickOption(`Interviewer 1, ${DRAFT_NAME}`, "second@example.comBusy");
+    await pickBusyOption(
+      `Interviewer, ${DRAFT_NAME}`,
+      "second@example.comBusy"
+    );
 
     await waitFor(() => {
       expect(calls.swapHost.mock.calls[0]?.[0]).toMatchObject({
         toMemberId: "mbr_01jh0000000000000000000002",
       });
     });
+  });
+
+  it("clears an interviewer on a draft straight away", async () => {
+    renderSection();
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: `Clear Interviewer, ${DRAFT_NAME}`,
+      })
+    );
+
+    await waitFor(() => {
+      expect(calls.clearHost.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        meetingId: draft.id,
+        memberId: HEDY,
+      });
+    });
+  });
+
+  it("clears an interviewer by pressing them again", async () => {
+    renderSection();
+
+    await pickOption(`Interviewer, ${DRAFT_NAME}`, "Hedy Lamarr");
+
+    await waitFor(() => {
+      expect(calls.clearHost.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        meetingId: draft.id,
+        memberId: HEDY,
+      });
+    });
+    expect(calls.swapHost).not.toHaveBeenCalled();
+  });
+
+  it("asks before clearing an interviewer on a sent meeting", async () => {
+    renderSection();
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: `Clear Interviewer 1, ${SENT_NAME}`,
+      })
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Clear the interviewer?",
+    });
+    expect(calls.clearHost).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Clear interviewer" })
+    );
+
+    await waitFor(() => {
+      expect(calls.clearHost).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("shows an empty seat with a warning dot, and fills it", async () => {
+    const empty = meetingFixture({ hosts: [], needsAttention: true });
+    calls.options.mockResolvedValue([
+      { ...meetingOptions[0], meetingId: empty.id },
+    ]);
+    renderSection({ guests: [grace], meetings: [empty] });
+
+    const row = await rowOf("Grace Hopper");
+    within(
+      within(row).getByRole("combobox", { name: `Interviewer, ${DRAFT_NAME}` })
+    ).getByText("No interviewer");
+    within(row).getByRole("img", { name: "No interviewer" });
+    expect(
+      within(row).queryByRole("img", { name: "Needs attention" })
+    ).toBeNull();
+
+    await pickOption(`Interviewer, ${DRAFT_NAME}`, "Katherine Johnson");
+
+    await waitFor(() => {
+      expect(calls.swapHost.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        meetingId: empty.id,
+        toMemberId: KATHERINE,
+      });
+    });
+  });
+
+  it("counts a host from another team as filling the seat", async () => {
+    const overridden = meetingFixture({
+      hosts: [
+        {
+          email: "mech@example.com",
+          memberId: "mbr_01jh0000000000000000000005",
+          name: "Margaret Hamilton",
+        },
+      ],
+    });
+    renderSection({ guests: [grace], meetings: [overridden] });
+
+    const row = await rowOf("Grace Hopper");
+    expect(
+      within(row).getAllByRole("combobox", { name: INTERVIEWER })
+    ).toHaveLength(1);
+    expect(
+      within(row).queryByRole("img", { name: "No interviewer" })
+    ).toBeNull();
+    // Only hosts on the meeting's teams are checked for freeness, so no warning is given.
+    await waitFor(() => {
+      expect(calls.options).toHaveBeenCalled();
+    });
+    expect(
+      within(row).queryByRole("img", {
+        name: "Margaret Hamilton is busy at this time",
+      })
+    ).toBeNull();
   });
 
   it("asks before swapping an interviewer on a sent meeting", async () => {
@@ -797,15 +1123,23 @@ describe("ScheduleSection", () => {
     ).toBe(true);
   });
 
+  it("shows the page controls even when every guest fits on one page", async () => {
+    renderSection();
+
+    await rowOf("Grace Hopper");
+    screen.getByText("Showing 1–4 of 4");
+    expect(
+      screen.getByRole("button", { name: "Next page" }).hasAttribute("disabled")
+    ).toBe(true);
+  });
+
   it("goes back to the first page when the search changes", async () => {
     const many = Array.from({ length: 30 }, (_, index) => waitingGuest(index));
     renderSection({ guests: many, meetings: [] });
 
     fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
     await rowOf("Guest 29");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search guests" }), {
-      target: { value: "guest" },
-    });
+    await searchFor("guest");
 
     await rowOf("Guest 00");
     screen.getByText("Showing 1–25 of 30");
@@ -825,15 +1159,14 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("has no one to schedule when every guest has a meeting", async () => {
+  it("offers no scheduling when every guest has a meeting", async () => {
     renderSection({ guests: [grace, alan, ada] });
 
-    const button = await screen.findByRole("button", {
-      name: "No guests waiting",
-    });
+    await rowOf("Grace Hopper");
+    expect(screen.queryByRole("button", { name: WAITING })).toBeNull();
     expect(
-      button.getAttribute("aria-disabled") ?? button.getAttribute("disabled")
-    ).not.toBeNull();
+      screen.queryByRole("button", { name: "No guests waiting" })
+    ).toBeNull();
   });
 
   it("leaves scheduling to organisers", async () => {
@@ -865,6 +1198,22 @@ describe("ScheduleSection", () => {
         meetingId: draft.id,
         startsAt: new Date("2027-01-10T02:00:00Z"),
         roomId: null,
+      });
+    });
+  });
+
+  it("goes straight to the day's times when the time is pressed", async () => {
+    renderSection();
+
+    const picker = await openWhen(DRAFT_NAME, "time");
+    fireEvent.click(
+      await within(picker).findByRole("button", { name: "14:00, guest's pick" })
+    );
+
+    await waitFor(() => {
+      expect(calls.move.mock.calls[0]?.[0]).toMatchObject({
+        meetingId: draft.id,
+        startsAt: new Date("2027-01-09T06:00:00Z"),
       });
     });
   });
@@ -929,18 +1278,46 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("lists the rooms free at the meeting's time, then busy ones greyed out", async () => {
+  it("lists the rooms free at the meeting's time, with busy ones on request", async () => {
     renderSection();
 
     const list = await openSelect(`Room, ${SENT_NAME}`);
 
-    expect(optionsOf(list)).toEqual(["Seminar Room 1", "Lecture TheatreBusy"]);
+    expect(optionsOf(list)).toEqual(["Seminar Room 1", "Show all (1 more)"]);
+    press(within(list).getByRole("option", { name: SHOW_ALL }));
+
+    await waitFor(() => {
+      expect(optionsOf(list)).toEqual([
+        "Seminar Room 1",
+        "Lecture TheatreBusy",
+      ]);
+    });
+  });
+
+  it("still offers the override when every room is free, saying there is nothing more", async () => {
+    calls.options.mockResolvedValue([
+      meetingOptions[0],
+      { ...meetingOptions[1], roomIds: [SEMINAR_ROOM, LECTURE_THEATRE] },
+    ]);
+    renderSection();
+
+    const list = await openSelect(`Room, ${SENT_NAME}`);
+
+    await waitFor(() => {
+      expect(optionsOf(list)).toEqual([
+        "Seminar Room 1",
+        "Lecture Theatre",
+        "Show all (none busy)",
+      ]);
+    });
+    const item = within(list).getByRole("option", { name: SHOW_ALL });
+    expect(item.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("moves an in-person meeting to another room at the same time", async () => {
     renderSection();
 
-    await pickOption(`Room, ${SENT_NAME}`, "Lecture TheatreBusy");
+    await pickBusyOption(`Room, ${SENT_NAME}`, "Lecture TheatreBusy");
     fireEvent.click(
       within(
         await screen.findByRole("alertdialog", { name: "Move this meeting?" })
@@ -955,6 +1332,52 @@ describe("ScheduleSection", () => {
         roomId: "room_01jh0000000000000000000002",
       });
     });
+  });
+
+  it.each([
+    [
+      "pressing the current room again",
+      async () => {
+        await pickOption(`Room, ${SENT_NAME}`, "Seminar Room 1");
+      },
+    ],
+  ])("clears the room with %s", async (_case, clearIt) => {
+    renderSection();
+
+    await clearIt();
+    fireEvent.click(
+      within(
+        await screen.findByRole("alertdialog", { name: "Move this meeting?" })
+      ).getByRole("button", { name: "Move" })
+    );
+
+    await waitFor(() => {
+      expect(calls.move.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        meetingId: sent.id,
+        startsAt: sent.startsAt,
+        roomId: null,
+      });
+    });
+  });
+
+  it("has no clear button beside the room", async () => {
+    renderSection();
+
+    await rowOf("Ada Lovelace");
+    expect(
+      screen.queryByRole("button", { name: `Clear room, ${SENT_NAME}` })
+    ).toBeNull();
+  });
+
+  it("has no clear buttons inside the dropdowns", async () => {
+    renderSection();
+
+    const list = await openSelect(`Interviewer, ${DRAFT_NAME}`);
+
+    expect(
+      within(list).queryByRole("option", { name: "Clear interviewer" })
+    ).toBeNull();
   });
 
   it("offers no room for an online meeting", async () => {

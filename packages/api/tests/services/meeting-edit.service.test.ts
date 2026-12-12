@@ -13,6 +13,7 @@ import {
   replaceGuestChoices,
 } from "../../src/services/guest.service";
 import {
+  clearHost,
   listAvailableStarts,
   listMeetingOptions,
   moveMeeting,
@@ -89,6 +90,22 @@ describe("meeting edit service", () => {
       meetingId,
       fromMemberId: aliceHost.id,
       toMemberId: bobHost.id,
+      replyTo: alice.email,
+    });
+
+  const clear = async (memberId = aliceHost.id) =>
+    await clearHost(db, {
+      eventId,
+      meetingId,
+      memberId,
+      replyTo: alice.email,
+    });
+
+  const fill = async (toMemberId = bobHost.id) =>
+    await swapHost(db, {
+      eventId,
+      meetingId,
+      toMemberId,
       replyTo: alice.email,
     });
 
@@ -186,6 +203,47 @@ describe("meeting edit service", () => {
       );
     });
 
+    it("fills an empty seat, clearing the flag once every team is covered", async () => {
+      await clear();
+
+      const edited = await fill();
+
+      expect(edited.meeting.hosts.map(({ memberId }) => memberId)).toEqual([
+        bobHost.id,
+      ]);
+      expect(edited.meeting.needsAttention).toBe(false);
+    });
+
+    it("counts a host from another team as filling the empty seat", async () => {
+      const carol = await createUser(db, "carol");
+      const carolHost = await insertMember(db, {
+        eventId,
+        user: carol,
+        role: "host",
+        status: "active",
+      });
+      await insertBlock(db, {
+        eventId,
+        memberId: carolHost.id,
+        startsAt: `${DAY}T01:00:00Z`,
+        endsAt: `${DAY}T03:00:00Z`,
+      });
+      await clear();
+
+      const edited = await fill(carolHost.id);
+
+      expect(edited.meeting.needsAttention).toBe(false);
+    });
+
+    it("keeps the flag while a team is still short", async () => {
+      await db
+        .update(event)
+        .set({ hostsPerTeam: 2 })
+        .where(eq(event.id, eventId));
+
+      expect((await swap()).meeting.needsAttention).toBe(true);
+    });
+
     it("refuses a host who is not on the meeting", async () => {
       await expect(
         swapHost(db, {
@@ -196,6 +254,57 @@ describe("meeting edit service", () => {
           replyTo: alice.email,
         })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("clearHost", () => {
+    it("takes the host off and flags the meeting when a team is left short", async () => {
+      const edited = await clear();
+
+      expect(edited.meeting.hosts).toEqual([]);
+      expect(edited.meeting.needsAttention).toBe(true);
+      await expect(send()).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it("leaves the meeting unflagged when every team is still covered", async () => {
+      await fill();
+
+      const edited = await clear();
+
+      expect(edited.meeting.hosts.map(({ memberId }) => memberId)).toEqual([
+        bobHost.id,
+      ]);
+      expect(edited.meeting.needsAttention).toBe(false);
+    });
+
+    it("keeps a flag the meeting already had", async () => {
+      await fill();
+      await db.update(meeting).set({ needsAttention: true });
+
+      expect((await clear()).meeting.needsAttention).toBe(true);
+    });
+
+    it("tells the guest and the removed host when the meeting was sent", async () => {
+      await fill();
+      await send();
+      const before = (await emailsSent(db)).length;
+
+      await clear();
+
+      expect(
+        (await emailsAfter(before)).map(({ to, subject }) => ({ to, subject }))
+      ).toEqual(
+        ["gina@example.com", alice.email].map((to) => ({
+          to,
+          subject: "Meeting changed for Committee interviews",
+        }))
+      );
+    });
+
+    it("refuses a host who is not on the meeting", async () => {
+      await expect(clear(bobHost.id)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
     });
   });
 

@@ -25,6 +25,27 @@ const first = <T>(
   return best;
 };
 
+// Whether a seat was left empty by hand: a team on the panel has fewer hosts serving it
+// than the event's hostsPerTeam, and the panel is smaller than that many per team. A host
+// picked by hand from another team still fills a seat.
+export const isPanelShort = (
+  snapshot: Snapshot,
+  teamIds: string[],
+  hostIds: string[]
+): boolean => {
+  const panel = snapshot.members.filter(({ id }) => hostIds.includes(id));
+
+  if (hostIds.length >= teamIds.length * snapshot.event.hostsPerTeam) {
+    return false;
+  }
+
+  return teamIds.some(
+    (teamId) =>
+      panel.filter((member) => serves(member, teamId)).length <
+      snapshot.event.hostsPerTeam
+  );
+};
+
 // Step 2: the hosts for a slot and a set of teams, or null when a team cannot reach the
 // event's hostsPerTeam. Hosts in `keep` stay on the panel and count first.
 // Teams are filled scarcest first; for each, the team's own hosts come before hosts in

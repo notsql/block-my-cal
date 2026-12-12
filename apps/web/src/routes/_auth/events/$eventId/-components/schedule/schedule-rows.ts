@@ -1,9 +1,9 @@
 import { MemberStatus } from "@bmc/models/event-member";
 import { GuestStatus } from "@bmc/models/guest";
+import { MeetingStatus } from "@bmc/models/meeting";
 
 import { GUEST_STATUS_LABELS } from "../guest-status-labels";
 import type { Member } from "../people-types";
-import { needsAttention } from "./filter-meetings";
 import type { Guest } from "./guest-types";
 import type { Meeting } from "./meeting-types";
 
@@ -15,14 +15,12 @@ export interface ScheduleRow {
 
 export const RowFilter = {
   All: "all",
-  Attention: "attention",
   ...GuestStatus,
 } as const;
 export type RowFilter = (typeof RowFilter)[keyof typeof RowFilter];
 
 export const ROW_FILTER_LABELS: [RowFilter, string][] = [
-  [RowFilter.All, "Everyone"],
-  [RowFilter.Attention, "Needs attention"],
+  [RowFilter.All, "All"],
   ...GUEST_STATUS_LABELS,
 ];
 
@@ -56,10 +54,6 @@ export const scheduleRows = (
 const matches = (row: ScheduleRow, filter: RowFilter): boolean => {
   if (filter === RowFilter.All) {
     return true;
-  }
-
-  if (filter === RowFilter.Attention) {
-    return row.meeting !== null && needsAttention(row.meeting);
   }
 
   return row.guest.status === filter;
@@ -97,9 +91,35 @@ export const rowMeetings = (rows: ScheduleRow[]): Meeting[] => [
   ).values(),
 ];
 
-// Enough interviewer columns for the biggest panel shown.
-export const interviewerColumns = (rows: ScheduleRow[]): number =>
-  Math.max(1, ...rows.map(({ meeting }) => meeting?.hosts.length ?? 0));
+// Seats left empty by hand: how far the meeting's teams' hosts fall short of the event's
+// hostsPerTeam, where a host in All counts for every team; but never more than the panel
+// is short of that many per team, so a host picked by hand from another team fills a seat.
+export const openSeats = (
+  meeting: Meeting,
+  members: Member[],
+  hostsPerTeam: number
+): number => {
+  if (meeting.status === MeetingStatus.Cancelled) {
+    return 0;
+  }
+
+  const panel = members.filter(({ id }) =>
+    meeting.hosts.some(({ memberId }) => memberId === id)
+  );
+
+  const uncovered = meeting.teamIds
+    .map(
+      (teamId) =>
+        hostsPerTeam -
+        panel.filter(
+          (member) => member.allTeams || member.teamIds.includes(teamId)
+        ).length
+    )
+    .reduce((total, short) => total + Math.max(0, short), 0);
+  const seats = meeting.teamIds.length * hostsPerTeam;
+
+  return Math.min(uncovered, Math.max(0, seats - meeting.hosts.length));
+};
 
 // One seat is just "Interviewer"; a panel's seats are numbered.
 export const interviewerHeading = (seat: number, count: number): string =>
@@ -163,13 +183,22 @@ export const pageCount = (rows: ScheduleRow[]): number =>
 export const pageOf = (rows: ScheduleRow[], page: number): ScheduleRow[] =>
   rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+const servesTeams = (meeting: Meeting, member: Member): boolean =>
+  member.allTeams || member.teamIds.some((id) => meeting.teamIds.includes(id));
+
+const canSit = (meeting: Meeting, member: Member): boolean =>
+  member.status === MemberStatus.Active &&
+  !meeting.hosts.some(({ memberId }) => memberId === member.id);
+
 // Who could take a seat on this panel: accepted members on one of its teams, not on it yet.
 // The server still checks they are free.
 export const eligibleHosts = (meeting: Meeting, members: Member[]): Member[] =>
   members.filter(
-    (member) =>
-      member.status === MemberStatus.Active &&
-      (member.allTeams ||
-        member.teamIds.some((id) => meeting.teamIds.includes(id))) &&
-      !meeting.hosts.some(({ memberId }) => memberId === member.id)
+    (member) => canSit(meeting, member) && servesTeams(meeting, member)
+  );
+
+// Accepted members on none of the panel's teams: only seated by manual override.
+export const otherTeamHosts = (meeting: Meeting, members: Member[]): Member[] =>
+  members.filter(
+    (member) => canSit(meeting, member) && !servesTeams(meeting, member)
   );

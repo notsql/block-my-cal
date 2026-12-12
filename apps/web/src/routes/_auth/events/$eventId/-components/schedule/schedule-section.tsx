@@ -21,7 +21,6 @@ import type { RowSort, SortColumn } from "./schedule-rows";
 import {
   filterCounts,
   filterRows,
-  PAGE_SIZE,
   pageCount,
   pageOf,
   RowFilter,
@@ -82,24 +81,49 @@ export const ScheduleSection = ({
   // A page past the end, after rows went away, shows the last one instead.
   const shownPage = Math.min(page, pages);
   const sendable = sendableIds(meetings);
-  // A meeting sent, flagged or gone since it was ticked drops out of the selection.
-  const selectedIds = sendable.filter((id) => selected.has(id));
+  // A guest gone since they were ticked drops out of the selection.
+  const selectedGuests = guests.filter(({ id }) => selected.has(id));
+  // Ticks live in the table, so only there do the selection actions take over the toolbar.
+  const isSelecting =
+    canManage && view === ScheduleView.Table && selectedGuests.length > 0;
+  // The bar offers only what applies to every ticked guest: sending, once each of them has
+  // a draft ready.
+  const allReady = selectedGuests.every(
+    ({ meetingId }) => meetingId !== null && sendable.includes(meetingId)
+  );
+  const sendIds = allReady
+    ? sendable.filter((id) =>
+        selectedGuests.some(({ meetingId }) => meetingId === id)
+      )
+    : [];
 
-  const changeSelected = (meetingId: string, isSelected: boolean) => {
+  const changeSelected = (guestId: string, isSelected: boolean) => {
     setSelected((current) => {
       const next = new Set(current);
 
       if (isSelected) {
-        next.add(meetingId);
+        next.add(guestId);
       } else {
-        next.delete(meetingId);
+        next.delete(guestId);
       }
 
       return next;
     });
   };
-  const selectAll = () => {
-    setSelected(new Set(sendable));
+  const selectPage = (guestIds: string[], isSelected: boolean) => {
+    setSelected((current) => {
+      const next = new Set(current);
+
+      for (const id of guestIds) {
+        if (isSelected) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+
+      return next;
+    });
   };
   const clear = () => {
     setSelected(new Set());
@@ -150,8 +174,15 @@ export const ScheduleSection = ({
         <p className={EMPTY_CLASS}>No guests yet.</p>
       ) : (
         <>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="flex-1">
+          {isSelecting ? (
+            <SendBar
+              eventId={event.id}
+              onClear={clear}
+              selectedGuests={selectedGuests}
+              sendIds={sendIds}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
               <ScheduleFilters
                 counts={filterCounts(rows)}
                 filter={filter}
@@ -159,9 +190,9 @@ export const ScheduleSection = ({
                 onQueryChange={search}
                 query={query}
               />
+              <ViewToggle onChange={onViewChange} value={view} />
             </div>
-            <ViewToggle onChange={onViewChange} value={view} />
-          </div>
+          )}
           {shown.length === 0 ? (
             <p className={EMPTY_CLASS}>No guests match.</p>
           ) : null}
@@ -179,6 +210,7 @@ export const ScheduleSection = ({
                 event={event}
                 members={members}
                 onSelectedChange={changeSelected}
+                onSelectPage={selectPage}
                 onSort={sortBy}
                 options={optionsByMeeting}
                 rooms={rooms}
@@ -188,28 +220,16 @@ export const ScheduleSection = ({
                 sort={sort}
                 teams={teams}
               />
-              {shown.length > PAGE_SIZE ? (
-                <SchedulePagination
-                  onPageChange={setPage}
-                  page={shownPage}
-                  pages={pages}
-                  total={shown.length}
-                />
-              ) : null}
+              <SchedulePagination
+                onPageChange={setPage}
+                page={shownPage}
+                pages={pages}
+                total={shown.length}
+              />
             </>
           ) : null}
         </>
       )}
-
-      {canManage && sendable.length > 0 ? (
-        <SendBar
-          eventId={event.id}
-          onClear={clear}
-          onSelectAll={selectAll}
-          selectedIds={selectedIds}
-          sendableCount={sendable.length}
-        />
-      ) : null}
     </section>
   );
 };

@@ -150,16 +150,25 @@ export const WhenPicker = ({
   event,
   meeting,
   onPick,
+  startWithTimes,
   suggested,
 }: {
   event: WhenEvent;
   meeting: Meeting;
   onPick: (startsAt: Date) => void;
+  // Open on the meeting's own day and its times, skipping the calendar.
+  startWithTimes: boolean;
   suggested: Date[];
 }) => {
   const switchId = useId();
   const labelId = useId();
-  const [day, setDay] = useState<string | null>(null);
+  const [currentDay = "", currentTime = ""] = toZonedClockTime(
+    meeting.startsAt,
+    event.timeZone
+  ).split("T");
+  const [day, setDay] = useState<string | null>(
+    startWithTimes ? currentDay : null
+  );
   const [override, setOverride] = useState(false);
   const times = useQuery(
     orpc.meetingEdit.times.queryOptions({
@@ -167,10 +176,6 @@ export const WhenPicker = ({
     })
   );
 
-  const [currentDay = "", currentTime = ""] = toZonedClockTime(
-    meeting.startsAt,
-    event.timeZone
-  ).split("T");
   const available = byDay(times.data ?? [], event.timeZone);
   const chosen = byDay(suggested, event.timeZone);
   const first = event.startsOn;

@@ -28,9 +28,13 @@ const clockOf = (instant: Date, timeZone: string): string =>
 export const meetingTime = (meeting: Meeting, timeZone: string): string =>
   `${clockOf(meeting.startsAt, timeZone)}–${clockOf(meeting.endsAt, timeZone)}`;
 
+// "Sat 09/01" in the event's zone.
+export const meetingDay = (meeting: Meeting, timeZone: string): string =>
+  formatDayHeading(dayOf(meeting.startsAt, timeZone));
+
 // "Sat 09/01 10:00–10:30": tells one meeting's controls from another's.
 export const meetingName = (meeting: Meeting, timeZone: string): string =>
-  `${formatDayHeading(dayOf(meeting.startsAt, timeZone))} ${meetingTime(meeting, timeZone)}`;
+  `${meetingDay(meeting, timeZone)} ${meetingTime(meeting, timeZone)}`;
 
 const plural = new Intl.PluralRules("en-GB");
 
