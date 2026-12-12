@@ -1,5 +1,4 @@
 import { Button } from "@bmc/ui/components/button";
-import { Separator } from "@bmc/ui/components/separator";
 import { Spinner } from "@bmc/ui/components/spinner";
 import { useMutation } from "@tanstack/react-query";
 import type { FormEvent } from "react";
@@ -7,6 +6,7 @@ import { toast } from "sonner";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { ChoicesFields } from "@/components/booking/choices-fields";
+import { PickedBar } from "@/components/booking/picked-bar";
 import { useChoices } from "@/components/booking/use-choices";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
@@ -64,8 +64,11 @@ export const ChangeTimesForm = ({
         event={event}
         localTimeZone={localTimeZone}
       />
-      <Separator />
-      <div className="flex flex-wrap justify-end gap-3">
+      <PickedBar
+        chosen={choices.chosen}
+        onClear={choices.clearPicked}
+        timeZone={choices.inEventZone ? event.timeZone : localTimeZone}
+      >
         {onKeep === undefined ? null : (
           <Button onClick={onKeep} type="button" variant="ghost">
             Keep current times
@@ -75,7 +78,7 @@ export const ChangeTimesForm = ({
           {save.isPending ? <Spinner /> : null}
           {save.isPending ? "Saving…" : "Save times"}
         </Button>
-      </div>
+      </PickedBar>
     </form>
   );
 };

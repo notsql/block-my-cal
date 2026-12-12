@@ -6,6 +6,7 @@ import { Navigate } from "@tanstack/react-router";
 import { MessageCard } from "@/components/message-card";
 import { orpc } from "@/utils/orpc";
 import { EventsLink } from "./events-link";
+import { SignedOutInvite } from "./signed-out-invite";
 import { WrongAccount } from "./wrong-account";
 
 export const AcceptInvite = ({
@@ -22,6 +23,7 @@ export const AcceptInvite = ({
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    meta: { showsOwnError: true },
   });
   const { error } = accepted;
 
@@ -37,6 +39,11 @@ export const AcceptInvite = ({
         to="/events/$eventId"
       />
     );
+  }
+
+  // The session ended after the page loaded, so they sign in again.
+  if (error instanceof ORPCError && error.code === "UNAUTHORIZED") {
+    return <SignedOutInvite token={token} />;
   }
 
   if (error instanceof ORPCError && error.code === "FORBIDDEN") {

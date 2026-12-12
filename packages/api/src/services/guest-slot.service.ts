@@ -1,13 +1,20 @@
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import { EventMode, EventStatus } from "@bmc/models/event";
 import { GuestStatus } from "@bmc/models/guest";
+import type { ScheduleResult } from "@bmc/models/meeting";
 
 import { moduleError } from "../lib/errors";
 import { assignImmediate, feasibleStarts } from "../scheduling/assign";
+import { startRun } from "../scheduling/run";
 import type { DraftMeeting, Snapshot } from "../scheduling/types";
 import type { BookableEvent } from "./event.service";
 import { eventNotFound, findBookableEvent, findEvent } from "./event.service";
-import { replaceGuestChoices } from "./guest.service";
+import {
+  listWaitingGuests,
+  replaceGuestChoices,
+  setGuestsStatus,
+} from "./guest.service";
 import {
   addMeetingGuest,
   insertDraftMeeting,
@@ -95,7 +102,8 @@ const writeDraft = async (
   snapshot: Snapshot,
   draft: DraftMeeting,
   eventId: string,
-  guestId: string
+  guestId: string,
+  meetingId?: string
 ): Promise<void> => {
   if (draft.meetingId !== null) {
     await addMeetingGuest(db, draft.meetingId, guestId);
@@ -116,6 +124,7 @@ const writeDraft = async (
   });
 
   await insertDraftMeeting(db, {
+    id: meetingId,
     eventId,
     startsAt: new Date(draft.startsAt),
     endsAt: new Date(draft.endsAt),
@@ -202,6 +211,65 @@ export const placeChoices = async (
     replaceChoices(GuestStatus.Drafted),
   ]);
 };
+
+// Drafts a meeting for every guest still waiting for one, in the order they chose, as the
+// engine would for each in turn. Guests none of whose times fit keep waiting. Nothing is
+// sent: the organiser reviews the drafts first.
+export const scheduleWaitingGuests = async (
+  db: Database,
+  request: { eventId: string; now: Date }
+): Promise<ScheduleResult> =>
+  await db.transaction(async (tx) => {
+    const from = request.now.getTime();
+
+    const [, waiting] = await Promise.all([
+      lockForAssignment(tx, request.eventId),
+      listWaitingGuests(tx, request.eventId),
+    ]);
+    const run = startRun(await loadSnapshot(tx, request.eventId));
+    const placed: {
+      draft: DraftMeeting;
+      guestId: string;
+      meetingId: string;
+    }[] = [];
+
+    // One guest at a time: each draft is recorded before the next is weighed, so a later
+    // guest can join it. Ids are chosen here so the run and the rows agree.
+    for (const guest of waiting) {
+      const draft = assignImmediate(run.snapshot, {
+        teamIds: guest.teamIds,
+        slotStarts: guest.slotStarts
+          .map((start) => start.getTime())
+          .filter((start) => start >= from),
+      });
+
+      if (!draft) {
+        continue;
+      }
+
+      const meetingId = draft.meetingId ?? newId("mtg");
+      run.record(draft, meetingId, from);
+      placed.push({ draft, guestId: guest.id, meetingId });
+    }
+
+    // Every write in one round trip, in the order the drafts were made, so a meeting is
+    // inserted before a later guest joins it.
+    await Promise.all([
+      ...placed.map(({ draft, guestId, meetingId }) =>
+        writeDraft(tx, run.snapshot, draft, request.eventId, guestId, meetingId)
+      ),
+      setGuestsStatus(
+        tx,
+        placed.map(({ guestId }) => guestId),
+        GuestStatus.Drafted
+      ),
+    ]);
+
+    return {
+      scheduled: placed.length,
+      unplaced: waiting.length - placed.length,
+    };
+  });
 
 export const listSlots = async (
   db: Database,

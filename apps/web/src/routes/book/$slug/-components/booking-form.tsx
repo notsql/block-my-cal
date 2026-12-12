@@ -1,13 +1,16 @@
 import { FieldError, FieldGroup } from "@bmc/ui/components/field";
 import { Separator } from "@bmc/ui/components/separator";
 import { ORPCError } from "@orpc/client";
+import { useStore } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { z } from "zod";
 import type { PublicEvent } from "@/components/booking/booking-types";
-import { ChoicesFields } from "@/components/booking/choices-fields";
+import { ChoicesFields, timesStep } from "@/components/booking/choices-fields";
+import { PickedBar } from "@/components/booking/picked-bar";
 import { PrivacyNote } from "@/components/booking/privacy-note";
+import { StepHeading } from "@/components/booking/step-heading";
 import { useChoices } from "@/components/booking/use-choices";
 import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
@@ -15,6 +18,12 @@ import { orpc } from "@/utils/orpc";
 import { BookedMessage } from "./booked-message";
 
 const COULD_NOT_BOOK = "We couldn't book your times. Try again.";
+
+interface Booked {
+  email: string;
+  teamNames: string[];
+  timeCount: number;
+}
 
 const detailsSchema = z.object({
   name: z.string().trim().min(1, "Enter your name"),
@@ -30,7 +39,7 @@ export const BookingForm = ({
 }) => {
   const choices = useChoices(event);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [bookedEmail, setBookedEmail] = useState<string | null>(null);
+  const [booked, setBooked] = useState<Booked | null>(null);
 
   const submit = useMutation(orpc.guestBooking.submit.mutationOptions());
 
@@ -39,10 +48,6 @@ export const BookingForm = ({
     validators: { onSubmit: detailsSchema },
     onSubmit: async ({ value, formApi }) => {
       setSubmitError(null);
-
-      if (!choices.hasTimes()) {
-        return;
-      }
 
       const email = value.email.trim();
 
@@ -54,7 +59,13 @@ export const BookingForm = ({
           teamIds: choices.teamIds,
           slotStarts: choices.chosen,
         });
-        setBookedEmail(email);
+        setBooked({
+          email,
+          teamNames: event.teams
+            .filter(({ id }) => choices.teamIds.includes(id))
+            .map(({ name }) => name),
+          timeCount: choices.chosen.length,
+        });
       } catch (error) {
         const message = errorMessage(error, COULD_NOT_BOOK);
 
@@ -71,37 +82,54 @@ export const BookingForm = ({
     },
   });
 
+  const details = useStore(form.store, (state) => state.values);
+
+  // Times first: they sit above the details, and are the harder part to redo.
   const handleSubmit = (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault();
+
+    if (!choices.hasTimes()) {
+      return;
+    }
+
     form.handleSubmit();
   };
 
-  if (bookedEmail !== null) {
-    return <BookedMessage email={bookedEmail} event={event} />;
+  if (booked !== null) {
+    return (
+      <BookedMessage
+        email={booked.email}
+        event={event}
+        teamNames={booked.teamNames}
+        timeCount={booked.timeCount}
+      />
+    );
   }
+
+  const shownZone = choices.inEventZone ? event.timeZone : localTimeZone;
 
   return (
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
-      <ChoicesFields
-        choices={choices}
-        event={event}
-        localTimeZone={localTimeZone}
-      />
-      <Separator />
+      <form.AppForm>
+        <ChoicesFields
+          choices={choices}
+          event={event}
+          localTimeZone={localTimeZone}
+        />
+        <Separator />
 
-      <section
-        aria-labelledby="details-heading"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex flex-col gap-1">
-          <h2 className="text-base font-semibold" id="details-heading">
-            Your details
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            We email you a link to your booking, so you can change it later.
-          </p>
-        </div>
-        <form.AppForm>
+        <section
+          aria-labelledby="details-heading"
+          className="flex flex-col gap-3"
+        >
+          <div className="flex flex-col gap-1">
+            <StepHeading id="details-heading" step={timesStep(event) + 1}>
+              Your details
+            </StepHeading>
+            <p className="text-muted-foreground text-sm">
+              We email you a link to your booking, so you can change it later.
+            </p>
+          </div>
           <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
             <form.AppField name="name">
               {(field) => <field.TextField autoComplete="name" label="Name" />}
@@ -118,14 +146,22 @@ export const BookingForm = ({
             </form.AppField>
           </FieldGroup>
           {submitError === null ? null : <FieldError>{submitError}</FieldError>}
-          <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-            <PrivacyNote eventName={event.name} />
-            <div className="shrink-0 self-end sm:self-start">
-              <form.SubmitButton label="Book" pendingLabel="Booking…" />
-            </div>
-          </div>
-        </form.AppForm>
-      </section>
+          <PrivacyNote eventName={event.name} />
+        </section>
+
+        <PickedBar
+          chosen={choices.chosen}
+          hint={
+            detailsSchema.safeParse(details).success
+              ? undefined
+              : "Add your details"
+          }
+          onClear={choices.clearPicked}
+          timeZone={shownZone}
+        >
+          <form.SubmitButton label="Book" pendingLabel="Booking…" />
+        </PickedBar>
+      </form.AppForm>
     </form>
   );
 };

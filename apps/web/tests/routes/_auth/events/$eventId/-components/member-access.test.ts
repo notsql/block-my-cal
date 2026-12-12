@@ -8,6 +8,7 @@ const member = (overrides: Partial<Member>): Member => ({
   email: "ada@example.com",
   eventId: "evt_1",
   id: "mbr_1",
+  name: "Ada Lovelace",
   role: "organiser",
   status: "active",
   teamIds: [],

@@ -85,8 +85,6 @@ const renderView = (
     />
   );
 
-const dayGroup = (name: string) => screen.findByRole("group", { name });
-
 describe("GuestBookingView", () => {
   beforeEach(() => {
     calls.accept.mockReset().mockResolvedValue({});
@@ -110,8 +108,9 @@ describe("GuestBookingView", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Change times" })
     );
-    const day = await dayGroup("Sat 09/01");
-    const halfTen = within(day).getByRole("button", { name: "10:30" });
+    const halfTen = await screen.findByRole("button", {
+      name: "Sat 09/01, 10:30 to 11:00",
+    });
     expect(halfTen.getAttribute("aria-pressed")).toBe("true");
 
     fireEvent.click(halfTen);
@@ -124,6 +123,16 @@ describe("GuestBookingView", () => {
         slotStarts: [TEN],
       });
     });
+  });
+
+  it("keeps count of the times while changing them", async () => {
+    renderView();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change times" })
+    );
+
+    await screen.findByText("2 times on 1 day");
   });
 
   it("asks an invited guest for their times straight away", async () => {

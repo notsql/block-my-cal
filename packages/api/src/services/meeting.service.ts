@@ -105,8 +105,8 @@ export const addMeetingGuest = async (
   await db.insert(meetingGuest).values({ meetingId, guestId });
 };
 
-// A new draft meeting with its teams, hosts and first guest. The id is made here, so the four
-// inserts go in one round trip; inside a transaction they run in this order. Keep them all
+// A new draft meeting with its teams, hosts and first guest. The id is made here unless the
+// caller already chose one, so the four inserts go in one round trip; inside a transaction they run in this order. Keep them all
 // plain query builders: a helper call mixed in would be sent ahead of them.
 export const insertDraftMeeting = async (
   db: Database,
@@ -116,11 +116,12 @@ export const insertDraftMeeting = async (
   > & {
     guestId: string;
     hosts: { memberId: string; userId: string }[];
+    id?: string;
     teamIds: string[];
   }
 ): Promise<string> => {
-  const { guestId, hosts, teamIds, ...values } = draft;
-  const meetingId = newId("mtg");
+  const { guestId, hosts, id, teamIds, ...values } = draft;
+  const meetingId = id ?? newId("mtg");
 
   await Promise.all([
     db
@@ -219,7 +220,12 @@ export const listMeetings = async (
       meetingHosts: {
         columns: { memberId: true },
         orderBy: { memberId: "asc" },
-        with: { member: { columns: { email: true } } },
+        with: {
+          member: {
+            columns: { email: true },
+            with: { user: { columns: { name: true } } },
+          },
+        },
       },
       meetingGuests: {
         columns: { acceptedAt: true },
@@ -236,6 +242,8 @@ export const listMeetings = async (
       hosts: meetingHosts.map(({ memberId, member }) => ({
         memberId,
         email: member.email,
+        // Someone yet to accept their invite has no account, so no name.
+        name: member.user?.name ?? null,
       })),
       guests: meetingGuests.map(({ acceptedAt, guest }) => ({
         ...guest,

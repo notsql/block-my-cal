@@ -1,11 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { orpc } from "@/utils/orpc";
 
 import type { PublicEvent } from "./booking-types";
 
 const NO_TIME = "Pick at least one time that works.";
+const TIMES_HEADING = "#times-heading";
+const PHONE = "(max-width: 639px)";
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+const matches = (query: string): boolean =>
+  typeof window.matchMedia === "function" && window.matchMedia(query).matches;
 
 // An event with one team needs no choosing.
 const startingTeams = (event: PublicEvent, teamIds: string[]): string[] => {
@@ -45,9 +52,41 @@ export const useChoices = (
     picked.has(start.toISOString())
   );
 
+  // Only known once the times for these teams have loaded.
+  const droppedCount =
+    slots.data === undefined ? 0 : picked.size - chosen.length;
+
   const changePicked = (update: (current: Set<string>) => Set<string>) => {
     setPicked(update);
     setTimesError(null);
+  };
+
+  const clearPicked = () => {
+    const previous = picked;
+    changePicked(() => new Set());
+    toast("Times cleared", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          changePicked(() => previous);
+        },
+      },
+    });
+  };
+
+  // On a phone the times open below the fold; the first team brings them into view.
+  const chooseTeams = (next: string[]) => {
+    const first = teamIds.length === 0 && next.length > 0;
+    setTeamIds(next);
+
+    if (!(first && matches(PHONE))) {
+      return;
+    }
+
+    document.querySelector<HTMLElement>(TIMES_HEADING)?.scrollIntoView({
+      behavior: matches(REDUCED_MOTION) ? "auto" : "smooth",
+      block: "start",
+    });
   };
 
   // Says so beside the times when there is nothing to send.
@@ -57,18 +96,22 @@ export const useChoices = (
     }
 
     setTimesError(NO_TIME);
+    // The times may sit screens above the button that was pressed.
+    document.querySelector<HTMLElement>(TIMES_HEADING)?.focus();
 
     return false;
   };
 
   return {
     changePicked,
+    chooseTeams,
     chosen,
+    clearPicked,
+    droppedCount,
     hasTimes,
     inEventZone,
     picked,
     setInEventZone,
-    setTeamIds,
     slots,
     teamIds,
     timesError,

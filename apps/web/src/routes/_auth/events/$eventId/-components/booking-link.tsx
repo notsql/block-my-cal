@@ -1,12 +1,5 @@
 import { EventAccess, EventStatus } from "@bmc/models/event";
 import { Button } from "@bmc/ui/components/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@bmc/ui/components/item";
 import { CopyIcon } from "lucide-react";
 
 import { bookingUrl, copyBookingLink } from "./copy-booking-link";
@@ -15,14 +8,9 @@ import type { EventDetail } from "./event-detail";
 export const BookingLink = ({ event }: { event: EventDetail }) => {
   if (event.access !== EventAccess.Open) {
     return (
-      <Item variant="muted">
-        <ItemContent>
-          <ItemTitle>Booking links</ItemTitle>
-          <ItemDescription>
-            Each guest you invite gets their own link by email.
-          </ItemDescription>
-        </ItemContent>
-      </Item>
+      <p className="text-muted-foreground text-sm">
+        Each guest you invite gets their own link by email.
+      </p>
     );
   }
 
@@ -32,20 +20,21 @@ export const BookingLink = ({ event }: { event: EventDetail }) => {
   };
 
   return (
-    <Item variant="outline">
-      <ItemContent className="min-w-0">
-        <ItemTitle>Booking link</ItemTitle>
-        <ItemDescription className="truncate select-all">{url}</ItemDescription>
-        {event.status === EventStatus.Draft ? (
-          <ItemDescription>Works once you open bookings.</ItemDescription>
-        ) : null}
-      </ItemContent>
-      <ItemActions>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <p className="bg-muted/50 min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-sm select-all">
+          {url}
+        </p>
         <Button onClick={copy} variant="outline">
           <CopyIcon aria-hidden="true" />
           Copy link
         </Button>
-      </ItemActions>
-    </Item>
+      </div>
+      {event.status === EventStatus.Draft ? (
+        <p className="text-muted-foreground text-sm">
+          Works once you open bookings.
+        </p>
+      ) : null}
+    </div>
   );
 };

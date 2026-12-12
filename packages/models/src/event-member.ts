@@ -22,3 +22,9 @@ export interface MemberView {
   teamIds: string[];
   userId: string | null;
 }
+
+// A member as the event's member list shows them: named from their account,
+// so null until they accept their invite.
+export interface ListedMember extends MemberView {
+  name: string | null;
+}

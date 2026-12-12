@@ -19,11 +19,13 @@ vi.mock("@/utils/orpc", () => ({
     },
     team: {
       list: {
+        key: () => ["team", "list"],
         queryOptions: () => ({ queryKey: ["team", "list"], queryFn: () => [] }),
       },
     },
     eventMember: {
       list: {
+        key: () => ["eventMember", "list"],
         queryOptions: () => ({
           queryKey: ["eventMember", "list"],
           queryFn: () => [],
@@ -34,8 +36,8 @@ vi.mock("@/utils/orpc", () => ({
 }));
 
 describe("EventBar", () => {
-  it("names the event in the bar, with a way back and its actions", async () => {
-    renderWithRouter(<EventBar event={eventFixture()} />);
+  it("names the event in the bar, with a way back, sharing and collaborators", async () => {
+    renderWithRouter(<EventBar event={eventFixture()} userId="usr_1" />);
 
     await screen.findByRole("heading", {
       level: 1,
@@ -44,16 +46,9 @@ describe("EventBar", () => {
     expect(
       screen.getByRole("link", { name: "My events" }).getAttribute("href")
     ).toBe("/events");
-    screen.getByRole("button", { name: "Event actions" });
-    screen.getByRole("tab", { name: "Overview" });
-  });
-
-  it("keeps opening and closing bookings in the actions menu only", async () => {
-    renderWithRouter(<EventBar event={eventFixture({ status: "closed" })} />);
-
-    await screen.findByRole("button", { name: "Event actions" });
-    expect(
-      screen.queryByRole("button", { name: "Reopen bookings" })
-    ).toBeNull();
+    screen.getByRole("button", { name: "Share" });
+    screen.getByRole("button", { name: "Collaborators" });
+    screen.getByRole("tab", { name: "Schedule" });
+    expect(screen.queryByRole("button", { name: "Event actions" })).toBeNull();
   });
 });

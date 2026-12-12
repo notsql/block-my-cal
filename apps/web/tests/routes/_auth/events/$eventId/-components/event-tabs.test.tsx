@@ -9,15 +9,18 @@ import { eventFixture } from "./event-fixture";
 const EVENT_ID = "evt_01jh0000000000000000000000";
 
 describe("EventTabs", () => {
-  it("links to each part of the event", async () => {
-    renderWithRouter(<EventTabs event={eventFixture({ format: "online" })} />);
+  it("splits the event into its schedule, availability and settings", async () => {
+    renderWithRouter(<EventTabs event={eventFixture()} />);
 
-    const teams = await screen.findByRole("tab", { name: "Teams" });
-
-    expect(teams.getAttribute("href")).toBe(`/events/${EVENT_ID}/teams`);
+    await screen.findByRole("tab", { name: "Schedule" });
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Schedule",
+      "Availability",
+      "Settings",
+    ]);
     expect(
-      screen.getByRole("tab", { name: "Hosts" }).getAttribute("href")
-    ).toBe(`/events/${EVENT_ID}/hosts`);
+      screen.getByRole("tab", { name: "Schedule" }).getAttribute("href")
+    ).toBe(`/events/${EVENT_ID}`);
     expect(
       screen.getByRole("tab", { name: "Availability" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/availability`);
@@ -26,52 +29,14 @@ describe("EventTabs", () => {
     ).toBe(`/events/${EVENT_ID}/settings`);
   });
 
-  it("puts guests straight after the overview", async () => {
+  it("keeps settings selected on its teams and rooms pages", async () => {
     renderWithRouter(
-      <EventTabs event={eventFixture({ format: "in_person" })} />
+      <EventTabs event={eventFixture()} />,
+      `/events/${EVENT_ID}/settings/teams`
     );
 
-    await screen.findByRole("tab", { name: "Guests" });
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Overview",
-      "Guests",
-      "Meetings",
-      "Teams",
-      "Hosts",
-      "Availability",
-      "Rooms",
-      "Settings",
-    ]);
-    expect(
-      screen.getByRole("tab", { name: "Guests" }).getAttribute("href")
-    ).toBe(`/events/${EVENT_ID}/guests`);
-  });
+    const settings = await screen.findByRole("tab", { name: "Settings" });
 
-  it("shows hosts their meetings", async () => {
-    renderWithRouter(<EventTabs event={eventFixture({ role: "host" })} />);
-
-    const meetings = await screen.findByRole("tab", { name: "Meetings" });
-
-    expect(meetings.getAttribute("href")).toBe(`/events/${EVENT_ID}/meetings`);
-  });
-
-  it("offers rooms to organisers of events that meet in person", async () => {
-    renderWithRouter(
-      <EventTabs event={eventFixture({ format: "in_person" })} />
-    );
-
-    const rooms = await screen.findByRole("tab", { name: "Rooms" });
-
-    expect(rooms.getAttribute("href")).toBe(`/events/${EVENT_ID}/rooms`);
-  });
-
-  it.each([
-    ["an online event", eventFixture({ format: "online" })],
-    ["a host", eventFixture({ format: "hybrid", role: "host" })],
-  ])("hides rooms from %s", async (_case, event) => {
-    renderWithRouter(<EventTabs event={event} />);
-
-    await screen.findByRole("tab", { name: "Teams" });
-    expect(screen.queryByRole("tab", { name: "Rooms" })).toBeNull();
+    expect(settings.getAttribute("aria-selected")).toBe("true");
   });
 });

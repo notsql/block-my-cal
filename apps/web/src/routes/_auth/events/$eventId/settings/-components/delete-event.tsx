@@ -8,9 +8,8 @@ import {
   ItemTitle,
 } from "@bmc/ui/components/item";
 import { useState } from "react";
-
-import { DeleteEventDialog } from "../../-components/delete-event-dialog";
 import type { EventDetail } from "../../-components/event-detail";
+import { DeleteEventDialog } from "./delete-event-dialog";
 
 // Organisers only: the API refuses hosts, so they never see the button.
 export const DeleteEvent = ({ event }: { event: EventDetail }) => {

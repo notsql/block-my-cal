@@ -135,4 +135,29 @@ describe("meeting controller", () => {
       ).meetingsNeedingAttention
     ).toEqual([]);
   });
+
+  it("lets only organisers schedule every waiting guest", async () => {
+    const bob = await createUser(db, "bob");
+    await insertMember(db, {
+      eventId,
+      user: bob,
+      role: "host",
+      status: "active",
+    });
+
+    await expect(
+      call(
+        appRouter.meeting.scheduleAll,
+        { eventId },
+        { context: contextFor(db, bob) }
+      )
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(
+      await call(
+        appRouter.meeting.scheduleAll,
+        { eventId },
+        { context: contextFor(db, alice) }
+      )
+    ).toEqual({ scheduled: 0, unplaced: 0 });
+  });
 });

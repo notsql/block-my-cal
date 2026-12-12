@@ -4,10 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
 import { InvitePanel } from "@/routes/invite/$token/-components/invite-panel";
+import { createQueryClient } from "@/utils/query-client";
 
 import { renderWithRouter } from "../../../../render-with-router";
 
-const { accept } = vi.hoisted(() => ({ accept: vi.fn() }));
+const { accept, toastError } = vi.hoisted(() => ({
+  accept: vi.fn(),
+  toastError: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 vi.mock("@/utils/orpc", () => ({
   orpc: {
@@ -31,6 +37,7 @@ const BACK_HERE = "redirect=%2Finvite%2Ftok_abc";
 
 beforeEach(() => {
   accept.mockReset();
+  toastError.mockReset();
   vi.mocked(authClient.signOut).mockReset();
 });
 
@@ -92,6 +99,35 @@ describe("InvitePanel", () => {
       name: "This invitation no longer works",
     });
     screen.getByRole("link", { name: "Go to my events" });
+  });
+
+  it("explains a failed invitation once, without a toast on top", async () => {
+    accept.mockRejectedValue(
+      new ORPCError("NOT_FOUND", { message: "Invitation not found" })
+    );
+    renderWithRouter(
+      <InvitePanel signedInAs="ada@example.com" token={TOKEN} />,
+      "/",
+      createQueryClient()
+    );
+
+    await screen.findByRole("heading", {
+      name: "This invitation no longer works",
+    });
+
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("asks them to sign in again when their session has ended", async () => {
+    accept.mockRejectedValue(new ORPCError("UNAUTHORIZED"));
+    renderWithRouter(
+      <InvitePanel signedInAs="ada@example.com" token={TOKEN} />
+    );
+
+    await screen.findByRole("heading", { name: "You're invited to an event" });
+    const signIn = screen.getByRole("link", { name: "Sign in" });
+
+    expect(signIn.getAttribute("href")).toBe(`/login?mode=signin&${BACK_HERE}`);
   });
 
   it("offers a retry when the server can't be reached", async () => {

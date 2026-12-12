@@ -5,6 +5,7 @@ import { GuestStatus } from "@bmc/models/guest";
 import type {
   MeetingEdit,
   MeetingIssue,
+  MeetingOptions,
   MeetingView,
 } from "@bmc/models/meeting";
 import {
@@ -18,10 +19,16 @@ import { meetingChangedEmail } from "../emails/meeting-changed";
 import type { MeetingTime } from "../emails/meeting-time";
 import { moduleError } from "../lib/errors";
 import { checkMeeting } from "../scheduling/check";
+import { availableStarts, meetingOptions } from "../scheduling/options";
 import { repairMeeting } from "../scheduling/repair";
 import type { Snapshot } from "../scheduling/types";
 import { eventNotFound, findEvent, isWithinEventDates } from "./event.service";
-import { guestLink, rotateGuestTokens, setGuestsStatus } from "./guest.service";
+import {
+  guestLink,
+  listSlotChoices,
+  rotateGuestTokens,
+  setGuestsStatus,
+} from "./guest.service";
 import { enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
@@ -297,8 +304,54 @@ export const swapHost = async (
     return edited;
   });
 
+interface Fitted {
+  hostIds: string[];
+  roomId: string | null;
+}
+
+// At a new time, keeps the hosts and room still free then and finds others for the rest,
+// as a reassignment would. When nothing fits, the meeting keeps its own and the check
+// warns or refuses. At the same time, the room asked for is kept as it is.
+const fitToTime = (
+  editing: Editing,
+  moved: { endsAt: Date; startsAt: Date },
+  roomId: string | null
+): Fitted => {
+  const { found, snapshot } = editing;
+  const asked = { hostIds: hostIdsOf(found), roomId };
+
+  if (moved.startsAt.getTime() === found.startsAt.getTime()) {
+    return asked;
+  }
+
+  const repair = repairMeeting(
+    {
+      ...snapshot,
+      event: { ...snapshot.event, autoReassign: true },
+      meetings: snapshot.meetings.map((meeting) =>
+        meeting.id === found.id
+          ? {
+              ...meeting,
+              startsAt: moved.startsAt.getTime(),
+              endsAt: moved.endsAt.getTime(),
+              roomId,
+            }
+          : meeting
+      ),
+    },
+    found.id
+  );
+
+  if (!repair) {
+    return asked;
+  }
+
+  return { hostIds: repair.hostIds, roomId: repair.roomId };
+};
+
 // Keeps the meeting's length. A sent meeting's guests must accept the new time, so each
-// gets a new link to do it with.
+// gets a new link to do it with. Hosts and the room
+// busy at the new time are swapped for free ones where possible.
 export const moveMeeting = async (
   db: Database,
   request: Request & { roomId: string | null; startsAt: Date; webUrl: string }
@@ -327,24 +380,33 @@ export const moveMeeting = async (
       throw moduleError(MODULE, "BAD_REQUEST", "Online meetings have no room");
     }
 
-    const warnings = assertNoDoubleBooking(editing, {
-      ...moved,
-      roomId: request.roomId,
-      hostIds: hostIdsOf(found),
-    });
+    const fitted = fitToTime(editing, moved, request.roomId);
+    const warnings = assertNoDoubleBooking(editing, { ...moved, ...fitted });
 
     if (within === false) {
       warnings.push({ kind: MeetingIssueKind.OutsideEventDates });
     }
 
+    const current = hostIdsOf(found);
+    const added = fitted.hostIds.filter((id) => !current.includes(id));
+    const removed = current.filter((id) => !fitted.hostIds.includes(id));
+
     const writeMove = () =>
       Promise.all([
         updateMeeting(tx, found.id, {
           ...moved,
-          roomId: request.roomId,
+          roomId: fitted.roomId,
           needsAttention: false,
         }),
         retimeMeetingHosts(tx, found.id, moved),
+        removeMeetingHosts(
+          tx,
+          removed.map((memberId) => ({ meetingId: found.id, memberId }))
+        ),
+        addMeetingHosts(
+          tx,
+          hostingsOf(editing.snapshot, { ...found, ...moved }, added)
+        ),
       ]);
 
     // Each set of writes is sent in one round trip, in order, so the re-read sees them.
@@ -376,13 +438,21 @@ export const moveMeeting = async (
         link: guestLink(request.webUrl, tokens.get(guest.id) ?? ""),
       })
     );
-    const toHosts = edited.meeting.hosts.map(({ email }) =>
-      meetingChangedEmail({
+    const toHosts = [
+      ...edited.meeting.hosts.map(({ email, memberId }) => ({
         to: email,
+        note: added.includes(memberId) ? NOTE_ADDED : NOTE_FOR_GUESTS,
+      })),
+      ...found.hosts
+        .filter(({ memberId }) => removed.includes(memberId))
+        .map(({ email }) => ({ to: email, note: NOTE_REMOVED })),
+    ].map(({ to, note }) =>
+      meetingChangedEmail({
+        to,
+        note,
         replyTo: request.replyTo,
         eventName: event.name,
         time,
-        note: NOTE_FOR_GUESTS,
       })
     );
 
@@ -440,3 +510,64 @@ export const reassignMeeting = async (
 
     return edited;
   });
+
+// The times every guest of a meeting chose; none when it has no guests.
+const sharedTimes = (choices: Date[][]): number[] => {
+  const [first, ...rest] = choices.map(
+    (times) => new Set(times.map((time) => time.getTime()))
+  );
+
+  if (!first) {
+    return [];
+  }
+
+  return [...first].filter((time) => rest.every((set) => set.has(time)));
+};
+
+export const listMeetingOptions = async (
+  db: Database,
+  request: { eventId: string; now: Date }
+): Promise<MeetingOptions[]> => {
+  const [snapshot, meetings] = await Promise.all([
+    loadSnapshot(db, request.eventId),
+    listMeetings(db, request.eventId),
+  ]);
+  const live = meetings.filter(
+    ({ status }) => status !== MeetingStatus.Cancelled
+  );
+  const choices = await listSlotChoices(
+    db,
+    live.flatMap(({ guests }) => guests.map(({ id }) => id))
+  );
+  const chosen = new Map(
+    live.map((found) => [
+      found.id,
+      sharedTimes(found.guests.map(({ id }) => choices.get(id) ?? [])),
+    ])
+  );
+
+  return meetingOptions(snapshot, chosen, request.now.getTime()).map(
+    (options) => ({
+      ...options,
+      startsAts: options.startsAts.map((time) => new Date(time)),
+    })
+  );
+};
+
+// Every time from now the meeting could be held instead, for picking a new one by hand.
+export const listAvailableStarts = async (
+  db: Database,
+  request: { eventId: string; meetingId: string; now: Date }
+): Promise<Date[]> => {
+  const snapshot = await loadSnapshot(db, request.eventId);
+
+  if (!snapshot.meetings.some(({ id }) => id === request.meetingId)) {
+    throw meetingNotFound();
+  }
+
+  return availableStarts(
+    snapshot,
+    request.meetingId,
+    request.now.getTime()
+  ).map((time) => new Date(time));
+};

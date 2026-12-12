@@ -67,7 +67,7 @@ describe("meeting service", () => {
         sentAt: null,
         room: { id: roomA.id, name: "Room A" },
         teamIds: [tech.id],
-        hosts: [{ memberId: host.id, email: alice.email }],
+        hosts: [{ memberId: host.id, email: alice.email, name: "alice" }],
         guests: [
           { id: gina.id, name: "Gina", email: gina.email, acceptedAt: null },
         ],

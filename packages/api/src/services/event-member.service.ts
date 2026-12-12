@@ -5,7 +5,7 @@ import { eventMember } from "@bmc/db/schema/event-member";
 import { meeting } from "@bmc/db/schema/meeting";
 import { meetingHost } from "@bmc/db/schema/meeting-host";
 import { memberTeam } from "@bmc/db/schema/member-team";
-import type { MemberView } from "@bmc/models/event-member";
+import type { ListedMember, MemberView } from "@bmc/models/event-member";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
 import { MeetingStatus } from "@bmc/models/meeting";
 import { and, count, eq, ne, sql } from "drizzle-orm";
@@ -56,18 +56,21 @@ export const findInvitedMember = async (
 export const listMembers = async (
   db: Database,
   eventId: string
-): Promise<MemberView[]> => {
+): Promise<ListedMember[]> => {
   const members = await db.query.eventMember.findMany({
     where: { eventId, status: { ne: MemberStatus.Removed } },
     columns: { inviteTokenHash: false, createdAt: false, updatedAt: false },
     with: {
       memberTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
+      user: { columns: { name: true } },
     },
     orderBy: { createdAt: "asc", id: "asc" },
   });
 
-  return members.map(({ memberTeams, ...member }) => ({
+  return members.map(({ memberTeams, user, ...member }) => ({
     ...member,
+    // Someone yet to accept their invite has no account, so no name.
+    name: user?.name ?? null,
     teamIds: memberTeams.map(({ teamId }) => teamId),
   }));
 };

@@ -2,6 +2,8 @@ import { Field, FieldLabel } from "@bmc/ui/components/field";
 import { Switch } from "@bmc/ui/components/switch";
 import { useId } from "react";
 
+import { zoneName } from "@/lib/zone-name";
+
 export const ZoneSwitch = ({
   checked,
   eventTimeZone,
@@ -17,7 +19,7 @@ export const ZoneSwitch = ({
     <Field className="w-auto" orientation="horizontal">
       <Switch checked={checked} id={id} onCheckedChange={onCheckedChange} />
       <FieldLabel className="font-normal" htmlFor={id}>
-        Show times in {eventTimeZone}
+        Show times in {zoneName(eventTimeZone)}
       </FieldLabel>
     </Field>
   );

@@ -9,6 +9,7 @@ import { EventNotFound } from "./-components/event-not-found";
 
 const EventLayout = () => {
   const { eventId } = Route.useParams();
+  const { session } = Route.useRouteContext();
   const { data: event, isError } = useQuery(
     orpc.event.get.queryOptions({ input: { eventId } })
   );
@@ -17,7 +18,7 @@ const EventLayout = () => {
     return (
       <>
         <AppHeader />
-        <main className="mx-auto w-full max-w-2xl px-5 pt-6 pb-10 sm:px-8">
+        <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-10 sm:px-8">
           {isError ? <EventNotFound /> : <EventLoading />}
         </main>
       </>
@@ -26,8 +27,8 @@ const EventLayout = () => {
 
   return (
     <>
-      <EventBar event={event} />
-      <main className="mx-auto w-full max-w-2xl px-5 pt-6 pb-10 sm:px-8">
+      <EventBar event={event} userId={session.data?.user.id ?? ""} />
+      <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-10 sm:px-8">
         <Outlet />
       </main>
     </>

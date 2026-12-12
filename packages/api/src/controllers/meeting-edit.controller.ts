@@ -3,6 +3,8 @@ import { z } from "zod";
 import { eventProcedure } from "../index";
 import { idSchema } from "../lib/id";
 import {
+  listAvailableStarts,
+  listMeetingOptions,
   moveMeeting,
   reassignMeeting,
   swapHost,
@@ -14,6 +16,21 @@ const meetingInput = z.object({
 });
 
 export const meetingEditController = {
+  options: eventProcedure.input(z.object({ eventId: idSchema("evt") })).handler(
+    async ({ context }) =>
+      await listMeetingOptions(context.db, {
+        eventId: context.member.eventId,
+        now: new Date(),
+      })
+  ),
+  times: eventProcedure.input(meetingInput).handler(
+    async ({ context, input }) =>
+      await listAvailableStarts(context.db, {
+        eventId: context.member.eventId,
+        meetingId: input.meetingId,
+        now: new Date(),
+      })
+  ),
   swapHost: eventProcedure
     .input(
       meetingInput.extend({

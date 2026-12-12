@@ -445,6 +445,17 @@ describe("event member service", () => {
   });
 
   describe("listMembers", () => {
+    it("names members from their account, with no name until they accept", async () => {
+      await inviteBob();
+
+      const members = await listMembers(db, eventId);
+
+      expect(members.map(({ email, name }) => ({ email, name }))).toEqual([
+        { email: alice.email, name: "alice" },
+        { email: bob.email, name: null },
+      ]);
+    });
+
     it("lists members who are not removed, oldest first, with their teams", async () => {
       const tech = await insertTeam(db, eventId, "Tech");
       const host = await insertMember(db, {

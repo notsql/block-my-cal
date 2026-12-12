@@ -69,6 +69,33 @@ describe("meeting edit controller", () => {
     ]);
   });
 
+  it("lists what each meeting could be changed to", async () => {
+    const options = await call(
+      appRouter.meetingEdit.options,
+      { eventId },
+      { context: contextFor(db, alice) }
+    );
+
+    expect(options).toEqual([
+      {
+        meetingId,
+        startsAts: [slot("01:00", DAY)],
+        hostIds: [host.id],
+        roomIds: [],
+      },
+    ]);
+  });
+
+  it("lists the times a meeting could be held", async () => {
+    const times = await call(
+      appRouter.meetingEdit.times,
+      { eventId, meetingId },
+      { context: contextFor(db, alice) }
+    );
+
+    expect(times[0]).toEqual(slot("01:00", DAY));
+  });
+
   it("cannot reach a meeting of another event", async () => {
     const other = await insertEvent(db);
     const stranger = await insertMeeting(db, {

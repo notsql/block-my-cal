@@ -10,18 +10,3 @@ export const GUEST_STATUS_LABELS: [GuestStatus, string][] = [
   [GuestStatus.Unassigned, "No slot found"],
   [GuestStatus.Cancelled, "Cancelled"],
 ];
-
-const plural = new Intl.PluralRules("en-GB");
-
-export const attentionMessage = (count: number): string => {
-  if (count === 0) {
-    return "Nothing needs your attention";
-  }
-
-  return plural.select(count) === "one"
-    ? "1 meeting needs your attention"
-    : `${count} meetings need your attention`;
-};
-
-export const meetingCountLabel = (count: number): string =>
-  plural.select(count) === "one" ? "1 meeting" : `${count} meetings`;

@@ -28,4 +28,21 @@ describe("createQueryClient", () => {
       action: { label: "Try again", onClick: expect.any(Function) },
     });
   });
+
+  it("leaves the message to a query that shows its own error", async () => {
+    const queryClient = createQueryClient();
+
+    await queryClient
+      .fetchQuery({
+        queryKey: ["eventMember", "acceptInvite"],
+        queryFn: () => {
+          throw new Error("[event-member] Invitation not found");
+        },
+        meta: { showsOwnError: true },
+        retry: false,
+      })
+      .catch(() => undefined);
+
+    expect(toastError).not.toHaveBeenCalled();
+  });
 });

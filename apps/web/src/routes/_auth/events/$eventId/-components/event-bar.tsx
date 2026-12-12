@@ -6,12 +6,19 @@ import { EventStatusBadge } from "@/components/event/event-status-badge";
 import UserMenu from "@/components/user-menu";
 import { WithTooltip } from "@/components/with-tooltip";
 
-import { EventActionsMenu } from "./event-actions-menu";
+import { CollaboratorsDialog } from "./collaborators/collaborators-dialog";
 import type { EventDetail } from "./event-detail";
 import { EventTabs } from "./event-tabs";
+import { SharePopover } from "./share-popover";
 
-// The event's own app bar: its name, its actions, then its tabs.
-export const EventBar = ({ event }: { event: EventDetail }) => (
+// The event's own app bar: its name, who runs it, sharing, then its tabs.
+export const EventBar = ({
+  event,
+  userId,
+}: {
+  event: EventDetail;
+  userId: string;
+}) => (
   <header className="bg-background sticky top-0 z-30 border-b">
     <div className="flex h-14 w-full items-center gap-2 px-3 sm:px-4">
       <WithTooltip label="My events">
@@ -29,7 +36,8 @@ export const EventBar = ({ event }: { event: EventDetail }) => (
         </h1>
         <EventStatusBadge status={event.status} />
       </div>
-      <EventActionsMenu event={event} />
+      <CollaboratorsDialog eventId={event.id} userId={userId} />
+      <SharePopover event={event} />
       <div className="hidden sm:block">
         <UserMenu />
       </div>

@@ -24,6 +24,7 @@ export const ChooseTimes = ({
   return (
     <div className="flex flex-col gap-8">
       <StatusPanel
+        actions={<CancelBookingButton hasMeeting={false} token={token} />}
         description={
           isInvited
             ? `Hi ${booking.name}, pick who you'd like to meet and every time that works for you.`
@@ -37,9 +38,6 @@ export const ChooseTimes = ({
         localTimeZone={localTimeZone}
         token={token}
       />
-      <div className="flex justify-start">
-        <CancelBookingButton hasMeeting={false} token={token} />
-      </div>
     </div>
   );
 };

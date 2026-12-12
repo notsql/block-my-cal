@@ -22,7 +22,8 @@ export interface MeetingView {
     id: string;
     name: string;
   }[];
-  hosts: { email: string; memberId: string }[];
+  // A host's name is null until they accept their invite.
+  hosts: { email: string; memberId: string; name: string | null }[];
   id: string;
   needsAttention: boolean;
   room: { id: string; name: string } | null;
@@ -60,4 +61,19 @@ export interface MeetingIssue {
 export interface MeetingEdit {
   meeting: MeetingView;
   warnings: MeetingIssue[];
+}
+
+// What an organiser could change a meeting to by hand: the times its guests all chose where
+// it could be held instead, and the hosts on its teams and rooms free at its time.
+export interface MeetingOptions {
+  hostIds: string[];
+  meetingId: string;
+  roomIds: string[];
+  startsAts: Date[];
+}
+
+// What scheduling every waiting guest at once did.
+export interface ScheduleResult {
+  scheduled: number;
+  unplaced: number;
 }

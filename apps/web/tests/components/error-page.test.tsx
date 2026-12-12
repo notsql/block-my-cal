@@ -1,23 +1,49 @@
-import { fireEvent, screen } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ErrorPage } from "@/components/error-page";
 
-import { renderWithRouter } from "../render-with-router";
+// Renders a route whose load runs `load`, with ErrorPage catching its failure.
+const renderFailingRoute = (load: () => Promise<void>) => {
+  const rootRoute = createRootRoute({
+    beforeLoad: load,
+    component: () => <h1>Loaded</h1>,
+    errorComponent: ErrorPage,
+  });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+
+  render(<RouterProvider router={router} />);
+};
 
 describe("ErrorPage", () => {
-  it("offers a retry without showing the raw error", async () => {
-    const reset = vi.fn();
-    renderWithRouter(
-      <ErrorPage error={new Error("relation does not exist")} reset={reset} />
+  it("links home without showing the raw error", async () => {
+    renderFailingRoute(() =>
+      Promise.reject(new Error("relation does not exist"))
     );
 
     await screen.findByRole("heading", { name: "Something went wrong" });
     screen.getByRole("link", { name: "Go to the home page" });
     expect(screen.queryByText("relation does not exist")).toBeNull();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  it("loads the page again when the visitor tries again", async () => {
+    const load = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValueOnce(undefined);
+    renderFailingRoute(load);
 
-    expect(reset).toHaveBeenCalledOnce();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await screen.findByRole("heading", { name: "Loaded" });
   });
 });

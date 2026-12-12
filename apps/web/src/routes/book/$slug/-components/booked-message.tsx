@@ -1,7 +1,12 @@
 import { EventMode } from "@bmc/models/event";
 import { MailCheckIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
+
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { formatDateTime } from "@/lib/format";
+
+const plural = new Intl.PluralRules("en-GB");
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 const nextStep = (event: PublicEvent): string => {
   if (event.mode === EventMode.Bulk && event.bulkDeadline !== null) {
@@ -11,19 +16,44 @@ const nextStep = (event: PublicEvent): string => {
   return "The organiser confirms your time, and we email you when they do.";
 };
 
+const recap = (timeCount: number, teamNames: string[]): string => {
+  const times =
+    plural.select(timeCount) === "one" ? "1 time" : `${timeCount} times`;
+
+  return `You picked ${times} to meet ${list.format(teamNames)}.`;
+};
+
 export const BookedMessage = ({
   email,
   event,
+  teamNames,
+  timeCount,
 }: {
   email: string;
   event: PublicEvent;
-}) => (
-  <div className="flex flex-col items-start gap-3">
-    <MailCheckIcon aria-hidden="true" className="text-primary size-6" />
-    <h2 className="text-lg font-semibold">Check your email</h2>
-    <p className="text-muted-foreground text-sm">
-      We've sent a link to <strong className="text-foreground">{email}</strong>.{" "}
-      {nextStep(event)} Use the link to change your times or cancel.
-    </p>
-  </div>
-);
+  teamNames: string[];
+  timeCount: number;
+}) => {
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The form this replaces held focus; move it to the news, and say so in the tab.
+  useEffect(() => {
+    heading.current?.focus();
+    document.title = "Booked · Block My Cal";
+  }, []);
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <MailCheckIcon aria-hidden="true" className="text-primary size-6" />
+      <h2 className="text-lg font-semibold" ref={heading} tabIndex={-1}>
+        Check your email
+      </h2>
+      <p className="text-foreground text-sm">{recap(timeCount, teamNames)}</p>
+      <p className="text-muted-foreground max-w-prose text-sm text-pretty">
+        We've sent a link to{" "}
+        <strong className="text-foreground">{email}</strong>. {nextStep(event)}{" "}
+        Use the link to change your times or cancel.
+      </p>
+    </div>
+  );
+};

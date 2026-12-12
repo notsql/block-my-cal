@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-import { eventProcedure } from "../index";
+import { eventProcedure, organiserProcedure } from "../index";
 import { idSchema } from "../lib/id";
+import { scheduleWaitingGuests } from "../services/guest-slot.service";
 import { listMeetings } from "../services/meeting.service";
 import {
   cancelMeeting,
@@ -26,6 +27,13 @@ export const meetingController = {
     async ({ context }) =>
       await listMeetings(context.db, context.member.eventId, {
         hostMemberId: context.member.id,
+      })
+  ),
+  scheduleAll: organiserProcedure.input(eventIdInput).handler(
+    async ({ context }) =>
+      await scheduleWaitingGuests(context.db, {
+        eventId: context.member.eventId,
+        now: new Date(),
       })
   ),
   send: eventProcedure

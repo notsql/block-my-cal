@@ -4,20 +4,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-
+import { AvailabilityGrid } from "@/components/timetable/availability-grid";
+import {
+  cellMinutes,
+  hasNextPage,
+  pageDays,
+  rowStarts,
+} from "@/components/timetable/grid-geometry";
+import type { Range } from "@/components/timetable/ranges";
+import { sameRanges } from "@/components/timetable/ranges";
+import { useDaysPerPage } from "@/components/timetable/use-days-per-page";
+import { WeekNav } from "@/components/timetable/week-nav";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
-
 import type { EventDetail } from "../../-components/event-detail";
 import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
-import { AvailabilityGrid } from "./availability-grid";
-import { cellMinutes, hasNextPage, pageDays, rowStarts } from "./grid-geometry";
 import { HoursSwitch } from "./hours-switch";
-import type { Range } from "./ranges";
-import { sameRanges } from "./ranges";
 import { SaveBar } from "./save-bar";
-import { useDaysPerPage } from "./use-days-per-page";
-import { WeekNav } from "./week-nav";
 
 const COULD_NOT_SAVE =
   "We couldn't save this availability. Check your connection and try again.";
@@ -49,14 +52,9 @@ export const AvailabilityEditor = ({
   const save = useMutation(
     orpc.availabilityBlock.set.mutationOptions({
       onSuccess: async () => {
-        await Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: orpc.availabilityBlock.list.key(),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: orpc.event.dashboard.key(),
-          }),
-        ]);
+        await queryClient.invalidateQueries({
+          queryKey: orpc.availabilityBlock.list.key(),
+        });
         setDraft(null);
         toast.success("Availability saved");
       },

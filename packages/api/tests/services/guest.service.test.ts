@@ -70,18 +70,19 @@ describe("guest service", () => {
       expect((await guestByToken()).id).toBe(invited.id);
     });
 
-    it("refuses an open event", async () => {
+    it("invites a guest to an open event too", async () => {
       await setUp();
 
-      await expect(
-        inviteGuest(db, {
-          eventId,
-          name: "Gina",
-          email: "gina@example.com",
-          inviter: alice,
-          webUrl: WEB_URL,
-        })
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      const invited = await inviteGuest(db, {
+        eventId,
+        name: "Gina",
+        email: "gina@example.com",
+        inviter: alice,
+        webUrl: WEB_URL,
+      });
+
+      expect(invited.status).toBe("invited");
+      expect((await guestByToken()).id).toBe(invited.id);
     });
 
     it("refuses an email already invited", async () => {

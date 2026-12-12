@@ -9,13 +9,16 @@ import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 // Renders a component inside a throwaway router so Links and navigation work.
-export const renderWithRouter = (ui: ReactNode, initialPath = "/") => {
+export const renderWithRouter = (
+  ui: ReactNode,
+  initialPath = "/",
+  queryClient = new QueryClient()
+) => {
   const rootRoute = createRootRoute({ component: () => ui });
   const router = createRouter({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   });
-  const queryClient = new QueryClient();
 
   const result = render(
     <QueryClientProvider client={queryClient}>

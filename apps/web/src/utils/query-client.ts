@@ -10,6 +10,10 @@ export const createQueryClient = (): QueryClient =>
   new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        if (query.meta?.showsOwnError === true) {
+          return;
+        }
+
         toast.error(errorMessage(error, COULD_NOT_LOAD), {
           action: {
             label: "Try again",
@@ -22,3 +26,10 @@ export const createQueryClient = (): QueryClient =>
     }),
     defaultOptions: { queries: { staleTime: 60 * 1000 } },
   });
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    // Set on a query whose screen explains its own failure, so no toast repeats it.
+    queryMeta: { showsOwnError?: boolean };
+  }
+}

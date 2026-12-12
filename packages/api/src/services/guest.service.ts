@@ -3,7 +3,6 @@ import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
 import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import { guestTeam } from "@bmc/db/schema/guest-team";
-import { EventAccess } from "@bmc/models/event";
 import type { Booking, GuestView } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
@@ -217,6 +216,29 @@ export const replaceGuestChoices = async (
   ]);
 };
 
+// The times each guest chose, keyed by guest ID.
+export const listSlotChoices = async (
+  db: Database,
+  guestIds: string[]
+): Promise<Map<string, Date[]>> => {
+  const choices = new Map<string, Date[]>();
+
+  if (guestIds.length === 0) {
+    return choices;
+  }
+
+  const rows = await db.query.guestSlotChoice.findMany({
+    where: { guestId: { in: guestIds } },
+    columns: { guestId: true, startsAt: true },
+  });
+
+  for (const { guestId, startsAt } of rows) {
+    choices.set(guestId, [...(choices.get(guestId) ?? []), startsAt]);
+  }
+
+  return choices;
+};
+
 export const deleteGuestRow = async (
   db: Database,
   guestId: string
@@ -261,6 +283,31 @@ export const countGuestsByStatus = async (
   }
 
   return counts;
+};
+
+// Guests with choices but no meeting, in the order they made their choices.
+export const listWaitingGuests = async (
+  db: Database,
+  eventId: string
+): Promise<{ id: string; slotStarts: Date[]; teamIds: string[] }[]> => {
+  const waiting = await db.query.guest.findMany({
+    where: {
+      eventId,
+      status: { in: [GuestStatus.Submitted, GuestStatus.Unassigned] },
+    },
+    columns: { id: true },
+    orderBy: { submittedAt: "asc", id: "asc" },
+    with: {
+      guestTeams: { columns: { teamId: true } },
+      slotChoices: { columns: { startsAt: true } },
+    },
+  });
+
+  return waiting.map(({ id, guestTeams, slotChoices }) => ({
+    id,
+    teamIds: guestTeams.map(({ teamId }) => teamId),
+    slotStarts: slotChoices.map(({ startsAt }) => startsAt),
+  }));
 };
 
 export const setGuestsStatus = async (
@@ -344,14 +391,6 @@ export const inviteGuest = async (
 
   if (!found) {
     throw eventNotFound();
-  }
-
-  if (found.access !== EventAccess.InviteOnly) {
-    throw moduleError(
-      MODULE,
-      "BAD_REQUEST",
-      "Open events take bookings through their public link"
-    );
   }
 
   return await db.transaction(async (tx) => {

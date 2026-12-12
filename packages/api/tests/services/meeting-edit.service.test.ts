@@ -1,13 +1,20 @@
 import type { Database } from "@bmc/db";
 import { availabilityBlock } from "@bmc/db/schema/availability-block";
+import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import { meeting } from "@bmc/db/schema/meeting";
+import { meetingGuest } from "@bmc/db/schema/meeting-guest";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { findGuest } from "../../src/services/guest.service";
 import {
+  findGuest,
+  replaceGuestChoices,
+} from "../../src/services/guest.service";
+import {
+  listAvailableStarts,
+  listMeetingOptions,
   moveMeeting,
   reassignMeeting,
   swapHost,
@@ -23,6 +30,7 @@ import {
   createUser,
   insertBlock,
   insertEvent,
+  insertGuest,
   insertMeeting,
   insertMember,
   insertRoom,
@@ -126,7 +134,7 @@ describe("meeting edit service", () => {
 
       expect(edited.warnings).toEqual([]);
       expect(edited.meeting.hosts).toEqual([
-        { memberId: bobHost.id, email: bob.email },
+        { memberId: bobHost.id, email: bob.email, name: "bob" },
       ]);
     });
 
@@ -215,7 +223,20 @@ describe("meeting edit service", () => {
       ]);
     });
 
-    it("refuses a time when a host is already booked", async () => {
+    it("refuses a time when every host is already booked", async () => {
+      await insertMeeting(db, {
+        eventId,
+        startsAt: `${DAY}T02:00:00Z`,
+        endsAt: `${DAY}T02:30:00Z`,
+        hosts: [aliceHost, bobHost],
+      });
+
+      await expect(move(slot("02:00"))).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+    });
+
+    it("swaps a host booked at the new time for one who is free", async () => {
       await insertMeeting(db, {
         eventId,
         startsAt: `${DAY}T02:00:00Z`,
@@ -223,9 +244,87 @@ describe("meeting edit service", () => {
         hosts: [aliceHost],
       });
 
-      await expect(move(slot("02:00"))).rejects.toMatchObject({
-        code: "CONFLICT",
+      const edited = await move(slot("02:00"));
+
+      expect(edited).toMatchObject({
+        warnings: [],
+        meeting: { hosts: [{ memberId: bobHost.id }] },
       });
+      expect(
+        await db.query.meetingHost.findMany({
+          where: { meetingId },
+          columns: { memberId: true, startsAt: true },
+        })
+      ).toEqual([{ memberId: bobHost.id, startsAt: slot("02:00") }]);
+    });
+
+    it("tells a host swapped in or out when the meeting was sent", async () => {
+      await send();
+      await insertMeeting(db, {
+        eventId,
+        startsAt: `${DAY}T02:00:00Z`,
+        endsAt: `${DAY}T02:30:00Z`,
+        hosts: [aliceHost],
+      });
+      const before = (await emailsSent(db)).length;
+
+      await move(slot("02:00"));
+
+      expect((await emailsAfter(before)).map(({ to }) => to)).toEqual([
+        "gina@example.com",
+        bob.email,
+        alice.email,
+      ]);
+    });
+
+    it("swaps a room booked at the new time for one that is free", async () => {
+      const [roomA, roomB] = await Promise.all([
+        insertRoom(db, eventId, "Room A"),
+        insertRoom(db, eventId, "Room B"),
+      ]);
+
+      await Promise.all([
+        db.update(event).set({ format: "in_person" }),
+        db.update(meeting).set({ format: "in_person", roomId: roomA.id }),
+        ...[roomA, roomB].map(({ id }) =>
+          insertBlock(db, {
+            eventId,
+            roomId: id,
+            startsAt: `${DAY}T01:00:00Z`,
+            endsAt: `${DAY}T03:00:00Z`,
+          })
+        ),
+        insertMeeting(db, {
+          eventId,
+          format: "in_person",
+          roomId: roomA.id,
+          startsAt: `${DAY}T02:00:00Z`,
+          endsAt: `${DAY}T02:30:00Z`,
+        }),
+      ]);
+
+      const edited = await move(slot("02:00"), roomA.id);
+
+      expect(edited).toMatchObject({
+        warnings: [],
+        meeting: { room: { id: roomB.id } },
+      });
+    });
+
+    it("keeps the room asked for when the time stays", async () => {
+      const [roomA, roomB] = await Promise.all([
+        insertRoom(db, eventId, "Room A"),
+        insertRoom(db, eventId, "Room B"),
+      ]);
+
+      await Promise.all([
+        db.update(event).set({ format: "in_person" }),
+        db.update(meeting).set({ format: "in_person", roomId: roomA.id }),
+      ]);
+
+      const edited = await move(slot("01:00"), roomB.id);
+
+      expect(edited.meeting.room?.id).toBe(roomB.id);
     });
 
     it("asks a guest who accepted to accept the new time, telling them and the panel", async () => {
@@ -258,6 +357,84 @@ describe("meeting edit service", () => {
       await expect(move(slot("01:00"), roomA.id)).rejects.toMatchObject({
         code: "BAD_REQUEST",
       });
+    });
+  });
+
+  describe("listMeetingOptions", () => {
+    const optionsNow = async () =>
+      await listMeetingOptions(db, { eventId, now: NOW });
+
+    it("offers the times the guest chose, and who is free at the meeting's time", async () => {
+      await replaceGuestChoices(db, guest.id, {
+        slotStarts: [slot("01:00"), slot("02:00")],
+        status: "drafted",
+        submittedAt: NOW,
+        teamIds:
+          (await meetingsOf(db, eventId))[0]?.meetingTeams.map(
+            ({ teamId }) => teamId
+          ) ?? [],
+      });
+
+      expect(await optionsNow()).toEqual([
+        {
+          meetingId,
+          startsAts: [slot("01:00"), slot("02:00")],
+          hostIds: [aliceHost.id, bobHost.id].sort(),
+          roomIds: [],
+        },
+      ]);
+    });
+
+    it("offers only the times every guest in a group meeting chose", async () => {
+      const [teamId] =
+        (await meetingsOf(db, eventId))[0]?.meetingTeams.map(
+          ({ teamId: id }) => id
+        ) ?? [];
+      const other = await insertGuest(db, {
+        eventId,
+        email: "omar@example.com",
+        status: "drafted",
+      });
+
+      await Promise.all([
+        replaceGuestChoices(db, guest.id, {
+          slotStarts: [slot("01:00"), slot("02:00")],
+          status: "drafted",
+          submittedAt: NOW,
+          teamIds: [teamId ?? ""],
+        }),
+        replaceGuestChoices(db, other.id, {
+          slotStarts: [slot("01:30"), slot("02:00")],
+          status: "drafted",
+          submittedAt: NOW,
+          teamIds: [teamId ?? ""],
+        }),
+        db.insert(meetingGuest).values({ meetingId, guestId: other.id }),
+      ]);
+
+      expect((await optionsNow())[0]?.startsAts).toEqual([slot("02:00")]);
+    });
+
+    it("leaves out cancelled meetings", async () => {
+      await db.update(meeting).set({ status: "cancelled" });
+
+      expect(await optionsNow()).toEqual([]);
+    });
+  });
+
+  describe("listAvailableStarts", () => {
+    it("lists every time the meeting could be held", async () => {
+      expect(
+        await listAvailableStarts(db, { eventId, meetingId, now: NOW })
+      ).toEqual(["01:00", "01:30", "02:00", "02:30"].map((time) => slot(time)));
+    });
+
+    it("refuses a meeting that is cancelled", async () => {
+      await db.update(meeting).set({ status: "cancelled" });
+
+      await expect(
+        listAvailableStarts(db, { eventId, meetingId, now: NOW })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
 
