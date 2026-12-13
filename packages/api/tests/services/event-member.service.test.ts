@@ -12,6 +12,7 @@ import {
   listMembers,
   removeMember,
   resendInvite,
+  setMemberRole,
   setMemberTeams,
 } from "../../src/services/event-member.service";
 import type { TestUser } from "../helpers/db";
@@ -386,6 +387,58 @@ describe("event member service", () => {
           teamIds: [],
           allTeams: true,
         })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("setMemberRole", () => {
+    it("makes a host an organiser", async () => {
+      const invited = await inviteBob();
+
+      const changed = await setMemberRole(db, {
+        eventId,
+        memberId: invited.id,
+        role: "organiser",
+      });
+
+      expect(changed).toMatchObject({ id: invited.id, role: "organiser" });
+    });
+
+    it("makes an organiser a host while another organiser is active", async () => {
+      const second = await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "organiser",
+        status: "active",
+      });
+
+      await setMemberRole(db, { eventId, memberId: second.id, role: "host" });
+
+      const row = await db.query.eventMember.findFirst({
+        where: { id: second.id },
+      });
+
+      expect(row?.role).toBe("host");
+    });
+
+    it("refuses to make the last active organiser a host", async () => {
+      const [organiser] = await listMembers(db, eventId);
+
+      await expect(
+        setMemberRole(db, {
+          eventId,
+          memberId: organiser?.id ?? "",
+          role: "host",
+        })
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: "[eventMember] An event needs at least one organiser",
+      });
+    });
+
+    it("hides an unknown member", async () => {
+      await expect(
+        setMemberRole(db, { eventId, memberId: newId("mbr"), role: "host" })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });

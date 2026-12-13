@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
+import type { Team } from "../../../-components/people-types";
 import { useRefreshPeople } from "../../../-components/use-refresh-people";
 import { teamNameSchema } from "./team-name-schema";
 
@@ -16,7 +17,7 @@ export const AddTeamForm = ({
   onAdded,
 }: {
   eventId: string;
-  onAdded?: () => void;
+  onAdded?: (team: Team) => void;
 }) => {
   const refresh = useRefreshPeople();
   const createTeam = useMutation(
@@ -29,10 +30,10 @@ export const AddTeamForm = ({
     onSubmit: async ({ value, formApi }) => {
       await createTeam
         .mutateAsync({ eventId, name: value.name.trim() })
-        .then(() => {
+        .then((created) => {
           formApi.reset();
           toast.success("Team added");
-          onAdded?.();
+          onAdded?.(created);
         })
         .catch(() => undefined);
     },

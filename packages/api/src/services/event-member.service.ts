@@ -325,6 +325,9 @@ export const lockActiveHosts = async (
 const memberNotFound = () =>
   moduleError(MODULE, "NOT_FOUND", "Member not found");
 
+const needsAnOrganiser = () =>
+  moduleError(MODULE, "CONFLICT", "An event needs at least one organiser");
+
 const toView = (member: EventMember, teamIds: string[]): MemberView => ({
   id: member.id,
   eventId: member.eventId,
@@ -536,13 +539,52 @@ export const removeMember = async (
       !otherOrganiser;
 
     if (lastOrganiser) {
-      throw moduleError(
-        MODULE,
-        "CONFLICT",
-        "An event needs at least one organiser"
-      );
+      throw needsAnOrganiser();
     }
 
     await markMemberRemoved(tx, member.id);
   });
 };
+
+export const setMemberRole = async (
+  db: Database,
+  change: { eventId: string; memberId: string; role: MemberRole }
+): Promise<MemberView> =>
+  await db.transaction(async (tx) => {
+    // The lock stops two demotions from each leaving the other as the last organiser, as
+    // in removeMember.
+    const [, member, otherOrganiser] = await Promise.all([
+      lockEvent(tx, change.eventId),
+      findCurrentMember(tx, change.eventId, change.memberId),
+      hasOtherActiveOrganiser(tx, change.eventId, change.memberId),
+    ]);
+
+    if (!member) {
+      throw memberNotFound();
+    }
+
+    const demotesLastOrganiser =
+      member.role === MemberRole.Organiser &&
+      member.status === MemberStatus.Active &&
+      change.role !== MemberRole.Organiser &&
+      !otherOrganiser;
+
+    if (demotesLastOrganiser) {
+      throw needsAnOrganiser();
+    }
+
+    const [[row], teamIds] = await Promise.all([
+      tx
+        .update(eventMember)
+        .set({ role: change.role })
+        .where(eq(eventMember.id, member.id))
+        .returning(),
+      listMemberTeamIds(tx, member.id),
+    ]);
+
+    if (!row) {
+      throw memberNotFound();
+    }
+
+    return toView(row, teamIds);
+  });

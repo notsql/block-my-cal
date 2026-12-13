@@ -5,11 +5,13 @@ import {
   FieldSet,
 } from "@bmc/ui/components/field";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@bmc/ui/components/native-select";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@bmc/ui/components/select";
 import { ToggleGroup, ToggleGroupItem } from "@bmc/ui/components/toggle-group";
-import type { ChangeEvent } from "react";
 import { useState } from "react";
 
 import { fieldMessages } from "@/components/form/field-messages";
@@ -25,6 +27,10 @@ const LENGTHS = Array.from(
   { length: LONGEST / STEP },
   (_, index) => (index + 1) * STEP
 );
+const LENGTH_ITEMS = LENGTHS.map((minutes) => ({
+  value: minutes,
+  label: `${minutes} min`,
+}));
 
 export const SlotLengthField = () => {
   const field = useFieldContext<number>();
@@ -46,8 +52,12 @@ export const SlotLengthField = () => {
     setOther(false);
     field.handleChange(Number(picked));
   };
-  const handleMinutes = (event: ChangeEvent<HTMLSelectElement>) => {
-    field.handleChange(Number(event.target.value));
+  const handleMinutes = (picked: unknown) => {
+    if (typeof picked !== "number") {
+      return;
+    }
+
+    field.handleChange(picked);
   };
 
   return (
@@ -78,19 +88,26 @@ export const SlotLengthField = () => {
       </ToggleGroup>
       {other ? (
         <Field className="w-40">
-          <NativeSelect
-            aria-label="Minutes per interview"
-            className="w-full tabular-nums"
-            onBlur={field.handleBlur}
-            onChange={handleMinutes}
-            value={String(field.state.value)}
+          <Select
+            items={LENGTH_ITEMS}
+            onValueChange={handleMinutes}
+            value={field.state.value}
           >
-            {LENGTHS.map((minutes) => (
-              <NativeSelectOption key={minutes} value={String(minutes)}>
-                {minutes} min
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger
+              aria-label="Minutes per interview"
+              className="w-full tabular-nums"
+              onBlur={field.handleBlur}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LENGTH_ITEMS.map(({ label, value }) => (
+                <SelectItem className="tabular-nums" key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
       ) : null}
       <FieldError errors={messages} />

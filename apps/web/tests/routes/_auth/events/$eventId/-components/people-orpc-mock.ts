@@ -7,6 +7,7 @@ export const calls = {
   deleteTeam: vi.fn(),
   invite: vi.fn(),
   resendInvite: vi.fn(),
+  setRole: vi.fn(),
   setTeams: vi.fn(),
   remove: vi.fn(),
 };
@@ -26,6 +27,7 @@ export const orpcMock = {
     eventMember: {
       invite: { ...mutation(calls.invite), call: calls.invite },
       resendInvite: mutation(calls.resendInvite),
+      setRole: mutation(calls.setRole),
       setTeams: mutation(calls.setTeams),
       remove: mutation(calls.remove),
       list: { key: () => ["eventMember", "list"] },

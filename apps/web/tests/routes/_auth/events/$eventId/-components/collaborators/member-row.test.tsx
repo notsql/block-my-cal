@@ -1,8 +1,12 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemberRow } from "@/routes/_auth/events/$eventId/-components/collaborators/member-row";
 import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
 
+import {
+  openSelect,
+  pickSelectOption,
+} from "../../../../../../pick-select-option";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { calls, resetCalls } from "../people-orpc-mock";
 
@@ -38,11 +42,12 @@ const member: Member = {
 
 const renderRow = (
   overrides: Partial<Member> = {},
-  { canRemove = true, isYou = false } = {}
+  { canDemote = true, canRemove = true, isYou = false } = {}
 ) =>
   renderWithRouter(
     <ul>
       <MemberRow
+        canDemote={canDemote}
         canRemove={canRemove}
         isYou={isYou}
         member={{ ...member, ...overrides }}
@@ -61,6 +66,69 @@ describe("MemberRow", () => {
     screen.getByText("Host");
     screen.getByText("Invited");
     screen.getByRole("button", { name: "Teams for ada@example.com: Software" });
+  });
+
+  it("changes the person's role", async () => {
+    renderRow();
+
+    await pickSelectOption("Role for ada@example.com", "Organiser");
+
+    await waitFor(() => {
+      expect(calls.setRole).toHaveBeenCalled();
+    });
+    expect(calls.setRole.mock.calls[0]?.[0]).toEqual({
+      eventId: EVENT_ID,
+      memberId: member.id,
+      role: "organiser",
+    });
+  });
+
+  it("does not offer to make the last organiser a host", async () => {
+    renderRow({ role: "organiser", status: "active" }, { canDemote: false });
+
+    const list = await openSelect("Role for ada@example.com");
+
+    expect(
+      within(list)
+        .getByRole("option", { name: "Host" })
+        .getAttribute("aria-disabled")
+    ).toBe("true");
+  });
+
+  it("adds a new team from the teams menu and puts the host on it", async () => {
+    calls.createTeam.mockResolvedValue({
+      eventId: EVENT_ID,
+      id: "team_01jh0000000000000000000009",
+      name: "Design",
+    });
+    renderRow();
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Teams for ada@example.com: Software",
+      })
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add new team…" })
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Add a team" });
+    fireEvent.change(within(dialog).getByLabelText("Team name"), {
+      target: { value: "Design" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add team" }));
+
+    await waitFor(() => {
+      expect(calls.setTeams).toHaveBeenCalled();
+    });
+    expect(calls.setTeams.mock.calls[0]?.[0]).toEqual({
+      eventId: EVENT_ID,
+      memberId: member.id,
+      teamIds: [
+        "team_01jh0000000000000000000002",
+        "team_01jh0000000000000000000009",
+      ],
+      allTeams: false,
+    });
   });
 
   it("sends the invitation again while it is pending", async () => {

@@ -2,6 +2,7 @@
 name: Block My Cal
 description: Many-to-many interview scheduling, drawn as a module timetable where team availability overlaps into bookable slots.
 colors:
+  cobalt: "oklch(0.5 0.19 258)"
   ink: "oklch(0.2 0.012 265)"
   ink-on: "oklch(0.99 0 0)"
   paper: "oklch(1 0 0)"
@@ -10,10 +11,10 @@ colors:
   hairline: "oklch(0.91 0.006 260)"
   input-stroke: "oklch(0.87 0.008 260)"
   grid-line: "oklch(0.94 0.005 260)"
-  selection: "oklch(0.9 0.02 260)"
+  selection: "oklch(0.9 0.06 258)"
   destructive: "oklch(0.55 0.21 27)"
-  team-1: "oklch(0.58 0.2 275)"
-  team-1-tint: "oklch(0.95 0.035 275)"
+  team-1: "oklch(0.58 0.15 145)"
+  team-1-tint: "oklch(0.95 0.045 145)"
   team-2: "oklch(0.66 0.15 60)"
   team-2-tint: "oklch(0.96 0.05 80)"
   team-3: "oklch(0.6 0.12 175)"
@@ -75,14 +76,14 @@ spacing:
   section: "128px"
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.cobalt}"
     textColor: "{colors.ink-on}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: "0 20px"
     height: "44px"
   button-primary-hover:
-    backgroundColor: "oklch(0.2 0.012 265 / 0.8)"
+    backgroundColor: "oklch(0.5 0.19 258 / 0.8)"
   button-outline:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
@@ -123,7 +124,7 @@ components:
     padding: "0 12px"
     height: "36px"
   slot-block:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.cobalt}"
     textColor: "{colors.ink-on}"
     typography: "{typography.time}"
     rounded: "{rounded.sm}"
@@ -144,16 +145,16 @@ components:
 
 **Creative North Star: "The Resolved Timetable"**
 
-Block My Cal looks like a university module timetable after the clash has been sorted out. Everything sits on plain white, separated by hairlines; type and every decisive mark are one cool ink. The only colour on screen is a team: thin rounded lanes in violet, amber, teal and rose show who is free, and where every chosen team overlaps, a solid ink block with white tabular time marks the bookable slot. The product's mechanism is the picture.
+Block My Cal looks like a university module timetable after the clash has been sorted out. Everything sits on plain white, separated by hairlines; type is one cool ink, and every decisive mark (primary actions, focus, the bookable slot) is one cobalt. Otherwise the only colour on screen is a team: thin rounded lanes in green, amber, teal and rose show who is free, and where every chosen team overlaps, a solid cobalt block with white tabular time marks the bookable slot. The product's mechanism is the picture.
 
-The system is shadcn's Vega style on base-ui, used as shipped and tuned rather than replaced: one ink primary, hairline borders, gently curved corners, a near-flat surface. Density is calm on persuasion surfaces (wide margins, 4.5rem display headline) and plain on operating surfaces (a 56rem column, outlined rows, badges). The world is light only for now.
+The system is shadcn's Vega style on base-ui, used as shipped and tuned rather than replaced: one cobalt primary, hairline borders, gently curved corners, a near-flat surface. Density is calm on persuasion surfaces (wide margins, 4.5rem display headline) and plain on operating surfaces (a 56rem column, outlined rows, badges). The world is light only for now.
 
 Archivo, a single variable grotesque, carries everything: tightly tracked at display sizes, plain at body, tabular wherever a time or date appears.
 
 **Key Characteristics:**
 
 - White paper, cool-grey grid lines (the timetable ruling recurs as a background on the login screen, the empty state and the closing band).
-- One ink for type, primary actions and bookable slots.
+- One ink for type; one cobalt for primary actions, focus and bookable slots.
 - Colour only ever means a team.
 - Archivo throughout; negative tracking on display; tabular figures for times.
 - shadcn Vega components only; near-flat, hairline-bordered surfaces.
@@ -161,15 +162,16 @@ Archivo, a single variable grotesque, carries everything: tightly tracked at dis
 
 ## Colors
 
-A cool, near-monochrome ink-on-paper palette with four team hues held in reserve for meaning.
+A cool ink-on-paper palette with one cobalt for action, and four team hues held in reserve for meaning.
 
 ### Primary
 
-- **Timetable Ink** (`ink`): text, primary buttons, default badges ("Taking bookings"), bookable slot blocks, the focus ring and the wordmark. Its partner **Ink-On White** (`ink-on`) is the text on ink.
+- **Timetable Cobalt** (`cobalt`, the `primary` token): primary buttons, default badges ("Taking bookings"), bookable slot blocks and the focus ring. **Ink-On White** (`ink-on`) is the text on cobalt.
+- **Timetable Ink** (`ink`, the `foreground` token): text, headings and the wordmark.
 
 ### Tertiary: team hues
 
-- **Panel Violet** (`team-1`), **Amber Lane** (`team-2`), **Teal Lane** (`team-3`), **Rose Lane** (`team-4`): one per team, as availability lanes, toggle swatches and legend ticks. Each has a pale **tint** used as the pressed fill of that team's toggle and behind that team's interviewer tags. Rose is defined for a fourth team. The chart tokens alias these four, so any future chart inherits the same meaning.
+- **Panel Green** (`team-1`), **Amber Lane** (`team-2`), **Teal Lane** (`team-3`), **Rose Lane** (`team-4`): one per team, as availability lanes, toggle swatches and legend ticks. Each has a pale **tint** used as the pressed fill of that team's toggle and behind that team's interviewer tags. Rose is defined for a fourth team. The chart tokens alias these four, so any future chart inherits the same meaning.
 
 ### Neutral
 
@@ -184,9 +186,9 @@ A cool, near-monochrome ink-on-paper palette with four team hues held in reserve
 
 ### Named Rules
 
-**The Team Colour Rule.** Colour only ever means a team. Status, emphasis, links and decoration are ink, slate or mist; a hue appearing anywhere else is a bug.
+**The Team Colour Rule.** Apart from cobalt, colour only ever means a team. Cobalt means "act here" or "bookable"; status, emphasis and decoration are ink, cobalt, slate or mist; any other hue appearing outside a team is a bug.
 
-**The Ink Slot Rule.** A bookable or sent slot is a solid ink block with a white tabular time. Drafts are dashed ink outlines; unpicked options are hairline outlines. Slots are never tinted a team colour.
+**The Cobalt Slot Rule.** A bookable or sent slot is a solid cobalt block with a white tabular time. Drafts are dashed outlines; unpicked options are hairline outlines. Slots are never tinted a team colour.
 
 ## Typography
 
@@ -242,17 +244,17 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 ### Buttons
 
 - **Shape:** gently curved (8px).
-- **Primary:** ink fill, white label at 500; 44px tall with 20px sides for hero calls to action, 40px for in-app and form submits, 36px in the bar.
-- **Hover / Focus:** hover drops the ink to 80%; focus shows a 3px ring of ink at 50%; active nudges down 1px.
+- **Primary:** cobalt fill, white label at 500; 44px tall with 20px sides for hero calls to action, 40px for in-app and form submits, 36px in the bar.
+- **Hover / Focus:** hover drops the cobalt to 80%; focus shows a 3px ring of cobalt at 50%; active nudges down 1px.
 - **Outline:** paper with hairline border and extra-small shadow; hovers to mist. Used as the secondary hero action and "Try again".
 - **Ghost:** no border; hovers to mist. Used for "Sign in" and the account menu trigger.
 
 ### Chips (badges and team toggles)
 
-- **Badges:** 20px pills, 12px label. Status reads by fill, never hue: ink for "Taking bookings", outline for "Not open yet" and roles, mist for "Closed".
+- **Badges:** 20px pills, 12px label. Status reads by fill, never team hue: cobalt for "Taking bookings", outline for "Not open yet" and roles, mist for "Closed".
 - **Team toggles:** outline toggles in a multi-select group, each with a 10px team swatch. Unpressed: slate text, swatch at 30%. Pressed: the team's tint fill, ink text, border ink at 40%.
-- **Team dots and interviewer tags:** in the schedule, a guest's teams are 10px swatch dots beside their name, named on hover. Each interviewer is a rounded tag in the tint of the team they cover (mist for All or past four teams); an empty seat is a hairline-outlined tag. Rooms and times are plain text.
-- **Warnings:** a busy interviewer or room, or an empty seat, shows a small destructive-red triangle icon inside its chip and turns the chip's text red. Never amber: amber is a team.
+- **Team dots and interviewer tags:** in the schedule, a guest's teams are 10px swatch dots beside their name, named on hover. Each interviewer is a rounded tag in the tint of the team they cover (mist for All or past four teams); an empty seat is a blank tag with a dashed outline. Rooms and times are plain text.
+- **Warnings:** a busy room shows a small destructive-red triangle icon inside its chip and turns the chip's text red; a busy interviewer's team dot becomes a destructive-red clock and their name turns red. Never amber: amber is a team.
 
 ### Cards / Containers
 
@@ -264,7 +266,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 ### Inputs / Fields
 
 - **Style:** paper, input-stroke border, 8px radius, 40px tall in forms, 16px text on phones and 14px from md.
-- **Focus:** ink border plus 3px ring of ink at 50%.
+- **Focus:** cobalt border plus 3px ring of cobalt at 50%.
 - **Error:** destructive border and ring at 20%, message below in destructive red; form-level errors use a destructive Alert.
 
 ### Navigation
@@ -290,7 +292,7 @@ Three-hour slices of an hour-ruled grid (role sketches) explain each role on the
 
 - **Do** use only shadcn Vega components from `packages/ui`, sized and composed with utilities.
 - **Do** reserve the four team hues for teams, and give each team one hue for lanes, swatch and tinted toggle.
-- **Do** mark bookable or sent slots as solid ink blocks with white tabular 24-hour times; drafts as dashed ink outlines.
+- **Do** mark bookable or sent slots as solid cobalt blocks with white tabular 24-hour times; drafts as dashed outlines.
 - **Do** name the event's time zone on any surface that shows times, and write dates as DD/MM/YYYY.
 - **Do** set Archivo semibold with negative tracking (-0.02em to -0.035em) for headings and tabular figures for every time.
 - **Don't** put grid-line patterns behind pages or containers; use mist and hairlines.
@@ -298,9 +300,9 @@ Three-hour slices of an hour-ruled grid (role sketches) explain each role on the
 
 ### Don't:
 
-- **Don't** use a team hue for status, links, emphasis or decoration; status badges are ink, outline or mist.
+- **Don't** use a team hue for status, links, emphasis or decoration; status badges are cobalt, outline or mist.
 - **Don't** tint a bookable slot with a team colour.
-- **Don't** add a second accent colour or a brand gradient.
+- **Don't** add a second accent beside cobalt, or a brand gradient.
 - **Don't** add shadows beyond Vega's extra-small one, or lift elements on hover.
 - **Don't** ship the dark theme: it is light only until dark team tokens are designed.
 - **Don't** show 12-hour times or a time without its zone.

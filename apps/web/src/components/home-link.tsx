@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 export const HomeLink = ({
   variant = "default",
 }: {
-  variant?: "default" | "ghost";
+  variant?: "default" | "ghost" | "outline";
 }) => (
   <Link className={cn(buttonVariants({ variant }), "w-full")} to="/">
     Go to the home page

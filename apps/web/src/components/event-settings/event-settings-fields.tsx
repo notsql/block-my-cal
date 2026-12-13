@@ -7,6 +7,8 @@ import {
   FieldSet,
 } from "@bmc/ui/components/field";
 
+import type { ReactNode } from "react";
+
 import { withForm } from "@/components/form/use-app-form";
 
 import { DeadlineField } from "./deadline-field";
@@ -28,7 +30,9 @@ const selectMode = (state: { values: EventSettings }): EventMode =>
 // Every event setting, shared by Create and Settings so the two never drift apart.
 export const EventSettingsFields = withForm({
   defaultValues: eventDefaults(""),
-  render: ({ form }) => {
+  // Create tucks the rarer settings away; Settings shows them all.
+  props: { showAll: false, panelsEnd: null as ReactNode },
+  render: ({ form, panelsEnd, showAll }) => {
     const clearDeadlineUnlessBulk = ({ value }: { value: EventMode }) => {
       form.setFieldValue("bulkDeadline", value === EventMode.Bulk ? "" : null);
     };
@@ -37,6 +41,58 @@ export const EventSettingsFields = withForm({
         form.setFieldValue("requireRoom", false);
       }
     };
+
+    const extras = (
+      <>
+        <form.AppField name="hostsPerTeam">
+          {(field) => (
+            <field.NumberField
+              description="How many of each chosen team's hosts sit on a panel."
+              label="Hosts per team"
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="groupCap">
+          {(field) => (
+            <field.NumberField
+              description="More than one makes a group interview."
+              label="Guests per meeting"
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="maxTeams">
+          {(field) => (
+            <field.NumberField
+              description="Leave empty to let guests pick any number."
+              label="Teams a guest can pick"
+              placeholder="No limit"
+            />
+          )}
+        </form.AppField>
+        <form.Subscribe selector={selectFormat}>
+          {(format) =>
+            format === EventFormat.Online ? null : (
+              <form.AppField name="requireRoom">
+                {(field) => (
+                  <field.SwitchField
+                    description="Slots with no free room are not offered."
+                    label="Every meeting needs a room"
+                  />
+                )}
+              </form.AppField>
+            )
+          }
+        </form.Subscribe>
+        <form.AppField name="autoReassign">
+          {(field) => (
+            <field.SwitchField
+              description="When a host drops out, find a new host or time on its own. When off, the meeting is flagged for you."
+              label="Fix meetings automatically"
+            />
+          )}
+        </form.AppField>
+      </>
+    );
 
     return (
       <>
@@ -129,55 +185,22 @@ export const EventSettingsFields = withForm({
           </FieldGroup>
         </FieldSet>
 
-        <MoreSettings>
-          <form.AppField name="hostsPerTeam">
-            {(field) => (
-              <field.NumberField
-                description="How many of each chosen team's hosts sit on a panel."
-                label="Hosts per team"
-              />
-            )}
-          </form.AppField>
-          <form.AppField name="groupCap">
-            {(field) => (
-              <field.NumberField
-                description="More than one makes a group interview."
-                label="Guests per meeting"
-              />
-            )}
-          </form.AppField>
-          <form.AppField name="maxTeams">
-            {(field) => (
-              <field.NumberField
-                description="Leave empty to let guests pick any number."
-                label="Teams a guest can pick"
-                placeholder="No limit"
-              />
-            )}
-          </form.AppField>
-          <form.Subscribe selector={selectFormat}>
-            {(format) =>
-              format === EventFormat.Online ? null : (
-                <form.AppField name="requireRoom">
-                  {(field) => (
-                    <field.SwitchField
-                      description="Slots with no free room are not offered."
-                      label="Every meeting needs a room"
-                    />
-                  )}
-                </form.AppField>
-              )
-            }
-          </form.Subscribe>
-          <form.AppField name="autoReassign">
-            {(field) => (
-              <field.SwitchField
-                description="When a host drops out, find a new host or time on its own. When off, the meeting is flagged for you."
-                label="Fix meetings automatically"
-              />
-            )}
-          </form.AppField>
-        </MoreSettings>
+        {showAll ? (
+          <>
+            <FieldSeparator />
+            <FieldSet>
+              <FieldLegend className="text-lg font-semibold">
+                Panels
+              </FieldLegend>
+              <FieldGroup className="gap-6">
+                {extras}
+                {panelsEnd}
+              </FieldGroup>
+            </FieldSet>
+          </>
+        ) : (
+          <MoreSettings>{extras}</MoreSettings>
+        )}
       </>
     );
   },

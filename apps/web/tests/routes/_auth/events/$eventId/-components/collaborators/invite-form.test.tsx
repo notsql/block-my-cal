@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InviteForm } from "@/routes/_auth/events/$eventId/-components/collaborators/invite-form";
 
+import { pickSelectOption } from "../../../../../../pick-select-option";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { calls, resetCalls } from "../people-orpc-mock";
 
@@ -40,9 +41,7 @@ describe("InviteForm", () => {
     fireEvent.change(await screen.findByLabelText("Email addresses"), {
       target: { value: "grace@example.com" },
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Role" }), {
-      target: { value: "organiser" },
-    });
+    await pickSelectOption("Role", "Organiser");
     fireEvent.click(screen.getByRole("button", { name: "Send invites" }));
 
     await waitFor(() => {

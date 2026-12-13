@@ -11,7 +11,7 @@ export const CURRENT_ITEM = "group/choice hover:*:not-first:last:invisible";
 export const CurrentChoice = ({ children }: { children: ReactNode }) => (
   <>
     {children}
-    <span className="absolute right-2 flex size-4 items-center justify-center opacity-0 group-hover/choice:opacity-100">
+    <span className="absolute top-1/2 right-2 flex size-4 -translate-y-1/2 items-center justify-center opacity-0 group-hover/choice:opacity-100">
       <XIcon aria-hidden="true" className="size-3.5" />
     </span>
   </>

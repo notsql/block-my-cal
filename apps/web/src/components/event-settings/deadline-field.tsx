@@ -5,10 +5,12 @@ import {
   FieldLabel,
 } from "@bmc/ui/components/field";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@bmc/ui/components/native-select";
-import type { ChangeEvent } from "react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@bmc/ui/components/select";
 
 import { DatePicker } from "@/components/form/date-picker";
 import { fieldMessages } from "@/components/form/field-messages";
@@ -37,8 +39,12 @@ export const DeadlineField = () => {
   const handleDate = (isoDate: string) => {
     field.handleChange(`${isoDate}T${time}`);
   };
-  const handleTime = (event: ChangeEvent<HTMLSelectElement>) => {
-    field.handleChange(`${date}T${event.target.value}`);
+  const handleTime = (picked: unknown) => {
+    if (typeof picked !== "string") {
+      return;
+    }
+
+    field.handleChange(`${date}T${picked}`);
   };
 
   return (
@@ -55,18 +61,22 @@ export const DeadlineField = () => {
         </Field>
         <Field>
           <FieldLabel htmlFor={TIME_ID}>Time</FieldLabel>
-          <NativeSelect
-            className="w-full tabular-nums"
-            id={TIME_ID}
-            onChange={handleTime}
-            value={time}
-          >
-            {TIMES.map((option) => (
-              <NativeSelectOption key={option} value={option}>
-                {option}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select onValueChange={handleTime} value={time}>
+            <SelectTrigger className="w-full tabular-nums" id={TIME_ID}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TIMES.map((option) => (
+                <SelectItem
+                  className="tabular-nums"
+                  key={option}
+                  value={option}
+                >
+                  {option}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
       </div>
       <FieldDescription>In the event's time zone.</FieldDescription>

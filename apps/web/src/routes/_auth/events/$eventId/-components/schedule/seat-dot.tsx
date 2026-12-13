@@ -1,18 +1,22 @@
 import { Button } from "@bmc/ui/components/button";
-import { XIcon } from "lucide-react";
+import { ClockAlertIcon, XIcon } from "lucide-react";
 
 import { TeamSwatch } from "@/components/event/team-swatch";
 import { WithTooltip } from "@/components/with-tooltip";
 
-// The dot at the start of an interviewer's tag, in the team's colour. Hovering the seat
-// (a `group/cell`) or focusing it turns the dot into a ×, which clears the seat.
+// The dot at the start of an interviewer's tag, in the team's colour, or a red clock when
+// they are busy at the meeting's time. Hovering the seat (a `group/cell`) or focusing it
+// turns either into a ×, which clears the seat.
 export const SeatDot = ({
+  busy,
   disabled,
   label,
   onClear,
   teamIndex,
   teamName,
 }: {
+  // What makes the interviewer busy, e.g. "Hedy Lamarr is busy at this time"; null if free.
+  busy: string | null;
   disabled: boolean;
   label: string;
   onClear: () => void;
@@ -21,11 +25,9 @@ export const SeatDot = ({
   teamName: string | null;
 }) => (
   <WithTooltip
-    label={
-      teamName === null
-        ? "Clear interviewer"
-        : `${teamName} · Clear interviewer`
-    }
+    label={[busy ?? teamName, "Clear interviewer"]
+      .filter((part) => part !== null)
+      .join(" · ")}
   >
     <Button
       aria-label={label}
@@ -36,7 +38,15 @@ export const SeatDot = ({
       variant="ghost"
     >
       <span className="flex group-focus-within/cell:hidden group-hover/cell:hidden">
-        <TeamSwatch index={teamIndex ?? -1} />
+        {busy === null ? (
+          <TeamSwatch index={teamIndex ?? -1} />
+        ) : (
+          <ClockAlertIcon
+            aria-label={busy}
+            className="text-destructive size-3.5"
+            role="img"
+          />
+        )}
       </span>
       <XIcon
         aria-hidden="true"

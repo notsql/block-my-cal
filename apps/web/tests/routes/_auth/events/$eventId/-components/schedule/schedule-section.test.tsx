@@ -15,6 +15,7 @@ const { calls } = vi.hoisted(() => ({
   calls: {
     cancel: vi.fn(),
     clearHost: vi.fn(),
+    createRoom: vi.fn(),
     invite: vi.fn(),
     move: vi.fn(),
     options: vi.fn(),
@@ -61,6 +62,10 @@ vi.mock("@/utils/orpc", () => {
         },
         reassign: mutation(calls.reassign),
         swapHost: mutation(calls.swapHost),
+      },
+      room: {
+        create: mutation(calls.createRoom),
+        list: { key: () => ["room", "list"] },
       },
       guest: {
         invite: mutation(calls.invite),
@@ -485,6 +490,53 @@ describe("ScheduleSection", () => {
         name: "Hedy Lamarr is busy at this time",
       })
     ).toBeNull();
+  });
+
+  it("swaps a busy interviewer's team dot for a busy marker", async () => {
+    calls.options.mockResolvedValue([
+      { ...meetingOptions[0], hostIds: [KATHERINE] },
+      meetingOptions[1],
+    ]);
+    renderSection();
+
+    const row = await rowOf("Grace Hopper");
+    const clear = within(row).getByRole("button", {
+      name: `Clear Interviewer, ${DRAFT_NAME}`,
+    });
+    await within(clear).findByRole("img", {
+      name: "Hedy Lamarr is busy at this time",
+    });
+  });
+
+  it("adds a new room from the room list and moves the meeting into it", async () => {
+    const inPerson = meetingFixture({ format: "in_person", room: null });
+    calls.createRoom.mockResolvedValue({
+      eventId: EVENT_ID,
+      id: "room_01jh0000000000000000000009",
+      name: "Studio",
+    });
+    renderSection({ guests: [grace], meetings: [inPerson] });
+
+    const list = await openSelect(`Room, ${DRAFT_NAME}`);
+    press(within(list).getByRole("option", { name: "Add new room…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a room" });
+    fireEvent.change(within(dialog).getByLabelText("Room name"), {
+      target: { value: "Studio" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add room" }));
+
+    await waitFor(() => {
+      expect(calls.move.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        meetingId: inPerson.id,
+        startsAt: inPerson.startsAt,
+        roomId: "room_01jh0000000000000000000009",
+      });
+    });
+    expect(calls.createRoom.mock.calls[0]?.[0]).toEqual({
+      eventId: EVENT_ID,
+      name: "Studio",
+    });
   });
 
   it("puts a warning dot beside a room taken at the meeting's time", async () => {
@@ -1000,7 +1052,7 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("shows an empty seat with a warning dot, and fills it", async () => {
+  it("shows an empty seat as a blank pill, and fills it", async () => {
     const empty = meetingFixture({ hosts: [], needsAttention: true });
     calls.options.mockResolvedValue([
       { ...meetingOptions[0], meetingId: empty.id },
@@ -1011,7 +1063,9 @@ describe("ScheduleSection", () => {
     within(
       within(row).getByRole("combobox", { name: `Interviewer, ${DRAFT_NAME}` })
     ).getByText("No interviewer");
-    within(row).getByRole("img", { name: "No interviewer" });
+    expect(
+      within(row).queryByRole("img", { name: "No interviewer" })
+    ).toBeNull();
     expect(
       within(row).queryByRole("img", { name: "Needs attention" })
     ).toBeNull();
@@ -1283,18 +1337,23 @@ describe("ScheduleSection", () => {
 
     const list = await openSelect(`Room, ${SENT_NAME}`);
 
-    expect(optionsOf(list)).toEqual(["Seminar Room 1", "Show all (1 more)"]);
+    expect(optionsOf(list)).toEqual([
+      "Seminar Room 1",
+      "Show all (1 more)",
+      "Add new room…",
+    ]);
     press(within(list).getByRole("option", { name: SHOW_ALL }));
 
     await waitFor(() => {
       expect(optionsOf(list)).toEqual([
         "Seminar Room 1",
         "Lecture TheatreBusy",
+        "Add new room…",
       ]);
     });
   });
 
-  it("still offers the override when every room is free, saying there is nothing more", async () => {
+  it("leaves out the override when every room is free", async () => {
     calls.options.mockResolvedValue([
       meetingOptions[0],
       { ...meetingOptions[1], roomIds: [SEMINAR_ROOM, LECTURE_THEATRE] },
@@ -1307,11 +1366,9 @@ describe("ScheduleSection", () => {
       expect(optionsOf(list)).toEqual([
         "Seminar Room 1",
         "Lecture Theatre",
-        "Show all (none busy)",
+        "Add new room…",
       ]);
     });
-    const item = within(list).getByRole("option", { name: SHOW_ALL });
-    expect(item.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("moves an in-person meeting to another room at the same time", async () => {

@@ -59,6 +59,7 @@ export const CollaboratorsDialog = ({
           <ul className="-mx-4 max-h-80 divide-y overflow-y-auto">
             {members.data.map((member) => (
               <MemberRow
+                canDemote={canRemoveMember(members.data, member)}
                 canRemove={canRemoveMember(members.data, member)}
                 isYou={member.userId === userId}
                 key={member.id}

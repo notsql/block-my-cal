@@ -54,7 +54,7 @@ export const CreateEventForm = () => {
   return (
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
-        <EventSettingsFields form={form} />
+        <EventSettingsFields form={form} panelsEnd={null} showAll={false} />
 
         {createEvent.isError ? (
           <Alert variant="destructive">

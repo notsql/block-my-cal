@@ -1,39 +1,31 @@
 import { Button } from "@bmc/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@bmc/ui/components/dialog";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
-import { AddRoomForm } from "./add-room-form";
+import { NewRoomDialog } from "./new-room-dialog";
 
 export const AddRoomDialog = ({ eventId }: { eventId: string }) => {
   const [open, setOpen] = useState(false);
 
+  const show = () => {
+    setOpen(true);
+  };
   const close = () => {
     setOpen(false);
   };
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger render={<Button />}>
+    <>
+      <Button onClick={show}>
         <PlusIcon aria-hidden="true" />
         Add room
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add a room</DialogTitle>
-          <DialogDescription>
-            Guests and hosts see the name in their meeting details.
-          </DialogDescription>
-        </DialogHeader>
-        <AddRoomForm eventId={eventId} onAdded={close} />
-      </DialogContent>
-    </Dialog>
+      </Button>
+      <NewRoomDialog
+        eventId={eventId}
+        onAdded={close}
+        onOpenChange={setOpen}
+        open={open}
+      />
+    </>
   );
 };

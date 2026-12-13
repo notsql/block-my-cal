@@ -7,7 +7,10 @@ import {
   SelectValue,
 } from "@bmc/ui/components/select";
 import { cn } from "@bmc/ui/lib/utils";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
+
+import { NewRoomDialog } from "../../settings/rooms/-components/new-room-dialog";
 
 import { BusyLabel } from "./busy-label";
 import { CURRENT_ITEM, CurrentChoice } from "./current-choice";
@@ -19,6 +22,8 @@ import type { Room } from "./room-types";
 import { ShowAllItem } from "./show-all-item";
 import { useMoveMeeting } from "./use-move-meeting";
 import { WarningIcon } from "./warning-icon";
+
+const ADD_ROOM = "add-room";
 
 const RoomLabel = ({
   busy,
@@ -61,6 +66,7 @@ export const RoomCell = ({
 }) => {
   const move = useMoveMeeting(meeting);
   const [showAll, setShowAll] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   if (!canManage || meeting.format === MeetingFormat.Online) {
     return <MeetingPlace format={meeting.format} room={meeting.room} />;
@@ -81,7 +87,7 @@ export const RoomCell = ({
     move.request({ startsAt: meeting.startsAt, roomId: null });
   };
   const choose = (roomId: string | null) => {
-    if (roomId === null || roomId === meeting.room?.id) {
+    if (roomId === null || roomId === ADD_ROOM || roomId === meeting.room?.id) {
       return;
     }
 
@@ -94,6 +100,14 @@ export const RoomCell = ({
   };
   const show = () => {
     setShowAll(true);
+  };
+  const startAdding = () => {
+    setAdding(true);
+  };
+  // A room just added is free, so the meeting moves straight into it.
+  const added = (room: Room) => {
+    setAdding(false);
+    move.request({ startsAt: meeting.startsAt, roomId: room.id });
   };
 
   const warning = busy && meeting.room !== null;
@@ -139,15 +153,25 @@ export const RoomCell = ({
               </SelectItem>
             ))}
             {showAll ? null : (
-              <ShowAllItem
-                count={busyRooms.length}
-                none="none busy"
-                onShow={show}
-              />
+              <ShowAllItem count={busyRooms.length} onShow={show} />
             )}
+            <SelectItem
+              className="text-muted-foreground"
+              onClick={startAdding}
+              value={ADD_ROOM}
+            >
+              <PlusIcon aria-hidden="true" />
+              Add new room…
+            </SelectItem>
           </SelectContent>
         </Select>
       </span>
+      <NewRoomDialog
+        eventId={meeting.eventId}
+        onAdded={added}
+        onOpenChange={setAdding}
+        open={adding}
+      />
       <MoveMeetingDialog
         onConfirm={move.confirm}
         onOpenChange={move.changeConfirming}

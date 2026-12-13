@@ -8,6 +8,7 @@ import {
   inviteMember,
   listMembers,
   resendInvite,
+  setMemberRole,
 } from "../services/event-member.service";
 import {
   removeMemberWithRepairs,
@@ -62,6 +63,16 @@ export const eventMemberController = {
         await acceptInvite(context.db, {
           token: input.token,
           user: context.session.user,
+        })
+    ),
+  setRole: eventProcedure
+    .input(memberInput.extend({ role: z.enum(MemberRole) }))
+    .handler(
+      async ({ context, input }) =>
+        await setMemberRole(context.db, {
+          eventId: context.member.eventId,
+          memberId: input.memberId,
+          role: input.role,
         })
     ),
   setTeams: eventProcedure

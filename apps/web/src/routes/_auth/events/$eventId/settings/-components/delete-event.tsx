@@ -24,10 +24,7 @@ export const DeleteEvent = ({ event }: { event: EventDetail }) => {
   };
 
   return (
-    <section aria-labelledby="danger-heading" className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold" id="danger-heading">
-        Delete event
-      </h2>
+    <>
       <Item className="border-destructive/30" variant="outline">
         <ItemContent className="basis-full sm:basis-0">
           <ItemTitle>Delete this event for everyone</ItemTitle>
@@ -37,7 +34,7 @@ export const DeleteEvent = ({ event }: { event: EventDetail }) => {
           </ItemDescription>
         </ItemContent>
         <ItemActions>
-          <Button onClick={ask} variant="destructive">
+          <Button onClick={ask} type="button" variant="destructive">
             Delete event
           </Button>
         </ItemActions>
@@ -47,6 +44,6 @@ export const DeleteEvent = ({ event }: { event: EventDetail }) => {
         onOpenChange={setConfirming}
         open={confirming}
       />
-    </section>
+    </>
   );
 };

@@ -8,6 +8,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import { roomNameSchema } from "./room-name-schema";
+import type { Room } from "./room-types";
 import { useRefreshRooms } from "./use-refresh-rooms";
 
 const COULD_NOT_ADD = "We couldn't add the room. Try again.";
@@ -17,7 +18,7 @@ export const AddRoomForm = ({
   onAdded,
 }: {
   eventId: string;
-  onAdded: () => void;
+  onAdded: (room: Room) => void;
 }) => {
   const refresh = useRefreshRooms();
   const createRoom = useMutation(
@@ -30,10 +31,10 @@ export const AddRoomForm = ({
     onSubmit: async ({ value, formApi }) => {
       await createRoom
         .mutateAsync({ eventId, name: value.name.trim() })
-        .then(() => {
+        .then((created) => {
           formApi.reset();
           toast.success("Room added");
-          onAdded();
+          onAdded(created);
         })
         .catch(() => undefined);
     },

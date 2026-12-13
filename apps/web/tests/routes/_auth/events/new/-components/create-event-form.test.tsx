@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CreateEventForm } from "@/routes/_auth/events/new/-components/create-event-form";
 
+import {
+  openSelect,
+  pickSelectOption,
+} from "../../../../../pick-select-option";
 import { renderWithRouter } from "../../../../../render-with-router";
 
 const { create } = vi.hoisted(() => ({ create: vi.fn() }));
@@ -112,12 +116,10 @@ describe("CreateEventForm", () => {
     renderWithRouter(<CreateEventForm />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Other" }));
-    const minutes = screen.getByRole("combobox", {
-      name: "Minutes per interview",
-    });
+    const minutes = await openSelect("Minutes per interview");
     const values = within(minutes)
       .getAllByRole("option")
-      .map((option) => Number(option.getAttribute("value")));
+      .map((option) => Number.parseInt(option.textContent ?? "", 10));
 
     expect(values.every((value) => value % 5 === 0)).toBe(true);
     expect(values.at(0)).toBe(5);
@@ -147,9 +149,7 @@ describe("CreateEventForm", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
     fireEvent.click(screen.getByRole("radio", { name: AFTER_DEADLINE }));
     await pickDay("Bookings close on", 15);
-    fireEvent.change(screen.getByRole("combobox", { name: "Time" }), {
-      target: { value: "17:30" },
-    });
+    await pickSelectOption("Time", "17:30");
     fireEvent.click(screen.getByRole("button", { name: "Create event" }));
 
     await waitFor(() => {

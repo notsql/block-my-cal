@@ -3,7 +3,7 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { ErrorPage } from "./components/error-page";
-import { NotFoundPage } from "./components/not-found-page";
+import { NotFound } from "./components/not-found";
 import { routeTree } from "./routeTree.gen";
 import { orpc } from "./utils/orpc";
 import { createQueryClient } from "./utils/query-client";
@@ -21,7 +21,7 @@ export const getRouter = () => {
         <Spinner className="size-6" />
       </div>
     ),
-    defaultNotFoundComponent: NotFoundPage,
+    defaultNotFoundComponent: NotFound,
     defaultErrorComponent: ErrorPage,
   });
 

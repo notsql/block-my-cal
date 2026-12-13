@@ -1,40 +1,54 @@
 import { MemberRole } from "@bmc/models/event-member";
 import { Field, FieldLabel } from "@bmc/ui/components/field";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@bmc/ui/components/native-select";
-import type { ChangeEvent } from "react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@bmc/ui/components/select";
 import { useId } from "react";
 
 import { useFieldContext } from "@/components/form/form-context";
 
-const isRole = (value: string): value is MemberRole =>
-  Object.values<string>(MemberRole).includes(value);
+const isRole = (value: unknown): value is MemberRole =>
+  Object.values<unknown>(MemberRole).includes(value);
+
+const ROLES = [
+  { value: MemberRole.Host, label: "Host" },
+  { value: MemberRole.Organiser, label: "Organiser" },
+];
 
 export const RoleSelect = () => {
   const field = useFieldContext<MemberRole>();
   const id = useId();
-  const handleChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    if (isRole(event.target.value)) {
-      field.handleChange(event.target.value);
+  const handleChange = (picked: unknown) => {
+    if (!isRole(picked)) {
+      return;
     }
+
+    field.handleChange(picked);
   };
 
   return (
     <Field>
       <FieldLabel htmlFor={id}>Role</FieldLabel>
-      <NativeSelect
-        className="w-full"
-        id={id}
-        onChange={handleChange}
+      <Select
+        items={ROLES}
+        onValueChange={handleChange}
         value={field.state.value}
       >
-        <NativeSelectOption value={MemberRole.Host}>Host</NativeSelectOption>
-        <NativeSelectOption value={MemberRole.Organiser}>
-          Organiser
-        </NativeSelectOption>
-      </NativeSelect>
+        <SelectTrigger className="w-full" id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {ROLES.map(({ label, value }) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </Field>
   );
 };

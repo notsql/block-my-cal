@@ -16,9 +16,9 @@ import { WithTooltip } from "@/components/with-tooltip";
 import type { Member, Team } from "../people-types";
 import { ClearHostDialog } from "./clear-host-dialog";
 import { CURRENT_ITEM, CurrentChoice } from "./current-choice";
-import { HostGroupItems } from "./host-group-items";
-import { hostGroups, nameOf } from "./host-groups";
-import { TAG_TRIGGER, TAG_VALUE } from "./inline-trigger";
+import { HostGroupItems, HostSwatches } from "./host-group-items";
+import { hostGroups, nameOf, swatchIndexes } from "./host-groups";
+import { EMPTY_TAG, TAG_TRIGGER, TAG_VALUE } from "./inline-trigger";
 import type { Meeting } from "./meeting-types";
 import { eligibleHosts, otherTeamHosts } from "./schedule-rows";
 import { SeatDot } from "./seat-dot";
@@ -26,7 +26,6 @@ import { ShowAllItem } from "./show-all-item";
 import { SwapHostDialog } from "./swap-host-dialog";
 import { useClearHost } from "./use-clear-host";
 import { useSwapHost } from "./use-swap-host";
-import { WarningIcon } from "./warning-icon";
 
 type Host = Meeting["hosts"][number];
 
@@ -111,6 +110,7 @@ const ManagedSeat = ({
   const [clearing, setClearing] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const current = host === null ? null : nameOf(host);
+  const seated = members.find(({ id }) => id === host?.memberId);
   const isSent = meeting.status === MeetingStatus.Sent;
 
   const eligible = eligibleHosts(meeting, members);
@@ -195,11 +195,12 @@ const ManagedSeat = ({
           >
             <SelectValue
               className={cn(
-                TAG_VALUE,
-                host === null ? "border" : teamTintClass(teamIndex),
-                host === null || busy ? "text-destructive" : undefined
+                host === null
+                  ? EMPTY_TAG
+                  : cn(TAG_VALUE, teamTintClass(teamIndex)),
+                busy ? "text-destructive" : undefined
               )}
-              placeholder="No interviewer"
+              placeholder={<span className="sr-only">No interviewer</span>}
             />
           </SelectTrigger>
           <SelectContent
@@ -215,37 +216,42 @@ const ManagedSeat = ({
                 value={host.memberId}
               >
                 <CurrentChoice>
-                  <TeamSwatch index={teamIndex ?? -1} />
-                  {current}
+                  <span className="flex flex-1 items-center gap-2">
+                    <HostSwatches
+                      indexes={
+                        seated === undefined
+                          ? [teamIndex ?? -1]
+                          : swatchIndexes(teamIndex, seated, teams)
+                      }
+                      teams={teams}
+                    />
+                    {current}
+                  </span>
                 </CurrentChoice>
               </SelectItem>
             )}
-            <HostGroupItems groups={groups} isBusy={isBusy} />
+            <HostGroupItems groups={groups} isBusy={isBusy} teams={teams} />
             {showAll ? null : (
-              <ShowAllItem
-                count={hidden.length}
-                none="no one else"
-                onShow={show}
-              />
+              <ShowAllItem count={hidden.length} onShow={show} />
             )}
           </SelectContent>
         </Select>
-        <span className="absolute top-1/2 left-1 flex -translate-y-1/2">
-          {host === null ? (
-            <WarningIcon label="No interviewer" />
-          ) : (
+        {host === null ? null : (
+          <span className="absolute top-1/2 left-1 flex -translate-y-1/2">
             <SeatDot
+              busy={
+                busy && current !== null
+                  ? `${current} is busy at this time`
+                  : null
+              }
               disabled={swap.pending || clear.pending}
               label={`Clear ${label}, ${meetingName}`}
               onClear={askToClear}
               teamIndex={teamIndex}
               teamName={teamName}
             />
-          )}
-        </span>
-        {busy && current !== null ? (
-          <WarningIcon label={`${current} is busy at this time`} />
-        ) : null}
+          </span>
+        )}
       </span>
       <SeatDialogs
         clearing={clearing}
@@ -268,25 +274,31 @@ export const InterviewerCell = ({
     return <ManagedSeat {...seat} />;
   }
 
+  if (seat.host === null) {
+    return (
+      <span className={EMPTY_TAG}>
+        <span className="sr-only">No interviewer</span>
+      </span>
+    );
+  }
+
   return (
     <span
       className={cn(
         "inline-flex h-7 items-center gap-1.5 rounded-full pr-2.5 pl-2",
-        seat.host === null ? "border" : teamTintClass(seat.teamIndex)
+        teamTintClass(seat.teamIndex)
       )}
     >
-      {seat.host === null ? null : (
-        <WithTooltip label={seat.teamName ?? "No one team"}>
-          <span
-            aria-label={seat.teamName ?? "No one team"}
-            className="flex"
-            role="img"
-          >
-            <TeamSwatch index={seat.teamIndex ?? -1} />
-          </span>
-        </WithTooltip>
-      )}
-      {seat.host === null ? "No interviewer" : nameOf(seat.host)}
+      <WithTooltip label={seat.teamName ?? "No one team"}>
+        <span
+          aria-label={seat.teamName ?? "No one team"}
+          className="flex"
+          role="img"
+        >
+          <TeamSwatch index={seat.teamIndex ?? -1} />
+        </span>
+      </WithTooltip>
+      {nameOf(seat.host)}
     </span>
   );
 };

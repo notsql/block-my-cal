@@ -56,6 +56,18 @@ describe("eventMember controller", () => {
     });
   });
 
+  describe("setRole", () => {
+    it("rejects an ID of another kind", async () => {
+      await expect(
+        call(
+          appRouter.eventMember.setRole,
+          { eventId, memberId: newId("team"), role: "host" },
+          { context: contextFor(db, alice) }
+        )
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
   describe("remove", () => {
     it("rejects an ID of another kind", async () => {
       await expect(

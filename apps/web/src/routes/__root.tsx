@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
+import { AuthFrame } from "@/components/auth-frame";
+import { NotFound } from "@/components/not-found";
 import type { orpc } from "@/utils/orpc";
 
 import appCss from "../index.css?url";
@@ -16,6 +18,13 @@ export interface RouterAppContext {
   orpc: typeof orpc;
   queryClient: QueryClient;
 }
+
+// No layout matched, so the public frame stands in for one.
+const RootNotFound = () => (
+  <AuthFrame>
+    <NotFound />
+  </AuthFrame>
+);
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   head: () => ({
@@ -56,6 +65,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   }),
 
   component: RootDocument,
+  notFoundComponent: RootNotFound,
 });
 
 function RootDocument() {

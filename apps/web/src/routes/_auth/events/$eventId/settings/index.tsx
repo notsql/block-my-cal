@@ -1,10 +1,8 @@
-import { FieldSeparator } from "@bmc/ui/components/field";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { orpc } from "@/utils/orpc";
 
-import { DeleteEvent } from "./-components/delete-event";
 import { SettingsForm } from "./-components/settings-form";
 
 const SettingsPage = () => {
@@ -17,13 +15,7 @@ const SettingsPage = () => {
     return null;
   }
 
-  return (
-    <div className="flex flex-col gap-10">
-      <SettingsForm event={event} />
-      <FieldSeparator />
-      <DeleteEvent event={event} />
-    </div>
-  );
+  return <SettingsForm event={event} />;
 };
 
 export const Route = createFileRoute("/_auth/events/$eventId/settings/")({

@@ -14,6 +14,7 @@ import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../-components/event-detail";
 import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
+import { DeleteEvent } from "./delete-event";
 import { eventToSettings } from "./event-to-settings";
 
 // The blocker's handlers only exist while a navigation is held.
@@ -68,7 +69,11 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
   return (
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
-        <EventSettingsFields form={form} />
+        <EventSettingsFields
+          form={form}
+          panelsEnd={<DeleteEvent event={event} />}
+          showAll
+        />
 
         {updateEvent.isError ? (
           <Alert variant="destructive">

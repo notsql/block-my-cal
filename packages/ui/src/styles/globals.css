@@ -13,7 +13,7 @@
   --card-foreground: oklch(0.2 0.012 265);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.2 0.012 265);
-  --primary: oklch(0.2 0.012 265);
+  --primary: oklch(0.5 0.19 258);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.965 0.004 260);
   --secondary-foreground: oklch(0.2 0.012 265);
@@ -24,10 +24,10 @@
   --destructive: oklch(0.55 0.21 27);
   --border: oklch(0.91 0.006 260);
   --input: oklch(0.87 0.008 260);
-  --ring: oklch(0.2 0.012 265);
+  --ring: oklch(0.5 0.19 258);
   --grid-line: oklch(0.94 0.005 260);
-  --team-1: oklch(0.58 0.2 275);
-  --team-1-tint: oklch(0.95 0.035 275);
+  --team-1: oklch(0.58 0.15 145);
+  --team-1-tint: oklch(0.95 0.045 145);
   --team-2: oklch(0.66 0.15 60);
   --team-2-tint: oklch(0.96 0.05 80);
   --team-3: oklch(0.6 0.12 175);
@@ -43,12 +43,12 @@
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0.002 260);
   --sidebar-foreground: oklch(0.2 0.012 265);
-  --sidebar-primary: oklch(0.2 0.012 265);
+  --sidebar-primary: oklch(0.5 0.19 258);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.965 0.004 260);
   --sidebar-accent-foreground: oklch(0.2 0.012 265);
   --sidebar-border: oklch(0.91 0.006 260);
-  --sidebar-ring: oklch(0.2 0.012 265);
+  --sidebar-ring: oklch(0.5 0.19 258);
 }
 
 .dark {
@@ -148,7 +148,7 @@
   /* biome-ignore lint/suspicious/useBaseline: ::selection is supported by every browser we target. */
   ::selection {
     color: var(--foreground);
-    background: oklch(0.9 0.02 260);
+    background: oklch(0.9 0.06 258);
   }
   html {
     @apply font-sans;

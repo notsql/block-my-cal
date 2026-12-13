@@ -1,24 +1,23 @@
-import { MemberRole, MemberStatus } from "@bmc/models/event-member";
+import { MemberStatus } from "@bmc/models/event-member";
 import { Badge } from "@bmc/ui/components/badge";
 import { CircleAlertIcon } from "lucide-react";
 
 import { isUnplacedHost } from "../member-access";
 import type { Member, Team } from "../people-types";
+import { MemberRoleSelect } from "./member-role-select";
 import { MemberTeamsMenu } from "./member-teams-menu";
 import { RemoveMemberButton } from "./remove-member-button";
 import { ResendInviteButton } from "./resend-invite-button";
 
-const ROLE: Record<MemberRole, string> = {
-  [MemberRole.Organiser]: "Organiser",
-  [MemberRole.Host]: "Host",
-};
-
 export const MemberRow = ({
+  canDemote,
   canRemove,
   isYou,
   member,
   teams,
 }: {
+  // False for the last active organiser, who cannot become a host.
+  canDemote: boolean;
   canRemove: boolean;
   isYou: boolean;
   member: Member;
@@ -33,10 +32,11 @@ export const MemberRow = ({
           <span className="truncate">{member.email}</span>
           {isYou ? <Badge variant="secondary">You</Badge> : null}
         </span>
-        <span className="text-muted-foreground flex items-center gap-2 text-sm">
-          {ROLE[member.role]}
-          {invited ? <Badge variant="outline">Invited</Badge> : null}
-        </span>
+        {invited ? (
+          <span className="flex">
+            <Badge variant="outline">Invited</Badge>
+          </span>
+        ) : null}
         {isUnplacedHost(member) ? (
           <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
             <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -46,6 +46,7 @@ export const MemberRow = ({
       </div>
       <div className="flex items-center gap-1">
         {invited ? <ResendInviteButton member={member} /> : null}
+        <MemberRoleSelect canDemote={canDemote} member={member} />
         <MemberTeamsMenu member={member} teams={teams} />
         {canRemove ? (
           <RemoveMemberButton isYou={isYou} member={member} />

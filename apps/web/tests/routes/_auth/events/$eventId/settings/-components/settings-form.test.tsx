@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsForm } from "@/routes/_auth/events/$eventId/settings/-components/settings-form";
@@ -15,6 +21,12 @@ vi.mock("@/utils/orpc", () => ({
         mutationOptions: (options: object) => ({
           ...options,
           mutationFn: update,
+        }),
+      },
+      delete: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: vi.fn(),
         }),
       },
       get: { key: () => ["event", "get"] },
@@ -113,5 +125,22 @@ describe("SettingsForm", () => {
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });
     expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("shows every setting without hiding any behind a toggle", async () => {
+    renderWithRouter(<SettingsForm event={eventFixture()} />);
+
+    await screen.findByLabelText("Event name");
+    screen.getByRole("switch", { name: "Fix meetings automatically" });
+    screen.getByLabelText("Hosts per team");
+    expect(screen.queryByRole("button", { name: "More settings" })).toBeNull();
+  });
+
+  it("offers deleting the event alongside the panel settings", async () => {
+    renderWithRouter(<SettingsForm event={eventFixture()} />);
+
+    const panels = await screen.findByRole("group", { name: "Panels" });
+
+    within(panels).getByRole("button", { name: "Delete event" });
   });
 });

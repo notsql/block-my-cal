@@ -99,15 +99,21 @@ export const InviteForm = ({
 
   return (
     <form className="flex flex-col gap-5" noValidate onSubmit={handleSubmit}>
-      <form.AppField name="emails">
-        {(field) => (
-          <field.TextAreaField
-            description="Paste several at once, separated by commas or new lines."
-            label="Email addresses"
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="role">{() => <RoleSelect />}</form.AppField>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <form.AppField name="emails">
+            {(field) => (
+              <field.TextAreaField
+                description="Paste several at once, separated by commas or new lines."
+                label="Email addresses"
+              />
+            )}
+          </form.AppField>
+        </div>
+        <div className="w-36 shrink-0">
+          <form.AppField name="role">{() => <RoleSelect />}</form.AppField>
+        </div>
+      </div>
       {failures.length === 0 ? null : (
         <Alert variant="destructive">
           <AlertDescription>

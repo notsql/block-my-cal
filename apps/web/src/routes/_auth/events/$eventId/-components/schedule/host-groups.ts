@@ -60,3 +60,23 @@ export const nameOf = (person: {
   email: string;
   name: string | null;
 }): string => person.name ?? person.email;
+
+// The hues of a host's dot in a seat's list: the team they are listed or seated for, else every team for a
+// host in All, else the teams of a host picked from another team.
+export const swatchIndexes = (
+  teamIndex: number | null,
+  member: Member,
+  teams: Team[]
+): number[] => {
+  if (teamIndex !== null) {
+    return [teamIndex];
+  }
+
+  if (member.allTeams) {
+    return teams.map((_, index) => index);
+  }
+
+  return teams.flatMap((team, index) =>
+    member.teamIds.includes(team.id) ? [index] : []
+  );
+};

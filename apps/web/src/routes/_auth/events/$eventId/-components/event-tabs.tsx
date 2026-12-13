@@ -16,7 +16,7 @@ export const EventTabs = ({ event }: { event: EventDetail }) => {
   return (
     <Tabs value={current}>
       <TabsList
-        className="w-full justify-start overflow-x-auto sm:justify-center"
+        className="h-11 w-full justify-start overflow-x-auto md:h-14 md:w-auto"
         variant="line"
       >
         {EVENT_TABS.map((tab) => (
