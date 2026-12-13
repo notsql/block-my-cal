@@ -1,5 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
 import type { Guest } from "@/routes/_auth/events/$eventId/-components/schedule/guest-types";
 import type { Meeting } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-types";
@@ -81,6 +87,8 @@ const CANCELLED_EMAIL = /email them that it is cancelled/u;
 const ANY_ACTIONS = /Meeting actions/u;
 const DRAFT_NAME = "Sat 09/01 10:00–10:30";
 const SENT_NAME = "Sun 10/01 09:00–09:30";
+// Any accessible name at all: a guest's list item has one, a panel seat's has none.
+const NAMED = /./u;
 const WAITING = /waiting/u;
 const EDITABLE = /^(?:Interviewer|Room)/u;
 const WHEN = /^When, /u;
@@ -1444,5 +1452,189 @@ describe("ScheduleSection", () => {
     expect(
       screen.queryByRole("combobox", { name: `Room, ${DRAFT_NAME}` })
     ).toBeNull();
+  });
+
+  describe("on a phone", () => {
+    // A phone fails the wide query, so the schedule shows as a list.
+    beforeEach(() => {
+      vi.stubGlobal(
+        "matchMedia",
+        (query: string) =>
+          ({
+            matches: !query.includes("min-width"),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+          }) as unknown as MediaQueryList
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const itemOf = async (guestName: string): Promise<HTMLElement> =>
+      await screen.findByRole("listitem", { name: guestName });
+
+    // One item per guest, named for them; the panel's own list items have no name.
+    const guestNames = (): string[] =>
+      within(screen.getByRole("list", { name: "Guests" }))
+        .getAllByRole("listitem", { name: NAMED })
+        .map(
+          (item) =>
+            item.querySelector(`[id="${item.getAttribute("aria-labelledby")}"]`)
+              ?.textContent ?? ""
+        );
+
+    const openMenu = async (name: string): Promise<HTMLElement> => {
+      fireEvent.click(await screen.findByRole("button", { name }));
+
+      return await screen.findByRole("menu");
+    };
+
+    const menuItems = (menu: HTMLElement): (string | null)[] =>
+      within(menu)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent);
+
+    it("lists each guest as an item, with no table or column headings", async () => {
+      renderSection();
+
+      const item = await itemOf("Ada Lovelace");
+      within(item).getByText(ada.email);
+      within(item).getByRole("button", { name: `When, ${SENT_NAME}` });
+      within(item).getByRole("combobox", { name: `Room, ${SENT_NAME}` });
+      within(item).getByText("Confirmed");
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.queryByRole("columnheader")).toBeNull();
+      screen.getByRole("button", { name: "List", pressed: true });
+    });
+
+    it("filters by status from a menu, naming the filter in force", async () => {
+      renderSection();
+
+      const menu = await openMenu("Filter");
+      expect(menuItems(menu)).toEqual([
+        "All (4)",
+        "Invited (0)",
+        "Waiting for a meeting (1)",
+        "Scheduled (2)",
+        "Contacted (0)",
+        "Confirmed (1)",
+        "No slot found (0)",
+        "Cancelled (0)",
+      ]);
+      expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
+      press(within(menu).getByRole("menuitemradio", { name: "Scheduled (2)" }));
+
+      await waitFor(() => {
+        expect(screen.queryByText("Ada Lovelace")).toBeNull();
+      });
+      screen.getByText("Grace Hopper");
+      screen.getByRole("button", { name: "Filter, Scheduled" });
+    });
+
+    it("sorts by a field from a menu, then reverses it", async () => {
+      renderSection();
+
+      await itemOf("Grace Hopper");
+      // The menu stays open, so a field and its order can be picked in one go.
+      const menu = await openMenu("Sort");
+      expect(menuItems(menu)).toEqual([
+        "Default",
+        "Guest",
+        "When",
+        "Status",
+        "Ascending",
+        "Descending",
+      ]);
+      press(within(menu).getByRole("menuitemradio", { name: "Guest" }));
+      await waitFor(() => {
+        expect(guestNames()).toEqual(
+          [ada, alan, grace, linus].map(({ name }) => name)
+        );
+      });
+
+      press(within(menu).getByRole("menuitemradio", { name: "Descending" }));
+      await waitFor(() => {
+        expect(guestNames()).toEqual(
+          [linus, grace, alan, ada].map(({ name }) => name)
+        );
+      });
+    });
+
+    it("keeps the search box open across the top", async () => {
+      renderSection();
+
+      const search = await screen.findByRole("searchbox", {
+        name: "Search guests",
+      });
+      expect(
+        screen.queryByRole("button", { name: "Search guests" })
+      ).toBeNull();
+      fireEvent.change(search, { target: { value: "ada" } });
+
+      await waitFor(() => {
+        expect(screen.queryByText("Grace Hopper")).toBeNull();
+      });
+      fireEvent.blur(search);
+      screen.getByRole("searchbox", { name: "Search guests" });
+    });
+
+    it("leaves out the checkboxes", async () => {
+      renderSection();
+
+      await itemOf("Grace Hopper");
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      screen.getByRole("button", { name: "Filter" });
+    });
+
+    it("loads more guests at the end of the list instead of paging", async () => {
+      let reachEnd = (): void => undefined;
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          constructor(callback: IntersectionObserverCallback) {
+            reachEnd = () => {
+              callback(
+                [{ isIntersecting: true } as IntersectionObserverEntry],
+                this as unknown as IntersectionObserver
+              );
+            };
+          }
+
+          observe = vi.fn();
+          disconnect = vi.fn();
+        }
+      );
+      const many = Array.from({ length: 30 }, (_, index) =>
+        waitingGuest(index)
+      );
+      renderSection({ guests: many, meetings: [] });
+
+      await itemOf("Guest 00");
+      expect(guestNames()).toHaveLength(25);
+      screen.getByText("Showing 25 of 30");
+      expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+
+      act(() => {
+        reachEnd();
+      });
+
+      await itemOf("Guest 29");
+      expect(guestNames()).toHaveLength(30);
+      screen.getByText("Showing 30 of 30");
+      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    });
+
+    it("shows more guests from a button too", async () => {
+      const many = Array.from({ length: 30 }, (_, index) =>
+        waitingGuest(index)
+      );
+      renderSection({ guests: many, meetings: [] });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+
+      await itemOf("Guest 29");
+    });
   });
 });

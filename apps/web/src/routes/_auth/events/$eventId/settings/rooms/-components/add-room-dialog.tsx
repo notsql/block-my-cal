@@ -4,7 +4,14 @@ import { useState } from "react";
 
 import { NewRoomDialog } from "./new-room-dialog";
 
-export const AddRoomDialog = ({ eventId }: { eventId: string }) => {
+// Asked for as a row, it closes a phone's list of rooms instead of heading it.
+export const AddRoomDialog = ({
+  asRow = false,
+  eventId,
+}: {
+  asRow?: boolean;
+  eventId: string;
+}) => {
   const [open, setOpen] = useState(false);
 
   const show = () => {
@@ -16,7 +23,11 @@ export const AddRoomDialog = ({ eventId }: { eventId: string }) => {
 
   return (
     <>
-      <Button onClick={show}>
+      <Button
+        className={asRow ? "h-12 w-full justify-start rounded-none px-5" : ""}
+        onClick={show}
+        variant={asRow ? "ghost" : "default"}
+      >
         <PlusIcon aria-hidden="true" />
         Add room
       </Button>

@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TeamsSection } from "@/routes/_auth/events/$eventId/settings/teams/-components/teams-section";
 
 import { renderWithRouter } from "../../../../../../../render-with-router";
+import { stubPhone } from "../../../../../../../stub-phone";
 import { calls, resetCalls } from "../../../-components/people-orpc-mock";
 
 vi.mock(
@@ -39,6 +40,29 @@ describe("TeamsSection", () => {
     });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("has no way back to settings beside the side nav", async () => {
+    renderWithRouter(<TeamsSection eventId={EVENT_ID} teams={[]} />);
+
+    await screen.findByText("No teams yet.");
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+  });
+
+  describe("on a phone", () => {
+    beforeEach(stubPhone);
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("leads back to the settings list", async () => {
+      renderWithRouter(<TeamsSection eventId={EVENT_ID} teams={[]} />);
+
+      const back = await screen.findByRole("link", { name: "Settings" });
+
+      expect(back.getAttribute("href")).toBe(`/events/${EVENT_ID}/settings`);
     });
   });
 });

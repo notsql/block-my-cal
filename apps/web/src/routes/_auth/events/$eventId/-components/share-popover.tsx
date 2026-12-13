@@ -34,9 +34,13 @@ export const SharePopover = ({ event }: { event: EventDetail }) => {
   return (
     <>
       <Popover>
-        <PopoverTrigger render={<Button />}>
+        {/* A phone keeps only the icon, leaving the bar's width to the event's name. */}
+        <PopoverTrigger
+          aria-label="Share"
+          render={<Button className="max-sm:size-9 max-sm:px-0" />}
+        >
           <Share2Icon aria-hidden="true" />
-          Share
+          <span className="max-sm:hidden">Share</span>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-80 gap-0 p-0 sm:w-96">
           <div className="flex flex-col gap-3 p-4">

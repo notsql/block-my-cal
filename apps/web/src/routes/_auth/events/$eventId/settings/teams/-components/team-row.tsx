@@ -5,11 +5,14 @@ import { TeamSwatch } from "@/components/event/team-swatch";
 import { WithTooltip } from "@/components/with-tooltip";
 import type { Team } from "../../../-components/people-types";
 
+import { useWideSettings } from "../../-components/use-wide-settings";
 import { DeleteTeamButton } from "./delete-team-button";
 import { RenameTeamForm } from "./rename-team-form";
+import { TeamActionsMenu } from "./team-actions-menu";
 
 export const TeamRow = ({ index, team }: { index: number; team: Team }) => {
   const [renaming, setRenaming] = useState(false);
+  const wide = useWideSettings();
   const startRenaming = () => {
     setRenaming(true);
   };
@@ -19,8 +22,20 @@ export const TeamRow = ({ index, team }: { index: number; team: Team }) => {
 
   if (renaming) {
     return (
-      <li className="px-4 py-3">
+      <li className="px-5 py-3 md:px-4">
         <RenameTeamForm onDone={stopRenaming} team={team} />
+      </li>
+    );
+  }
+
+  if (!wide) {
+    return (
+      <li className="flex items-center justify-between gap-3 py-2 pr-3 pl-5">
+        <span className="flex min-w-0 items-center gap-3">
+          <TeamSwatch index={index} />
+          <span className="truncate text-sm font-medium">{team.name}</span>
+        </span>
+        <TeamActionsMenu onRename={startRenaming} team={team} />
       </li>
     );
   }

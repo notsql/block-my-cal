@@ -6,13 +6,19 @@ import { ScheduleView } from "./schedule-view";
 const isView = (value: unknown): value is ScheduleView =>
   Object.values<unknown>(ScheduleView).includes(value);
 
+// Compact, on a phone, it keeps only the icons, and the table view is named for the list
+// it shows there.
 export const ViewToggle = ({
+  compact = false,
   onChange,
   value,
 }: {
+  compact?: boolean;
   onChange: (view: ScheduleView) => void;
   value: ScheduleView;
 }) => {
+  const tableLabel = compact ? "List" : "Table";
+
   // Pressing the shown view again would unpress it; keep one view always on.
   const handleChange = (values: unknown[]) => {
     const [picked] = values;
@@ -31,13 +37,19 @@ export const ViewToggle = ({
       value={[value]}
       variant="outline"
     >
-      <ToggleGroupItem value={ScheduleView.Table}>
+      <ToggleGroupItem
+        aria-label={compact ? tableLabel : undefined}
+        value={ScheduleView.Table}
+      >
         <ListIcon aria-hidden="true" />
-        Table
+        {compact ? null : <span>{tableLabel}</span>}
       </ToggleGroupItem>
-      <ToggleGroupItem value={ScheduleView.Calendar}>
+      <ToggleGroupItem
+        aria-label={compact ? "Calendar" : undefined}
+        value={ScheduleView.Calendar}
+      >
         <CalendarDaysIcon aria-hidden="true" />
-        Calendar
+        {compact ? null : <span>Calendar</span>}
       </ToggleGroupItem>
     </ToggleGroup>
   );

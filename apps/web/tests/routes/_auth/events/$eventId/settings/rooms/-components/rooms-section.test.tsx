@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RoomsSection } from "@/routes/_auth/events/$eventId/settings/rooms/-components/rooms-section";
 
 import { renderWithRouter } from "../../../../../../../render-with-router";
+import { stubPhone } from "../../../../../../../stub-phone";
 
 const { calls } = vi.hoisted(() => ({
   calls: { create: vi.fn(), update: vi.fn(), delete: vi.fn() },
@@ -131,6 +132,55 @@ describe("RoomsSection", () => {
       expect(calls.delete.mock.calls[0]?.[0]).toEqual({
         eventId: EVENT_ID,
         roomId: room.id,
+      });
+    });
+  });
+
+  describe("on a phone", () => {
+    beforeEach(stubPhone);
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("leads back to the settings list", async () => {
+      renderSection();
+
+      const back = await screen.findByRole("link", { name: "Settings" });
+
+      expect(back.getAttribute("href")).toBe(`/events/${EVENT_ID}/settings`);
+    });
+
+    it("opens a room's availability from its row", async () => {
+      renderSection();
+
+      const link = await screen.findByRole("link", { name: "Seminar Room 1" });
+
+      expect(link.getAttribute("href")).toBe(
+        `/events/${EVENT_ID}/settings/rooms/${room.id}`
+      );
+      expect(
+        screen.queryByRole("link", {
+          name: "Set availability for Seminar Room 1",
+        })
+      ).toBeNull();
+    });
+
+    it("renames and deletes a room from its menu", async () => {
+      renderSection();
+
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Room actions, Seminar Room 1",
+        })
+      );
+      const menu = await screen.findByRole("menu");
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+      await screen.findByRole("alertdialog");
+      fireEvent.click(screen.getByRole("button", { name: "Delete room" }));
+
+      await waitFor(() => {
+        expect(calls.delete).toHaveBeenCalled();
       });
     });
   });

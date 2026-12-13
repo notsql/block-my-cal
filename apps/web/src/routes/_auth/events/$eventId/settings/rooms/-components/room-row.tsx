@@ -1,16 +1,19 @@
 import { Button, buttonVariants } from "@bmc/ui/components/button";
 import { Link } from "@tanstack/react-router";
-import { PencilIcon } from "lucide-react";
+import { ChevronRightIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
 import { WithTooltip } from "@/components/with-tooltip";
 
+import { useWideSettings } from "../../-components/use-wide-settings";
 import { DeleteRoomButton } from "./delete-room-button";
 import { RenameRoomForm } from "./rename-room-form";
+import { RoomActionsMenu } from "./room-actions-menu";
 import type { Room } from "./room-types";
 
 export const RoomRow = ({ room }: { room: Room }) => {
   const [renaming, setRenaming] = useState(false);
+  const wide = useWideSettings();
   const startRenaming = () => {
     setRenaming(true);
   };
@@ -20,8 +23,28 @@ export const RoomRow = ({ room }: { room: Room }) => {
 
   if (renaming) {
     return (
-      <li className="px-4 py-3">
+      <li className="px-5 py-3 md:px-4">
         <RenameRoomForm onDone={stopRenaming} room={room} />
+      </li>
+    );
+  }
+
+  // On a phone the row itself opens the room's availability.
+  if (!wide) {
+    return (
+      <li className="flex items-center gap-1 pr-3">
+        <Link
+          className="hover:bg-muted flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 py-2 pl-5 transition-colors"
+          params={{ eventId: room.eventId, roomId: room.id }}
+          to="/events/$eventId/settings/rooms/$roomId"
+        >
+          <span className="truncate text-sm font-medium">{room.name}</span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="text-muted-foreground size-4 shrink-0"
+          />
+        </Link>
+        <RoomActionsMenu onRename={startRenaming} room={room} />
       </li>
     );
   }

@@ -2,7 +2,10 @@ import { buttonVariants } from "@bmc/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 
-import { EventStatusBadge } from "@/components/event/event-status-badge";
+import {
+  EventStatusBadge,
+  EventStatusText,
+} from "@/components/event/event-status-badge";
 import UserMenu from "@/components/user-menu";
 import { WithTooltip } from "@/components/with-tooltip";
 
@@ -31,10 +34,18 @@ export const EventBar = ({
             <ArrowLeftIcon aria-hidden="true" />
           </Link>
         </WithTooltip>
-        <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
-          {event.name}
-        </h1>
-        <EventStatusBadge status={event.status} />
+        {/* On a phone the status sits under the name as a quiet line, so the name keeps the row. */}
+        <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+          <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
+            {event.name}
+          </h1>
+          <span className="max-sm:hidden">
+            <EventStatusBadge status={event.status} />
+          </span>
+          <span className="sm:hidden">
+            <EventStatusText status={event.status} />
+          </span>
+        </div>
       </div>
       <div className="order-last w-full md:order-none md:w-auto">
         <EventTabs event={event} />

@@ -15,24 +15,22 @@ import { MeetingCalendar } from "./meeting-calendar";
 import type { Meeting } from "./meeting-types";
 import type { Room } from "./room-types";
 import { ScheduleAllButton } from "./schedule-all-button";
-import { ScheduleFilters } from "./schedule-filters";
-import { SchedulePagination } from "./schedule-pagination";
+import { ScheduleGuests } from "./schedule-guests";
 import type { RowSort, SortColumn } from "./schedule-rows";
 import {
   filterCounts,
   filterRows,
   pageCount,
-  pageOf,
   RowFilter,
   rowMeetings,
   SortDirection,
   scheduleRows,
   sortRows,
 } from "./schedule-rows";
-import { ScheduleTable } from "./schedule-table";
+import { ScheduleTools } from "./schedule-tools";
 import { ScheduleView } from "./schedule-view";
 import { SendBar } from "./send-bar";
-import { ViewToggle } from "./view-toggle";
+import { useWideSchedule } from "./use-wide-schedule";
 
 const EMPTY_CLASS =
   "text-muted-foreground rounded-xl border border-dashed px-4 py-6 text-center text-sm";
@@ -63,6 +61,7 @@ export const ScheduleSection = ({
   const [sort, setSort] = useState<RowSort | null>(null);
   const [page, setPage] = useState(1);
 
+  const wide = useWideSchedule();
   const canManage = event.role === MemberRole.Organiser;
   const options = useQuery({
     ...orpc.meetingEdit.options.queryOptions({ input: { eventId: event.id } }),
@@ -133,6 +132,11 @@ export const ScheduleSection = ({
     setQuery(next);
     setPage(1);
   };
+  // The phone's sort menu sets the whole sort, either way round.
+  const changeSort = (next: RowSort | null) => {
+    setSort(next);
+    setPage(1);
+  };
   const changeFilter = (next: RowFilter) => {
     setFilter(next);
     setPage(1);
@@ -152,7 +156,11 @@ export const ScheduleSection = ({
     <section aria-labelledby="schedule-heading" className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold" id="schedule-heading">
+          {/* A phone's tab already names the page, so the heading is left to screen readers. */}
+          <h2
+            className="text-lg font-semibold max-sm:sr-only"
+            id="schedule-heading"
+          >
             Schedule
           </h2>
           <p className="text-muted-foreground text-sm">
@@ -169,7 +177,6 @@ export const ScheduleSection = ({
           </div>
         ) : null}
       </div>
-
       {rows.length === 0 ? (
         <p className={EMPTY_CLASS}>No guests yet.</p>
       ) : (
@@ -182,16 +189,18 @@ export const ScheduleSection = ({
               sendIds={sendIds}
             />
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <ScheduleFilters
-                counts={filterCounts(rows)}
-                filter={filter}
-                onFilterChange={changeFilter}
-                onQueryChange={search}
-                query={query}
-              />
-              <ViewToggle onChange={onViewChange} value={view} />
-            </div>
+            <ScheduleTools
+              counts={filterCounts(rows)}
+              filter={filter}
+              onFilterChange={changeFilter}
+              onQueryChange={search}
+              onSortChange={changeSort}
+              onViewChange={onViewChange}
+              query={query}
+              sort={sort}
+              view={view}
+              wide={wide}
+            />
           )}
           {shown.length === 0 ? (
             <p className={EMPTY_CLASS}>No guests match.</p>
@@ -204,29 +213,24 @@ export const ScheduleSection = ({
             />
           ) : null}
           {shown.length > 0 && view === ScheduleView.Table ? (
-            <>
-              <ScheduleTable
-                canManage={canManage}
-                event={event}
-                members={members}
-                onSelectedChange={changeSelected}
-                onSelectPage={selectPage}
-                onSort={sortBy}
-                options={optionsByMeeting}
-                rooms={rooms}
-                rows={pageOf(shown, shownPage)}
-                selected={selected}
-                showRoom={event.format !== EventFormat.Online}
-                sort={sort}
-                teams={teams}
-              />
-              <SchedulePagination
-                onPageChange={setPage}
-                page={shownPage}
-                pages={pages}
-                total={shown.length}
-              />
-            </>
+            <ScheduleGuests
+              canManage={canManage}
+              event={event}
+              members={members}
+              onPageChange={setPage}
+              onSelectedChange={changeSelected}
+              onSelectPage={selectPage}
+              onSort={sortBy}
+              options={optionsByMeeting}
+              page={shownPage}
+              rooms={rooms}
+              selected={selected}
+              shown={shown}
+              showRoom={event.format !== EventFormat.Online}
+              sort={sort}
+              teams={teams}
+              wide={wide}
+            />
           ) : null}
         </>
       )}

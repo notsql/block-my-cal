@@ -22,6 +22,7 @@ import { Route as AuthEventsEventIdSettingsRouteRouteImport } from './routes/_au
 import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/new/index'
 import { Route as AuthEventsEventIdAvailabilityIndexRouteImport } from './routes/_auth/events/$eventId/availability/index'
 import { Route as AuthEventsEventIdSettingsIndexRouteImport } from './routes/_auth/events/$eventId/settings/index'
+import { Route as AuthEventsEventIdSettingsGeneralIndexRouteImport } from './routes/_auth/events/$eventId/settings/general/index'
 import { Route as AuthEventsEventIdSettingsRoomsIndexRouteImport } from './routes/_auth/events/$eventId/settings/rooms/index'
 import { Route as AuthEventsEventIdSettingsTeamsIndexRouteImport } from './routes/_auth/events/$eventId/settings/teams/index'
 import { Route as AuthEventsEventIdSettingsRoomsRoomIdIndexRouteImport } from './routes/_auth/events/$eventId/settings/rooms/$roomId/index'
@@ -93,6 +94,12 @@ const AuthEventsEventIdSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
   } as any)
+const AuthEventsEventIdSettingsGeneralIndexRoute =
+  AuthEventsEventIdSettingsGeneralIndexRouteImport.update({
+    id: '/general/',
+    path: '/general/',
+    getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
+  } as any)
 const AuthEventsEventIdSettingsRoomsIndexRoute =
   AuthEventsEventIdSettingsRoomsIndexRouteImport.update({
     id: '/rooms/',
@@ -125,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/events/new/': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
+  '/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
   '/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/events/$eventId/settings/rooms/$roomId/': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
@@ -140,6 +148,7 @@ export interface FileRoutesByTo {
   '/events/new': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/settings': typeof AuthEventsEventIdSettingsIndexRoute
+  '/events/$eventId/settings/general': typeof AuthEventsEventIdSettingsGeneralIndexRoute
   '/events/$eventId/settings/rooms': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/events/$eventId/settings/rooms/$roomId': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
@@ -159,6 +168,7 @@ export interface FileRoutesById {
   '/_auth/events/new/': typeof AuthEventsNewIndexRoute
   '/_auth/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/_auth/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
+  '/_auth/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
   '/_auth/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/_auth/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/_auth/events/$eventId/settings/rooms/$roomId/': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/events/new/'
     | '/events/$eventId/availability/'
     | '/events/$eventId/settings/'
+    | '/events/$eventId/settings/general/'
     | '/events/$eventId/settings/rooms/'
     | '/events/$eventId/settings/teams/'
     | '/events/$eventId/settings/rooms/$roomId/'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/events/new'
     | '/events/$eventId/availability'
     | '/events/$eventId/settings'
+    | '/events/$eventId/settings/general'
     | '/events/$eventId/settings/rooms'
     | '/events/$eventId/settings/teams'
     | '/events/$eventId/settings/rooms/$roomId'
@@ -211,6 +223,7 @@ export interface FileRouteTypes {
     | '/_auth/events/new/'
     | '/_auth/events/$eventId/availability/'
     | '/_auth/events/$eventId/settings/'
+    | '/_auth/events/$eventId/settings/general/'
     | '/_auth/events/$eventId/settings/rooms/'
     | '/_auth/events/$eventId/settings/teams/'
     | '/_auth/events/$eventId/settings/rooms/$roomId/'
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdSettingsIndexRouteImport
       parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
     }
+    '/_auth/events/$eventId/settings/general/': {
+      id: '/_auth/events/$eventId/settings/general/'
+      path: '/general'
+      fullPath: '/events/$eventId/settings/general/'
+      preLoaderRoute: typeof AuthEventsEventIdSettingsGeneralIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
+    }
     '/_auth/events/$eventId/settings/rooms/': {
       id: '/_auth/events/$eventId/settings/rooms/'
       path: '/rooms'
@@ -344,6 +364,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthEventsEventIdSettingsRouteRouteChildren {
   AuthEventsEventIdSettingsIndexRoute: typeof AuthEventsEventIdSettingsIndexRoute
+  AuthEventsEventIdSettingsGeneralIndexRoute: typeof AuthEventsEventIdSettingsGeneralIndexRoute
   AuthEventsEventIdSettingsRoomsIndexRoute: typeof AuthEventsEventIdSettingsRoomsIndexRoute
   AuthEventsEventIdSettingsTeamsIndexRoute: typeof AuthEventsEventIdSettingsTeamsIndexRoute
   AuthEventsEventIdSettingsRoomsRoomIdIndexRoute: typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
@@ -352,6 +373,8 @@ interface AuthEventsEventIdSettingsRouteRouteChildren {
 const AuthEventsEventIdSettingsRouteRouteChildren: AuthEventsEventIdSettingsRouteRouteChildren =
   {
     AuthEventsEventIdSettingsIndexRoute: AuthEventsEventIdSettingsIndexRoute,
+    AuthEventsEventIdSettingsGeneralIndexRoute:
+      AuthEventsEventIdSettingsGeneralIndexRoute,
     AuthEventsEventIdSettingsRoomsIndexRoute:
       AuthEventsEventIdSettingsRoomsIndexRoute,
     AuthEventsEventIdSettingsTeamsIndexRoute:
