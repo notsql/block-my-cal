@@ -57,7 +57,11 @@ describe("createResendSender", () => {
         async () =>
           await Promise.resolve(
             Response.json(
-              { name: "validation_error", message: "Invalid `to` field" },
+              {
+                name: "validation_error",
+                message: "Invalid `to` field",
+                statusCode: 422,
+              },
               { status: 422 }
             )
           )

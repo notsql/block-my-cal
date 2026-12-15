@@ -52,6 +52,7 @@ catalog:
   react: ^19.3.1
   react-day-picker: ^10.0.2
   react-dom: ^19.3.1
+  resend: ^6.45.0
   shadcn: ^4.23.1
   sonner: ^2.0.8
   tailwindcss: ^4.3.5
@@ -65,6 +66,8 @@ catalog:
   vitest: ^5.1.2
   wrangler: ^4.170.0
   zod: ^4.6.7
+minimumReleaseAgeExclude:
+  - resend@6.45.0
 permissions:
   "@tanstack/react-router":
     skills: [react-router, router-query]
