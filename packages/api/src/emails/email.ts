@@ -6,6 +6,12 @@ export interface Email {
   to: string;
 }
 
+// Delivers one email; the key makes a retried job's email go out only once.
+export type EmailSender = (
+  email: Email,
+  idempotencyKey: string
+) => Promise<void>;
+
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",

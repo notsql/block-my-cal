@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
+import { createResendSender } from "@bmc/api/lib/resend";
 import { appRouter } from "@bmc/api/router";
+import { runEmailJobs } from "@bmc/api/services/job.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
 import type { Database } from "@bmc/db";
@@ -54,6 +56,23 @@ app.use(
   })
 );
 
+const sendEmail = createResendSender({
+  apiKey: env.RESEND_API_KEY,
+  from: env.EMAIL_FROM,
+});
+
+// Sends a batch of queued emails, then closes the client. There is no cron: each request
+// after the response drains the queue a little, retries included.
+const afterResponse = async (
+  db: Awaited<ReturnType<typeof createDb>>
+): Promise<void> => {
+  try {
+    await runEmailJobs(db, sendEmail);
+  } finally {
+    await db.$client.end();
+  }
+};
+
 // Workers cannot share I/O objects between requests, so each request gets its own client,
 // closed once the response is sent. Hyperdrive does the real connection pooling.
 app.use("/*", async (c, next) => {
@@ -61,7 +80,7 @@ app.use("/*", async (c, next) => {
   c.set("db", db);
   c.set("auth", createAuth(env, db));
   await next();
-  c.executionCtx.waitUntil(db.$client.end());
+  c.executionCtx.waitUntil(afterResponse(db));
 });
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => c.var.auth.handler(c.req.raw));

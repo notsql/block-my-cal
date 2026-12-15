@@ -1,8 +1,25 @@
 import type { Database } from "@bmc/db";
 import { job } from "@bmc/db/schema/job";
-import { JobKind } from "@bmc/models/job";
+import { JobKind, JobStatus } from "@bmc/models/job";
+import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
-import type { Email } from "../emails/email";
+import type { Email, EmailSender } from "../emails/email";
+
+// Sent together, so the batch stays within Resend's default limit of 5 requests a second.
+const BATCH_SIZE = 5;
+const MAX_ATTEMPTS = 5;
+// A job still running after this long belongs to a Worker that died mid-send.
+const STALE_RUNNING_MS = 10 * 60_000;
+const RETRY_BASE_MS = 60_000;
+
+const emailSchema = z.object({
+  to: z.string(),
+  replyTo: z.string(),
+  subject: z.string(),
+  text: z.string(),
+  html: z.string(),
+});
 
 // Called inside the transaction that needs the email, so the change and its email commit together.
 export const enqueueEmail = async (
@@ -24,4 +41,108 @@ export const enqueueEmails = async (
   await db
     .insert(job)
     .values(emails.map((payload) => ({ kind: JobKind.EmailSend, payload })));
+};
+
+// One statement claims the batch, and SKIP LOCKED keeps two requests from claiming the same
+// job. The attempt is counted here, so a run that dies mid-send still uses one up.
+const claimEmailJobs = async (db: Database, now: Date) => {
+  const due = db
+    .select({ id: job.id })
+    .from(job)
+    .where(
+      and(
+        eq(job.kind, JobKind.EmailSend),
+        or(
+          and(eq(job.status, JobStatus.Pending), lte(job.runAfter, now)),
+          and(
+            eq(job.status, JobStatus.Running),
+            lte(job.updatedAt, new Date(now.getTime() - STALE_RUNNING_MS))
+          )
+        )
+      )
+    )
+    .orderBy(job.runAfter, job.createdAt, job.id)
+    .limit(BATCH_SIZE)
+    .for("update", { skipLocked: true });
+
+  const claimed = await db
+    .update(job)
+    .set({ status: JobStatus.Running, attempts: sql`${job.attempts} + 1` })
+    .where(inArray(job.id, due))
+    .returning({ id: job.id, attempts: job.attempts, payload: job.payload });
+
+  // RETURNING keeps no order; IDs are UUIDv7, so they sort in the order the jobs were queued.
+  return claimed.toSorted((a, b) => a.id.localeCompare(b.id));
+};
+
+const finishJob = async (db: Database, id: string): Promise<void> => {
+  await db
+    .update(job)
+    .set({ status: JobStatus.Done, lastError: null })
+    .where(eq(job.id, id));
+};
+
+// Waits 1, 2, 4 then 8 minutes between attempts, then gives up.
+const failJob = async (
+  db: Database,
+  failed: { attempts: number; error: unknown; id: string }
+): Promise<void> => {
+  const lastError =
+    failed.error instanceof Error ? failed.error.message : String(failed.error);
+
+  if (failed.attempts >= MAX_ATTEMPTS) {
+    await db
+      .update(job)
+      .set({ status: JobStatus.Failed, lastError })
+      .where(eq(job.id, failed.id));
+    return;
+  }
+
+  const delayMs = RETRY_BASE_MS * 2 ** (failed.attempts - 1);
+
+  await db
+    .update(job)
+    .set({
+      status: JobStatus.Pending,
+      lastError,
+      runAfter: new Date(Date.now() + delayMs),
+    })
+    .where(eq(job.id, failed.id));
+};
+
+const deliver = async (
+  db: Database,
+  send: EmailSender,
+  claimed: { attempts: number; id: string; payload: unknown }
+): Promise<void> => {
+  const { attempts, id, payload } = claimed;
+  const parsed = emailSchema.safeParse(payload);
+
+  if (!parsed.success) {
+    await failJob(db, {
+      id,
+      attempts: MAX_ATTEMPTS,
+      error: new Error(`[job] Job ${id} has no valid email`),
+    });
+    return;
+  }
+
+  try {
+    await send(parsed.data, id);
+  } catch (error) {
+    await failJob(db, { id, attempts, error });
+    return;
+  }
+
+  await finishJob(db, id);
+};
+
+// Sends one batch of due emails together, started in the order they were queued.
+export const runEmailJobs = async (
+  db: Database,
+  send: EmailSender
+): Promise<void> => {
+  const claimed = await claimEmailJobs(db, new Date());
+
+  await Promise.all(claimed.map((one) => deliver(db, send, one)));
 };

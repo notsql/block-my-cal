@@ -8,7 +8,16 @@
   "routes": [{ "pattern": "api.bmc.notdns.me", "custom_domain": true }],
   // Values come from Infisical: `infisical run` in dev, Infisical secret sync to Cloudflare in production.
   "secrets": {
-    "required": ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "CORS_ORIGIN"]
+    "required": [
+      "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
+      "CORS_ORIGIN",
+      "RESEND_API_KEY"
+    ]
+  },
+  "vars": {
+    // A sender on bmc.notdns.me, the domain verified in Resend.
+    "EMAIL_FROM": "Block My Cal <noreply@bmc.notdns.me>"
   },
   // Local dev connects to the database in CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE (Infisical /apps/server).
   "hyperdrive": [
