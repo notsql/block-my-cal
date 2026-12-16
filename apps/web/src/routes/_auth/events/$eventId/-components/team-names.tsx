@@ -8,17 +8,22 @@ export interface PickedTeam {
 }
 
 // The teams to name, each with its place in the event's list for its colour, as on the
-// Teams tab; "all" when every team of several is picked, since naming each says less.
+// Teams tab; "every" when every team of several is picked, since naming each says less,
+// and "all" for no teams: the All team.
 export const pickTeams = (
   teamIds: string[],
   teams: Team[]
-): PickedTeam[] | "all" => {
+): PickedTeam[] | "all" | "every" => {
+  if (teamIds.length === 0) {
+    return "all";
+  }
+
   const picked = teams
     .map((team, index) => ({ index, team }))
     .filter(({ team }) => teamIds.includes(team.id));
 
   if (teams.length > 1 && picked.length === teams.length) {
-    return "all";
+    return "every";
   }
 
   return picked;
@@ -34,7 +39,11 @@ export const TeamNames = ({
   const picked = pickTeams(teamIds, teams);
 
   if (picked === "all") {
-    return <span>All teams</span>;
+    return <span>All</span>;
+  }
+
+  if (picked === "every") {
+    return <span>Every team</span>;
   }
 
   if (picked.length === 0) {

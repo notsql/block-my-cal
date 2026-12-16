@@ -72,14 +72,15 @@ describe("guest slot controller", () => {
       expect(slots).toHaveLength(4);
     });
 
-    it("rejects no teams", async () => {
-      await expect(
-        call(
-          appRouter.guestSlot.list,
-          { slug, teamIds: [] },
-          { context: contextFor(db, null) }
-        )
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    // No teams is the All team, and the only host here is on Tech alone.
+    it("lists the All team's times for no teams", async () => {
+      const slots = await call(
+        appRouter.guestSlot.list,
+        { slug, teamIds: [] },
+        { context: contextFor(db, null) }
+      );
+
+      expect(slots).toEqual([]);
     });
   });
 });

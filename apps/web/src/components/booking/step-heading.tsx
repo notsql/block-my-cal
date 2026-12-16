@@ -14,7 +14,7 @@ export const StepHeading = ({
   step: number;
 }) => (
   <h2
-    className="flex items-center gap-2.5 text-base font-semibold"
+    className="flex items-center gap-2.5 text-base font-semibold outline-none"
     id={id}
     tabIndex={focusable ? -1 : undefined}
   >

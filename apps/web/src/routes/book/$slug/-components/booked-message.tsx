@@ -20,6 +20,11 @@ const recap = (timeCount: number, teamNames: string[]): string => {
   const times =
     plural.select(timeCount) === "one" ? "1 time" : `${timeCount} times`;
 
+  // An event with no teams meets whichever host is free.
+  if (teamNames.length === 0) {
+    return `You picked ${times}.`;
+  }
+
   return `You picked ${times} to meet ${list.format(teamNames)}.`;
 };
 

@@ -4,6 +4,7 @@ import { MeetingFormat, MeetingIssueKind } from "@bmc/models/meeting";
 
 import { covers, isGridStart, overlaps } from "./slots";
 import { indexOf } from "./snapshot-index";
+import { ALL_TEAM, serves, servesAny, teamsOf } from "./teams";
 import type { EngineMember, Range, Snapshot } from "./types";
 
 // A meeting as an organiser wants it after an edit by hand.
@@ -21,9 +22,6 @@ export interface MeetingCheck {
   // Allowed, but the organiser should know.
   warnings: MeetingIssue[];
 }
-
-const serves = (member: EngineMember, teamId: string): boolean =>
-  member.allTeams || member.teamIds.includes(teamId);
 
 // The proposed meeting is judged against every other meeting, never against itself.
 const hostBusy = (
@@ -68,7 +66,7 @@ const checkHosts = (
       check.warnings.push({ kind: MeetingIssueKind.HostUnavailable, memberId });
     }
 
-    if (!proposed.teamIds.some((teamId) => serves(member, teamId))) {
+    if (!servesAny(member, proposed.teamIds)) {
       check.warnings.push({ kind: MeetingIssueKind.HostNotInTeams, memberId });
     }
   }
@@ -125,12 +123,19 @@ export const checkMeeting = (
 
   const hosts = checkHosts(snapshot, proposed, check);
 
-  for (const teamId of proposed.teamIds) {
+  for (const teamId of teamsOf(proposed.teamIds)) {
     const serving = hosts.filter((member) => serves(member, teamId)).length;
 
-    if (serving < snapshot.event.hostsPerTeam) {
-      check.warnings.push({ kind: MeetingIssueKind.TeamShort, teamId });
+    if (serving >= snapshot.event.hostsPerTeam) {
+      continue;
     }
+
+    // The All team has no id of its own outside the engine.
+    check.warnings.push(
+      teamId === ALL_TEAM
+        ? { kind: MeetingIssueKind.TeamShort }
+        : { kind: MeetingIssueKind.TeamShort, teamId }
+    );
   }
 
   checkRoom(snapshot, proposed, check);

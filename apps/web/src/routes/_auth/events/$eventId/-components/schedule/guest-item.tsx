@@ -1,3 +1,4 @@
+import { isInAll } from "@bmc/models/event-member";
 import { Item, ItemActions } from "@bmc/ui/components/item";
 import { useId } from "react";
 
@@ -53,7 +54,7 @@ export const GuestItem = ({
     members.some(
       (member) =>
         member.id === memberId &&
-        (member.allTeams ||
+        (isInAll(member) ||
           member.teamIds.some((id) => meeting?.teamIds.includes(id)))
     );
   const isHostBusy = (memberId: string): boolean =>

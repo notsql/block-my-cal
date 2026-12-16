@@ -23,6 +23,7 @@ import {
   insertMeeting,
   insertMember,
   insertRoom,
+  insertTeam,
 } from "../helpers/db";
 import {
   DAY,
@@ -200,10 +201,13 @@ describe("meeting repair service", () => {
 
   describe("setMemberTeamsWithRepairs", () => {
     it("flags a meeting whose host left its team", async () => {
+      // A host on no team is in All, which serves every team, so Bob moves to another.
+      const design = await insertTeam(db, eventId, "Design");
+
       await setMemberTeamsWithRepairs(db, {
         eventId,
         memberId: bobHost.id,
-        teamIds: [],
+        teamIds: [design.id],
         allTeams: false,
         ...repairing,
       });

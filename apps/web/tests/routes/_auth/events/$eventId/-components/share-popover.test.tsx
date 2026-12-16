@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SharePopover } from "@/routes/_auth/events/$eventId/-components/share-popover";
 
+import {
+  cachedList,
+  neverSettles,
+  refusedLater,
+} from "../../../../../cached-list";
 import { renderWithRouter } from "../../../../../render-with-router";
 import { eventFixture } from "./event-fixture";
 
@@ -124,6 +129,37 @@ describe("SharePopover", () => {
     expect(open.mock.calls[0]?.[0]).toEqual({ eventId: event.id });
   });
 
+  it("shows the event open before the server answers", async () => {
+    open.mockImplementation(neverSettles);
+    const event = eventFixture({ status: "draft" });
+    const { list, queryClient } = cachedList(["event", "get"], event);
+    renderWithRouter(<SharePopover event={event} />, "/", queryClient);
+
+    fireEvent.click(await readyButton("Open for bookings"));
+
+    await waitFor(() => {
+      expect(list()).toMatchObject({ status: "open" });
+    });
+  });
+
+  it("shows the event closed at once, and open again if closing fails", async () => {
+    const server = refusedLater();
+    close.mockImplementation(server.call);
+    const event = eventFixture({ status: "open" });
+    const { list, queryClient } = cachedList(["event", "get"], event);
+    renderWithRouter(<SharePopover event={event} />, "/", queryClient);
+
+    fireEvent.click(await readyButton("Close bookings"));
+
+    await waitFor(() => {
+      expect(list()).toMatchObject({ status: "closed" });
+    });
+    server.refuse();
+    await waitFor(() => {
+      expect(list()).toMatchObject({ status: "open" });
+    });
+  });
+
   it("closes an open event", async () => {
     const event = eventFixture({ status: "open" });
     renderWithRouter(<SharePopover event={event} />);
@@ -154,7 +190,7 @@ describe("SharePopover", () => {
     });
   });
 
-  it("asks first when the event has no teams or hosts yet", async () => {
+  it("asks first when the event has no hosts yet, but not about teams", async () => {
     setup.teams = [];
     setup.members = [];
     renderWithRouter(
@@ -164,7 +200,8 @@ describe("SharePopover", () => {
     fireEvent.click(await readyButton("Open for bookings"));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).toContain("No teams yet");
+    // Guests book with All while there are no teams.
+    expect(dialog.textContent).not.toContain("No teams yet");
     expect(dialog.textContent).toContain("No hosts yet");
     expect(open).not.toHaveBeenCalled();
 
@@ -182,8 +219,7 @@ describe("SharePopover", () => {
     );
 
     fireEvent.click(await readyButton("Open for bookings"));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).not.toContain("No teams yet");
+    await screen.findByRole("alertdialog");
     fireEvent.click(screen.getByRole("button", { name: "Keep setting up" }));
 
     await waitFor(() => {

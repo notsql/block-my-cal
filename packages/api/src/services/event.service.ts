@@ -272,7 +272,7 @@ export const getPublicEvent = async (
   slug: string
 ): Promise<PublicEvent> => {
   const found = await db.query.event.findFirst({
-    where: { publicSlug: slug, status: { in: PUBLIC_STATUSES } },
+    where: { publicSlug: slug },
     columns: {
       name: true,
       publicSlug: true,
@@ -294,6 +294,11 @@ export const getPublicEvent = async (
 
   if (!found) {
     throw eventNotFound();
+  }
+
+  // The link exists but has not been shared yet: say so, and show nothing of the event.
+  if (!PUBLIC_STATUSES.includes(found.status)) {
+    throw moduleError("event", "FORBIDDEN", "This event isn't published yet");
   }
 
   return found;

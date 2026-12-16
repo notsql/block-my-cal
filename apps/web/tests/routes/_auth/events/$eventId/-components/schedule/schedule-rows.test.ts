@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+
+import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
+import { openSeats } from "@/routes/_auth/events/$eventId/-components/schedule/schedule-rows";
+
+import { EVENT_ID, meetingFixture } from "./meeting-fixture";
+
+const HOST_ID = "mbr_01jh0000000000000000000001";
+
+const host = (overrides: Partial<Member>): Member => ({
+  allTeams: false,
+  email: "host@example.com",
+  eventId: EVENT_ID,
+  id: HOST_ID,
+  name: "Hedy Lamarr",
+  role: "host",
+  status: "active",
+  teamIds: [],
+  userId: null,
+  ...overrides,
+});
+
+// A meeting with no teams is for the All team.
+describe("openSeats", () => {
+  it("counts an All meeting's seat as filled by a host in All", () => {
+    expect(
+      openSeats(meetingFixture({ teamIds: [] }), [host({ allTeams: true })], 1)
+    ).toBe(0);
+  });
+
+  it("counts a host on no team as in All", () => {
+    expect(openSeats(meetingFixture({ teamIds: [] }), [host({})], 1)).toBe(0);
+  });
+
+  it("leaves an All meeting's seat open with no host", () => {
+    expect(openSeats(meetingFixture({ teamIds: [], hosts: [] }), [], 1)).toBe(
+      1
+    );
+  });
+});

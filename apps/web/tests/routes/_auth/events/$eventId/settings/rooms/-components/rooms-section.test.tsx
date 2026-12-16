@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RoomsSection } from "@/routes/_auth/events/$eventId/settings/rooms/-components/rooms-section";
 
+import {
+  cachedList,
+  neverSettles,
+  refusedLater,
+} from "../../../../../../../cached-list";
 import { renderWithRouter } from "../../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../../stub-phone";
 
@@ -36,9 +41,15 @@ const room = {
   name: "Seminar Room 1",
 };
 
-const renderSection = (rooms = [room], requireRoom = false) =>
+const renderSection = (
+  rooms = [room],
+  requireRoom = false,
+  queryClient = cachedList(["room", "list"], rooms).queryClient
+) =>
   renderWithRouter(
-    <RoomsSection eventId={EVENT_ID} requireRoom={requireRoom} rooms={rooms} />
+    <RoomsSection eventId={EVENT_ID} requireRoom={requireRoom} rooms={rooms} />,
+    "/",
+    queryClient
   );
 
 describe("RoomsSection", () => {
@@ -133,6 +144,61 @@ describe("RoomsSection", () => {
         eventId: EVENT_ID,
         roomId: room.id,
       });
+    });
+  });
+
+  it("lists a new room before the server answers", async () => {
+    calls.create.mockImplementation(neverSettles);
+    const { list, queryClient } = cachedList(["room", "list"], []);
+    renderSection([], false, queryClient);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add room" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Room name"), {
+      target: { value: "Lab" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add room" }));
+
+    await waitFor(() => {
+      expect(list()).toMatchObject([{ eventId: EVENT_ID, name: "Lab" }]);
+    });
+  });
+
+  it("shows a new name before the server answers", async () => {
+    calls.update.mockImplementation(neverSettles);
+    const { list, queryClient } = cachedList(["room", "list"], [room]);
+    renderSection([room], false, queryClient);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Rename Seminar Room 1" })
+    );
+    fireEvent.change(screen.getByLabelText("Room name"), {
+      target: { value: "Seminar Room 2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(list()).toEqual([{ ...room, name: "Seminar Room 2" }]);
+    });
+  });
+
+  it("drops a room at once, and brings it back if the delete fails", async () => {
+    const server = refusedLater();
+    calls.delete.mockImplementation(server.call);
+    const { list, queryClient } = cachedList(["room", "list"], [room]);
+    renderSection([room], false, queryClient);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete Seminar Room 1" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Delete room" }));
+
+    await waitFor(() => {
+      expect(list()).toEqual([]);
+    });
+    server.refuse();
+    await waitFor(() => {
+      expect(list()).toEqual([room]);
     });
   });
 

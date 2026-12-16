@@ -11,7 +11,9 @@ describe("BookingLink", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const url = `${window.location.origin}/book/robotics-2027`;
-    renderWithRouter(<BookingLink event={eventFixture({ access: "open" })} />);
+    renderWithRouter(
+      <BookingLink event={eventFixture({ access: "open", status: "open" })} />
+    );
 
     await screen.findByText(url);
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
@@ -32,12 +34,16 @@ describe("BookingLink", () => {
     expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
   });
 
-  it("says the link only works once the event is open", async () => {
+  it("holds the link back until bookings are open", async () => {
     renderWithRouter(
       <BookingLink event={eventFixture({ access: "open", status: "draft" })} />
     );
 
-    await screen.findByText("Works once you open bookings.");
+    await screen.findByText("Open bookings to get the link.");
+    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+    expect(
+      screen.queryByText(`${window.location.origin}/book/robotics-2027`)
+    ).toBeNull();
   });
 
   it("drops the note once the event is open", async () => {
@@ -46,6 +52,6 @@ describe("BookingLink", () => {
     );
 
     await screen.findByRole("button", { name: "Copy link" });
-    expect(screen.queryByText("Works once you open bookings.")).toBeNull();
+    expect(screen.queryByText("Open bookings to get the link.")).toBeNull();
   });
 });

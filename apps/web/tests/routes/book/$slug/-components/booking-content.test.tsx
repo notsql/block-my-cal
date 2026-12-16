@@ -77,14 +77,39 @@ const fillDetails = () => {
   });
 };
 
+const next = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+};
+
+const back = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+};
+
+const book = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Book" }));
+};
+
+// Details given, on to choosing who to meet.
+const toTeams = async () => {
+  await screen.findByLabelText("Name");
+  fillDetails();
+  next();
+  await screen.findByRole("heading", { name: "Who would you like to meet?" });
+};
+
 const pickSoftware = async () => {
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Software" }));
+  await toTeams();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Software" }));
+  next();
+  await screen.findByRole("heading", { name: "When are you free?" });
 };
 
 const pickSoftwareAt10 = async () => {
   await pickSoftware();
   fireEvent.click(await slot(TEN));
 };
+
+const NO_TEAMS = publicEventFixture({ teams: [] });
 
 describe("BookingContent", () => {
   beforeEach(() => {
@@ -96,6 +121,204 @@ describe("BookingContent", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("starts with the guest's details", async () => {
+    renderContent();
+
+    await screen.findByRole("heading", { name: "Your details" });
+    screen.getByLabelText("Email");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+  });
+
+  it("shows how far along the booking is", async () => {
+    renderContent();
+
+    const steps = await screen.findByRole("list", { name: "Steps" });
+    const items = within(steps).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Details",
+      "Who",
+      "Times",
+    ]);
+    expect(items[0]?.getAttribute("aria-current")).toBe("step");
+
+    await toTeams();
+
+    expect(items[1]?.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("needs a name and email before moving on", async () => {
+    renderContent();
+
+    await screen.findByLabelText("Name");
+    next();
+
+    await screen.findByText("Enter your name");
+    screen.getByRole("heading", { name: "Your details" });
+  });
+
+  it("needs a team before the times", async () => {
+    renderContent();
+
+    await toTeams();
+    next();
+
+    await screen.findByText("Choose who you'd like to meet.");
+    expect(calls.slots).not.toHaveBeenCalled();
+  });
+
+  it("explains how to pick", async () => {
+    renderContent();
+
+    await pickSoftware();
+
+    await screen.findByText(HOW_TO_PICK);
+    screen.getByText("Can book");
+    screen.getByText("Picked");
+    screen.getByText("Unavailable");
+  });
+
+  it("moves focus to each step's heading", async () => {
+    renderContent();
+
+    await toTeams();
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Who would you like to meet?" })
+      );
+    });
+  });
+
+  it("keeps the details, teams and times when going back", async () => {
+    renderContent();
+
+    await pickSoftwareAt10();
+    back();
+    await screen.findByRole("heading", { name: "Who would you like to meet?" });
+    expect(
+      screen
+        .getByRole("checkbox", { name: "Software" })
+        .getAttribute("aria-checked")
+    ).toBe("true");
+    back();
+
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveProperty("value", "Grace Hopper");
+    next();
+    await screen.findByRole("heading", { name: "Who would you like to meet?" });
+    next();
+
+    expect(isPressed(await slot(TEN))).toBe(true);
+  });
+
+  it("says what is left before booking", async () => {
+    renderContent();
+
+    await pickSoftware();
+    await slot(TEN);
+    screen.getByText("Pick at least one time");
+    fireEvent.click(await slot(TEN));
+
+    await screen.findByText("1 time on 1 day");
+  });
+
+  it("asks for a team before fetching times", async () => {
+    renderContent();
+
+    await toTeams();
+    expect(calls.slots).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Software" }));
+    next();
+
+    await slot(TEN);
+    expect(calls.slots).toHaveBeenCalledWith({
+      slug: SLUG,
+      teamIds: [SOFTWARE],
+    });
+  });
+
+  it("skips choosing when there is one team", async () => {
+    renderContent(
+      publicEventFixture({ teams: [{ id: MECHANICAL, name: "Mechanical" }] })
+    );
+
+    await screen.findByLabelText("Name");
+    fillDetails();
+    next();
+
+    await slot(TEN);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(calls.slots).toHaveBeenCalledWith({
+      slug: SLUG,
+      teamIds: [MECHANICAL],
+    });
+  });
+
+  it("fetches the times while the guest gives their details", async () => {
+    renderContent(
+      publicEventFixture({ teams: [{ id: MECHANICAL, name: "Mechanical" }] })
+    );
+
+    await screen.findByLabelText("Name");
+
+    await waitFor(() => {
+      expect(calls.slots).toHaveBeenCalled();
+    });
+  });
+
+  it("books any host when the event has no teams", async () => {
+    renderContent(NO_TEAMS);
+
+    await screen.findByLabelText("Name");
+    expect(screen.queryByText("Who")).toBeNull();
+    fillDetails();
+    next();
+    fireEvent.click(await slot(TEN));
+    book();
+
+    await waitFor(() => {
+      expect(calls.submit.mock.calls[0]?.[0]).toEqual({
+        slug: SLUG,
+        name: "Grace Hopper",
+        email: "grace@example.com",
+        teamIds: [],
+        slotStarts: [SLOTS[0]],
+      });
+    });
+    await screen.findByText("You picked 1 time.");
+  });
+
+  it("sends a guest whose email has booked back to their details", async () => {
+    calls.submit.mockRejectedValueOnce(
+      new ORPCError("CONFLICT", {
+        message:
+          "[guestBooking] This email has already booked; use the link we sent to it",
+      })
+    );
+    renderContent();
+
+    await pickSoftwareAt10();
+    book();
+
+    await screen.findByText(ALREADY_BOOKED);
+    const email = screen.getByLabelText("Email");
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+
+    fireEvent.change(email, { target: { value: "ada@example.com" } });
+    next();
+    await screen.findByRole("heading", { name: "Who would you like to meet?" });
+    next();
+    await screen.findByRole("heading", { name: "When are you free?" });
+    book();
+
+    await screen.findByRole("heading", { name: "Check your email" });
+    expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({
+      email: "ada@example.com",
+      slotStarts: [SLOTS[0]],
+    });
   });
 
   it("tells guests who sees their details", async () => {
@@ -115,6 +338,7 @@ describe("BookingContent", () => {
   it("explains that several teams means one meeting together", async () => {
     renderContent();
 
+    await toTeams();
     await screen.findByText(
       "Pick more than one and you meet them together, at a time they all share."
     );
@@ -126,25 +350,13 @@ describe("BookingContent", () => {
     await screen.findByText("Singapore Time");
   });
 
-  it("explains how to pick only once there are times to pick", async () => {
-    renderContent();
-
-    await screen.findByText("Choose who you'd like to meet first.");
-    expect(screen.queryByText(HOW_TO_PICK)).toBeNull();
-
-    await pickSoftware();
-
-    await screen.findByText(HOW_TO_PICK);
-    screen.getByText("Can book");
-    screen.getByText("Picked");
-    screen.getByText("Unavailable");
-  });
-
   it("says when the times shown are shared by several teams", async () => {
     renderContent();
 
-    await pickSoftware();
+    await toTeams();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Software" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Mechanical" }));
+    next();
 
     await screen.findByText(
       "Showing times when Mechanical and Software are both free."
@@ -186,33 +398,6 @@ describe("BookingContent", () => {
     expect(isPressed(await slot(TEN))).toBe(true);
   });
 
-  it("asks for times before the details", async () => {
-    renderContent();
-
-    await pickSoftware();
-    await slot(TEN);
-    fireEvent.click(screen.getByRole("button", { name: "Book" }));
-
-    await screen.findByText("Pick at least one time that works.");
-    expect(screen.queryByText("Enter your name")).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: "When are you free?" })
-    );
-  });
-
-  it("says what is left before booking", async () => {
-    renderContent();
-
-    await pickSoftware();
-    screen.getByText("Pick at least one time");
-    fireEvent.click(await slot(TEN));
-
-    await screen.findByText("Add your details");
-    fillDetails();
-
-    await screen.findByText("1 time on 1 day");
-  });
-
   it("says when free times stop before the event does", async () => {
     renderContent();
 
@@ -244,28 +429,6 @@ describe("BookingContent", () => {
     fireEvent.click(await slot("10:00, clear every day"));
 
     expect(isPressed(await slot(TEN))).toBe(false);
-  });
-
-  it("brings the times into view after the first team, on a phone", async () => {
-    vi.stubGlobal(
-      "matchMedia",
-      (query: string) =>
-        ({
-          matches: query.includes("max-width"),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-        }) as unknown as MediaQueryList
-    );
-    const scroll = vi.fn();
-    const { scrollIntoView } = Element.prototype;
-    Element.prototype.scrollIntoView = scroll;
-    renderContent();
-
-    await pickSoftware();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mechanical" }));
-
-    Element.prototype.scrollIntoView = scrollIntoView;
-    expect(scroll).toHaveBeenCalledTimes(1);
   });
 
   it("lists the times picked, joined up, under the grid", async () => {
@@ -303,39 +466,12 @@ describe("BookingContent", () => {
     ).toBeNull();
   });
 
-  it("asks for a team before showing times", async () => {
-    renderContent();
-
-    await screen.findByText("Choose who you'd like to meet first.");
-    expect(calls.slots).not.toHaveBeenCalled();
-
-    await pickSoftware();
-
-    await slot(TEN);
-    expect(calls.slots).toHaveBeenCalledWith({
-      slug: SLUG,
-      teamIds: [SOFTWARE],
-    });
-  });
-
-  it("picks the only team for the guest", async () => {
-    renderContent(
-      publicEventFixture({ teams: [{ id: MECHANICAL, name: "Mechanical" }] })
-    );
-
-    await slot(TEN);
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(calls.slots).toHaveBeenCalledWith({
-      slug: SLUG,
-      teamIds: [MECHANICAL],
-    });
-  });
-
   it("stops at the event's team limit", async () => {
     renderContent(publicEventFixture({ maxTeams: 1 }));
 
-    await screen.findByText("Choose 1 team.", { exact: false });
-    await pickSoftware();
+    await toTeams();
+    screen.getByText("Choose 1 team.", { exact: false });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Software" }));
 
     const mechanical = screen.getByRole("checkbox", { name: "Mechanical" });
     expect(mechanical.getAttribute("aria-disabled")).toBe("true");
@@ -346,8 +482,7 @@ describe("BookingContent", () => {
 
     await pickSoftwareAt10();
     fireEvent.click(await slot(HALF_TEN));
-    fillDetails();
-    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    book();
 
     await waitFor(() => {
       expect(calls.submit.mock.calls[0]?.[0]).toEqual({
@@ -383,7 +518,6 @@ describe("BookingContent", () => {
     await pickSoftware();
     fireEvent.click(await slot("Sat 09/01, pick all"));
     fireEvent.click(await slot("Mon 11/01, 11:00 to 11:30"));
-    fillDetails();
 
     await screen.findByText("3 times on 2 days");
   });
@@ -409,7 +543,11 @@ describe("BookingContent", () => {
 
     await pickSoftware();
     fireEvent.click(await slot("Sat 09/01, pick all"));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mechanical" }));
+    back();
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Mechanical" })
+    );
+    next();
 
     await screen.findByText(
       "1 time you picked isn't free for these teams, so it's left out."
@@ -421,8 +559,7 @@ describe("BookingContent", () => {
 
     await pickSoftware();
     await slot(TEN);
-    fillDetails();
-    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    book();
 
     await screen.findByText("Pick at least one time that works.");
     expect(calls.submit).not.toHaveBeenCalled();
@@ -431,28 +568,11 @@ describe("BookingContent", () => {
     );
   });
 
-  it("says when an email has already booked", async () => {
-    calls.submit.mockRejectedValue(
-      new ORPCError("CONFLICT", {
-        message:
-          "[guestBooking] This email has already booked; use the link we sent to it",
-      })
-    );
-    renderContent();
-
-    await pickSoftwareAt10();
-    fillDetails();
-    fireEvent.click(screen.getByRole("button", { name: "Book" }));
-
-    await screen.findByText(ALREADY_BOOKED);
-  });
-
   it("recaps the booking and moves focus to it", async () => {
     renderContent();
 
     await pickSoftwareAt10();
-    fillDetails();
-    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    book();
 
     const heading = await screen.findByRole("heading", {
       name: "Check your email",

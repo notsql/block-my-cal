@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AddTeamForm } from "@/routes/_auth/events/$eventId/settings/teams/-components/add-team-form";
 
+import { cachedList, neverSettles } from "../../../../../../../cached-list";
 import { renderWithRouter } from "../../../../../../../render-with-router";
 import { calls, resetCalls } from "../../../-components/people-orpc-mock";
 
@@ -32,6 +33,21 @@ describe("AddTeamForm", () => {
     });
     await waitFor(() => {
       expect(name).toHaveProperty("value", "");
+    });
+  });
+
+  it("lists the team before the server answers", async () => {
+    calls.createTeam.mockImplementation(neverSettles);
+    const { list, queryClient } = cachedList(["team", "list"], []);
+    renderWithRouter(<AddTeamForm eventId={EVENT_ID} />, "/", queryClient);
+
+    fireEvent.change(await screen.findByLabelText("Team name"), {
+      target: { value: "Mechanical" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add team" }));
+
+    await waitFor(() => {
+      expect(list()).toMatchObject([{ eventId: EVENT_ID, name: "Mechanical" }]);
     });
   });
 

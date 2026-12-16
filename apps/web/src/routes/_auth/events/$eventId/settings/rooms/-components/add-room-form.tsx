@@ -1,10 +1,11 @@
 import { roomNameSchema } from "@bmc/models/room";
 import { FieldError } from "@bmc/ui/components/field";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 
 import { useAppForm } from "@/components/form/use-app-form";
+import { editCache } from "@/lib/edit-cache";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
@@ -20,9 +21,25 @@ export const AddRoomForm = ({
   eventId: string;
   onAdded: (room: Room) => void;
 }) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshRooms();
+  // Listed at once under a stand-in id; the refresh swaps in the real room.
   const createRoom = useMutation(
-    orpc.room.create.mutationOptions({ onSuccess: refresh })
+    orpc.room.create.mutationOptions({
+      onMutate: async ({ name }) =>
+        await editCache<Room[]>(
+          queryClient,
+          orpc.room.list.key({ input: { eventId } }),
+          (rooms) => [
+            ...rooms,
+            { eventId, id: `pending_${crypto.randomUUID()}`, name },
+          ]
+        ),
+      onError: (_error, _room, undo) => {
+        undo?.();
+      },
+      onSettled: refresh,
+    })
   );
 
   const form = useAppForm({

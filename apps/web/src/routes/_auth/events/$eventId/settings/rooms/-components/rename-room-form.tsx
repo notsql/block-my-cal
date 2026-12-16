@@ -1,10 +1,11 @@
 import { roomNameSchema } from "@bmc/models/room";
 import { Button } from "@bmc/ui/components/button";
 import { FieldError } from "@bmc/ui/components/field";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 
 import { useAppForm } from "@/components/form/use-app-form";
+import { editCache } from "@/lib/edit-cache";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
@@ -20,13 +21,24 @@ export const RenameRoomForm = ({
   onDone: () => void;
   room: Room;
 }) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshRooms();
   const updateRoom = useMutation(
     orpc.room.update.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
-        onDone();
+      onMutate: async ({ name, roomId }) =>
+        await editCache<Room[]>(
+          queryClient,
+          orpc.room.list.key({ input: { eventId: room.eventId } }),
+          (rooms) =>
+            rooms.map((found) =>
+              found.id === roomId ? { ...found, name } : found
+            )
+        ),
+      onSuccess: onDone,
+      onError: (_error, _change, undo) => {
+        undo?.();
       },
+      onSettled: refresh,
     })
   );
 

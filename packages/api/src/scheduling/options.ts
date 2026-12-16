@@ -9,6 +9,7 @@ import {
   indexOf,
   removeFromIndex,
 } from "./snapshot-index";
+import { servesAny } from "./teams";
 import type { EngineMeeting, Range, Snapshot } from "./types";
 
 export interface EngineMeetingOptions {
@@ -44,11 +45,7 @@ const canHold = (
 };
 
 const servingMembers = (snapshot: Snapshot, meeting: EngineMeeting) =>
-  snapshot.members.filter(
-    (member) =>
-      member.allTeams ||
-      member.teamIds.some((teamId) => meeting.teamIds.includes(teamId))
-  );
+  snapshot.members.filter((member) => servesAny(member, meeting.teamIds));
 
 const optionsAgainst = (
   others: Snapshot,

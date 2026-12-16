@@ -11,6 +11,7 @@ import {
   indexOf,
   removeFromIndex,
 } from "./snapshot-index";
+import { servesAny } from "./teams";
 import type { EngineMeeting, Snapshot } from "./types";
 
 export interface Repair {
@@ -56,11 +57,7 @@ const repairAgainst = (
   const free = new Set(freeHosts(others, meeting).map(({ id }) => id));
   const eligible = new Set(
     others.members
-      .filter(
-        (member) =>
-          member.allTeams ||
-          member.teamIds.some((teamId) => meeting.teamIds.includes(teamId))
-      )
+      .filter((member) => servesAny(member, meeting.teamIds))
       .map(({ id }) => id)
   );
   const current = meeting.hosts.map(({ memberId }) => memberId);

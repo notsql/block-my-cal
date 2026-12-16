@@ -1,3 +1,4 @@
+import { MeetingStatus } from "@bmc/models/meeting";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +22,7 @@ import { orpc } from "@/utils/orpc";
 
 import { meetingCount } from "./filter-meetings";
 import { useRefreshMeetings } from "./use-refresh-meetings";
+import { useShowMeetingStatus } from "./use-show-meeting-status";
 
 export const SendMeetingsDialog = ({
   eventId,
@@ -33,18 +35,26 @@ export const SendMeetingsDialog = ({
 }) => {
   const [open, setOpen] = useState(false);
   const refresh = useRefreshMeetings();
+  const showStatus = useShowMeetingStatus();
   const count = meetingCount(meetingIds.length);
   const send = useMutation(
     orpc.meeting.send.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
+      onMutate: async (sending) =>
+        await showStatus(
+          sending.eventId,
+          sending.meetingIds,
+          MeetingStatus.Sent
+        ),
+      onSuccess: () => {
         setOpen(false);
         onSent();
         toast.success(`${count} sent`);
       },
-      onError: (error) => {
+      onError: (error, _sending, undo) => {
+        undo?.();
         toast.error(errorMessage(error, "We couldn't send the meetings."));
       },
+      onSettled: refresh,
     })
   );
   const confirm = () => {

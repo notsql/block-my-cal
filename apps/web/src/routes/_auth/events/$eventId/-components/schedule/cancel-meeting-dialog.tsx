@@ -18,6 +18,7 @@ import { orpc } from "@/utils/orpc";
 
 import type { Meeting } from "./meeting-types";
 import { useRefreshMeetings } from "./use-refresh-meetings";
+import { useShowMeetingStatus } from "./use-show-meeting-status";
 
 export const CancelMeetingDialog = ({
   meeting,
@@ -29,16 +30,20 @@ export const CancelMeetingDialog = ({
   open: boolean;
 }) => {
   const refresh = useRefreshMeetings();
+  const showStatus = useShowMeetingStatus();
   const cancel = useMutation(
     orpc.meeting.cancel.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
+      onMutate: async ({ eventId, meetingId }) =>
+        await showStatus(eventId, [meetingId], MeetingStatus.Cancelled),
+      onSuccess: () => {
         onOpenChange(false);
         toast.success("Meeting cancelled");
       },
-      onError: (error) => {
+      onError: (error, _cancelling, undo) => {
+        undo?.();
         toast.error(errorMessage(error, "We couldn't cancel the meeting."));
       },
+      onSettled: refresh,
     })
   );
   const confirm = () => {

@@ -20,6 +20,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { Member } from "../people-types";
+import { useEditMembers } from "../use-edit-members";
 import { useRefreshPeople } from "../use-refresh-people";
 
 const COPY = {
@@ -47,8 +48,16 @@ export const RemoveMemberButton = ({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refresh = useRefreshPeople();
+  const editMembers = useEditMembers();
   const remove = useMutation(
     orpc.eventMember.remove.mutationOptions({
+      // Leaving yourself moves you off the event, so only someone else leaves the list early.
+      onMutate: async ({ eventId, memberId }) =>
+        isYou
+          ? undefined
+          : await editMembers(eventId, (members) =>
+              members.filter(({ id }) => id !== memberId)
+            ),
       onSuccess: async () => {
         if (!isYou) {
           await refresh();
@@ -60,7 +69,8 @@ export const RemoveMemberButton = ({
         });
         navigate({ to: "/events" });
       },
-      onError: (error) => {
+      onError: (error, _removal, undo) => {
+        undo?.();
         toast.error(errorMessage(error, "We couldn't remove them."));
       },
     })

@@ -9,20 +9,30 @@ import { localTimeZone } from "@/lib/local-time-zone";
 import { orpc } from "@/utils/orpc";
 import { BookingContent } from "./booking-content";
 
-const EventNotFound = () => {
+// Why there is no event to show, when a retry would not change it.
+const EventUnavailable = ({
+  children,
+  tabTitle,
+  title,
+}: {
+  children: string;
+  tabTitle: string;
+  title: string;
+}) => {
   // The route's title promises a booking page; say what this one is instead.
   useEffect(() => {
-    document.title = "Event not found · Block My Cal";
-  }, []);
+    document.title = `${tabTitle} · Block My Cal`;
+  }, [tabTitle]);
 
   return (
     <div className="w-full max-w-2xl">
-      <BookingNotice title="We couldn't find this event">
-        Check the link with whoever sent it to you.
-      </BookingNotice>
+      <BookingNotice title={title}>{children}</BookingNotice>
     </div>
   );
 };
+
+const errorCode = (error: unknown): string | null =>
+  error instanceof ORPCError ? error.code : null;
 
 export const BookingLoader = ({ slug }: { slug: string }) => {
   // An unknown link will not turn up on a retry, and this page explains its own failure.
@@ -36,8 +46,27 @@ export const BookingLoader = ({ slug }: { slug: string }) => {
     event.refetch();
   };
 
-  if (event.error instanceof ORPCError && event.error.code === "NOT_FOUND") {
-    return <EventNotFound />;
+  if (errorCode(event.error) === "NOT_FOUND") {
+    return (
+      <EventUnavailable
+        tabTitle="Event not found"
+        title="We couldn't find this event"
+      >
+        Check the link with whoever sent it to you.
+      </EventUnavailable>
+    );
+  }
+
+  // The organiser shared the link before opening bookings.
+  if (errorCode(event.error) === "FORBIDDEN") {
+    return (
+      <EventUnavailable
+        tabTitle="Not published yet"
+        title="This event isn't published yet"
+      >
+        The organiser hasn't opened bookings. Try the link again later.
+      </EventUnavailable>
+    );
   }
 
   if (event.error !== null) {

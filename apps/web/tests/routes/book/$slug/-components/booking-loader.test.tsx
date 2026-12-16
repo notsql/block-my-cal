@@ -68,6 +68,22 @@ describe("BookingLoader", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  it("says an event isn't published yet, rather than missing", async () => {
+    getPublic.mockRejectedValue(
+      new ORPCError("FORBIDDEN", {
+        message: "[event] This event isn't published yet",
+      })
+    );
+    renderLoader();
+
+    await screen.findByRole("heading", {
+      name: "This event isn't published yet",
+    });
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(document.title).toBe("Not published yet · Block My Cal");
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it("offers a retry when the event can't be reached", async () => {
     getPublic
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))

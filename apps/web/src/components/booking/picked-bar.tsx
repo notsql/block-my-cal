@@ -9,17 +9,12 @@ const counted = (count: number, word: string): string =>
   `${count} ${word}${plural.select(count) === "one" ? "" : "s"}`;
 
 // "3 times on 2 days": short enough to share a phone-width row with the buttons.
-// Says what is still missing first, so the button never hides why it can't go yet.
-const pickedSummary = (
-  times: number,
-  days: number,
-  hint: string | undefined
-): string => {
+const pickedSummary = (times: number, days: number): string => {
   if (times === 0) {
     return "Pick at least one time";
   }
 
-  return hint ?? `${counted(times, "time")} on ${counted(days, "day")}`;
+  return `${counted(times, "time")} on ${counted(days, "day")}`;
 };
 
 // Pinned to the bottom of the screen, so the count and the button never scroll away.
@@ -27,28 +22,21 @@ const pickedSummary = (
 export const PickedBar = ({
   children,
   chosen,
-  hint,
   onClear,
   timeZone,
 }: {
   children: ReactNode;
   chosen: Date[];
-  // What else is needed once there are times.
-  hint?: string;
   onClear: () => void;
   timeZone: string;
 }) => (
-  <div className="bg-card sticky bottom-0 -mx-6 -mt-4 -mb-8 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-b-xl border-t px-6 py-3 sm:-mx-8 sm:gap-4 sm:px-8 sm:py-5">
+  <div className="bg-card sticky bottom-0 -mx-4 -mt-4 -mb-8 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-4 py-3 sm:-mx-8 sm:gap-4 sm:rounded-b-xl sm:px-8 sm:py-5">
     <div className="flex items-center gap-2">
       <p
         aria-live="polite"
         className="text-muted-foreground text-sm tabular-nums"
       >
-        {pickedSummary(
-          chosen.length,
-          groupSlotsByDay(chosen, timeZone).length,
-          hint
-        )}
+        {pickedSummary(chosen.length, groupSlotsByDay(chosen, timeZone).length)}
       </p>
       {chosen.length === 0 ? null : (
         <Button

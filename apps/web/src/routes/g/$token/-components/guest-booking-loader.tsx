@@ -12,29 +12,17 @@ import { GuestBookingView } from "./guest-booking-view";
 const isNotFound = (error: unknown): boolean =>
   error instanceof ORPCError && error.code === "NOT_FOUND";
 
-// A guest's booking and its event. A link that is not valid now will not become
-// valid on a retry, and this page explains its own failures.
+// A guest's booking and its event, which arrive together. A link that is not valid now
+// will not become valid on a retry, and this page explains its own failures.
 export const GuestBookingLoader = ({ token }: { token: string }) => {
   const booking = useQuery({
     ...orpc.guestBooking.getMine.queryOptions({ input: { token } }),
     retry: false,
     meta: { showsOwnError: true },
   });
-  const slug = booking.data?.publicSlug ?? "";
-  const event = useQuery({
-    ...orpc.event.getPublic.queryOptions({ input: { slug } }),
-    enabled: slug !== "",
-    retry: false,
-    meta: { showsOwnError: true },
-  });
 
   const retry = () => {
-    if (booking.error !== null) {
-      booking.refetch();
-      return;
-    }
-
-    event.refetch();
+    booking.refetch();
   };
 
   if (isNotFound(booking.error)) {
@@ -48,7 +36,7 @@ export const GuestBookingLoader = ({ token }: { token: string }) => {
     );
   }
 
-  if (isNotFound(event.error)) {
+  if (booking.data?.event === null) {
     return (
       <div className="w-full max-w-2xl">
         <BookingNotice title="This event is no longer running">
@@ -58,7 +46,7 @@ export const GuestBookingLoader = ({ token }: { token: string }) => {
     );
   }
 
-  if (booking.error !== null || event.error !== null) {
+  if (booking.error !== null) {
     return (
       <div className="w-full max-w-2xl">
         <BookingNotice
@@ -71,14 +59,14 @@ export const GuestBookingLoader = ({ token }: { token: string }) => {
     );
   }
 
-  if (booking.data === undefined || event.data === undefined) {
+  if (booking.data === undefined) {
     return <BookingSkeleton />;
   }
 
   return (
     <GuestBookingView
       booking={booking.data}
-      event={event.data}
+      event={booking.data.event}
       localTimeZone={localTimeZone()}
       token={token}
     />

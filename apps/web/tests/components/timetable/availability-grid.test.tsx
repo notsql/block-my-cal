@@ -102,6 +102,46 @@ describe("AvailabilityGrid", () => {
     ]);
   });
 
+  it("fills every cell a finger is dragged across", () => {
+    const onChange = renderGrid();
+    const from = cell("Wed 20/01, 09:00 to 09:30");
+    const to = cell("Wed 20/01, 10:00 to 10:30");
+    // A finger stays captured by the cell it started on; the grid looks for the cell under it.
+    // jsdom has no layout, so it is told which cell is there.
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: () => to,
+    });
+
+    fireEvent.pointerDown(from, { button: 0, pointerType: "touch" });
+    fireEvent.pointerMove(window, {
+      clientX: 10,
+      clientY: 90,
+      pointerType: "touch",
+    });
+    fireEvent.pointerUp(window);
+    fireEvent.click(from, { detail: 1 });
+
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenCalledWith([
+      range("2027-01-20", "09:00", "10:30"),
+    ]);
+  });
+
+  it("still picks one cell with a tap", () => {
+    const onChange = renderGrid();
+    const tapped = cell("Thu 21/01, 09:30 to 10:00");
+
+    fireEvent.pointerDown(tapped, { button: 0, pointerType: "touch" });
+    fireEvent.pointerUp(window);
+    fireEvent.click(tapped, { detail: 1 });
+
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenCalledWith([
+      range("2027-01-21", "09:30", "10:00"),
+    ]);
+  });
+
   it("moves between cells with the arrow keys", () => {
     renderGrid();
 

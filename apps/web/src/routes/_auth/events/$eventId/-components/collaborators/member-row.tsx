@@ -1,8 +1,6 @@
 import { MemberStatus } from "@bmc/models/event-member";
 import { Badge } from "@bmc/ui/components/badge";
-import { CircleAlertIcon } from "lucide-react";
 
-import { isUnplacedHost } from "../member-access";
 import type { Member, Team } from "../people-types";
 import { MemberRoleSelect } from "./member-role-select";
 import { MemberTeamsMenu } from "./member-teams-menu";
@@ -35,12 +33,6 @@ export const MemberRow = ({
         {invited ? (
           <span className="flex">
             <Badge variant="outline">Invited</Badge>
-          </span>
-        ) : null}
-        {isUnplacedHost(member) ? (
-          <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
-            <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
-            Not on a team yet, so they won't be scheduled.
           </span>
         ) : null}
       </div>

@@ -1,3 +1,4 @@
+import { isInAll } from "@bmc/models/event-member";
 import type { Member, Team } from "../people-types";
 import { InterviewerCell } from "./interviewer-cell";
 import type { Meeting, MeetingOptions } from "./meeting-types";
@@ -22,13 +23,13 @@ const seatTeam = (
 
   const teamId =
     meetingTeamIds.find((id) => member.teamIds.includes(id)) ??
-    (member.allTeams ? undefined : member.teamIds[0]);
+    (isInAll(member) ? undefined : member.teamIds[0]);
   const index = teams.findIndex(({ id }) => id === teamId);
 
   return index === -1 ? null : index;
 };
 
-// The seat's team by name for its dot's tooltip; "All teams" for a host in All.
+// The seat's team by name for its dot's tooltip; "All" for a host in All.
 const seatTeamName = (
   host: Host | null,
   meetingTeamIds: string[],
@@ -43,7 +44,7 @@ const seatTeamName = (
 
   const member = members.find(({ id }) => id === host?.memberId);
 
-  return member?.allTeams ? "All teams" : null;
+  return member !== undefined && isInAll(member) ? "All" : null;
 };
 
 // The panel as chips, one per seat, each in the tint of the team it covers: filled seats

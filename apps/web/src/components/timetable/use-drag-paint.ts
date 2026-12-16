@@ -36,7 +36,22 @@ const paint = (blocks: Range[], drag: Drag, spanOf: SpanOf): Range[] => {
   return painted;
 };
 
-// A mouse or pen drags out a box; touch taps one cell at a time, so the page still scrolls.
+// The cell under a finger. A finger stays captured by the cell it started on, so the cells
+// it moves over never hear about it; each cell carries its place for this lookup instead.
+const pointAt = (x: number, y: number): Point | null => {
+  const found = document
+    .elementFromPoint(x, y)
+    ?.closest<HTMLElement>("[data-col][data-row]");
+
+  if (!found) {
+    return null;
+  }
+
+  return { col: Number(found.dataset.col), row: Number(found.dataset.row) };
+};
+
+// A mouse, pen or finger drags out a box. The cells take touch for themselves, so the page
+// scrolls from the time column and around the grid instead.
 export const useDragPaint = ({
   blocks,
   onChange,
@@ -58,19 +73,34 @@ export const useDragPaint = ({
       onChange(paint(blocks, drag, spanOf));
       setDrag(null);
     };
+    const follow = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "touch") {
+        return;
+      }
+
+      const point = pointAt(event.clientX, event.clientY);
+
+      if (point !== null) {
+        setDrag((current) =>
+          current === null ? null : { ...current, current: point }
+        );
+      }
+    };
     window.addEventListener("pointerup", commit);
     window.addEventListener("pointercancel", commit);
+    window.addEventListener("pointermove", follow);
 
     return () => {
       window.removeEventListener("pointerup", commit);
       window.removeEventListener("pointercancel", commit);
+      window.removeEventListener("pointermove", follow);
     };
   }, [blocks, drag, onChange, spanOf]);
 
   const start = (point: Point, event: PointerEvent) => {
     pointerType.current = event.pointerType;
 
-    if (event.pointerType === "touch" || event.button !== 0) {
+    if (event.button !== 0) {
       return;
     }
 
@@ -87,11 +117,9 @@ export const useDragPaint = ({
     );
   };
 
-  // A mouse click is the end of a drag already painted; keyboard and touch toggle here.
+  // A click from a pointer is the end of a drag already painted; the keyboard toggles here.
   const toggle = (point: Point, event: MouseEvent) => {
-    const fromDrag =
-      event.detail > 0 &&
-      (pointerType.current === "mouse" || pointerType.current === "pen");
+    const fromDrag = event.detail > 0 && pointerType.current !== null;
 
     if (fromDrag) {
       return;

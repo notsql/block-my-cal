@@ -28,3 +28,10 @@ export interface MemberView {
 export interface ListedMember extends MemberView {
   name: string | null;
 }
+
+// "All" is every event's default team: a member is in it when ticked into it, or when on
+// no team at all, so someone just added is in All without anyone choosing.
+export const isInAll = (member: {
+  allTeams: boolean;
+  teamIds: string[];
+}): boolean => member.allTeams || member.teamIds.length === 0;

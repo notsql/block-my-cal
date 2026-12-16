@@ -8,7 +8,7 @@ import { renderWithRouter } from "../../../../../../render-with-router";
 import { calls, resetCalls } from "../people-orpc-mock";
 
 const { people } = vi.hoisted(() => ({
-  people: { members: [] as object[] },
+  people: { members: [] as object[], teams: [] as object[] },
 }));
 
 vi.mock("@/utils/orpc", async () => {
@@ -24,7 +24,7 @@ vi.mock("@/utils/orpc", async () => {
           ...orpc.team.list,
           queryOptions: () => ({
             queryKey: ["team", "list"],
-            queryFn: () => [],
+            queryFn: () => people.teams,
           }),
         },
       },
@@ -72,10 +72,13 @@ const openDialog = async () => {
   return await screen.findByRole("dialog", { name: "Collaborators" });
 };
 
+const ADA_TEAMS = /^Teams for ada@example.com/u;
+
 describe("CollaboratorsDialog", () => {
   beforeEach(() => {
     resetCalls();
     people.members = [organiser, host];
+    people.teams = [];
   });
 
   it("lists everyone running the event, marking you", async () => {
@@ -105,5 +108,39 @@ describe("CollaboratorsDialog", () => {
       expect(calls.invite).toHaveBeenCalled();
     });
     screen.getByRole("dialog", { name: "Collaborators" });
+  });
+
+  it("shows a team added from a host's menu without a reload", async () => {
+    const design = { id: "team_01jh0000000000000000000001", name: "Design" };
+    calls.createTeam.mockImplementation(() => {
+      people.teams = [design];
+      return design;
+    });
+    renderWithRouter(<CollaboratorsDialog eventId={EVENT_ID} userId="usr_1" />);
+
+    const dialog = await openDialog();
+    const adaTeams = await within(dialog).findByRole("button", {
+      name: ADA_TEAMS,
+    });
+    fireEvent.click(adaTeams);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add new team…" })
+    );
+    const addTeam = await screen.findByRole("dialog", { name: "Add a team" });
+    fireEvent.change(within(addTeam).getByLabelText("Team name"), {
+      target: { value: "Design" },
+    });
+    fireEvent.click(within(addTeam).getByRole("button", { name: "Add team" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Add a team" })).toBeNull();
+    });
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Collaborators" })).getByRole(
+        "button",
+        { name: ADA_TEAMS }
+      )
+    );
+    await screen.findByRole("menuitemcheckbox", { name: "Design" });
   });
 });

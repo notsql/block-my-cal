@@ -200,12 +200,17 @@ export const replaceGuestChoices = async (
   }
 ): Promise<void> => {
   // Sent together: they run in this order on the one connection, the deletes first.
+  // No teams is the All team, which has no rows.
   await Promise.all([
     db.delete(guestTeam).where(eq(guestTeam.guestId, guestId)),
     db.delete(guestSlotChoice).where(eq(guestSlotChoice.guestId, guestId)),
-    db
-      .insert(guestTeam)
-      .values(choices.teamIds.map((teamId) => ({ guestId, teamId }))),
+    ...(choices.teamIds.length === 0
+      ? []
+      : [
+          db
+            .insert(guestTeam)
+            .values(choices.teamIds.map((teamId) => ({ guestId, teamId }))),
+        ]),
     db
       .insert(guestSlotChoice)
       .values(choices.slotStarts.map((startsAt) => ({ guestId, startsAt }))),

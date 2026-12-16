@@ -3,9 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { editCache } from "@/lib/edit-cache";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
+import type { EventListItem } from "../../-components/event-list-item";
 import type { EventDetail } from "./event-detail";
 import { useSetupGaps } from "./use-setup-gaps";
 
@@ -40,26 +42,51 @@ export const useStatusAction = (event: EventDetail): StatusAction => {
       queryClient.invalidateQueries({ queryKey: orpc.event.list.key() }),
     ]);
   };
+  // The new status shows at once, here and on My events; the undo restores both.
+  const showStatus = async (status: EventStatus): Promise<() => void> => {
+    const undos = await Promise.all([
+      editCache<EventDetail>(
+        queryClient,
+        orpc.event.get.key({ input: { eventId: event.id } }),
+        (detail) => ({ ...detail, status })
+      ),
+      editCache<EventListItem[]>(queryClient, orpc.event.list.key(), (events) =>
+        events.map((item) =>
+          item.id === event.id ? { ...item, status } : item
+        )
+      ),
+    ]);
+
+    return () => {
+      for (const undo of undos) {
+        undo();
+      }
+    };
+  };
   const openEvent = useMutation(
     orpc.event.open.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
+      onMutate: async () => await showStatus(EventStatus.Open),
+      onSuccess: () => {
         toast.success("Taking bookings");
       },
-      onError: (error) => {
+      onError: (error, _input, undo) => {
+        undo?.();
         toast.error(errorMessage(error, TRY_AGAIN));
       },
+      onSettled: refresh,
     })
   );
   const closeEvent = useMutation(
     orpc.event.close.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
+      onMutate: async () => await showStatus(EventStatus.Closed),
+      onSuccess: () => {
         toast.success("Bookings closed");
       },
-      onError: (error) => {
+      onError: (error, _input, undo) => {
+        undo?.();
         toast.error(errorMessage(error, TRY_AGAIN));
       },
+      onSettled: refresh,
     })
   );
   const isOpen = event.status === EventStatus.Open;

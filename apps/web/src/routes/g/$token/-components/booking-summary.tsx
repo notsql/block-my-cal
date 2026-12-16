@@ -21,17 +21,20 @@ export const BookingSummary = ({
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border px-4 py-4">
-      <div className="flex flex-col gap-1.5">
-        <h3 className="text-muted-foreground text-sm font-medium">Meeting</h3>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {teams.map(({ index, team }) => (
-            <li className="flex items-center gap-1.5" key={team.id}>
-              <TeamSwatch index={index} />
-              {team.name}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {/* An event with no teams has nobody to name. */}
+      {teams.length === 0 ? null : (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-muted-foreground text-sm font-medium">Meeting</h3>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {teams.map(({ index, team }) => (
+              <li className="flex items-center gap-1.5" key={team.id}>
+                <TeamSwatch index={index} />
+                {team.name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex flex-col gap-1.5">
         <h3 className="text-muted-foreground text-sm font-medium">
           Your times ({timeZone})

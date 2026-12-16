@@ -17,11 +17,13 @@ const limitNote = (maxTeams: number | null): string => {
 export const TeamPicker = ({
   maxTeams,
   onChange,
+  step,
   teamIds,
   teams,
 }: {
   maxTeams: number | null;
   onChange: (teamIds: string[]) => void;
+  step: number;
   teamIds: string[];
   teams: PublicTeam[];
 }) => {
@@ -39,7 +41,7 @@ export const TeamPicker = ({
   return (
     <section aria-labelledby="teams-heading" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <StepHeading id="teams-heading" step={1}>
+        <StepHeading focusable id="teams-heading" step={step}>
           Who would you like to meet?
         </StepHeading>
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">

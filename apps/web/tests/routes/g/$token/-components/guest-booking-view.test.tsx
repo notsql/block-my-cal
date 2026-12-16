@@ -62,6 +62,7 @@ const bookingFixture = (
   slotStarts: [TEN, HALF_TEN],
   status: "submitted",
   teamIds: [SOFTWARE],
+  event: publicEventFixture(),
   ...overrides,
 });
 
@@ -120,6 +121,28 @@ describe("GuestBookingView", () => {
       expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
         token: TOKEN,
         teamIds: [SOFTWARE],
+        slotStarts: [TEN],
+      });
+    });
+  });
+
+  it("changes the times of an event with no teams", async () => {
+    const event = publicEventFixture({ teams: [] });
+    renderView(bookingFixture({ event, teamIds: [] }), event);
+
+    await screen.findByRole("heading", { name: "We have your times" });
+    expect(screen.queryByRole("heading", { name: "Meeting" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change times" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sat 09/01, 10:30 to 11:00" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save times" }));
+
+    await waitFor(() => {
+      expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
+        token: TOKEN,
+        teamIds: [],
         slotStarts: [TEN],
       });
     });

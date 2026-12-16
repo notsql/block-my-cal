@@ -64,9 +64,11 @@ export const GridCell = ({
         aria-disabled={unavailable || undefined}
         aria-label={label}
         className={cn(
-          "aria-pressed:bg-primary aria-pressed:hover:bg-primary aria-disabled:bg-foreground/10 aria-disabled:hover:bg-foreground/10 flex h-6 w-full min-w-0 rounded-none px-0 transition-none focus-visible:relative focus-visible:z-10 aria-disabled:cursor-not-allowed pointer-coarse:h-9",
+          "aria-pressed:bg-primary aria-pressed:hover:bg-primary aria-disabled:bg-foreground/10 aria-disabled:hover:bg-foreground/10 flex h-6 w-full min-w-0 touch-none rounded-none px-0 transition-none focus-visible:relative focus-visible:z-10 aria-disabled:cursor-not-allowed pointer-coarse:h-9",
           tint
         )}
+        data-col={point.col}
+        data-row={point.row}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}

@@ -127,9 +127,14 @@ export const insertDraftMeeting = async (
     db
       .insert(meeting)
       .values({ ...values, id: meetingId, status: MeetingStatus.Draft }),
-    db
-      .insert(meetingTeam)
-      .values(teamIds.map((teamId) => ({ meetingId, teamId }))),
+    // No teams is the All team, which has no rows.
+    ...(teamIds.length === 0
+      ? []
+      : [
+          db
+            .insert(meetingTeam)
+            .values(teamIds.map((teamId) => ({ meetingId, teamId }))),
+        ]),
     db.insert(meetingHost).values(
       hosts.map((host) => ({
         ...host,

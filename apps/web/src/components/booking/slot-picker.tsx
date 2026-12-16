@@ -97,6 +97,7 @@ const droppedNote = (count: number): string =>
     : `${count} times you picked aren't free for these teams, so they're left out.`;
 
 export const SlotPicker = ({
+  canChooseTeams,
   droppedCount,
   endsOn,
   error,
@@ -115,6 +116,7 @@ export const SlotPicker = ({
   teamNames,
   tint,
 }: {
+  canChooseTeams: boolean;
   droppedCount: number;
   endsOn: string | null;
   error: string | null;
@@ -219,7 +221,9 @@ export const SlotPicker = ({
     if (span === null) {
       return (
         <p className={EMPTY_CLASS}>
-          No times are free for these teams. Try choosing others.
+          {canChooseTeams
+            ? "No times are free for these teams. Try choosing others."
+            : "No times are free right now. Try the link again later."}
         </p>
       );
     }

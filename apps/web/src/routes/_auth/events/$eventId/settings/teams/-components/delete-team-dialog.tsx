@@ -8,9 +8,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@bmc/ui/components/alert-dialog";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { editCache } from "@/lib/edit-cache";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
@@ -26,13 +27,21 @@ export const DeleteTeamDialog = ({
   open: boolean;
   team: Team;
 }) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshPeople();
   const deleteTeam = useMutation(
     orpc.team.delete.mutationOptions({
-      onSuccess: refresh,
-      onError: (error) => {
+      onMutate: async ({ teamId }) =>
+        await editCache<Team[]>(
+          queryClient,
+          orpc.team.list.key({ input: { eventId: team.eventId } }),
+          (teams) => teams.filter(({ id }) => id !== teamId)
+        ),
+      onError: (error, _removal, undo) => {
+        undo?.();
         toast.error(errorMessage(error, "We couldn't delete the team."));
       },
+      onSettled: refresh,
     })
   );
   const confirm = () => {

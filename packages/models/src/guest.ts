@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { PublicEvent } from "./event";
 import type { MeetingFormat } from "./meeting";
 
 const MAX_GUEST_NAME = 200;
@@ -58,4 +59,10 @@ export interface Booking {
   slotStarts: Date[];
   status: GuestStatus;
   teamIds: string[];
+}
+
+// A guest's own page: their booking with its event, in one call. The event is null
+// when it is no longer public.
+export interface BookingWithEvent extends Booking {
+  event: PublicEvent | null;
 }

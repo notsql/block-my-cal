@@ -1,10 +1,11 @@
 import { teamNameSchema } from "@bmc/models/team";
 import { Button } from "@bmc/ui/components/button";
 import { FieldError } from "@bmc/ui/components/field";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 
 import { useAppForm } from "@/components/form/use-app-form";
+import { editCache } from "@/lib/edit-cache";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
@@ -20,13 +21,24 @@ export const RenameTeamForm = ({
   onDone: () => void;
   team: Team;
 }) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshPeople();
   const updateTeam = useMutation(
     orpc.team.update.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
-        onDone();
+      onMutate: async ({ name, teamId }) =>
+        await editCache<Team[]>(
+          queryClient,
+          orpc.team.list.key({ input: { eventId: team.eventId } }),
+          (teams) =>
+            teams.map((found) =>
+              found.id === teamId ? { ...found, name } : found
+            )
+        ),
+      onSuccess: onDone,
+      onError: (_error, _change, undo) => {
+        undo?.();
       },
+      onSettled: refresh,
     })
   );
 

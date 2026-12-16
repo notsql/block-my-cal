@@ -266,12 +266,15 @@ describe("event service", () => {
       }
     );
 
-    it("hides a draft event", async () => {
+    it("says a draft event is not published, without its details", async () => {
       const created = await insertEvent(db);
 
       await expect(
         getPublicEvent(db, created.publicSlug)
-      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        message: "[event] This event isn't published yet",
+      });
     });
 
     it("throws NOT_FOUND for an unknown slug", async () => {

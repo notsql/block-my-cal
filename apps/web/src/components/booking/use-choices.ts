@@ -14,7 +14,7 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const matches = (query: string): boolean =>
   typeof window.matchMedia === "function" && window.matchMedia(query).matches;
 
-// An event with one team needs no choosing.
+// An event with one team needs no choosing; one with none books its All team, [].
 const startingTeams = (event: PublicEvent, teamIds: string[]): string[] => {
   if (teamIds.length > 0) {
     return teamIds;
@@ -40,11 +40,14 @@ export const useChoices = (
   const [inEventZone, setInEventZone] = useState(false);
   const [timesError, setTimesError] = useState<string | null>(null);
 
+  // Whether the times can be asked for: no teams is a choice when there are none to make.
+  const ready = teamIds.length > 0 || event.teams.length === 0;
+
   const slots = useQuery({
     ...orpc.guestSlot.list.queryOptions({
       input: { slug: event.publicSlug, teamIds },
     }),
-    enabled: teamIds.length > 0,
+    enabled: ready,
   });
 
   // Picks for times no longer offered (another team, or taken meanwhile) drop out.
@@ -111,6 +114,7 @@ export const useChoices = (
     hasTimes,
     inEventZone,
     picked,
+    ready,
     setInEventZone,
     slots,
     teamIds,

@@ -15,9 +15,3 @@ export const canRemoveMember = (members: Member[], member: Member): boolean => {
     (other) => other.id !== member.id && isActiveOrganiser(other)
   );
 };
-
-// A host on no team is never put on a panel.
-export const isUnplacedHost = (member: Member): boolean =>
-  member.role === MemberRole.Host &&
-  !member.allTeams &&
-  member.teamIds.length === 0;

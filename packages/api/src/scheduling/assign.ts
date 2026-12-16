@@ -8,6 +8,7 @@ import {
   slotAndTeamsKey,
   teamSetKey,
 } from "./snapshot-index";
+import { servesAny, teamsOfKey } from "./teams";
 import type { DraftMeeting, Range, Snapshot } from "./types";
 
 interface Option {
@@ -61,7 +62,7 @@ const newPanelOption = (
     return null;
   }
 
-  const teamIds = key.split(",");
+  const teamIds = teamsOfKey(key);
   const hostIds = formPanel(snapshot, slot, teamIds);
 
   if (!hostIds) {
@@ -89,7 +90,7 @@ const newPanelOption = (
 // Whether a new meeting could be formed at the slot, without weighing its load.
 const canFormPanel = (snapshot: Snapshot, slot: Range, key: string): boolean =>
   choosePlace(snapshot, slot) !== null &&
-  formPanel(snapshot, slot, key.split(",")) !== null;
+  formPanel(snapshot, slot, teamsOfKey(key)) !== null;
 
 // The grid starts, from an instant on, where a guest choosing these teams could be placed
 // now: joining an open group meeting or forming a new panel. Candidates come from the
@@ -100,15 +101,11 @@ export const feasibleStarts = (
   from: number
 ): number[] => {
   const key = teamSetKey(teamIds);
-  const wanted = new Set(teamIds);
   const length = slotLength(snapshot.event);
   const candidates = new Set<number>();
 
   for (const member of snapshot.members) {
-    const serving =
-      member.allTeams || member.teamIds.some((id) => wanted.has(id));
-
-    if (!serving) {
+    if (!servesAny(member, teamIds)) {
       continue;
     }
 

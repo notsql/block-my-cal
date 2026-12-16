@@ -1,7 +1,8 @@
-import { Card, CardContent } from "@bmc/ui/components/card";
+import { CardContent } from "@bmc/ui/components/card";
 
 import { BookingHeader } from "@/components/booking/booking-header";
 import type { PublicEvent } from "@/components/booking/booking-types";
+import { GuestCard } from "@/components/booking/guest-card";
 
 import { GuestBookingBody } from "./guest-booking-body";
 import type { GuestBooking } from "./guest-booking-types";
@@ -17,10 +18,9 @@ export const GuestBookingView = ({
   localTimeZone: string;
   token: string;
 }) => (
-  // Visible overflow lets the times form's bar stick to the screen's bottom edge.
-  <Card className="w-full max-w-2xl gap-6 overflow-visible py-8">
+  <GuestCard>
     <BookingHeader event={event} />
-    <CardContent className="px-6 sm:px-8">
+    <CardContent className="px-4 sm:px-8">
       <GuestBookingBody
         booking={booking}
         event={event}
@@ -28,5 +28,5 @@ export const GuestBookingView = ({
         token={token}
       />
     </CardContent>
-  </Card>
+  </GuestCard>
 );

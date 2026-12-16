@@ -1,3 +1,4 @@
+import { isInAll } from "@bmc/models/event-member";
 import { Button } from "@bmc/ui/components/button";
 import {
   DropdownMenu,
@@ -17,12 +18,13 @@ import { orpc } from "@/utils/orpc";
 
 import { NewTeamDialog } from "../../settings/teams/-components/new-team-dialog";
 import type { Member, Team } from "../people-types";
+import { changeMember, useEditMembers } from "../use-edit-members";
 import { useRefreshPeople } from "../use-refresh-people";
 import type { TeamChoice } from "./member-teams";
-import { teamsLabel, toggleTeam } from "./member-teams";
+import { teamsLabel, toggleAll, toggleTeam } from "./member-teams";
 import { TeamCheckboxItem } from "./team-checkbox-item";
 
-// Which teams this person interviews for.
+// Which teams this person interviews for, All among them.
 export const MemberTeamsMenu = ({
   member,
   teams,
@@ -31,13 +33,20 @@ export const MemberTeamsMenu = ({
   teams: Team[];
 }) => {
   const refresh = useRefreshPeople();
+  const editMembers = useEditMembers();
   const [adding, setAdding] = useState(false);
   const setTeams = useMutation(
     orpc.eventMember.setTeams.mutationOptions({
-      onSuccess: refresh,
-      onError: (error) => {
+      onMutate: async ({ allTeams, eventId, memberId, teamIds }) =>
+        await editMembers(
+          eventId,
+          changeMember(memberId, { allTeams, teamIds })
+        ),
+      onError: (error, _choice, undo) => {
+        undo?.();
         toast.error(errorMessage(error, "We couldn't change their teams."));
       },
+      onSettled: refresh,
     })
   );
   const label = teamsLabel(member, teams);
@@ -49,23 +58,17 @@ export const MemberTeamsMenu = ({
     });
   };
   const toggle = (teamId: string) => {
-    save(toggleTeam(member, teams, teamId));
+    save(toggleTeam(member, teamId));
   };
-  const toggleAll = () => {
-    save({ allTeams: !member.allTeams, teamIds: [] });
+  const switchAll = () => {
+    save(toggleAll(member));
   };
   const startAdding = () => {
     setAdding(true);
   };
-  // Someone on All teams is on the new one already.
   const added = (team: Team) => {
     setAdding(false);
-
-    if (member.allTeams) {
-      return;
-    }
-
-    save(toggleTeam(member, teams, team.id));
+    save(toggleTeam(member, team.id));
   };
 
   return (
@@ -84,16 +87,18 @@ export const MemberTeamsMenu = ({
           <ChevronDownIcon aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
+          {/* A host on no team is in All, so All can only be left by joining a team. */}
           <DropdownMenuCheckboxItem
-            checked={member.allTeams}
-            onCheckedChange={toggleAll}
+            checked={isInAll(member)}
+            disabled={member.teamIds.length === 0}
+            onCheckedChange={switchAll}
           >
-            All teams
+            All
           </DropdownMenuCheckboxItem>
           {teams.length > 0 ? <DropdownMenuSeparator /> : null}
           {teams.map((team, index) => (
             <TeamCheckboxItem
-              checked={member.allTeams || member.teamIds.includes(team.id)}
+              checked={member.teamIds.includes(team.id)}
               index={index}
               key={team.id}
               onToggle={toggle}

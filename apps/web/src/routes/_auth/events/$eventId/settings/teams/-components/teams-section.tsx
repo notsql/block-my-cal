@@ -41,7 +41,8 @@ export const TeamsSection = ({
           </h2>
           <p className="text-muted-foreground text-sm">
             Guests choose the teams they want to meet. Each meeting has hosts
-            from every team the guest picked.
+            from every team the guest picked. Hosts in All fill in when a team
+            is short, and take every booking while there are no teams.
           </p>
         </div>
         {wide ? <AddTeamDialog eventId={eventId} /> : null}

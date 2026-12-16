@@ -5,7 +5,7 @@ import type { Team } from "../people-types";
 import { pickTeams } from "../team-names";
 
 // The guest's teams as coloured dots beside their name, each named on hover and to
-// screen readers. Every team of several reads as one "All teams".
+// screen readers. Every team of several reads as one "Every team"; no team is All.
 export const TeamDots = ({
   teamIds,
   teams,
@@ -17,8 +17,18 @@ export const TeamDots = ({
 
   if (picked === "all") {
     return (
-      <WithTooltip label="All teams">
-        <span aria-label="All teams" className="flex gap-0.5" role="img">
+      <WithTooltip label="All">
+        <span aria-label="All" className="flex" role="img">
+          <span className="bg-muted-foreground size-2.5 shrink-0 rounded-full" />
+        </span>
+      </WithTooltip>
+    );
+  }
+
+  if (picked === "every") {
+    return (
+      <WithTooltip label="Every team">
+        <span aria-label="Every team" className="flex gap-0.5" role="img">
           {teams.map((team, index) => (
             <TeamSwatch index={index} key={team.id} />
           ))}

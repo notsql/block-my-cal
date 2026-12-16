@@ -2,7 +2,11 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemberRow } from "@/routes/_auth/events/$eventId/-components/collaborators/member-row";
 import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
-
+import {
+  cachedList,
+  neverSettles,
+  refusedLater,
+} from "../../../../../../cached-list";
 import {
   openSelect,
   pickSelectOption,
@@ -180,7 +184,7 @@ describe("MemberRow", () => {
     });
   });
 
-  it("can put the host on every team", async () => {
+  it("puts the host in All as well as their teams", async () => {
     renderRow();
 
     fireEvent.click(
@@ -189,15 +193,153 @@ describe("MemberRow", () => {
       })
     );
     fireEvent.click(
-      await screen.findByRole("menuitemcheckbox", { name: "All teams" })
+      await screen.findByRole("menuitemcheckbox", { name: "All" })
     );
 
     await waitFor(() => {
       expect(calls.setTeams).toHaveBeenCalled();
     });
     expect(calls.setTeams.mock.calls[0]?.[0]).toMatchObject({
-      teamIds: [],
+      teamIds: ["team_01jh0000000000000000000002"],
       allTeams: true,
+    });
+  });
+
+  it("keeps a host in All when they join a team", async () => {
+    renderRow({ allTeams: true, teamIds: [] });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Teams for ada@example.com: All",
+      })
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Mechanical" })
+    );
+
+    await waitFor(() => {
+      expect(calls.setTeams).toHaveBeenCalled();
+    });
+    expect(calls.setTeams.mock.calls[0]?.[0]).toMatchObject({
+      teamIds: ["team_01jh0000000000000000000001"],
+      allTeams: true,
+    });
+  });
+
+  it("names All beside the host's teams", async () => {
+    renderRow({ allTeams: true });
+
+    await screen.findByRole("button", {
+      name: "Teams for ada@example.com: All, Software",
+    });
+  });
+
+  it("counts a host on no team as in All, which they cannot leave", async () => {
+    renderRow({ teamIds: [] });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Teams for ada@example.com: All",
+      })
+    );
+    const all = await screen.findByRole("menuitemcheckbox", { name: "All" });
+
+    expect(all.getAttribute("aria-checked")).toBe("true");
+    expect(all.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("shows the host's new teams before the server answers", async () => {
+    calls.setTeams.mockImplementation(neverSettles);
+    const { list, queryClient } = cachedList(["eventMember", "list"], [member]);
+    renderWithRouter(
+      <ul>
+        <MemberRow
+          canDemote
+          canRemove
+          isYou={false}
+          member={member}
+          teams={teams}
+        />
+      </ul>,
+      "/",
+      queryClient
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Teams for ada@example.com: Software",
+      })
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Mechanical" })
+    );
+
+    await waitFor(() => {
+      expect(list()).toMatchObject([
+        {
+          allTeams: false,
+          teamIds: [
+            "team_01jh0000000000000000000002",
+            "team_01jh0000000000000000000001",
+          ],
+        },
+      ]);
+    });
+  });
+
+  it("shows a new role before the server answers", async () => {
+    calls.setRole.mockImplementation(neverSettles);
+    const { list, queryClient } = cachedList(["eventMember", "list"], [member]);
+    renderWithRouter(
+      <ul>
+        <MemberRow
+          canDemote
+          canRemove
+          isYou={false}
+          member={member}
+          teams={teams}
+        />
+      </ul>,
+      "/",
+      queryClient
+    );
+
+    await pickSelectOption("Role for ada@example.com", "Organiser");
+
+    await waitFor(() => {
+      expect(list()).toMatchObject([{ role: "organiser" }]);
+    });
+  });
+
+  it("drops a removed person at once, and brings them back if it fails", async () => {
+    const server = refusedLater();
+    calls.remove.mockImplementation(server.call);
+    const { list, queryClient } = cachedList(["eventMember", "list"], [member]);
+    renderWithRouter(
+      <ul>
+        <MemberRow
+          canDemote
+          canRemove
+          isYou={false}
+          member={member}
+          teams={teams}
+        />
+      </ul>,
+      "/",
+      queryClient
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remove ada@example.com" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    await waitFor(() => {
+      expect(list()).toEqual([]);
+    });
+    server.refuse();
+    await waitFor(() => {
+      expect(list()).toEqual([member]);
     });
   });
 
@@ -256,14 +398,8 @@ describe("MemberRow", () => {
     });
   });
 
-  it("warns when a host is on no team", async () => {
+  it("does not warn about a host on no team, who is in All", async () => {
     renderRow({ teamIds: [] });
-
-    await screen.findByText("Not on a team yet, so they won't be scheduled.");
-  });
-
-  it("does not warn for a host on every team", async () => {
-    renderRow({ allTeams: true, teamIds: [] });
 
     await screen.findByText("ada@example.com");
     expect(

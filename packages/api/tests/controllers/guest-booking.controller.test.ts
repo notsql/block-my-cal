@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { eventMember } from "@bmc/db/schema/event-member";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -86,8 +87,26 @@ describe("guest booking controller", () => {
       expect(keys).toEqual([`${slug}:gina@example.com`]);
     });
 
+    it("books the All team for no teams", async () => {
+      await db.update(eventMember).set({ allTeams: true });
+
+      const booked = await submitAnonymously();
+      const again = await call(
+        appRouter.guestBooking.submit,
+        {
+          ...booking(),
+          email: "hal@example.com",
+          teamIds: [],
+          slotStarts: [slot("01:30", DAY)],
+        },
+        { context: contextFor(db, null) }
+      );
+
+      expect(booked.status).toBe("drafted");
+      expect(again).toMatchObject({ status: "drafted", teamIds: [] });
+    });
+
     it.each([
-      ["no teams", { teamIds: [] }],
       ["no times", { slotStarts: [] }],
       ["an empty name", { name: " " }],
       ["an invalid email", { email: "gina" }],
@@ -113,6 +132,21 @@ describe("guest booking controller", () => {
       );
 
       expect(mine).toMatchObject({ name: "Gina", status: "drafted" });
+    });
+
+    it("sends the event with the booking, so the page needs one call", async () => {
+      await submitAnonymously();
+
+      const mine = await call(
+        appRouter.guestBooking.getMine,
+        { token: await emailedToken() },
+        { context: contextFor(db, null) }
+      );
+
+      expect(mine.event).toMatchObject({
+        publicSlug: slug,
+        teams: [{ id: techId, name: "Tech" }],
+      });
     });
 
     it("lets the guest cancel", async () => {

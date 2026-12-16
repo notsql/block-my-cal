@@ -8,9 +8,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@bmc/ui/components/alert-dialog";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { editCache } from "@/lib/edit-cache";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
@@ -26,13 +27,21 @@ export const DeleteRoomDialog = ({
   open: boolean;
   room: Room;
 }) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshRooms();
   const deleteRoom = useMutation(
     orpc.room.delete.mutationOptions({
-      onSuccess: refresh,
-      onError: (error) => {
+      onMutate: async ({ roomId }) =>
+        await editCache<Room[]>(
+          queryClient,
+          orpc.room.list.key({ input: { eventId: room.eventId } }),
+          (rooms) => rooms.filter(({ id }) => id !== roomId)
+        ),
+      onError: (error, _removal, undo) => {
+        undo?.();
         toast.error(errorMessage(error, "We couldn't delete the room."));
       },
+      onSettled: refresh,
     })
   );
   const confirm = () => {

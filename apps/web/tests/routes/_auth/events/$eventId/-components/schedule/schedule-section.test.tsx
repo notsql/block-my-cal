@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -11,6 +12,11 @@ import type { Guest } from "@/routes/_auth/events/$eventId/-components/schedule/
 import type { Meeting } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-types";
 import { ScheduleSection } from "@/routes/_auth/events/$eventId/-components/schedule/schedule-section";
 import type { ScheduleView } from "@/routes/_auth/events/$eventId/-components/schedule/schedule-view";
+import {
+  cachedList,
+  neverSettles,
+  refusedLater,
+} from "../../../../../../cached-list";
 import { renderWithRouter } from "../../../../../../render-with-router";
 
 import { eventFixture } from "../event-fixture";
@@ -272,12 +278,14 @@ const renderSection = ({
   guests = [grace, alan, ada, linus],
   meetings = [draft, flagged, sent],
   onViewChange = vi.fn(),
+  queryClient = new QueryClient(),
   view = "table",
 }: {
   event?: ReturnType<typeof eventFixture>;
   guests?: Guest[];
   meetings?: Meeting[];
   onViewChange?: (view: ScheduleView) => void;
+  queryClient?: QueryClient;
   view?: ScheduleView;
 } = {}) =>
   renderWithRouter(
@@ -290,7 +298,9 @@ const renderSection = ({
       rooms={rooms}
       teams={teams}
       view={view}
-    />
+    />,
+    "/",
+    queryClient
   );
 
 const rowOf = async (guestName: string): Promise<HTMLElement> => {
@@ -458,16 +468,28 @@ describe("ScheduleSection", () => {
     within(await rowOf("Linus Torvalds")).getByText("Waiting for a meeting");
   });
 
-  it("marks a guest meeting every team as All teams", async () => {
+  it("marks a guest booked with All", async () => {
+    const all = meetingFixture({ teamIds: [] });
+    renderSection({
+      guests: [{ ...grace, teamIds: [] }],
+      meetings: [all],
+    });
+
+    within(await rowOf("Grace Hopper")).getByRole("img", { name: "All" });
+  });
+
+  it("marks a guest meeting every team as Every team", async () => {
     const everyTeam = meetingFixture({ teamIds: [MECHANICAL, SOFTWARE] });
     renderSection({
       guests: [grace, { ...linus, teamIds: [MECHANICAL, SOFTWARE] }],
       meetings: [everyTeam],
     });
 
-    within(await rowOf("Grace Hopper")).getByRole("img", { name: "All teams" });
+    within(await rowOf("Grace Hopper")).getByRole("img", {
+      name: "Every team",
+    });
     within(await rowOf("Linus Torvalds")).getByRole("img", {
-      name: "All teams",
+      name: "Every team",
     });
     expect(
       within(await rowOf("Grace Hopper")).queryByRole("img", {
@@ -657,6 +679,22 @@ describe("ScheduleSection", () => {
     });
   });
 
+  it("shows the meeting sent before the server answers", async () => {
+    calls.send.mockImplementation(neverSettles);
+    const { list, queryClient } = cachedList(["meeting", "list"], [draft]);
+    renderSection({ queryClient });
+
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send 1 meeting" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(list()).toMatchObject([{ id: draft.id, status: "sent" }]);
+    });
+  });
+
   it("sends a draft picked by hand", async () => {
     renderSection();
 
@@ -793,6 +831,28 @@ describe("ScheduleSection", () => {
         eventId: EVENT_ID,
         meetingId: sent.id,
       });
+    });
+  });
+
+  it("shows the meeting cancelled at once, and back if cancelling fails", async () => {
+    const server = refusedLater();
+    calls.cancel.mockImplementation(server.call);
+    const { list, queryClient } = cachedList(["meeting", "list"], [sent]);
+    renderSection({ queryClient });
+
+    await chooseAction(SENT_NAME, "Cancel meeting");
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Cancel meeting",
+      })
+    );
+
+    await waitFor(() => {
+      expect(list()).toMatchObject([{ id: sent.id, status: "cancelled" }]);
+    });
+    server.refuse();
+    await waitFor(() => {
+      expect(list()).toEqual([sent]);
     });
   });
 
@@ -986,7 +1046,7 @@ describe("ScheduleSection", () => {
       ]);
     });
     within(list).getByRole("group", { name: "Software" });
-    within(list).getByRole("group", { name: "All teams" });
+    within(list).getByRole("group", { name: "All" });
     within(list).getByRole("group", { name: "Other teams" });
     expect(calls.swapHost).not.toHaveBeenCalled();
   });

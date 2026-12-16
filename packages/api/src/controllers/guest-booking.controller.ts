@@ -6,7 +6,7 @@ import { enforceLimit } from "../lib/rate-limit";
 import {
   cancelBooking,
   changeChoices,
-  getBooking,
+  getBookingWithEvent,
   submitBooking,
 } from "../services/guest-booking.service";
 import { acceptMeeting } from "../services/meeting-status.service";
@@ -50,7 +50,8 @@ export const guestBookingController = {
   getMine: guestProcedure
     .input(tokenInput)
     .handler(
-      async ({ context }) => await getBooking(context.db, context.guest.id)
+      async ({ context }) =>
+        await getBookingWithEvent(context.db, context.guest.id)
     ),
   changeSlots: guestProcedure.input(tokenInput.extend(choicesShape)).handler(
     async ({ context, input }) =>

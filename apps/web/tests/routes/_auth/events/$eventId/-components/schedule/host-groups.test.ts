@@ -31,6 +31,10 @@ describe("swatchIndexes", () => {
     ]);
   });
 
+  it("colours a host on no team, who is in All, with every team's hue", () => {
+    expect(swatchIndexes(null, member({}), teams)).toEqual([0, 1]);
+  });
+
   it("colours a host from another team in their own team's hue", () => {
     expect(
       swatchIndexes(null, member({ teamIds: [MECHANICAL] }), teams)

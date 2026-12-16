@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { Member } from "../people-types";
+import { changeMember, useEditMembers } from "../use-edit-members";
 import { useRefreshPeople } from "../use-refresh-people";
 
 const isRole = (value: unknown): value is MemberRole =>
@@ -33,12 +34,16 @@ export const MemberRoleSelect = ({
   member: Member;
 }) => {
   const refresh = useRefreshPeople();
+  const editMembers = useEditMembers();
   const setRole = useMutation(
     orpc.eventMember.setRole.mutationOptions({
-      onSuccess: refresh,
-      onError: (error) => {
+      onMutate: async ({ eventId, memberId, role }) =>
+        await editMembers(eventId, changeMember(memberId, { role })),
+      onError: (error, _change, undo) => {
+        undo?.();
         toast.error(errorMessage(error, "We couldn't change their role."));
       },
+      onSettled: refresh,
     })
   );
 

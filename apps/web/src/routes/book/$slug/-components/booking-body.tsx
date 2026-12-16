@@ -19,10 +19,10 @@ export const BookingBody = ({
     );
   }
 
-  if (!isTakingChoices(event, new Date()) || event.teams.length === 0) {
+  if (!isTakingChoices(event, new Date())) {
     return (
       <BookingNotice title="This event is not taking bookings">
-        {event.status === EventStatus.Open && event.teams.length > 0
+        {event.status === EventStatus.Open
           ? "The deadline for choices has passed."
           : "The organiser isn't taking bookings right now."}
       </BookingNotice>

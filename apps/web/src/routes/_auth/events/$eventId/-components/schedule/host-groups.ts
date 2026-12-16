@@ -1,3 +1,5 @@
+import { isInAll } from "@bmc/models/event-member";
+
 import type { Member, Team } from "../people-types";
 import type { Meeting } from "./meeting-types";
 
@@ -42,7 +44,7 @@ export const hostGroups = (
     {
       index: null,
       key: ALL_TEAMS,
-      label: "All teams",
+      label: "All",
       members: inGroup(ALL_TEAMS),
     },
     {
@@ -72,7 +74,7 @@ export const swatchIndexes = (
     return [teamIndex];
   }
 
-  if (member.allTeams) {
+  if (isInAll(member)) {
     return teams.map((_, index) => index);
   }
 

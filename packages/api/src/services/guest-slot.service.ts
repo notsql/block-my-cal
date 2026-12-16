@@ -87,16 +87,6 @@ const assertTeamCount = (
   }
 };
 
-const assertTeams = async (
-  db: Database,
-  found: BookableEvent,
-  teamIds: string[]
-): Promise<void> => {
-  const wanted = [...new Set(teamIds)];
-
-  assertTeamCount(found, wanted, await countEventTeams(db, found.id, wanted));
-};
-
 const writeDraft = async (
   db: Database,
   snapshot: Snapshot,
@@ -278,9 +268,13 @@ export const listSlots = async (
   const found = await findPublicEvent(db, request.slug);
 
   assertTakingChoices(found, request.now);
-  await assertTeams(db, found, request.teamIds);
 
+  // The snapshot holds the event's teams, so checking the choice costs no extra round trip.
   const snapshot = await loadSnapshot(db, found.id);
+  const wanted = [...new Set(request.teamIds)];
+  const known = new Set(snapshot.teams.map(({ id }) => id));
+
+  assertTeamCount(found, wanted, wanted.filter((id) => known.has(id)).length);
 
   return feasibleStarts(snapshot, request.teamIds, request.now.getTime()).map(
     (start) => new Date(start)

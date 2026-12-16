@@ -24,7 +24,7 @@ export const BookingHeader = ({ event }: { event: PublicEvent }) => {
   ];
 
   return (
-    <CardHeader className="gap-2 px-6 sm:px-8">
+    <CardHeader className="gap-2 px-4 sm:px-8">
       <CardTitle>
         <h1 className="text-2xl font-semibold tracking-tight text-balance">
           {event.name}

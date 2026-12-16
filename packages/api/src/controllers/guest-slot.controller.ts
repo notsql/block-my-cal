@@ -7,7 +7,8 @@ import { listSlots } from "../services/guest-slot.service";
 
 const MAX_TEAMS = 50;
 
-export const teamIdsSchema = z.array(idSchema("team")).min(1).max(MAX_TEAMS);
+// No teams is the All team.
+export const teamIdsSchema = z.array(idSchema("team")).max(MAX_TEAMS);
 
 export const guestSlotController = {
   list: publicProcedure

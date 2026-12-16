@@ -37,11 +37,16 @@ describe("affectedMeetings", () => {
   });
 
   it("finds a member's meetings outside their teams", () => {
-    const members = [member("a", { teamIds: [] })];
+    // A host on no team is in All, which serves every team, so this one is on another.
+    const members = [member("a", { teamIds: ["design"] })];
 
     expect(
       affectedMeetings(
-        withMeetings({ members, meetings: [hostedBy("m1", "a")] }),
+        withMeetings({
+          teams: [{ id: "tech" }, { id: "design" }],
+          members,
+          meetings: [hostedBy("m1", "a")],
+        }),
         { memberId: "a" },
         at("08:00")
       )

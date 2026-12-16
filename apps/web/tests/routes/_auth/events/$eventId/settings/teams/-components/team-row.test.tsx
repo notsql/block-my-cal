@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TeamRow } from "@/routes/_auth/events/$eventId/settings/teams/-components/team-row";
 
+import {
+  cachedList,
+  neverSettles,
+  refusedLater,
+} from "../../../../../../../cached-list";
 import { renderWithRouter } from "../../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../../stub-phone";
 import { calls, resetCalls } from "../../../-components/people-orpc-mock";
@@ -66,6 +71,56 @@ describe("TeamRow", () => {
     expect(calls.deleteTeam.mock.calls[0]?.[0]).toEqual({
       eventId: team.eventId,
       teamId: team.id,
+    });
+  });
+
+  it("shows the new name before the server answers", async () => {
+    calls.updateTeam.mockImplementation(neverSettles);
+    const { list, queryClient } = cachedList(["team", "list"], [team]);
+    renderWithRouter(
+      <ul>
+        <TeamRow index={0} team={team} />
+      </ul>,
+      "/",
+      queryClient
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Rename Mechanical" })
+    );
+    fireEvent.change(screen.getByLabelText("Team name"), {
+      target: { value: "Mechanical Systems" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(list()).toEqual([{ ...team, name: "Mechanical Systems" }]);
+    });
+  });
+
+  it("drops the team at once, and brings it back if the delete fails", async () => {
+    const server = refusedLater();
+    calls.deleteTeam.mockImplementation(server.call);
+    const { list, queryClient } = cachedList(["team", "list"], [team]);
+    renderWithRouter(
+      <ul>
+        <TeamRow index={0} team={team} />
+      </ul>,
+      "/",
+      queryClient
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete Mechanical" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Delete team" }));
+
+    await waitFor(() => {
+      expect(list()).toEqual([]);
+    });
+    server.refuse();
+    await waitFor(() => {
+      expect(list()).toEqual([team]);
     });
   });
 

@@ -1,13 +1,7 @@
 import { freeHosts } from "./slots";
 import { byLoad, compareIds, indexOf } from "./snapshot-index";
+import { ALL_TEAM, inTeam, serves, servesAny, teamsOf } from "./teams";
 import type { EngineMember, EngineTeam, Range, Snapshot } from "./types";
-
-// A host counts for every team they belong to; a host in All belongs to every team.
-const serves = (member: EngineMember, teamId: string): boolean =>
-  member.allTeams || member.teamIds.includes(teamId);
-
-const inTeam = (member: EngineMember, teamId: string): boolean =>
-  member.teamIds.includes(teamId);
 
 // The first item in order without sorting the whole list: one pass per pick.
 const first = <T>(
@@ -34,12 +28,13 @@ export const isPanelShort = (
   hostIds: string[]
 ): boolean => {
   const panel = snapshot.members.filter(({ id }) => hostIds.includes(id));
+  const teams = teamsOf(teamIds);
 
-  if (hostIds.length >= teamIds.length * snapshot.event.hostsPerTeam) {
+  if (hostIds.length >= teams.length * snapshot.event.hostsPerTeam) {
     return false;
   }
 
-  return teamIds.some(
+  return teams.some(
     (teamId) =>
       panel.filter((member) => serves(member, teamId)).length <
       snapshot.event.hostsPerTeam
@@ -57,8 +52,11 @@ export const formPanel = (
   teamIds: string[],
   keep: string[] = []
 ): string[] | null => {
-  const wanted = new Set(teamIds);
-  const teams = snapshot.teams.filter(({ id }) => wanted.has(id));
+  const wanted = new Set(teamsOf(teamIds));
+  const teams: EngineTeam[] =
+    teamIds.length === 0
+      ? [{ id: ALL_TEAM }]
+      : snapshot.teams.filter(({ id }) => wanted.has(id));
 
   if (teams.length !== wanted.size) {
     return null;
@@ -67,8 +65,8 @@ export const formPanel = (
   const { hostsPerTeam } = snapshot.event;
   const { members } = indexOf(snapshot);
   // Only hosts serving a chosen team can join, so the rest are never checked for freeness.
-  const serving = snapshot.members.filter(
-    (member) => member.allTeams || member.teamIds.some((id) => wanted.has(id))
+  const serving = snapshot.members.filter((member) =>
+    servesAny(member, teamIds)
   );
   const free = freeHosts(snapshot, slot, serving);
   const leastLoaded = byLoad(snapshot);
@@ -117,7 +115,7 @@ export const formPanel = (
       // Hosts in All are a last resort, after every host in the team itself.
       const own = available.filter((member) => inTeam(member, team.id));
       const allRounders = available.filter(
-        (member) => !inTeam(member, team.id) && member.allTeams
+        (member) => !inTeam(member, team.id) && serves(member, team.id)
       );
       const candidates = own.length > 0 ? own : allRounders;
       const covering = new Map(

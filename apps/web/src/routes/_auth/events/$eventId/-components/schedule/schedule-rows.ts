@@ -1,4 +1,4 @@
-import { MemberStatus } from "@bmc/models/event-member";
+import { isInAll, MemberStatus } from "@bmc/models/event-member";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
 
@@ -107,16 +107,20 @@ export const openSeats = (
     meeting.hosts.some(({ memberId }) => memberId === id)
   );
 
-  const uncovered = meeting.teamIds
-    .map(
-      (teamId) =>
-        hostsPerTeam -
-        panel.filter(
-          (member) => member.allTeams || member.teamIds.includes(teamId)
-        ).length
-    )
-    .reduce((total, short) => total + Math.max(0, short), 0);
-  const seats = meeting.teamIds.length * hostsPerTeam;
+  // No teams is the All team: only hosts in All sit for it.
+  const uncovered =
+    meeting.teamIds.length === 0
+      ? hostsPerTeam - panel.filter(isInAll).length
+      : meeting.teamIds
+          .map(
+            (teamId) =>
+              hostsPerTeam -
+              panel.filter(
+                (member) => isInAll(member) || member.teamIds.includes(teamId)
+              ).length
+          )
+          .reduce((total, short) => total + Math.max(0, short), 0);
+  const seats = Math.max(1, meeting.teamIds.length) * hostsPerTeam;
 
   return Math.min(uncovered, Math.max(0, seats - meeting.hosts.length));
 };
@@ -184,7 +188,7 @@ export const pageOf = (rows: ScheduleRow[], page: number): ScheduleRow[] =>
   rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
 const servesTeams = (meeting: Meeting, member: Member): boolean =>
-  member.allTeams || member.teamIds.some((id) => meeting.teamIds.includes(id));
+  isInAll(member) || member.teamIds.some((id) => meeting.teamIds.includes(id));
 
 const canSit = (meeting: Meeting, member: Member): boolean =>
   member.status === MemberStatus.Active &&
