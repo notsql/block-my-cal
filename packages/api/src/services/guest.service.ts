@@ -30,6 +30,10 @@ const MODULE = "guest";
 export const guestNotFound = () =>
   moduleError(MODULE, "NOT_FOUND", "Guest not found");
 
+// A guest's link token that matches no guest: a wrong, old or cancelled link.
+export const invalidGuestLink = () =>
+  moduleError(MODULE, "UNAUTHORIZED", "This link is not valid");
+
 export const guestLink = (webUrl: string, token: string): string =>
   `${webUrl}/g/${token}`;
 
@@ -114,9 +118,12 @@ export const listGuests = async (
   );
 };
 
-const readBooking = async (db: Database, guestId: string) =>
+const readBooking = async (
+  db: Database,
+  where: { id: string } | { tokenHash: string }
+) =>
   await db.query.guest.findFirst({
-    where: { id: guestId },
+    where,
     columns: { name: true, email: true, status: true },
     with: {
       event: publicEventQuery,
@@ -166,17 +173,18 @@ export const findBooking = async (
   db: Database,
   guestId: string
 ): Promise<Booking | undefined> => {
-  const found = await readBooking(db, guestId);
+  const found = await readBooking(db, { id: guestId });
 
   return found ? toBooking(found) : undefined;
 };
 
-// The booking and, while it is published, its event: one query for the guest's page.
-export const findBookingWithEvent = async (
+// The booking behind a link token and, while it is published, its event: the guest's page
+// in one query, with no separate lookup of the guest first.
+export const findBookingByToken = async (
   db: Database,
-  guestId: string
+  token: string
 ): Promise<BookingWithEvent | undefined> => {
-  const found = await readBooking(db, guestId);
+  const found = await readBooking(db, { tokenHash: await hashToken(token) });
 
   if (!found) {
     return;

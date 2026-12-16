@@ -8,7 +8,10 @@ import { idSchema } from "./lib/id";
 import { enforceLimit } from "./lib/rate-limit";
 import { eventNotFound } from "./services/event.service";
 import { findActiveMember } from "./services/event-member.service";
-import { findGuestIdentityByToken } from "./services/guest.service";
+import {
+  findGuestIdentityByToken,
+  invalidGuestLink,
+} from "./services/guest.service";
 
 export const o = os.$context<Context>();
 
@@ -82,13 +85,13 @@ export const guestProcedure = publicProcedure.use(
     const parsed = guestInput.safeParse(input);
 
     if (!parsed.success) {
-      throw moduleError("guest", "UNAUTHORIZED", "This link is not valid");
+      throw invalidGuestLink();
     }
 
     const guest = await findGuestIdentityByToken(context.db, parsed.data.token);
 
     if (!guest) {
-      throw moduleError("guest", "UNAUTHORIZED", "This link is not valid");
+      throw invalidGuestLink();
     }
 
     return next({ context: { guest } });

@@ -4,12 +4,13 @@ import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hashToken } from "../../src/lib/token";
 import { inviteGuest } from "../../src/services/guest.service";
 import {
   cancelBooking,
   changeChoices,
   getBooking,
-  getBookingWithEvent,
+  getBookingByToken,
   submitBooking,
 } from "../../src/services/guest-booking.service";
 import { sendMeetings } from "../../src/services/meeting-status.service";
@@ -382,27 +383,40 @@ describe("guest booking service", () => {
     });
   });
 
-  describe("getBookingWithEvent", () => {
-    it("reads the event with the booking, in one query", async () => {
+  describe("getBookingByToken", () => {
+    const TOKEN = "tok_from_the_email";
+
+    it("reads the guest, booking and event in one query", async () => {
       await setUp();
-      const guest = await insertGuest(db, { eventId, status: "submitted" });
+      await insertGuest(db, { eventId, tokenHash: await hashToken(TOKEN) });
+      const readGuest = vi.spyOn(db.query.guest, "findFirst");
       const readEvent = vi.spyOn(db.query.event, "findFirst");
 
-      const booking = await getBookingWithEvent(db, guest.id);
+      const booking = await getBookingByToken(db, TOKEN);
 
+      expect(booking).toMatchObject({ name: "Gina", status: "submitted" });
       expect(booking.event).toMatchObject({
         status: "open",
         teams: [{ id: techId, name: "Tech" }],
       });
+      expect(readGuest).toHaveBeenCalledTimes(1);
       expect(readEvent).not.toHaveBeenCalled();
+    });
+
+    it("refuses a token that matches no guest", async () => {
+      await setUp();
+
+      await expect(getBookingByToken(db, "not-a-token")).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
     });
 
     it("leaves the event out once it is no longer published", async () => {
       await setUp();
-      const guest = await insertGuest(db, { eventId, status: "submitted" });
+      await insertGuest(db, { eventId, tokenHash: await hashToken(TOKEN) });
       await db.update(event).set({ status: "draft" });
 
-      expect((await getBookingWithEvent(db, guest.id)).event).toBeNull();
+      expect((await getBookingByToken(db, TOKEN)).event).toBeNull();
     });
   });
 

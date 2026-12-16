@@ -6,7 +6,7 @@ import { enforceLimit } from "../lib/rate-limit";
 import {
   cancelBooking,
   changeChoices,
-  getBookingWithEvent,
+  getBookingByToken,
   submitBooking,
 } from "../services/guest-booking.service";
 import { acceptMeeting } from "../services/meeting-status.service";
@@ -47,11 +47,13 @@ export const guestBookingController = {
         webUrl: context.webUrl,
       });
     }),
-  getMine: guestProcedure
+  // Not a guestProcedure: the booking is read by its token in one query, which refuses an
+  // unknown link itself, rather than after a separate lookup of the guest.
+  getMine: publicProcedure
     .input(tokenInput)
     .handler(
-      async ({ context }) =>
-        await getBookingWithEvent(context.db, context.guest.id)
+      async ({ context, input }) =>
+        await getBookingByToken(context.db, input.token)
     ),
   changeSlots: guestProcedure.input(tokenInput.extend(choicesShape)).handler(
     async ({ context, input }) =>

@@ -12,12 +12,13 @@ import { lockEvent } from "./event.service";
 import { findOrganiserEmail } from "./event-member.service";
 import {
   findBooking,
-  findBookingWithEvent,
+  findBookingByToken,
   findGuest,
   findGuestWithEvent,
   guestLink,
   guestNotFound,
   insertGuest,
+  invalidGuestLink,
   setGuestStatus,
 } from "./guest.service";
 import type { Choices } from "./guest-slot.service";
@@ -67,14 +68,14 @@ export const getBooking = async (
   return found;
 };
 
-export const getBookingWithEvent = async (
+export const getBookingByToken = async (
   db: Database,
-  guestId: string
+  token: string
 ): Promise<BookingWithEvent> => {
-  const found = await findBookingWithEvent(db, guestId);
+  const found = await findBookingByToken(db, token);
 
   if (!found) {
-    throw guestNotFound();
+    throw invalidGuestLink();
   }
 
   return found;
