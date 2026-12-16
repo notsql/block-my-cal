@@ -9,6 +9,7 @@ import {
   cancelBooking,
   changeChoices,
   getBooking,
+  getBookingWithEvent,
   submitBooking,
 } from "../../src/services/guest-booking.service";
 import { sendMeetings } from "../../src/services/meeting-status.service";
@@ -378,6 +379,30 @@ describe("guest booking service", () => {
         alice.email,
         "gina@example.com",
       ]);
+    });
+  });
+
+  describe("getBookingWithEvent", () => {
+    it("reads the event with the booking, in one query", async () => {
+      await setUp();
+      const guest = await insertGuest(db, { eventId, status: "submitted" });
+      const readEvent = vi.spyOn(db.query.event, "findFirst");
+
+      const booking = await getBookingWithEvent(db, guest.id);
+
+      expect(booking.event).toMatchObject({
+        status: "open",
+        teams: [{ id: techId, name: "Tech" }],
+      });
+      expect(readEvent).not.toHaveBeenCalled();
+    });
+
+    it("leaves the event out once it is no longer published", async () => {
+      await setUp();
+      const guest = await insertGuest(db, { eventId, status: "submitted" });
+      await db.update(event).set({ status: "draft" });
+
+      expect((await getBookingWithEvent(db, guest.id)).event).toBeNull();
     });
   });
 

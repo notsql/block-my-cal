@@ -27,17 +27,12 @@ export const lockForAssignment = async (
   await Promise.all([lockEvent(db, eventId), lockActiveHosts(db, eventId)]);
 };
 
-// The engine only weighs times from now on, and the event's own meetings, which can be
-// earlier; busy time that ended before both can never clash.
-const loadBusy = async (
-  db: Database,
-  eventId: string,
-  userIds: string[],
-  from: Date
-): Promise<Snapshot["busy"]> => {
+const groupBusy = (
+  rows: { endsAt: Date; startsAt: Date; userId: string }[]
+): Snapshot["busy"] => {
   const busy: Snapshot["busy"] = {};
 
-  for (const row of await listBusyElsewhere(db, eventId, userIds, from)) {
+  for (const row of rows) {
     const ranges = busy[row.userId] ?? [];
     ranges.push(toRange(row));
     busy[row.userId] = ranges;
@@ -67,17 +62,15 @@ export const loadSnapshot = async (
   eventId: string,
   known?: EngineEvent
 ): Promise<Snapshot> => {
-  const [event, teams, members, rooms, meetings] = await Promise.all([
+  // One round trip: the busy times find the event's hosts themselves.
+  const [event, teams, members, rooms, meetings, busy] = await Promise.all([
     known ?? findEngineEventOrThrow(db, eventId),
     listTeams(db, eventId),
     listSchedulableMembers(db, eventId),
     listRoomsWithBlocks(db, eventId),
     listLiveMeetings(db, eventId),
+    listBusyElsewhere(db, eventId, new Date()),
   ]);
-  const userIds = members.flatMap(({ userId }) => (userId ? [userId] : []));
-  const now = new Date();
-  const earliest = meetings[0]?.startsAt;
-  const from = earliest && earliest < now ? earliest : now;
 
   return {
     event,
@@ -95,6 +88,6 @@ export const loadSnapshot = async (
         assignedAt: createdAt.getTime(),
       })),
     })),
-    busy: await loadBusy(db, eventId, userIds, from),
+    busy: groupBusy(busy),
   };
 };

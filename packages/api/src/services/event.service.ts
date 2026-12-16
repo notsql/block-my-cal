@@ -267,29 +267,42 @@ export const deleteEvent = async (
   await db.delete(event).where(eq(event.id, eventId));
 };
 
+// What a guest sees of an event, for a relational query's `with`; other services read it
+// alongside their own rows to save a round trip.
+export const publicEventQuery = {
+  columns: {
+    name: true,
+    publicSlug: true,
+    slotMinutes: true,
+    mode: true,
+    format: true,
+    access: true,
+    maxTeams: true,
+    timeZone: true,
+    startsOn: true,
+    endsOn: true,
+    bulkDeadline: true,
+    status: true,
+  },
+  with: {
+    teams: {
+      columns: { id: true, name: true },
+      orderBy: { name: "asc" },
+    },
+  },
+} as const;
+
+// Shared with guests once opened; a draft's link shows nothing of it.
+export const isPublished = (status: EventStatus): boolean =>
+  PUBLIC_STATUSES.includes(status);
+
 export const getPublicEvent = async (
   db: Database,
   slug: string
 ): Promise<PublicEvent> => {
   const found = await db.query.event.findFirst({
     where: { publicSlug: slug },
-    columns: {
-      name: true,
-      publicSlug: true,
-      slotMinutes: true,
-      mode: true,
-      format: true,
-      access: true,
-      maxTeams: true,
-      timeZone: true,
-      startsOn: true,
-      endsOn: true,
-      bulkDeadline: true,
-      status: true,
-    },
-    with: {
-      teams: { columns: { id: true, name: true }, orderBy: { name: "asc" } },
-    },
+    ...publicEventQuery,
   });
 
   if (!found) {
@@ -297,7 +310,7 @@ export const getPublicEvent = async (
   }
 
   // The link exists but has not been shared yet: say so, and show nothing of the event.
-  if (!PUBLIC_STATUSES.includes(found.status)) {
+  if (!isPublished(found.status)) {
     throw moduleError("event", "FORBIDDEN", "This event isn't published yet");
   }
 

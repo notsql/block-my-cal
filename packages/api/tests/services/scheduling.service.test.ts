@@ -204,6 +204,32 @@ describe("scheduling service", () => {
       });
     });
 
+    it("leaves out the meetings elsewhere of hosts removed from the event", async () => {
+      await insertMember(db, {
+        eventId,
+        user: alice,
+        role: "host",
+        status: "removed",
+      });
+      const otherEventId = (await insertEvent(db)).id;
+      const elsewhere = await insertMember(db, {
+        eventId: otherEventId,
+        user: alice,
+        role: "host",
+        status: "active",
+      });
+      await insertMeeting(db, {
+        eventId: otherEventId,
+        startsAt: "2027-01-11T05:00:00Z",
+        endsAt: "2027-01-11T05:30:00Z",
+        hosts: [elsewhere],
+      });
+
+      const snapshot = await loadSnapshot(db, eventId);
+
+      expect(snapshot.busy).toEqual({});
+    });
+
     it("leaves out meetings elsewhere that ended before now and before the event's meetings", async () => {
       const host = await insertMember(db, {
         eventId,

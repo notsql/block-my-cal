@@ -3,7 +3,7 @@ import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
 import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import { guestTeam } from "@bmc/db/schema/guest-team";
-import type { Booking, GuestView } from "@bmc/models/guest";
+import type { Booking, BookingWithEvent, GuestView } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
 import { count, eq, inArray, sql } from "drizzle-orm";
@@ -17,7 +17,9 @@ import {
   bookableColumns,
   eventNotFound,
   findEvent,
+  isPublished,
   lockEvent,
+  publicEventQuery,
 } from "./event.service";
 import { enqueueEmail } from "./job.service";
 import { leaveMeeting } from "./meeting.service";
@@ -112,15 +114,12 @@ export const listGuests = async (
   );
 };
 
-export const findBooking = async (
-  db: Database,
-  guestId: string
-): Promise<Booking | undefined> => {
-  const found = await db.query.guest.findFirst({
+const readBooking = async (db: Database, guestId: string) =>
+  await db.query.guest.findFirst({
     where: { id: guestId },
     columns: { name: true, email: true, status: true },
     with: {
-      event: { columns: { name: true, publicSlug: true } },
+      event: publicEventQuery,
       guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
       slotChoices: {
         columns: { startsAt: true },
@@ -139,10 +138,9 @@ export const findBooking = async (
     },
   });
 
-  if (!found) {
-    return;
-  }
+type FoundBooking = NonNullable<Awaited<ReturnType<typeof readBooking>>>;
 
+const toBooking = (found: FoundBooking): Booking => {
   const sent = found.meetingGuests[0]?.meeting;
 
   return {
@@ -161,6 +159,32 @@ export const findBooking = async (
           roomName: sent.room?.name ?? null,
         }
       : null,
+  };
+};
+
+export const findBooking = async (
+  db: Database,
+  guestId: string
+): Promise<Booking | undefined> => {
+  const found = await readBooking(db, guestId);
+
+  return found ? toBooking(found) : undefined;
+};
+
+// The booking and, while it is published, its event: one query for the guest's page.
+export const findBookingWithEvent = async (
+  db: Database,
+  guestId: string
+): Promise<BookingWithEvent | undefined> => {
+  const found = await readBooking(db, guestId);
+
+  if (!found) {
+    return;
+  }
+
+  return {
+    ...toBooking(found),
+    event: isPublished(found.event.status) ? found.event : null,
   };
 };
 

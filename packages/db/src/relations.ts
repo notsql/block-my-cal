@@ -42,6 +42,10 @@ export const relations = defineRelations(schema, (r) => ({
   user: {
     sessions: r.many.session({ from: r.user.id, to: r.session.userId }),
     accounts: r.many.account({ from: r.user.id, to: r.account.userId }),
+    eventMembers: r.many.eventMember({
+      from: r.user.id,
+      to: r.eventMember.userId,
+    }),
   },
   session: {
     user: r.one.user({

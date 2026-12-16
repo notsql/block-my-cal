@@ -6,8 +6,10 @@ import { meetingGuest } from "@bmc/db/schema/meeting-guest";
 import type { NewMeetingHost } from "@bmc/db/schema/meeting-host";
 import { meetingHost } from "@bmc/db/schema/meeting-host";
 import { meetingTeam } from "@bmc/db/schema/meeting-team";
+import { MemberStatus } from "@bmc/models/event-member";
 import type { MeetingView } from "@bmc/models/meeting";
 import { MeetingStatus } from "@bmc/models/meeting";
+import type { AnyColumn, SQL } from "drizzle-orm";
 import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
@@ -72,30 +74,40 @@ export const listLiveMeetings = async (db: Database, eventId: string) => {
   }));
 };
 
-// These users' live meetings in other events that end after `from`, earliest first.
+// Ends after now, or after the event's earliest live meeting if that is sooner. Raw SQL:
+// a filter cannot compare a column with the least of a value and another table's minimum.
+const endsAfterEarliestNeeded =
+  (eventId: string, now: Date) =>
+  (t: { endsAt: AnyColumn }): SQL =>
+    sql`${t.endsAt} > least(${now.toISOString()}::timestamptz, (
+      select min(${meeting.startsAt}) from ${meeting}
+      where ${meeting.eventId} = ${eventId}
+        and ${meeting.status} <> ${MeetingStatus.Cancelled}
+    ))`;
+
+// The event's hosts' live meetings in other events, earliest first. Only those ending after
+// now, or after the event's earliest live meeting if that is sooner, since nothing before
+// both can clash. The hosts and the earliest meeting are found in the query itself, so it
+// needs no earlier query and goes out in the same round trip as the rest of a snapshot.
 export const listBusyElsewhere = async (
   db: Database,
   eventId: string,
-  userIds: string[],
-  from: Date
-): Promise<{ endsAt: Date; startsAt: Date; userId: string }[]> => {
-  if (userIds.length === 0) {
-    return [];
-  }
-
-  return await db.query.meetingHost.findMany({
+  now: Date
+): Promise<{ endsAt: Date; startsAt: Date; userId: string }[]> =>
+  await db.query.meetingHost.findMany({
     where: {
-      userId: { in: userIds },
-      endsAt: { gt: from },
       meeting: {
         eventId: { ne: eventId },
         status: { ne: MeetingStatus.Cancelled },
       },
+      user: {
+        eventMembers: { eventId, status: { ne: MemberStatus.Removed } },
+      },
+      RAW: endsAfterEarliestNeeded(eventId, now),
     },
     columns: { userId: true, startsAt: true, endsAt: true },
     orderBy: { startsAt: "asc" },
   });
-};
 
 export const addMeetingGuest = async (
   db: Database,

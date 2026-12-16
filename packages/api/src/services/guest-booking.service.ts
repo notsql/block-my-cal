@@ -2,17 +2,17 @@ import type { Database } from "@bmc/db";
 import { EventAccess } from "@bmc/models/event";
 import type { Booking, BookingWithEvent } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
-import { ORPCError } from "@orpc/server";
 
 import { guestChoicesEmail } from "../emails/guest-choices";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
 import { newToken } from "../lib/token";
 import type { BookableEvent } from "./event.service";
-import { getPublicEvent, lockEvent } from "./event.service";
+import { lockEvent } from "./event.service";
 import { findOrganiserEmail } from "./event-member.service";
 import {
   findBooking,
+  findBookingWithEvent,
   findGuest,
   findGuestWithEvent,
   guestLink,
@@ -71,18 +71,13 @@ export const getBookingWithEvent = async (
   db: Database,
   guestId: string
 ): Promise<BookingWithEvent> => {
-  const booking = await getBooking(db, guestId);
+  const found = await findBookingWithEvent(db, guestId);
 
-  try {
-    return { ...booking, event: await getPublicEvent(db, booking.publicSlug) };
-  } catch (error) {
-    // Not found or not published: the page says so, and still shows the booking.
-    if (error instanceof ORPCError) {
-      return { ...booking, event: null };
-    }
-
-    throw error;
+  if (!found) {
+    throw guestNotFound();
   }
+
+  return found;
 };
 
 // The open booking link: creates the guest and places their choices in one transaction,
