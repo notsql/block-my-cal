@@ -1,3 +1,4 @@
+import { teamNameSchema } from "@bmc/models/team";
 import { FieldError } from "@bmc/ui/components/field";
 import { useMutation } from "@tanstack/react-query";
 import type { FormEvent } from "react";
@@ -8,7 +9,6 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 import type { Team } from "../../../-components/people-types";
 import { useRefreshPeople } from "../../../-components/use-refresh-people";
-import { teamNameSchema } from "./team-name-schema";
 
 const COULD_NOT_ADD = "We couldn't add the team. Try again.";
 

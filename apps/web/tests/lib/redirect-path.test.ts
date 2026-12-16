@@ -11,6 +11,10 @@ describe("redirectPath", () => {
     "https://example.com",
     "//example.com",
     "/\\example.com",
+    // Browsers drop tabs and newlines from URLs, leaving "//example.com".
+    "/\t/example.com",
+    "/\n/example.com",
+    "/\r\\example.com",
     "invite/tok_abc",
     "javascript:alert(1)",
   ])("refuses %s", (value) => {

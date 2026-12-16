@@ -1,3 +1,4 @@
+import { roomNameSchema } from "@bmc/models/room";
 import { Button } from "@bmc/ui/components/button";
 import { FieldError } from "@bmc/ui/components/field";
 import { useMutation } from "@tanstack/react-query";
@@ -7,7 +8,6 @@ import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
-import { roomNameSchema } from "./room-name-schema";
 import type { Room } from "./room-types";
 import { useRefreshRooms } from "./use-refresh-rooms";
 

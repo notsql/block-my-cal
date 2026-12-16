@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import z from "zod";
+import { z } from "zod";
 
 import { AuthFrame } from "@/components/auth-frame";
 import { authClient } from "@/lib/auth-client";

@@ -11,7 +11,7 @@ import { FieldGroup } from "@bmc/ui/components/field";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 import { useState } from "react";
-import z from "zod";
+import { z } from "zod";
 
 import { useAppForm } from "@/components/form/use-app-form";
 import { authClient } from "@/lib/auth-client";

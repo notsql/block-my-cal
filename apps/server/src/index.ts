@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { csrfProtection } from "@bmc/api/lib/csrf";
+import { logUnexpectedError } from "@bmc/api/lib/errors";
 import { createResendSender } from "@bmc/api/lib/resend";
 import { appRouter } from "@bmc/api/router";
 import { runEmailJobs } from "@bmc/api/services/job.service";
@@ -30,20 +31,12 @@ const apiHandler = new OpenAPIHandler(appRouter, {
       schemaConverters: [new ZodToJsonSchemaConverter()],
     }),
   ],
-  interceptors: [
-    onError((error) => {
-      console.error(error);
-    }),
-  ],
+  interceptors: [onError(logUnexpectedError)],
 });
 
 const rpcHandler = new RPCHandler(appRouter, {
   plugins: [csrfProtection()],
-  interceptors: [
-    onError((error) => {
-      console.error(error);
-    }),
-  ],
+  interceptors: [onError(logUnexpectedError)],
 });
 
 const app = new Hono<AppEnv>();

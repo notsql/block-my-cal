@@ -1,4 +1,5 @@
 import { MemberRole } from "@bmc/models/event-member";
+import { emailSchema } from "@bmc/models/guest";
 import { z } from "zod";
 
 import { eventProcedure, inviteProcedure, protectedProcedure } from "../index";
@@ -33,7 +34,7 @@ export const eventMemberController = {
     .input(
       z.object({
         eventId: idSchema("evt"),
-        email: z.string().trim().toLowerCase().pipe(z.email()),
+        email: emailSchema,
         role: z.enum(MemberRole),
       })
     )

@@ -10,14 +10,10 @@ import { meetingController } from "./controllers/meeting.controller";
 import { meetingEditController } from "./controllers/meeting-edit.controller";
 import { roomController } from "./controllers/room.controller";
 import { teamController } from "./controllers/team.controller";
-import { protectedProcedure, publicProcedure } from "./index";
+import { publicProcedure } from "./index";
 
 export const appRouter = {
   healthCheck: publicProcedure.handler(() => "OK"),
-  privateData: protectedProcedure.handler(({ context }) => ({
-    message: "This is private",
-    user: context.session?.user,
-  })),
   event: eventController,
   eventMember: eventMemberController,
   team: teamController,

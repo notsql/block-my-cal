@@ -8,6 +8,9 @@ import { isMarkdownPreferred } from "fumadocs-core/negotiation";
 
 import { docsRoute } from "@/lib/shared";
 
+// Pages already in Markdown or text form.
+const RAW_PAGE = /\.(?:md|txt)$/u;
+
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
@@ -18,7 +21,7 @@ const llmMiddleware = createMiddleware().server(({ next, request }) => {
   // files like `/docs/page.md` are served by their routes
   if (
     url.pathname.startsWith(docsRoute) &&
-    !/\.(md|txt)$/.test(url.pathname) &&
+    !RAW_PAGE.test(url.pathname) &&
     isMarkdownPreferred(request)
   ) {
     url.pathname += ".md";

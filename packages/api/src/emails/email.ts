@@ -20,7 +20,7 @@ const HTML_ESCAPES: Record<string, string> = {
   "'": "&#39;",
 };
 
-export const escapeHtml = (value: string): string =>
+const escapeHtml = (value: string): string =>
   value.replace(
     /[&<>"']/gu,
     (character) => HTML_ESCAPES[character] ?? character

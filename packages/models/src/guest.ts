@@ -1,4 +1,21 @@
+import { z } from "zod";
+
 import type { MeetingFormat } from "./meeting";
+
+const MAX_GUEST_NAME = 200;
+
+export const guestNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a name")
+  .max(MAX_GUEST_NAME, `Keep the name under ${MAX_GUEST_NAME} characters`);
+
+// Guests and members alike: stored trimmed and lowercased, so one address is one person.
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email("Enter an email address like name@example.com"));
 
 export const GuestStatus = {
   Invited: "invited",

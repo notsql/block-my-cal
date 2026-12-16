@@ -1,3 +1,4 @@
+import { emailSchema, guestNameSchema } from "@bmc/models/guest";
 import { z } from "zod";
 
 import { guestProcedure, publicProcedure } from "../index";
@@ -9,7 +10,6 @@ import {
   submitBooking,
 } from "../services/guest-booking.service";
 import { acceptMeeting } from "../services/meeting-status.service";
-import { emailSchema, nameSchema } from "./guest.controller";
 import { teamIdsSchema } from "./guest-slot.controller";
 
 const MAX_SLOT_CHOICES = 200;
@@ -27,7 +27,7 @@ export const guestBookingController = {
     .input(
       z.object({
         slug: z.string().min(1),
-        name: nameSchema,
+        name: guestNameSchema,
         email: emailSchema,
         ...choicesShape,
       })

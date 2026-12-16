@@ -26,6 +26,21 @@ const RootNotFound = () => (
   </AuthFrame>
 );
 
+const RootDocument = () => (
+  <html lang="en-GB">
+    <head>
+      <HeadContent />
+    </head>
+    <body>
+      <Outlet />
+      <Toaster richColors />
+      <TanStackRouterDevtools position="bottom-left" />
+      <ReactQueryDevtools buttonPosition="bottom-right" position="bottom" />
+      <Scripts />
+    </body>
+  </html>
+);
+
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   head: () => ({
     meta: [
@@ -67,20 +82,3 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootDocument,
   notFoundComponent: RootNotFound,
 });
-
-function RootDocument() {
-  return (
-    <html lang="en-GB">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <Outlet />
-        <Toaster richColors />
-        <TanStackRouterDevtools position="bottom-left" />
-        <ReactQueryDevtools buttonPosition="bottom-right" position="bottom" />
-        <Scripts />
-      </body>
-    </html>
-  );
-}

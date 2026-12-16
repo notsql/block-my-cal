@@ -1,3 +1,4 @@
+import { emailSchema, guestNameSchema } from "@bmc/models/guest";
 import { z } from "zod";
 
 import { eventProcedure, inviteProcedure } from "../index";
@@ -7,11 +8,6 @@ import {
   listGuests,
   removeGuest,
 } from "../services/guest.service";
-
-const MAX_NAME_LENGTH = 200;
-
-export const nameSchema = z.string().trim().min(1).max(MAX_NAME_LENGTH);
-export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 
 const eventIdInput = z.object({ eventId: idSchema("evt") });
 
@@ -23,7 +19,7 @@ export const guestController = {
         await listGuests(context.db, context.member.eventId)
     ),
   invite: inviteProcedure
-    .input(eventIdInput.extend({ name: nameSchema, email: emailSchema }))
+    .input(eventIdInput.extend({ name: guestNameSchema, email: emailSchema }))
     .handler(
       async ({ context, input }) =>
         await inviteGuest(context.db, {

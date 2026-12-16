@@ -1,34 +1,19 @@
 import type { Email } from "./email";
-import { escapeHtml } from "./email";
+import { composeEmail } from "./email";
 
-interface GuestChoices {
+export const guestChoicesEmail = (choices: {
   eventName: string;
   link: string;
   replyTo: string;
   to: string;
-}
-
-export const guestChoicesEmail = (choices: GuestChoices): Email => {
-  const { eventName, link, replyTo, to } = choices;
-  const received = `We have your choices for ${eventName}. You will get another email once your meeting is confirmed.`;
-  const keep =
-    "Keep this email: the link is how you change or cancel your booking.";
-
-  const text = [received, `View or change your booking: ${link}`, keep].join(
-    "\n\n"
-  );
-
-  const html = [
-    `<p>${escapeHtml(received)}</p>`,
-    `<p><a href="${escapeHtml(link)}">View or change your booking</a></p>`,
-    `<p>${keep}</p>`,
-  ].join("\n");
-
-  return {
-    to,
-    replyTo,
-    subject: `Your choices for ${eventName}`,
-    text,
-    html,
-  };
-};
+}): Email =>
+  composeEmail({
+    to: choices.to,
+    replyTo: choices.replyTo,
+    subject: `Your choices for ${choices.eventName}`,
+    paragraphs: [
+      `We have your choices for ${choices.eventName}. You will get another email once your meeting is confirmed.`,
+      "Keep this email: the link is how you change or cancel your booking.",
+    ],
+    link: { label: "View or change your booking", href: choices.link },
+  });

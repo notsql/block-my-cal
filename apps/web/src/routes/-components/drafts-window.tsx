@@ -5,7 +5,7 @@ import { Checkbox } from "@bmc/ui/components/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@bmc/ui/components/tabs";
 
 import { DraftState, GLIMPSE_EVENT, GLIMPSE_MEETINGS } from "./glimpse-data";
-import { TeamDots } from "./team-dots";
+import { SketchTeamDots } from "./sketch-team-dots";
 
 const BADGE = {
   [DraftState.Draft]: "outline",
@@ -58,7 +58,7 @@ export const DraftsWindow = () => {
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-center gap-2 truncate text-sm font-medium">
                 {meeting.guest}
-                <TeamDots teams={meeting.teams} />
+                <SketchTeamDots teams={meeting.teams} />
               </span>
               <span className="text-muted-foreground flex items-center gap-2 text-xs tabular-nums">
                 {meeting.when}

@@ -1,3 +1,4 @@
+import { teamNameSchema } from "@bmc/models/team";
 import { Button } from "@bmc/ui/components/button";
 import { FieldError } from "@bmc/ui/components/field";
 import { useMutation } from "@tanstack/react-query";
@@ -9,7 +10,6 @@ import { orpc } from "@/utils/orpc";
 
 import type { Team } from "../../../-components/people-types";
 import { useRefreshPeople } from "../../../-components/use-refresh-people";
-import { teamNameSchema } from "./team-name-schema";
 
 const COULD_NOT_RENAME = "We couldn't rename the team. Try again.";
 
