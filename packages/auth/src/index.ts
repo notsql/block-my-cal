@@ -35,7 +35,9 @@ export const createAuth = (env: AuthConfig, database: Database) =>
         },
       },
       defaultCookieAttributes: {
-        sameSite: "none",
+        // The web app and API are same-site subdomains, so Lax still reaches the API while
+        // keeping the cookie off cross-site POSTs.
+        sameSite: "lax",
         secure: true,
         httpOnly: true,
       },

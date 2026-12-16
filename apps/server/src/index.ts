@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { csrfProtection } from "@bmc/api/lib/csrf";
 import { createResendSender } from "@bmc/api/lib/resend";
 import { appRouter } from "@bmc/api/router";
 import { runEmailJobs } from "@bmc/api/services/job.service";
@@ -24,6 +25,7 @@ interface AppEnv {
 
 const apiHandler = new OpenAPIHandler(appRouter, {
   plugins: [
+    csrfProtection(),
     new OpenAPIReferencePlugin({
       schemaConverters: [new ZodToJsonSchemaConverter()],
     }),
@@ -36,6 +38,7 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 });
 
 const rpcHandler = new RPCHandler(appRouter, {
+  plugins: [csrfProtection()],
   interceptors: [
     onError((error) => {
       console.error(error);
@@ -51,7 +54,7 @@ app.use(
   cors({
     origin: env.CORS_ORIGIN,
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowHeaders: ["Content-Type", "Authorization", "x-csrf-token"],
     credentials: true,
   })
 );
