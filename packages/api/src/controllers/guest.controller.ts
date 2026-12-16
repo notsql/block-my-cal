@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { eventProcedure } from "../index";
+import { eventProcedure, inviteProcedure } from "../index";
 import { idSchema } from "../lib/id";
 import {
   inviteGuest,
@@ -22,7 +22,7 @@ export const guestController = {
       async ({ context }) =>
         await listGuests(context.db, context.member.eventId)
     ),
-  invite: eventProcedure
+  invite: inviteProcedure
     .input(eventIdInput.extend({ name: nameSchema, email: emailSchema }))
     .handler(
       async ({ context, input }) =>

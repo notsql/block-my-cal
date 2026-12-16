@@ -10,6 +10,8 @@ export interface Context {
   // The caller's IP as Cloudflare saw it; null outside Cloudflare.
   clientIp: string | null;
   db: Database;
+  // Limit on the procedures that email an address the caller typed in, per signed-in user.
+  inviteLimits: { byUser: RateLimiter };
   session: Session | null;
   // Limit on listing a public event's free times, the most expensive unauthenticated read.
   slotLimits: { byIp: RateLimiter };

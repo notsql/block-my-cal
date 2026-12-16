@@ -1,7 +1,7 @@
 import { MemberRole } from "@bmc/models/event-member";
 import { z } from "zod";
 
-import { eventProcedure, protectedProcedure } from "../index";
+import { eventProcedure, inviteProcedure, protectedProcedure } from "../index";
 import { idSchema } from "../lib/id";
 import {
   acceptInvite,
@@ -29,7 +29,7 @@ export const eventMemberController = {
       async ({ context }) =>
         await listMembers(context.db, context.member.eventId)
     ),
-  invite: eventProcedure
+  invite: inviteProcedure
     .input(
       z.object({
         eventId: idSchema("evt"),
@@ -47,7 +47,7 @@ export const eventMemberController = {
           webUrl: context.webUrl,
         })
     ),
-  resendInvite: eventProcedure.input(memberInput).handler(
+  resendInvite: inviteProcedure.input(memberInput).handler(
     async ({ context, input }) =>
       await resendInvite(context.db, {
         eventId: context.member.eventId,

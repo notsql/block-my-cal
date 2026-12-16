@@ -43,6 +43,18 @@
       "name": "SLOTS_IP_LIMITER",
       "namespace_id": "1003",
       "simple": { "limit": 60, "period": 60 }
+    },
+    // Limit on the procedures that email an address the caller typed in, per signed-in user.
+    {
+      "name": "INVITE_USER_LIMITER",
+      "namespace_id": "1004",
+      "simple": { "limit": 20, "period": 60 }
+    },
+    // Limit on signing in and up, against password guessing, per caller IP.
+    {
+      "name": "AUTH_IP_LIMITER",
+      "namespace_id": "1005",
+      "simple": { "limit": 10, "period": 60 }
     }
   ],
   "dev": {

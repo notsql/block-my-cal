@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Context } from "./context";
 import { moduleError } from "./lib/errors";
 import { idSchema } from "./lib/id";
+import { enforceLimit } from "./lib/rate-limit";
 import { eventNotFound } from "./services/event.service";
 import { findActiveMember } from "./services/event-member.service";
 import { findGuestIdentityByToken } from "./services/guest.service";
@@ -58,6 +59,17 @@ export const organiserProcedure = eventProcedure.use(({ context, next }) => {
   if (context.member.role !== MemberRole.Organiser) {
     throw moduleError("event", "FORBIDDEN", "Only organisers can do this");
   }
+
+  return next();
+});
+
+// For procedures that email an address the caller typed in, so an account cannot send spam.
+export const inviteProcedure = eventProcedure.use(async ({ context, next }) => {
+  await enforceLimit(
+    context.inviteLimits.byUser,
+    context.session.user.id,
+    "invite"
+  );
 
   return next();
 });

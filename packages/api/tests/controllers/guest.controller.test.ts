@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { appRouter } from "../../src/router";
 import type { TestUser } from "../helpers/db";
-import { contextFor, createTestDb, createUser } from "../helpers/db";
+import { contextFor, createTestDb, createUser, refusing } from "../helpers/db";
 import { setUpBookableEvent, slot, submitAs } from "../helpers/guest";
 
 describe("guest controller", () => {
@@ -47,6 +47,26 @@ describe("guest controller", () => {
       );
 
       expect(guests.map(({ email }) => email)).toEqual(["gina@example.com"]);
+    });
+  });
+
+  describe("invite", () => {
+    it("is limited by the inviting user", async () => {
+      const keys: string[] = [];
+
+      await expect(
+        call(
+          appRouter.guest.invite,
+          { eventId, name: "Gina", email: "gina@example.com" },
+          {
+            context: contextFor(db, alice, {
+              inviteLimits: { byUser: refusing(keys) },
+            }),
+          }
+        )
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      expect(keys).toEqual([alice.id]);
+      expect(await db.query.guest.findMany()).toEqual([]);
     });
   });
 });

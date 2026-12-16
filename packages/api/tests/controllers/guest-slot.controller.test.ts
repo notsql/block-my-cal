@@ -2,22 +2,14 @@ import type { Database } from "@bmc/db";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { RateLimiter } from "../../src/context";
 import { appRouter } from "../../src/router";
-import { contextFor, createTestDb } from "../helpers/db";
+import { contextFor, createTestDb, refusing } from "../helpers/db";
 import { setUpBookableEvent, slot } from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
 
 // Records the keys it is asked about and refuses them all.
-const refusing = (keys: string[]): RateLimiter => ({
-  limit: ({ key }) => {
-    keys.push(key);
-    return Promise.resolve({ success: false });
-  },
-});
-
 describe("guest slot controller", () => {
   let db: Database;
   let slug: string;

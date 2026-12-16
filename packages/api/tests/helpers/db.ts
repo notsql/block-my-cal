@@ -84,6 +84,14 @@ const allowAll: RateLimiter = {
   limit: () => Promise.resolve({ success: true }),
 };
 
+// Refuses every call, recording the keys it was asked about.
+export const refusing = (keys: string[]): RateLimiter => ({
+  limit: ({ key }) => {
+    keys.push(key);
+    return Promise.resolve({ success: false });
+  },
+});
+
 export const contextFor = (
   db: Database,
   testUser: TestUser | null,
@@ -95,6 +103,7 @@ export const contextFor = (
   clientIp: "203.0.113.7",
   submitLimits: { byIp: allowAll, byEmail: allowAll },
   slotLimits: { byIp: allowAll },
+  inviteLimits: { byUser: allowAll },
   ...overrides,
 });
 

@@ -2,10 +2,9 @@ import type { Database } from "@bmc/db";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { RateLimiter } from "../../src/context";
 import { appRouter } from "../../src/router";
 import type { TestUser } from "../helpers/db";
-import { contextFor, createTestDb } from "../helpers/db";
+import { contextFor, createTestDb, refusing } from "../helpers/db";
 import {
   lastEmailedToken,
   meetingsOf,
@@ -18,13 +17,6 @@ const DAY = "2099-01-11";
 const START = slot("01:00", DAY);
 
 // Records the keys it is asked about and refuses them all.
-const refusing = (keys: string[]): RateLimiter => ({
-  limit: ({ key }) => {
-    keys.push(key);
-    return Promise.resolve({ success: false });
-  },
-});
-
 describe("guest booking controller", () => {
   let db: Database;
   let alice: TestUser;

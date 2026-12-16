@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { guestProcedure, publicProcedure } from "../index";
-import { moduleError } from "../lib/errors";
+import { enforceLimit } from "../lib/rate-limit";
 import {
   cancelBooking,
   changeChoices,
@@ -18,14 +18,9 @@ const choicesShape = {
   teamIds: teamIdsSchema,
   slotStarts: z.array(z.date()).min(1).max(MAX_SLOT_CHOICES),
 };
-const tokenInput = z.object({ token: z.string().min(1) });
+const MODULE = "guestBooking";
 
-const tooManyRequests = () =>
-  moduleError(
-    "guestBooking",
-    "TOO_MANY_REQUESTS",
-    "Too many bookings; try again later"
-  );
+const tokenInput = z.object({ token: z.string().min(1) });
 
 export const guestBookingController = {
   submit: publicProcedure
@@ -41,20 +36,10 @@ export const guestBookingController = {
       const { byEmail, byIp } = context.submitLimits;
 
       if (context.clientIp !== null) {
-        const { success } = await byIp.limit({ key: context.clientIp });
-
-        if (!success) {
-          throw tooManyRequests();
-        }
+        await enforceLimit(byIp, context.clientIp, MODULE);
       }
 
-      const { success } = await byEmail.limit({
-        key: `${input.slug}:${input.email}`,
-      });
-
-      if (!success) {
-        throw tooManyRequests();
-      }
+      await enforceLimit(byEmail, `${input.slug}:${input.email}`, MODULE);
 
       return await submitBooking(context.db, {
         ...input,

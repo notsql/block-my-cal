@@ -76,6 +76,28 @@ const afterResponse = async (
   }
 };
 
+// Better Auth's own limiter counts in memory, which each Worker isolate keeps apart. Ahead
+// of the database middleware, so a refused attempt opens no connection.
+app.on(
+  "POST",
+  ["/api/auth/sign-in/*", "/api/auth/sign-up/*"],
+  async (c, next) => {
+    const ip = c.req.header("cf-connecting-ip");
+
+    if (ip === undefined) {
+      return await next();
+    }
+
+    const { success } = await env.AUTH_IP_LIMITER.limit({ key: ip });
+
+    if (!success) {
+      return c.json({ message: "Too many attempts; try again later" }, 429);
+    }
+
+    return await next();
+  }
+);
+
 // Workers cannot share I/O objects between requests, so each request gets its own client,
 // closed once the response is sent. Hyperdrive does the real connection pooling.
 app.use("/*", async (c, next) => {
@@ -102,6 +124,7 @@ app.use("/*", async (c, next) => {
       byEmail: env.SUBMIT_EMAIL_LIMITER,
     },
     slotLimits: { byIp: env.SLOTS_IP_LIMITER },
+    inviteLimits: { byUser: env.INVITE_USER_LIMITER },
   };
 
   const rpcResult = await rpcHandler.handle(c.req.raw, {

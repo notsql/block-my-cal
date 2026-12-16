@@ -11,6 +11,7 @@ import {
   createUser,
   insertEvent,
   insertMember,
+  refusing,
   WEB_URL,
 } from "../helpers/db";
 
@@ -53,6 +54,43 @@ describe("eventMember controller", () => {
           { context: contextFor(db, alice) }
         )
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("is limited by the inviting user", async () => {
+      const keys: string[] = [];
+
+      await expect(
+        call(
+          appRouter.eventMember.invite,
+          { eventId, email: "carol@example.com", role: "host" },
+          {
+            context: contextFor(db, alice, {
+              inviteLimits: { byUser: refusing(keys) },
+            }),
+          }
+        )
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      expect(keys).toEqual([alice.id]);
+      expect(await db.query.job.findMany()).toEqual([]);
+    });
+  });
+
+  describe("resendInvite", () => {
+    it("is limited by the inviting user", async () => {
+      const keys: string[] = [];
+
+      await expect(
+        call(
+          appRouter.eventMember.resendInvite,
+          { eventId, memberId: newId("mbr") },
+          {
+            context: contextFor(db, alice, {
+              inviteLimits: { byUser: refusing(keys) },
+            }),
+          }
+        )
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      expect(keys).toEqual([alice.id]);
     });
   });
 

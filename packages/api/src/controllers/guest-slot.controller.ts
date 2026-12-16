@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { publicProcedure } from "../index";
-import { moduleError } from "../lib/errors";
 import { idSchema } from "../lib/id";
+import { enforceLimit } from "../lib/rate-limit";
 import { listSlots } from "../services/guest-slot.service";
 
 const MAX_TEAMS = 50;
@@ -14,17 +14,11 @@ export const guestSlotController = {
     .input(z.object({ slug: z.string().min(1), teamIds: teamIdsSchema }))
     .handler(async ({ context, input }) => {
       if (context.clientIp !== null) {
-        const { success } = await context.slotLimits.byIp.limit({
-          key: context.clientIp,
-        });
-
-        if (!success) {
-          throw moduleError(
-            "guestSlot",
-            "TOO_MANY_REQUESTS",
-            "Too many requests; try again later"
-          );
-        }
+        await enforceLimit(
+          context.slotLimits.byIp,
+          context.clientIp,
+          "guestSlot"
+        );
       }
 
       return await listSlots(context.db, {
