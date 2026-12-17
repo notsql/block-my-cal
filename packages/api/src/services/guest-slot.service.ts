@@ -3,21 +3,26 @@ import { newId } from "@bmc/db/lib/id";
 import { EventMode, EventStatus } from "@bmc/models/event";
 import { GuestStatus } from "@bmc/models/guest";
 import type { ScheduleResult } from "@bmc/models/meeting";
-
+import { noSlotFoundEmail } from "../emails/no-slot-found";
 import { moduleError } from "../lib/errors";
 import { assignImmediate, feasibleStarts } from "../scheduling/assign";
-import { startRun } from "../scheduling/run";
+import { assignBulk } from "../scheduling/bulk";
 import type { DraftMeeting, Snapshot } from "../scheduling/types";
 import type { BookableEvent } from "./event.service";
 import { eventNotFound, findBookableEvent, findEvent } from "./event.service";
 import {
+  guestLink,
+  issueGuestTokens,
   listWaitingGuests,
   replaceGuestChoices,
   setGuestsStatus,
+  storeGuestTokens,
 } from "./guest.service";
+import { enqueueEmails } from "./job.service";
+import type { DraftMeetingInsert } from "./meeting.service";
 import {
-  addMeetingGuest,
-  insertDraftMeeting,
+  addMeetingGuests,
+  insertDraftMeetings,
   leaveDraftMeetings,
 } from "./meeting.service";
 import { loadSnapshot, lockForAssignment } from "./scheduling.service";
@@ -45,6 +50,14 @@ export const findPublicEvent = async (
   return found;
 };
 
+const isPastDeadline = (found: BookableEvent, now: Date): boolean =>
+  found.mode === EventMode.Bulk &&
+  found.bulkDeadline !== null &&
+  now >= found.bulkDeadline;
+
+const isTakingChoices = (found: BookableEvent, now: Date): boolean =>
+  found.status === EventStatus.Open && !isPastDeadline(found, now);
+
 const assertTakingChoices = (found: BookableEvent, now: Date): void => {
   if (found.status !== EventStatus.Open) {
     throw moduleError(
@@ -54,12 +67,7 @@ const assertTakingChoices = (found: BookableEvent, now: Date): void => {
     );
   }
 
-  const pastDeadline =
-    found.mode === EventMode.Bulk &&
-    found.bulkDeadline !== null &&
-    now >= found.bulkDeadline;
-
-  if (pastDeadline) {
+  if (isPastDeadline(found, now)) {
     throw moduleError(
       MODULE,
       "BAD_REQUEST",
@@ -87,22 +95,12 @@ const assertTeamCount = (
   }
 };
 
-const writeDraft = async (
-  db: Database,
-  snapshot: Snapshot,
+// The row a new draft meeting is inserted as; `userIds` maps each member to their user.
+const toDraftInsert = (
+  userIds: Map<string, string | null>,
   draft: DraftMeeting,
-  eventId: string,
-  guestId: string,
-  meetingId?: string
-): Promise<void> => {
-  if (draft.meetingId !== null) {
-    await addMeetingGuest(db, draft.meetingId, guestId);
-    return;
-  }
-
-  const userIds = new Map(
-    snapshot.members.map(({ id, userId }) => [id, userId])
-  );
+  placement: { eventId: string; guestId: string; meetingId?: string }
+): DraftMeetingInsert => {
   const hosts = draft.hostIds.map((memberId) => {
     const userId = userIds.get(memberId);
 
@@ -113,9 +111,9 @@ const writeDraft = async (
     return { memberId, userId };
   });
 
-  await insertDraftMeeting(db, {
-    id: meetingId,
-    eventId,
+  return {
+    id: placement.meetingId,
+    eventId: placement.eventId,
     startsAt: new Date(draft.startsAt),
     endsAt: new Date(draft.endsAt),
     format: draft.format,
@@ -123,8 +121,28 @@ const writeDraft = async (
     teamSetKey: draft.teamSetKey,
     teamIds: draft.teamIds,
     hosts,
-    guestId,
-  });
+    guestId: placement.guestId,
+  };
+};
+
+const userIdsOf = (snapshot: Snapshot): Map<string, string | null> =>
+  new Map(snapshot.members.map(({ id, userId }) => [id, userId]));
+
+const writeDraft = async (
+  db: Database,
+  snapshot: Snapshot,
+  draft: DraftMeeting,
+  eventId: string,
+  guestId: string
+): Promise<void> => {
+  if (draft.meetingId !== null) {
+    await addMeetingGuests(db, [{ meetingId: draft.meetingId, guestId }]);
+    return;
+  }
+
+  await insertDraftMeetings(db, [
+    toDraftInsert(userIdsOf(snapshot), draft, { eventId, guestId }),
+  ]);
 };
 
 // Stores a guest's choices and, in immediate mode, drafts their meeting. Takes the
@@ -202,63 +220,101 @@ export const placeChoices = async (
   ]);
 };
 
-// Drafts a meeting for every guest still waiting for one, in the order they chose, as the
-// engine would for each in turn. Guests none of whose times fit keep waiting. Nothing is
-// sent: the organiser reviews the drafts first.
+// Drafts a meeting for every guest still waiting for one, hardest to place first (step 5).
+// Nothing is sent: the organiser reviews the drafts first. Guests none of whose times fit
+// become unassigned, and those newly so are emailed; while the event still takes choices,
+// with a new link to choose again.
 export const scheduleWaitingGuests = async (
   db: Database,
-  request: { eventId: string; now: Date }
+  request: { eventId: string; now: Date; replyTo: string; webUrl: string }
 ): Promise<ScheduleResult> =>
   await db.transaction(async (tx) => {
     const from = request.now.getTime();
 
-    const [, waiting] = await Promise.all([
+    // One round trip: every read is sent behind the locks, and runs once they are held.
+    const [, found, waiting, snapshot] = await Promise.all([
       lockForAssignment(tx, request.eventId),
+      findEvent(tx, request.eventId),
       listWaitingGuests(tx, request.eventId),
+      loadSnapshot(tx, request.eventId),
     ]);
-    const run = startRun(await loadSnapshot(tx, request.eventId));
-    const placed: {
-      draft: DraftMeeting;
-      guestId: string;
-      meetingId: string;
-    }[] = [];
 
-    // One guest at a time: each draft is recorded before the next is weighed, so a later
-    // guest can join it. Ids are chosen here so the run and the rows agree.
-    for (const guest of waiting) {
-      const draft = assignImmediate(run.snapshot, {
-        teamIds: guest.teamIds,
-        slotStarts: guest.slotStarts
-          .map((start) => start.getTime())
-          .filter((start) => start >= from),
-      });
-
-      if (!draft) {
-        continue;
-      }
-
-      const meetingId = draft.meetingId ?? newId("mtg");
-      run.record(draft, meetingId, from);
-      placed.push({ draft, guestId: guest.id, meetingId });
+    if (!found) {
+      throw eventNotFound();
     }
 
-    // Every write in one round trip, in the order the drafts were made, so a meeting is
-    // inserted before a later guest joins it.
+    const { placed, unplaced } = assignBulk(
+      snapshot,
+      waiting.map((guest) => ({
+        id: guest.id,
+        teamIds: guest.teamIds,
+        slotStarts: guest.slotStarts.map((start) => start.getTime()),
+      })),
+      { from, newMeetingId: () => newId("mtg") }
+    );
+    const unplacedIds = new Set(unplaced);
+    const newlyUnplaced = waiting.filter(
+      (guest) =>
+        unplacedIds.has(guest.id) && guest.status === GuestStatus.Submitted
+    );
+    // Hashed before the writes, so the new links are stored in the same round trip.
+    const issued = isTakingChoices(found, request.now)
+      ? await issueGuestTokens(newlyUnplaced.map(({ id }) => id))
+      : [];
+    const tokens = new Map(
+      issued.map(({ guestId, token }) => [guestId, token])
+    );
+    const linkFor = (guestId: string): string | null => {
+      const token = tokens.get(guestId);
+
+      return token === undefined ? null : guestLink(request.webUrl, token);
+    };
+    const userIds = userIdsOf(snapshot);
+    const created = placed.filter(({ draft }) => draft.meetingId === null);
+    const joined = placed.filter(({ draft }) => draft.meetingId !== null);
+
+    // Every write in one round trip, one statement per table. New meetings go first, so the
+    // guests joining meetings drafted earlier in the run find them.
     await Promise.all([
-      ...placed.map(({ draft, guestId, meetingId }) =>
-        writeDraft(tx, run.snapshot, draft, request.eventId, guestId, meetingId)
+      insertDraftMeetings(
+        tx,
+        created.map(({ draft, guestId, meetingId }) =>
+          toDraftInsert(userIds, draft, {
+            eventId: found.id,
+            guestId,
+            meetingId,
+          })
+        )
+      ),
+      addMeetingGuests(
+        tx,
+        joined.map(({ guestId, meetingId }) => ({ guestId, meetingId }))
       ),
       setGuestsStatus(
         tx,
         placed.map(({ guestId }) => guestId),
         GuestStatus.Drafted
       ),
+      setGuestsStatus(
+        tx,
+        newlyUnplaced.map(({ id }) => id),
+        GuestStatus.Unassigned
+      ),
+      storeGuestTokens(tx, issued),
+      enqueueEmails(
+        tx,
+        newlyUnplaced.map((guest) =>
+          noSlotFoundEmail({
+            to: guest.email,
+            replyTo: request.replyTo,
+            eventName: found.name,
+            link: linkFor(guest.id),
+          })
+        )
+      ),
     ]);
 
-    return {
-      scheduled: placed.length,
-      unplaced: waiting.length - placed.length,
-    };
+    return { scheduled: placed.length, unplaced: unplaced.length };
   });
 
 export const listSlots = async (

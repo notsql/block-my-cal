@@ -34,6 +34,8 @@ export const meetingController = {
       await scheduleWaitingGuests(context.db, {
         eventId: context.member.eventId,
         now: new Date(),
+        replyTo: context.member.email,
+        webUrl: context.webUrl,
       })
   ),
   send: eventProcedure

@@ -1,6 +1,7 @@
 import { describe, test } from "vitest";
 
 import { assignImmediate, feasibleStarts } from "../../src/scheduling/assign";
+import { assignBulk } from "../../src/scheduling/bulk";
 import { formPanel } from "../../src/scheduling/panel";
 import { affectedMeetings, repairMeetings } from "../../src/scheduling/repair";
 import { startRun } from "../../src/scheduling/run";
@@ -101,7 +102,8 @@ const allSlots = members
   .flatMap((block) => gridSlots(empty.event, block))
   .map(({ startsAt }) => startsAt);
 
-const guests = Array.from({ length: GUESTS }, () => ({
+const guests = Array.from({ length: GUESTS }, (_, index) => ({
+  id: `gst_${String(index).padStart(4, "0")}`,
   teamIds: random() < 0.3 ? [pick(TEAMS), pick(TEAMS)] : [pick(TEAMS)],
   slotStarts: Array.from({ length: 5 }, () => pick(allSlots)),
 }));
@@ -200,6 +202,20 @@ describe(`engine at design size (${loaded.meetings.length} meetings)`, () => {
   test(`${GUESTS} guests in turn (bulk mode's shape)`, async ({ bench }) => {
     await bench("assignAll", () => {
       assignAll();
+    }).run();
+  });
+
+  test(`step 5: assignBulk for ${GUESTS} guests`, async ({ bench }) => {
+    await bench("assignBulk", () => {
+      let count = 0;
+
+      assignBulk({ ...empty, event: { ...empty.event } }, guests, {
+        from: 0,
+        newMeetingId: () => {
+          count += 1;
+          return `mtg_${count}`;
+        },
+      });
     }).run();
   });
 });

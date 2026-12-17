@@ -326,13 +326,21 @@ export const countGuestsByStatus = async (
 export const listWaitingGuests = async (
   db: Database,
   eventId: string
-): Promise<{ id: string; slotStarts: Date[]; teamIds: string[] }[]> => {
+): Promise<
+  {
+    email: string;
+    id: string;
+    slotStarts: Date[];
+    status: GuestStatus;
+    teamIds: string[];
+  }[]
+> => {
   const waiting = await db.query.guest.findMany({
     where: {
       eventId,
       status: { in: [GuestStatus.Submitted, GuestStatus.Unassigned] },
     },
-    columns: { id: true },
+    columns: { id: true, email: true, status: true },
     orderBy: { submittedAt: "asc", id: "asc" },
     with: {
       guestTeams: { columns: { teamId: true } },
@@ -340,8 +348,10 @@ export const listWaitingGuests = async (
     },
   });
 
-  return waiting.map(({ id, guestTeams, slotChoices }) => ({
+  return waiting.map(({ id, email, status, guestTeams, slotChoices }) => ({
     id,
+    email,
+    status,
     teamIds: guestTeams.map(({ teamId }) => teamId),
     slotStarts: slotChoices.map(({ startsAt }) => startsAt),
   }));
@@ -372,20 +382,33 @@ export const rotateGuestToken = async (
   return token;
 };
 
-// rotateGuestToken for many guests, in one statement. Returns each guest's new token.
-export const rotateGuestTokens = async (
-  db: Database,
-  guestIds: string[]
-): Promise<Map<string, string>> => {
-  const unique = [...new Set(guestIds)];
+export interface IssuedToken {
+  guestId: string;
+  hash: string;
+  token: string;
+}
 
-  if (unique.length === 0) {
-    return new Map();
+// New links for many guests, not yet stored. Hashing takes time, so a caller can finish it
+// before the round trip that stores them.
+export const issueGuestTokens = async (
+  guestIds: string[]
+): Promise<IssuedToken[]> =>
+  await Promise.all(
+    [...new Set(guestIds)].map(async (guestId) => ({
+      guestId,
+      ...(await newToken()),
+    }))
+  );
+
+// Stores issued links in one statement; each guest's old link stops working.
+export const storeGuestTokens = async (
+  db: Database,
+  issued: IssuedToken[]
+): Promise<void> => {
+  if (issued.length === 0) {
+    return;
   }
 
-  const issued = await Promise.all(
-    unique.map(async (guestId) => ({ guestId, ...(await newToken()) }))
-  );
   const cases = issued.map(
     ({ guestId, hash }) => sql`when ${guestId} then ${hash}`
   );
@@ -393,7 +416,22 @@ export const rotateGuestTokens = async (
   await db
     .update(guest)
     .set({ tokenHash: sql`case ${guest.id} ${sql.join(cases, sql` `)} end` })
-    .where(inArray(guest.id, unique));
+    .where(
+      inArray(
+        guest.id,
+        issued.map(({ guestId }) => guestId)
+      )
+    );
+};
+
+// rotateGuestToken for many guests, in one statement. Returns each guest's new token.
+export const rotateGuestTokens = async (
+  db: Database,
+  guestIds: string[]
+): Promise<Map<string, string>> => {
+  const issued = await issueGuestTokens(guestIds);
+
+  await storeGuestTokens(db, issued);
 
   return new Map(issued.map(({ guestId, token }) => [guestId, token]));
 };

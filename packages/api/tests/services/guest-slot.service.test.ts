@@ -10,28 +10,34 @@ import {
   placeChoices,
   scheduleWaitingGuests,
 } from "../../src/services/guest-slot.service";
+import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
   insertEvent,
   insertGuest,
   insertTeam,
+  WEB_URL,
 } from "../helpers/db";
 import {
+  emailsSent,
+  lastEmailedGuest,
   meetingsOf,
   NOW,
   setUpBookableEvent,
   slot,
   submitAs,
+  TOKEN_IN_LINK,
 } from "../helpers/guest";
 
 describe("guest slot service", () => {
   let db: Database;
+  let alice: TestUser;
   let eventId: string;
   let slug: string;
   let techId: string;
 
   const setUp = async (values: Partial<NewEvent> = {}) => {
-    ({ eventId, slug, techId } = await setUpBookableEvent(db, values));
+    ({ alice, eventId, slug, techId } = await setUpBookableEvent(db, values));
   };
 
   beforeEach(async () => {
@@ -145,6 +151,19 @@ describe("guest slot service", () => {
     };
     const statusOf = async (guestId: string) =>
       (await db.query.guest.findFirst({ where: { id: guestId } }))?.status;
+    const submittedFirst = async (guestId: string) => {
+      await db
+        .update(guestTable)
+        .set({ submittedAt: new Date("2027-01-09T00:00:00Z") })
+        .where(eq(guestTable.id, guestId));
+    };
+    const schedule = async (now = NOW) =>
+      await scheduleWaitingGuests(db, {
+        eventId,
+        now,
+        replyTo: alice.email,
+        webUrl: WEB_URL,
+      });
 
     beforeEach(async () => {
       await setUp({
@@ -160,7 +179,7 @@ describe("guest slot service", () => {
         slot("01:30"),
       ]);
 
-      const result = await scheduleWaitingGuests(db, { eventId, now: NOW });
+      const result = await schedule();
 
       expect(result).toEqual({ scheduled: 2, unplaced: 0 });
       expect(
@@ -181,7 +200,7 @@ describe("guest slot service", () => {
       const gina = await submit("gina@example.com", [slot("01:00")]);
       const hal = await submit("hal@example.com", [slot("01:00")]);
 
-      expect(await scheduleWaitingGuests(db, { eventId, now: NOW })).toEqual({
+      expect(await schedule()).toEqual({
         scheduled: 2,
         unplaced: 0,
       });
@@ -192,7 +211,7 @@ describe("guest slot service", () => {
       ).toEqual([[gina.id, hal.id].sort()]);
     });
 
-    it("serves guests in the order they submitted, leaving those it cannot place waiting", async () => {
+    it("serves guests in the order they submitted, marking those it cannot place unassigned", async () => {
       const gina = await submit("gina@example.com", [slot("01:00")]);
       const hal = await submit("hal@example.com", [slot("01:00")]);
       await db
@@ -200,11 +219,82 @@ describe("guest slot service", () => {
         .set({ submittedAt: new Date("2027-01-09T00:00:00Z") })
         .where(eq(guestTable.id, hal.id));
 
-      const result = await scheduleWaitingGuests(db, { eventId, now: NOW });
+      const result = await schedule();
 
       expect(result).toEqual({ scheduled: 1, unplaced: 1 });
       expect(await statusOf(hal.id)).toBe("drafted");
-      expect(await statusOf(gina.id)).toBe("submitted");
+      expect(await statusOf(gina.id)).toBe("unassigned");
+    });
+
+    it("serves first the guests with the fewest times that can still be met", async () => {
+      const gina = await submit("gina@example.com", [
+        slot("01:00"),
+        slot("01:30"),
+      ]);
+      const hal = await submit("hal@example.com", [slot("01:00")]);
+
+      expect(await schedule()).toEqual({ scheduled: 2, unplaced: 0 });
+      expect(
+        (await meetingsOf(db, eventId)).map(({ startsAt, meetingGuests }) => ({
+          startsAt,
+          guestIds: meetingGuests.map(({ guestId }) => guestId),
+        }))
+      ).toEqual([
+        { startsAt: slot("01:00"), guestIds: [hal.id] },
+        { startsAt: slot("01:30"), guestIds: [gina.id] },
+      ]);
+    });
+
+    it("emails a guest it cannot place a new link to choose again", async () => {
+      const gina = await submit("gina@example.com", [slot("01:00")]);
+      const hal = await submit("hal@example.com", [slot("01:00")]);
+      await submittedFirst(gina.id);
+      const before = (await emailsSent(db)).length;
+
+      await schedule();
+
+      const sent = (await emailsSent(db)).slice(before);
+      expect(
+        sent.map(({ to, replyTo, subject }) => ({ to, replyTo, subject }))
+      ).toEqual([
+        {
+          to: "hal@example.com",
+          replyTo: alice.email,
+          subject: "No time found for Committee interviews",
+        },
+      ]);
+      expect((await lastEmailedGuest(db)).id).toBe(hal.id);
+    });
+
+    it("sends no link once choices have closed", async () => {
+      const gina = await submit("gina@example.com", [slot("01:00")]);
+      const hal = await submit("hal@example.com", [slot("01:00")]);
+      await submittedFirst(gina.id);
+      const before = (await emailsSent(db)).length;
+
+      await schedule(new Date("2027-01-10T12:00:00Z"));
+
+      const [email, ...rest] = (await emailsSent(db)).slice(before);
+      expect(rest).toEqual([]);
+      expect(email?.to).toBe("hal@example.com");
+      expect(email?.text).not.toMatch(TOKEN_IN_LINK);
+      expect(await statusOf(hal.id)).toBe("unassigned");
+    });
+
+    it("does not email a guest who was already unassigned", async () => {
+      const gina = await submit("gina@example.com", [slot("01:00")]);
+      await db
+        .update(guestTable)
+        .set({ status: "unassigned" })
+        .where(eq(guestTable.id, gina.id));
+      const before = (await emailsSent(db)).length;
+
+      expect(await schedule(slot("01:15"))).toEqual({
+        scheduled: 0,
+        unplaced: 1,
+      });
+      expect((await emailsSent(db)).length).toBe(before);
+      expect(await statusOf(gina.id)).toBe("unassigned");
     });
 
     it("places unassigned guests too", async () => {
@@ -214,7 +304,7 @@ describe("guest slot service", () => {
         .set({ status: "unassigned" })
         .where(eq(guestTable.id, gina.id));
 
-      expect(await scheduleWaitingGuests(db, { eventId, now: NOW })).toEqual({
+      expect(await schedule()).toEqual({
         scheduled: 1,
         unplaced: 0,
       });
@@ -224,7 +314,7 @@ describe("guest slot service", () => {
     it("leaves out guests who have not chosen times", async () => {
       const invited = await insertGuest(db, { eventId, status: "invited" });
 
-      expect(await scheduleWaitingGuests(db, { eventId, now: NOW })).toEqual({
+      expect(await schedule()).toEqual({
         scheduled: 0,
         unplaced: 0,
       });
@@ -235,10 +325,11 @@ describe("guest slot service", () => {
     it("does not place a guest at a time that has started", async () => {
       const gina = await submit("gina@example.com", [slot("01:00")]);
 
-      expect(
-        await scheduleWaitingGuests(db, { eventId, now: slot("01:15") })
-      ).toEqual({ scheduled: 0, unplaced: 1 });
-      expect(await statusOf(gina.id)).toBe("submitted");
+      expect(await schedule(slot("01:15"))).toEqual({
+        scheduled: 0,
+        unplaced: 1,
+      });
+      expect(await statusOf(gina.id)).toBe("unassigned");
     });
   });
 });

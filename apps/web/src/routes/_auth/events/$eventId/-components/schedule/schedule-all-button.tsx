@@ -21,7 +21,7 @@ const label = (waiting: number): string =>
     : `Schedule ${waiting} waiting guests`;
 
 const announce = ({ scheduled, unplaced }: ScheduleResult) => {
-  const stuck = `${guestCount(unplaced)} couldn't be placed: none of their times are free any more.`;
+  const stuck = `${guestCount(unplaced)} couldn't be placed: none of their times are free any more. They've been emailed.`;
 
   if (scheduled === 0) {
     toast.warning("No one could be placed", { description: stuck });

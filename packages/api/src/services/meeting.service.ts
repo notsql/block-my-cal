@@ -109,56 +109,71 @@ export const listBusyElsewhere = async (
     orderBy: { startsAt: "asc" },
   });
 
-export const addMeetingGuest = async (
+export const addMeetingGuests = async (
   db: Database,
-  meetingId: string,
-  guestId: string
+  rows: { guestId: string; meetingId: string }[]
 ): Promise<void> => {
-  await db.insert(meetingGuest).values({ meetingId, guestId });
+  if (rows.length === 0) {
+    return;
+  }
+
+  await db.insert(meetingGuest).values(rows);
 };
 
-// A new draft meeting with its teams, hosts and first guest. The id is made here unless the
-// caller already chose one, so the four inserts go in one round trip; inside a transaction they run in this order. Keep them all
-// plain query builders: a helper call mixed in would be sent ahead of them.
-export const insertDraftMeeting = async (
-  db: Database,
-  draft: Pick<
+export interface DraftMeetingInsert
+  extends Pick<
     NewMeeting,
     "eventId" | "startsAt" | "endsAt" | "format" | "roomId" | "teamSetKey"
-  > & {
-    guestId: string;
-    hosts: { memberId: string; userId: string }[];
-    id?: string;
-    teamIds: string[];
+  > {
+  guestId: string;
+  hosts: { memberId: string; userId: string }[];
+  id?: string;
+  teamIds: string[];
+}
+
+// New draft meetings with their teams, hosts and first guests, one insert per table however
+// many there are. Ids are made here unless the caller already chose them, so the four inserts
+// go in one round trip; inside a transaction they run in this order. Keep them all plain query
+// builders: a helper call mixed in would be sent ahead of them.
+export const insertDraftMeetings = async (
+  db: Database,
+  drafts: DraftMeetingInsert[]
+): Promise<string[]> => {
+  if (drafts.length === 0) {
+    return [];
   }
-): Promise<string> => {
-  const { guestId, hosts, id, teamIds, ...values } = draft;
-  const meetingId = id ?? newId("mtg");
+
+  const rows = drafts.map((draft) => ({
+    ...draft,
+    meetingId: draft.id ?? newId("mtg"),
+  }));
+  // No teams is the All team, which has no rows.
+  const teams = rows.flatMap(({ meetingId, teamIds }) =>
+    teamIds.map((teamId) => ({ meetingId, teamId }))
+  );
 
   await Promise.all([
-    db
-      .insert(meeting)
-      .values({ ...values, id: meetingId, status: MeetingStatus.Draft }),
-    // No teams is the All team, which has no rows.
-    ...(teamIds.length === 0
-      ? []
-      : [
-          db
-            .insert(meetingTeam)
-            .values(teamIds.map((teamId) => ({ meetingId, teamId }))),
-        ]),
-    db.insert(meetingHost).values(
-      hosts.map((host) => ({
-        ...host,
-        meetingId,
-        startsAt: draft.startsAt,
-        endsAt: draft.endsAt,
+    db.insert(meeting).values(
+      rows.map(({ guestId, hosts, id, meetingId, teamIds, ...values }) => ({
+        ...values,
+        id: meetingId,
+        status: MeetingStatus.Draft,
       }))
     ),
-    db.insert(meetingGuest).values({ meetingId, guestId }),
+    ...(teams.length === 0 ? [] : [db.insert(meetingTeam).values(teams)]),
+    db
+      .insert(meetingHost)
+      .values(
+        rows.flatMap(({ hosts, meetingId, startsAt, endsAt }) =>
+          hosts.map((host) => ({ ...host, meetingId, startsAt, endsAt }))
+        )
+      ),
+    db
+      .insert(meetingGuest)
+      .values(rows.map(({ guestId, meetingId }) => ({ guestId, meetingId }))),
   ]);
 
-  return meetingId;
+  return rows.map(({ meetingId }) => meetingId);
 };
 
 // Takes the guest out of their draft meeting, deleting it if nobody else is in it, so its

@@ -92,6 +92,10 @@ const canFormPanel = (snapshot: Snapshot, slot: Range, key: string): boolean =>
   choosePlace(snapshot, slot) !== null &&
   formPanel(snapshot, slot, teamsOfKey(key)) !== null;
 
+// Whether a guest choosing these teams could join a meeting or form a new one at the slot.
+const canPlace = (snapshot: Snapshot, slot: Range, key: string): boolean =>
+  joinOption(snapshot, slot, key) !== null || canFormPanel(snapshot, slot, key);
+
 // The grid starts, from an instant on, where a guest choosing these teams could be placed
 // now: joining an open group meeting or forming a new panel. Candidates come from the
 // blocks of hosts serving a chosen team and from open meetings with the same teams.
@@ -136,11 +140,42 @@ export const feasibleStarts = (
     .filter((startsAt) => {
       const slot = { startsAt, endsAt: startsAt + length };
 
-      return (
-        joinOption(snapshot, slot, key) !== null ||
-        canFormPanel(snapshot, slot, key)
-      );
+      return canPlace(snapshot, slot, key);
     });
+};
+
+// Counts how many of the times a guest chose could still take them, as bulk mode weighs who
+// is hardest to place. Guests often share teams and times, so each slot and team set is
+// weighed once against the snapshot, which must not change while the counter is in use.
+export const feasibilityCounter = (
+  snapshot: Snapshot
+): ((choice: { slotStarts: number[]; teamIds: string[] }) => number) => {
+  const length = slotLength(snapshot.event);
+  const known = new Map<string, boolean>();
+
+  const feasible = (startsAt: number, key: string): boolean => {
+    const memoKey = slotAndTeamsKey(startsAt, key);
+    const found = known.get(memoKey);
+
+    if (found !== undefined) {
+      return found;
+    }
+
+    const result =
+      isGridStart(snapshot.event, startsAt) &&
+      canPlace(snapshot, { startsAt, endsAt: startsAt + length }, key);
+    known.set(memoKey, result);
+
+    return result;
+  };
+
+  return (choice) => {
+    const key = teamSetKey(choice.teamIds);
+
+    return [...new Set(choice.slotStarts)].filter((startsAt) =>
+      feasible(startsAt, key)
+    ).length;
+  };
 };
 
 // Step 4: of the slots the guest chose, the one whose panel is least loaded, earliest on a
