@@ -25,10 +25,11 @@ import {
   findGuest,
   guestLink,
   guestNotFound,
+  issueGuestTokens,
   rotateGuestToken,
-  rotateGuestTokens,
   setGuestStatus,
   setGuestsStatus,
+  storeGuestTokens,
 } from "./guest.service";
 import { enqueueEmails } from "./job.service";
 import {
@@ -151,26 +152,32 @@ export const sendMeetings = async (
       guests.map(({ id }) => id)
     );
 
-    const [, , tokens] = await Promise.all([
+    // Hashed before the writes, so the new links and the emails carrying them go in the
+    // same round trip.
+    const issued = await issueGuestTokens(guestIds);
+    const tokens = new Map(
+      issued.map(({ guestId, token }) => [guestId, token])
+    );
+
+    await Promise.all([
       markMeetingsSent(tx, {
         meetingIds,
         sentAt: request.now,
         sentBy: request.sender.userId,
       }),
       setGuestsStatus(tx, guestIds, GuestStatus.Sent),
-      rotateGuestTokens(tx, guestIds),
+      storeGuestTokens(tx, issued),
+      enqueueEmails(
+        tx,
+        meetings.flatMap((found) =>
+          sentEmails(event, found, {
+            replyTo: request.sender.email,
+            webUrl: request.webUrl,
+            tokens,
+          })
+        )
+      ),
     ]);
-
-    await enqueueEmails(
-      tx,
-      meetings.flatMap((found) =>
-        sentEmails(event, found, {
-          replyTo: request.sender.email,
-          webUrl: request.webUrl,
-          tokens,
-        })
-      )
-    );
 
     return meetings.map((found) => ({
       ...found,
