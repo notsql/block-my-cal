@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import type { Event } from "@bmc/db/schema/event";
 import { job } from "@bmc/db/schema/job";
 import { JobKind, JobStatus } from "@bmc/models/job";
 import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
@@ -8,7 +9,7 @@ import type { Email, EmailSender } from "../emails/email";
 
 // Sent together, so the batch stays within Resend's default limit of 5 requests a second.
 const BATCH_SIZE = 5;
-const MAX_ATTEMPTS = 5;
+export const MAX_ATTEMPTS = 5;
 // A job still running after this long belongs to a Worker that died mid-send.
 const STALE_RUNNING_MS = 10 * 60_000;
 const RETRY_BASE_MS = 60_000;
@@ -43,15 +44,51 @@ export const enqueueEmails = async (
     .values(emails.map((payload) => ({ kind: JobKind.EmailSend, payload })));
 };
 
+// Keeps a linked calendar in step with these meetings; the runner reads what they are now.
+export const enqueueCalendarSync = async (
+  db: Database,
+  event: Pick<Event, "id" | "calendarAccountId">,
+  meetingIds: string[]
+): Promise<void> => {
+  if (event.calendarAccountId === null || meetingIds.length === 0) {
+    return;
+  }
+
+  await db.insert(job).values(
+    [...new Set(meetingIds)].map((meetingId) => ({
+      kind: JobKind.CalendarUpsert,
+      payload: { eventId: event.id, meetingId },
+    }))
+  );
+};
+
+// For meetings about to be deleted, so the job names the calendar they were on.
+export const enqueueCalendarRemoval = async (
+  db: Database,
+  accountId: string | null,
+  meetingIds: string[]
+): Promise<void> => {
+  if (accountId === null || meetingIds.length === 0) {
+    return;
+  }
+
+  await db.insert(job).values(
+    meetingIds.map((meetingId) => ({
+      kind: JobKind.CalendarCancel,
+      payload: { accountId, meetingId },
+    }))
+  );
+};
+
 // One statement claims the batch, and SKIP LOCKED keeps two requests from claiming the same
 // job. The attempt is counted here, so a run that dies mid-send still uses one up.
-const claimEmailJobs = async (db: Database, now: Date) => {
+export const claimJobs = async (db: Database, kinds: JobKind[], now: Date) => {
   const due = db
     .select({ id: job.id })
     .from(job)
     .where(
       and(
-        eq(job.kind, JobKind.EmailSend),
+        inArray(job.kind, kinds),
         or(
           and(eq(job.status, JobStatus.Pending), lte(job.runAfter, now)),
           and(
@@ -69,13 +106,18 @@ const claimEmailJobs = async (db: Database, now: Date) => {
     .update(job)
     .set({ status: JobStatus.Running, attempts: sql`${job.attempts} + 1` })
     .where(inArray(job.id, due))
-    .returning({ id: job.id, attempts: job.attempts, payload: job.payload });
+    .returning({
+      id: job.id,
+      kind: job.kind,
+      attempts: job.attempts,
+      payload: job.payload,
+    });
 
   // RETURNING keeps no order; IDs are UUIDv7, so they sort in the order the jobs were queued.
   return claimed.toSorted((a, b) => a.id.localeCompare(b.id));
 };
 
-const finishJob = async (db: Database, id: string): Promise<void> => {
+export const finishJob = async (db: Database, id: string): Promise<void> => {
   await db
     .update(job)
     .set({ status: JobStatus.Done, lastError: null })
@@ -83,7 +125,7 @@ const finishJob = async (db: Database, id: string): Promise<void> => {
 };
 
 // Waits 1, 2, 4 then 8 minutes between attempts, then gives up.
-const failJob = async (
+export const failJob = async (
   db: Database,
   failed: { attempts: number; error: unknown; id: string }
 ): Promise<void> => {
@@ -142,7 +184,7 @@ export const runEmailJobs = async (
   db: Database,
   send: EmailSender
 ): Promise<void> => {
-  const claimed = await claimEmailJobs(db, new Date());
+  const claimed = await claimJobs(db, [JobKind.EmailSend], new Date());
 
   await Promise.all(claimed.map((one) => deliver(db, send, one)));
 };

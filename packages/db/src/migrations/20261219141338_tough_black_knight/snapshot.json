@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "855af4e5-1c8f-48e5-acc9-1d212e02c708",
+  "prevIds": [
+    "cacf1806-0431-4228-be82-dd0df06597f6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "calendar_broken_at"
+      ],
+      "writes": [
+        "s|col|public.event.calendar_broken_at",
+        "n|col|public.event.calendar_broken_at",
+        "e|col|public.event.calendar_broken_at"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "calendar_broken_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

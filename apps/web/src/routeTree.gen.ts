@@ -22,9 +22,11 @@ import { Route as AuthEventsEventIdSettingsRouteRouteImport } from './routes/_au
 import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/new/index'
 import { Route as AuthEventsEventIdAvailabilityIndexRouteImport } from './routes/_auth/events/$eventId/availability/index'
 import { Route as AuthEventsEventIdSettingsIndexRouteImport } from './routes/_auth/events/$eventId/settings/index'
+import { Route as AuthEventsEventIdSettingsConnectorsIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/index'
 import { Route as AuthEventsEventIdSettingsGeneralIndexRouteImport } from './routes/_auth/events/$eventId/settings/general/index'
 import { Route as AuthEventsEventIdSettingsRoomsIndexRouteImport } from './routes/_auth/events/$eventId/settings/rooms/index'
 import { Route as AuthEventsEventIdSettingsTeamsIndexRouteImport } from './routes/_auth/events/$eventId/settings/teams/index'
+import { Route as AuthEventsEventIdSettingsConnectorsCalendarIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/calendar/index'
 import { Route as AuthEventsEventIdSettingsRoomsRoomIdIndexRouteImport } from './routes/_auth/events/$eventId/settings/rooms/$roomId/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -94,6 +96,12 @@ const AuthEventsEventIdSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
   } as any)
+const AuthEventsEventIdSettingsConnectorsIndexRoute =
+  AuthEventsEventIdSettingsConnectorsIndexRouteImport.update({
+    id: '/connectors/',
+    path: '/connectors/',
+    getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
+  } as any)
 const AuthEventsEventIdSettingsGeneralIndexRoute =
   AuthEventsEventIdSettingsGeneralIndexRouteImport.update({
     id: '/general/',
@@ -110,6 +118,12 @@ const AuthEventsEventIdSettingsTeamsIndexRoute =
   AuthEventsEventIdSettingsTeamsIndexRouteImport.update({
     id: '/teams/',
     path: '/teams/',
+    getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
+  } as any)
+const AuthEventsEventIdSettingsConnectorsCalendarIndexRoute =
+  AuthEventsEventIdSettingsConnectorsCalendarIndexRouteImport.update({
+    id: '/connectors/calendar/',
+    path: '/connectors/calendar/',
     getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
   } as any)
 const AuthEventsEventIdSettingsRoomsRoomIdIndexRoute =
@@ -132,9 +146,11 @@ export interface FileRoutesByFullPath {
   '/events/new/': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
+  '/events/$eventId/settings/connectors/': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
   '/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
+  '/events/$eventId/settings/connectors/calendar/': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
   '/events/$eventId/settings/rooms/$roomId/': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -148,9 +164,11 @@ export interface FileRoutesByTo {
   '/events/new': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/settings': typeof AuthEventsEventIdSettingsIndexRoute
+  '/events/$eventId/settings/connectors': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/events/$eventId/settings/general': typeof AuthEventsEventIdSettingsGeneralIndexRoute
   '/events/$eventId/settings/rooms': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams': typeof AuthEventsEventIdSettingsTeamsIndexRoute
+  '/events/$eventId/settings/connectors/calendar': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
   '/events/$eventId/settings/rooms/$roomId': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 export interface FileRoutesById {
@@ -168,9 +186,11 @@ export interface FileRoutesById {
   '/_auth/events/new/': typeof AuthEventsNewIndexRoute
   '/_auth/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/_auth/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
+  '/_auth/events/$eventId/settings/connectors/': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/_auth/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
   '/_auth/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/_auth/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
+  '/_auth/events/$eventId/settings/connectors/calendar/': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
   '/_auth/events/$eventId/settings/rooms/$roomId/': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -188,9 +208,11 @@ export interface FileRouteTypes {
     | '/events/new/'
     | '/events/$eventId/availability/'
     | '/events/$eventId/settings/'
+    | '/events/$eventId/settings/connectors/'
     | '/events/$eventId/settings/general/'
     | '/events/$eventId/settings/rooms/'
     | '/events/$eventId/settings/teams/'
+    | '/events/$eventId/settings/connectors/calendar/'
     | '/events/$eventId/settings/rooms/$roomId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -204,9 +226,11 @@ export interface FileRouteTypes {
     | '/events/new'
     | '/events/$eventId/availability'
     | '/events/$eventId/settings'
+    | '/events/$eventId/settings/connectors'
     | '/events/$eventId/settings/general'
     | '/events/$eventId/settings/rooms'
     | '/events/$eventId/settings/teams'
+    | '/events/$eventId/settings/connectors/calendar'
     | '/events/$eventId/settings/rooms/$roomId'
   id:
     | '__root__'
@@ -223,9 +247,11 @@ export interface FileRouteTypes {
     | '/_auth/events/new/'
     | '/_auth/events/$eventId/availability/'
     | '/_auth/events/$eventId/settings/'
+    | '/_auth/events/$eventId/settings/connectors/'
     | '/_auth/events/$eventId/settings/general/'
     | '/_auth/events/$eventId/settings/rooms/'
     | '/_auth/events/$eventId/settings/teams/'
+    | '/_auth/events/$eventId/settings/connectors/calendar/'
     | '/_auth/events/$eventId/settings/rooms/$roomId/'
   fileRoutesById: FileRoutesById
 }
@@ -331,6 +357,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdSettingsIndexRouteImport
       parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
     }
+    '/_auth/events/$eventId/settings/connectors/': {
+      id: '/_auth/events/$eventId/settings/connectors/'
+      path: '/connectors'
+      fullPath: '/events/$eventId/settings/connectors/'
+      preLoaderRoute: typeof AuthEventsEventIdSettingsConnectorsIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
+    }
     '/_auth/events/$eventId/settings/general/': {
       id: '/_auth/events/$eventId/settings/general/'
       path: '/general'
@@ -352,6 +385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdSettingsTeamsIndexRouteImport
       parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
     }
+    '/_auth/events/$eventId/settings/connectors/calendar/': {
+      id: '/_auth/events/$eventId/settings/connectors/calendar/'
+      path: '/connectors/calendar'
+      fullPath: '/events/$eventId/settings/connectors/calendar/'
+      preLoaderRoute: typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
+    }
     '/_auth/events/$eventId/settings/rooms/$roomId/': {
       id: '/_auth/events/$eventId/settings/rooms/$roomId/'
       path: '/rooms/$roomId'
@@ -364,21 +404,27 @@ declare module '@tanstack/react-router' {
 
 interface AuthEventsEventIdSettingsRouteRouteChildren {
   AuthEventsEventIdSettingsIndexRoute: typeof AuthEventsEventIdSettingsIndexRoute
+  AuthEventsEventIdSettingsConnectorsIndexRoute: typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   AuthEventsEventIdSettingsGeneralIndexRoute: typeof AuthEventsEventIdSettingsGeneralIndexRoute
   AuthEventsEventIdSettingsRoomsIndexRoute: typeof AuthEventsEventIdSettingsRoomsIndexRoute
   AuthEventsEventIdSettingsTeamsIndexRoute: typeof AuthEventsEventIdSettingsTeamsIndexRoute
+  AuthEventsEventIdSettingsConnectorsCalendarIndexRoute: typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
   AuthEventsEventIdSettingsRoomsRoomIdIndexRoute: typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 
 const AuthEventsEventIdSettingsRouteRouteChildren: AuthEventsEventIdSettingsRouteRouteChildren =
   {
     AuthEventsEventIdSettingsIndexRoute: AuthEventsEventIdSettingsIndexRoute,
+    AuthEventsEventIdSettingsConnectorsIndexRoute:
+      AuthEventsEventIdSettingsConnectorsIndexRoute,
     AuthEventsEventIdSettingsGeneralIndexRoute:
       AuthEventsEventIdSettingsGeneralIndexRoute,
     AuthEventsEventIdSettingsRoomsIndexRoute:
       AuthEventsEventIdSettingsRoomsIndexRoute,
     AuthEventsEventIdSettingsTeamsIndexRoute:
       AuthEventsEventIdSettingsTeamsIndexRoute,
+    AuthEventsEventIdSettingsConnectorsCalendarIndexRoute:
+      AuthEventsEventIdSettingsConnectorsCalendarIndexRoute,
     AuthEventsEventIdSettingsRoomsRoomIdIndexRoute:
       AuthEventsEventIdSettingsRoomsRoomIdIndexRoute,
   }

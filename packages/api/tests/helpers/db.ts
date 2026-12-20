@@ -2,7 +2,7 @@ import type { Session } from "@bmc/auth";
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import { relations } from "@bmc/db/relations";
-import { user } from "@bmc/db/schema/auth";
+import { account, user } from "@bmc/db/schema/auth";
 import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { Event, NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
@@ -55,6 +55,43 @@ export const createUser = async (
     throw new Error(`Could not create test user "${name}"`);
   }
   return { id: row.id, name: row.name, email: row.email };
+};
+
+// A linked login, as Better Auth stores it: scopes comma-separated.
+export const insertAccount = async (
+  db: Database,
+  values: {
+    providerId: string;
+    scope: string | null;
+    user: TestUser;
+    idToken?: string;
+  }
+): Promise<{ id: string }> => {
+  const [row] = await db
+    .insert(account)
+    .values({
+      id: newId("acc"),
+      accountId: newId("acc"),
+      providerId: values.providerId,
+      scope: values.scope,
+      idToken: values.idToken,
+      userId: values.user.id,
+    })
+    .returning({ id: account.id });
+  if (!row) {
+    throw new Error("Could not create test account");
+  }
+  return row;
+};
+
+// An unsigned JWT with these claims, as Google's ID token carries them.
+export const idTokenWith = (claims: object): string => {
+  const encode = (part: object) =>
+    new TextEncoder()
+      .encode(JSON.stringify(part))
+      .toBase64({ alphabet: "base64url", omitPadding: true });
+
+  return `${encode({ alg: "RS256" })}.${encode(claims)}.signature`;
 };
 
 const sessionFor = (testUser: TestUser): Session => {

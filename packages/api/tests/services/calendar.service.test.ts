@@ -1,0 +1,508 @@
+import type { Database } from "@bmc/db";
+import { availabilityBlock } from "@bmc/db/schema/availability-block";
+import { event } from "@bmc/db/schema/event";
+import type { EventMember } from "@bmc/db/schema/event-member";
+import { job } from "@bmc/db/schema/job";
+import { meeting } from "@bmc/db/schema/meeting";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { CalendarClient } from "../../src/lib/google-calendar";
+import {
+  CalendarAccessError,
+  calendarEventIdFor,
+} from "../../src/lib/google-calendar";
+import {
+  linkEventCalendar,
+  runCalendarJobs,
+} from "../../src/services/calendar.service";
+import { cancelBooking } from "../../src/services/guest-booking.service";
+import {
+  clearHost,
+  moveMeeting,
+  reassignMeeting,
+  swapHost,
+} from "../../src/services/meeting-edit.service";
+import { removeMemberWithRepairs } from "../../src/services/meeting-repair.service";
+import {
+  acceptMeeting,
+  cancelMeeting,
+  deleteEventAndMeetings,
+  sendMeetings,
+} from "../../src/services/meeting-status.service";
+import type { TestUser } from "../helpers/db";
+import {
+  addToTeams,
+  createTestDb,
+  createUser,
+  insertAccount,
+  insertBlock,
+  insertMember,
+  WEB_URL,
+} from "../helpers/db";
+import type { BookableEvent } from "../helpers/guest";
+import {
+  DAY,
+  emailsSent,
+  lastEmailedGuest,
+  meetingsOf,
+  NOW,
+  setUpBookableEvent,
+  slot,
+  submitAs,
+} from "../helpers/guest";
+
+const MEET_URL = "https://meet.google.com/abc-defg-hij";
+const CONFIRMED = "Meeting confirmed for Committee interviews";
+
+const fakeCalendar = () => ({
+  upsert: vi.fn<CalendarClient["upsert"]>(() =>
+    Promise.resolve({ meetUrl: MEET_URL })
+  ),
+  remove: vi.fn<CalendarClient["remove"]>(() => Promise.resolve()),
+});
+
+describe("calendar service", () => {
+  let db: Database;
+  let setUp: BookableEvent;
+  let alice: TestUser;
+  let eventId: string;
+  let accountId: string;
+  let calendar: ReturnType<typeof fakeCalendar>;
+
+  const calendarJobs = async () =>
+    await db.query.job.findMany({
+      where: { kind: { in: ["calendar.upsert", "calendar.cancel"] } },
+      orderBy: { createdAt: "asc" },
+    });
+
+  const eventRow = async () =>
+    await db.query.event.findFirst({ where: { id: eventId } });
+
+  const meetingRow = async (meetingId: string) =>
+    await db.query.meeting.findFirst({ where: { id: meetingId } });
+
+  const link = async () => {
+    await linkEventCalendar(db, { eventId, userId: alice.id, now: NOW });
+  };
+
+  // Books Gina at 01:00Z with Alice on the panel, then sends the meeting.
+  const sentMeeting = async () => {
+    await submitAs(db, {
+      slug: setUp.slug,
+      email: "gina@example.com",
+      teamIds: [setUp.techId],
+      slotStarts: [slot("01:00")],
+    });
+    const guest = await lastEmailedGuest(db);
+    const [drafted] = await meetingsOf(db, eventId);
+
+    if (!drafted) {
+      throw new Error("No meeting was drafted");
+    }
+
+    await sendMeetings(db, {
+      eventId,
+      meetingIds: [drafted.id],
+      sender: { userId: alice.id, email: alice.email },
+      now: NOW,
+      webUrl: WEB_URL,
+    });
+
+    return { guest, meetingId: drafted.id };
+  };
+
+  const acceptedMeeting = async () => {
+    const sent = await sentMeeting();
+    await acceptMeeting(db, { guestId: sent.guest.id, now: NOW });
+
+    return sent;
+  };
+
+  // Bob, a second Tech host, free from 01:00Z to 03:00Z.
+  const addBob = async (): Promise<{ bob: TestUser; bobHost: EventMember }> => {
+    const bob = await createUser(db, "bob");
+    const bobHost = await insertMember(db, {
+      eventId,
+      user: bob,
+      role: "host",
+      status: "active",
+    });
+    await addToTeams(db, bobHost.id, [setUp.techId]);
+    await insertBlock(db, {
+      eventId,
+      memberId: bobHost.id,
+      startsAt: `${DAY}T01:00:00Z`,
+      endsAt: `${DAY}T03:00:00Z`,
+    });
+
+    return { bob, bobHost };
+  };
+
+  const confirmations = async () =>
+    (await emailsSent(db))
+      .filter(({ subject }) => subject === CONFIRMED)
+      .map(({ to }) => to);
+
+  const breakLink = async () => {
+    await db
+      .update(event)
+      .set({ calendarBrokenAt: NOW })
+      .where(eq(event.id, eventId));
+  };
+
+  const refuseAccess = () => {
+    calendar.upsert.mockRejectedValue(
+      new CalendarAccessError("Google refused access with 401")
+    );
+  };
+
+  // Brings retries forward so the next run picks them up.
+  const retryNow = async () => {
+    await db.update(job).set({ runAfter: new Date(0) });
+  };
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    setUp = await setUpBookableEvent(db, { name: "Committee interviews" });
+    ({ alice, eventId } = setUp);
+    accountId = (
+      await insertAccount(db, {
+        providerId: "google",
+        scope: "https://www.googleapis.com/auth/calendar.events",
+        user: alice,
+      })
+    ).id;
+    calendar = fakeCalendar();
+  });
+
+  it("puts an accepted meeting on the linked calendar with its panel and guests", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      expect.objectContaining({
+        calendarEventId: calendarEventIdFor(meetingId),
+        conferenceRequestId: meetingId,
+        summary: "Committee interviews: Gina",
+        startsAt: slot("01:00"),
+        endsAt: slot("01:30"),
+        timeZone: "Asia/Singapore",
+        attendees: [alice.email, "gina@example.com"],
+      })
+    );
+    expect(await meetingRow(meetingId)).toMatchObject({
+      calendarEventId: calendarEventIdFor(meetingId),
+      meetUrl: MEET_URL,
+    });
+    expect((await calendarJobs()).map(({ status }) => status)).toEqual([
+      "done",
+    ]);
+  });
+
+  it("lets Google invite everyone instead of emailing a confirmation", async () => {
+    await link();
+    const { guest } = await sentMeeting();
+    const before = await emailsSent(db);
+
+    await acceptMeeting(db, { guestId: guest.id, now: NOW });
+
+    expect(await emailsSent(db)).toEqual(before);
+    expect(await calendarJobs()).toHaveLength(1);
+  });
+
+  it("queues nothing for an event without a linked calendar", async () => {
+    await acceptedMeeting();
+
+    expect(await calendarJobs()).toEqual([]);
+  });
+
+  it("leaves a sent meeting off the calendar until a guest accepts", async () => {
+    await link();
+    const { meetingId } = await sentMeeting();
+    await clearHost(db, {
+      eventId,
+      meetingId,
+      memberId: setUp.host.id,
+      replyTo: alice.email,
+    });
+
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).not.toHaveBeenCalled();
+    expect(calendar.remove).not.toHaveBeenCalled();
+  });
+
+  it("updates the calendar when the panel changes", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    await runCalendarJobs(db, calendar);
+
+    await clearHost(db, {
+      eventId,
+      meetingId,
+      memberId: setUp.host.id,
+      replyTo: alice.email,
+    });
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).toHaveBeenCalledTimes(2);
+    expect(calendar.upsert.mock.calls[1]?.[1].attendees).toEqual([
+      "gina@example.com",
+    ]);
+  });
+
+  it("keeps a moved meeting on the calendar at its new time while guests accept again", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    await runCalendarJobs(db, calendar);
+
+    await moveMeeting(db, {
+      eventId,
+      meetingId,
+      startsAt: slot("02:00"),
+      roomId: null,
+      replyTo: alice.email,
+      webUrl: WEB_URL,
+    });
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).toHaveBeenCalledTimes(2);
+    expect(calendar.upsert.mock.calls[1]?.[1]).toMatchObject({
+      startsAt: slot("02:00"),
+      endsAt: slot("02:30"),
+    });
+  });
+
+  it("removes a cancelled meeting from the calendar", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    await runCalendarJobs(db, calendar);
+
+    await cancelMeeting(db, { eventId, meetingId, replyTo: alice.email });
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.remove).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      calendarEventIdFor(meetingId)
+    );
+    expect(await meetingRow(meetingId)).toMatchObject({
+      calendarEventId: null,
+      meetUrl: null,
+    });
+  });
+
+  it("removes the meeting once its only guest leaves", async () => {
+    await link();
+    const { guest, meetingId } = await acceptedMeeting();
+    await runCalendarJobs(db, calendar);
+
+    await cancelBooking(db, guest.id);
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.remove).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      calendarEventIdFor(meetingId)
+    );
+  });
+
+  it("removes a deleted event's meetings from the calendar", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    await runCalendarJobs(db, calendar);
+
+    await deleteEventAndMeetings(db, {
+      eventId,
+      replyTo: alice.email,
+      now: NOW,
+    });
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.remove).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      calendarEventIdFor(meetingId)
+    );
+  });
+
+  it("does nothing once the calendar is unlinked", async () => {
+    await link();
+    await acceptedMeeting();
+    await db
+      .update(event)
+      .set({ calendarAccountId: null })
+      .where(eq(event.id, eventId));
+
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).not.toHaveBeenCalled();
+    expect((await calendarJobs()).map(({ status }) => status)).toEqual([
+      "done",
+    ]);
+  });
+
+  it("marks the link broken when Google refuses access, and retries later", async () => {
+    await link();
+    await acceptedMeeting();
+    calendar.upsert.mockRejectedValueOnce(
+      new CalendarAccessError("Google refused access with 401")
+    );
+
+    await runCalendarJobs(db, calendar);
+
+    expect((await eventRow())?.calendarBrokenAt).toBeInstanceOf(Date);
+    expect(await calendarJobs()).toMatchObject([
+      {
+        status: "pending",
+        lastError: "[calendar] Google refused access with 401",
+      },
+    ]);
+  });
+
+  it("clears the broken mark once Google accepts access again", async () => {
+    await link();
+    await acceptedMeeting();
+    await db
+      .update(event)
+      .set({ calendarBrokenAt: NOW })
+      .where(eq(event.id, eventId));
+
+    await runCalendarJobs(db, calendar);
+
+    expect((await eventRow())?.calendarBrokenAt).toBeNull();
+  });
+
+  it("linking puts the meetings already accepted on the calendar", async () => {
+    const { meetingId } = await acceptedMeeting();
+
+    await link();
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      expect.objectContaining({
+        calendarEventId: calendarEventIdFor(meetingId),
+      })
+    );
+  });
+
+  it("linking again clears the broken mark", async () => {
+    await link();
+    await db
+      .update(event)
+      .set({ calendarBrokenAt: NOW })
+      .where(eq(event.id, eventId));
+
+    await link();
+
+    expect((await eventRow())?.calendarBrokenAt).toBeNull();
+  });
+  it("updates the calendar when a host is swapped", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    const { bob, bobHost } = await addBob();
+    await runCalendarJobs(db, calendar);
+
+    await swapHost(db, {
+      eventId,
+      meetingId,
+      fromMemberId: setUp.host.id,
+      toMemberId: bobHost.id,
+      replyTo: alice.email,
+    });
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert.mock.calls.at(-1)?.[1].attendees).toEqual([
+      bob.email,
+      "gina@example.com",
+    ]);
+  });
+
+  it("updates the calendar when a meeting is reassigned", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    const { bob } = await addBob();
+    await runCalendarJobs(db, calendar);
+    await db
+      .delete(availabilityBlock)
+      .where(eq(availabilityBlock.memberId, setUp.host.id));
+    await db.update(meeting).set({ needsAttention: true });
+
+    await reassignMeeting(db, { eventId, meetingId, replyTo: alice.email });
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert.mock.calls.at(-1)?.[1].attendees).toEqual([
+      bob.email,
+      "gina@example.com",
+    ]);
+  });
+
+  it("updates the calendar when a host is removed from the event", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    const { bob, bobHost } = await addBob();
+    await swapHost(db, {
+      eventId,
+      meetingId,
+      fromMemberId: setUp.host.id,
+      toMemberId: bobHost.id,
+      replyTo: alice.email,
+    });
+    await runCalendarJobs(db, calendar);
+
+    await removeMemberWithRepairs(db, {
+      eventId,
+      memberId: bobHost.id,
+      replyTo: alice.email,
+      now: NOW,
+    });
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert.mock.calls.at(-1)?.[1].attendees).not.toContain(
+      bob.email
+    );
+  });
+
+  it("emails the confirmation when a guest accepts while the link is broken", async () => {
+    await link();
+    await breakLink();
+    const { guest } = await sentMeeting();
+
+    await acceptMeeting(db, { guestId: guest.id, now: NOW });
+
+    expect(await confirmations()).toEqual(["gina@example.com", alice.email]);
+    expect(await calendarJobs()).toHaveLength(1);
+  });
+
+  it("emails the confirmation once when Google refuses a meeting not yet on the calendar", async () => {
+    await link();
+    await acceptedMeeting();
+    refuseAccess();
+
+    await runCalendarJobs(db, calendar);
+    await retryNow();
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).toHaveBeenCalledTimes(2);
+    expect(await confirmations()).toEqual(["gina@example.com", alice.email]);
+  });
+
+  it("sends no confirmation when Google refuses an update to a meeting already on it", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    await runCalendarJobs(db, calendar);
+    refuseAccess();
+
+    await clearHost(db, {
+      eventId,
+      meetingId,
+      memberId: setUp.host.id,
+      replyTo: alice.email,
+    });
+    await runCalendarJobs(db, calendar);
+
+    expect(await confirmations()).toEqual([]);
+  });
+});

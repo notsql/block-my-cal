@@ -14,7 +14,7 @@ import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import type { MeetingTime } from "../emails/meeting-time";
-import { enqueueEmails } from "./job.service";
+import { enqueueCalendarSync, enqueueEmails } from "./job.service";
 
 // Cancelled meetings just lose the room; any other meeting would silently have none.
 export const roomHasLiveMeetings = async (
@@ -338,7 +338,14 @@ export const leaveMeeting = async (
         meeting: {
           columns: { startsAt: true, endsAt: true },
           with: {
-            event: { columns: { name: true, timeZone: true } },
+            event: {
+              columns: {
+                id: true,
+                name: true,
+                timeZone: true,
+                calendarAccountId: true,
+              },
+            },
             room: { columns: { name: true } },
             meetingHosts: {
               columns: {},
@@ -391,6 +398,8 @@ export const leaveMeeting = async (
       .returning({ id: meeting.id }),
   ]);
 
+  await enqueueCalendarSync(db, left.event, [joined.meetingId]);
+
   if (emptied.length === 0) {
     return notice;
   }
@@ -403,6 +412,27 @@ export const leaveMeeting = async (
   );
 
   return notice;
+};
+
+// The Google event this meeting was put on, or null while it is on no calendar.
+export const findCalendarEventId = async (
+  db: Database,
+  meetingId: string
+): Promise<string | null> => {
+  const found = await db.query.meeting.findFirst({
+    where: { id: meetingId },
+    columns: { calendarEventId: true },
+  });
+
+  return found?.calendarEventId ?? null;
+};
+
+export const setCalendarEvent = async (
+  db: Database,
+  meetingId: string,
+  linked: { calendarEventId: string | null; meetUrl: string | null }
+): Promise<void> => {
+  await db.update(meeting).set(linked).where(eq(meeting.id, meetingId));
 };
 
 export const updateMeeting = async (

@@ -77,7 +77,12 @@ export const submitAs = async (
   });
 
 export const emailsSent = async (db: Database) =>
-  (await db.query.job.findMany({ orderBy: { createdAt: "asc" } })).map(
+  (
+    await db.query.job.findMany({
+      where: { kind: "email.send" },
+      orderBy: { createdAt: "asc" },
+    })
+  ).map(
     ({ payload }) =>
       payload as { replyTo: string; subject: string; text: string; to: string }
   );

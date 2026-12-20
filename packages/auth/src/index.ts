@@ -2,7 +2,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import * as schema from "@bmc/db/schema/auth";
-import { AUTH_ID_PREFIXES } from "@bmc/models/auth";
+import { AUTH_ID_PREFIXES, AuthProvider } from "@bmc/models/auth";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 
@@ -26,6 +26,8 @@ export interface AuthConfig {
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   CORS_ORIGIN: string;
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_CLIENT_SECRET: string;
 }
 
 export const createAuth = (env: AuthConfig, database: Database) =>
@@ -36,6 +38,25 @@ export const createAuth = (env: AuthConfig, database: Database) =>
     }),
     trustedOrigins: [env.CORS_ORIGIN],
     emailAndPassword: { enabled: true },
+    // Organisers link Google only to put meetings on their calendar; nobody signs in with it.
+    socialProviders: {
+      [AuthProvider.Google]: {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        // Calendar jobs run after the organiser has gone, so they need a refresh token, which
+        // Google only returns on a consent screen.
+        accessType: "offline",
+        prompt: "consent",
+        // Linking only: Google never creates a user, and the client cannot sign in with an ID token.
+        disableSignUp: true,
+        disableIdTokenSignIn: true,
+      },
+    },
+    account: {
+      encryptOAuthTokens: true,
+      // The calendar can belong to a different address from the one the organiser signs in with.
+      accountLinking: { allowDifferentEmails: true },
+    },
     // Every RPC request reads the session; a signed cookie spares the database most of them.
     // A revoked session can stay usable until the cookie expires.
     session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },

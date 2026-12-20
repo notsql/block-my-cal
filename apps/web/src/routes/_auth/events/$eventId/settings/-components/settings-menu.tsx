@@ -18,7 +18,8 @@ interface SettingsPage {
   to:
     | "/events/$eventId/settings/general"
     | "/events/$eventId/settings/teams"
-    | "/events/$eventId/settings/rooms";
+    | "/events/$eventId/settings/rooms"
+    | "/events/$eventId/settings/connectors";
 }
 
 const GENERAL: SettingsPage = {
@@ -39,13 +40,28 @@ const ROOMS: SettingsPage = {
   to: "/events/$eventId/settings/rooms",
 };
 
-// Rooms matter only when people meet in person, and only organisers set them up.
-const usesRooms = (event: EventDetail): boolean =>
-  event.format !== EventFormat.Online && event.role === MemberRole.Organiser;
+const CONNECTORS: SettingsPage = {
+  description: "Google Calendar and Meet",
+  title: "Connectors",
+  to: "/events/$eventId/settings/connectors",
+};
+
+// Rooms matter only when people meet in person; organisers alone set up rooms and connectors.
+const pagesFor = (event: EventDetail): SettingsPage[] => {
+  if (event.role !== MemberRole.Organiser) {
+    return [GENERAL, TEAMS];
+  }
+
+  if (event.format === EventFormat.Online) {
+    return [GENERAL, TEAMS, CONNECTORS];
+  }
+
+  return [GENERAL, TEAMS, ROOMS, CONNECTORS];
+};
 
 // The phone's settings: one row per page, each opening it in full.
 export const SettingsMenu = ({ event }: { event: EventDetail }) => {
-  const pages = usesRooms(event) ? [GENERAL, TEAMS, ROOMS] : [GENERAL, TEAMS];
+  const pages = pagesFor(event);
 
   return (
     <section aria-labelledby="settings-heading">

@@ -41,5 +41,14 @@ export const SettingsNav = ({ event }: { event: EventDetail }) => (
         Rooms
       </Link>
     ) : null}
+    {event.role === MemberRole.Organiser ? (
+      <Link
+        className={LINK_CLASS}
+        params={{ eventId: event.id }}
+        to="/events/$eventId/settings/connectors"
+      >
+        Connectors
+      </Link>
+    ) : null}
   </nav>
 );

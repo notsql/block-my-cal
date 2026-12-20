@@ -6,12 +6,13 @@ import { eventMember } from "@bmc/db/schema/event-member";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
 import { EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import type { TimeRange } from "../lib/time";
 import { zonedToInstant } from "../lib/time";
 import type { EngineEvent } from "../scheduling/types";
+import { findCalendarAccount } from "./account.service";
 
 const SLUG_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const SLUG_LENGTH = 10;
@@ -248,6 +249,58 @@ const moveStatus = async (
       `Cannot change an event from ${current.status} to ${to}`
     );
   });
+
+const setCalendarAccount = async (
+  db: Database,
+  eventId: string,
+  calendarAccountId: string | null
+): Promise<Event> => {
+  const [updated] = await db
+    .update(event)
+    .set({ calendarAccountId, calendarBrokenAt: null })
+    .where(eq(event.id, eventId))
+    .returning();
+
+  if (!updated) {
+    throw eventNotFound();
+  }
+
+  return updated;
+};
+
+// Meetings go on the calendar of the organiser who links it, through their own Google login.
+export const linkCalendar = async (
+  db: Database,
+  { eventId, userId }: { eventId: string; userId: string }
+): Promise<Event> => {
+  const found = await findCalendarAccount(db, userId);
+
+  if (!found) {
+    throw moduleError("event", "BAD_REQUEST", "Connect Google Calendar first");
+  }
+
+  return await setCalendarAccount(db, eventId, found.id);
+};
+
+export const unlinkCalendar = async (
+  db: Database,
+  eventId: string
+): Promise<Event> => await setCalendarAccount(db, eventId, null);
+
+// Marks every event on this calendar as refused by Google, or clears the mark with null.
+export const setCalendarBroken = async (
+  db: Database,
+  accountId: string,
+  brokenAt: Date | null
+): Promise<void> => {
+  const marked =
+    brokenAt === null ? isNotNull(event.calendarBrokenAt) : undefined;
+
+  await db
+    .update(event)
+    .set({ calendarBrokenAt: brokenAt })
+    .where(and(eq(event.calendarAccountId, accountId), marked));
+};
 
 export const openEvent = async (db: Database, eventId: string) =>
   await moveStatus(

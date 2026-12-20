@@ -9,14 +9,14 @@ import { eventFixture } from "../../-components/event-fixture";
 const EVENT_ID = "evt_01jh0000000000000000000000";
 
 describe("SettingsNav", () => {
-  it("links to general settings, teams and rooms", async () => {
+  it("links to general settings, teams, rooms and connectors", async () => {
     renderWithRouter(
       <SettingsNav event={eventFixture({ format: "in_person" })} />
     );
 
     const nav = await screen.findByRole("navigation", { name: "Settings" });
 
-    expect(nav.textContent).toBe("GeneralTeamsRooms");
+    expect(nav.textContent).toBe("GeneralTeamsRoomsConnectors");
     expect(
       screen.getByRole("link", { name: "General" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/settings`);
@@ -26,6 +26,16 @@ describe("SettingsNav", () => {
     expect(
       screen.getByRole("link", { name: "Rooms" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/settings/rooms`);
+    expect(
+      screen.getByRole("link", { name: "Connectors" }).getAttribute("href")
+    ).toBe(`/events/${EVENT_ID}/settings/connectors`);
+  });
+
+  it("hides connectors from a host", async () => {
+    renderWithRouter(<SettingsNav event={eventFixture({ role: "host" })} />);
+
+    await screen.findByRole("link", { name: "Teams" });
+    expect(screen.queryByRole("link", { name: "Connectors" })).toBeNull();
   });
 
   it("marks the page you are on", async () => {

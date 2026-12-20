@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
 import { csrfProtection } from "@bmc/api/lib/csrf";
 import { logUnexpectedError } from "@bmc/api/lib/errors";
+import { createGoogleCalendar } from "@bmc/api/lib/google-calendar";
 import { createResendSender } from "@bmc/api/lib/resend";
 import { appRouter } from "@bmc/api/router";
+import { runCalendarJobs } from "@bmc/api/services/calendar.service";
 import { runEmailJobs } from "@bmc/api/services/job.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
@@ -57,13 +59,23 @@ const sendEmail = createResendSender({
   from: env.EMAIL_FROM,
 });
 
-// Sends a batch of queued emails, then closes the client. There is no cron: each request
-// after the response drains the queue a little, retries included.
+// Better Auth refreshes the organiser's token when it has expired.
+const calendarFor = (auth: Auth) =>
+  createGoogleCalendar({
+    getAccessToken: async ({ id, userId }) =>
+      (await auth.api.getAccessToken({ body: { accountId: id, userId } }))
+        .accessToken,
+  });
+
+// Sends a batch of queued emails and calendar changes, then closes the client. There is no
+// cron: each request after the response drains the queue a little, retries included.
 const afterResponse = async (
-  db: Awaited<ReturnType<typeof createDb>>
+  db: Awaited<ReturnType<typeof createDb>>,
+  auth: Auth
 ): Promise<void> => {
   try {
     await runEmailJobs(db, sendEmail);
+    await runCalendarJobs(db, calendarFor(auth));
   } finally {
     await db.$client.end();
   }
@@ -96,9 +108,10 @@ app.on(
 app.use("/*", async (c, next) => {
   const db = await createDb(env.HYPERDRIVE.connectionString);
   c.set("db", db);
-  c.set("auth", createAuth(env, db));
+  const auth = createAuth(env, db);
+  c.set("auth", auth);
   await next();
-  c.executionCtx.waitUntil(afterResponse(db));
+  c.executionCtx.waitUntil(afterResponse(db, auth));
 });
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => c.var.auth.handler(c.req.raw));

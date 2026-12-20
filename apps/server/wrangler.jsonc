@@ -12,6 +12,8 @@
       "BETTER_AUTH_SECRET",
       "BETTER_AUTH_URL",
       "CORS_ORIGIN",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
       "RESEND_API_KEY"
     ]
   },

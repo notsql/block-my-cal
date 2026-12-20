@@ -143,4 +143,14 @@ describe("SettingsForm", () => {
 
     within(panels).getByRole("button", { name: "Delete event" });
   });
+
+  it("leaves Google Calendar to the connectors page", async () => {
+    renderWithRouter(<SettingsForm event={eventFixture()} />);
+
+    await screen.findByRole("group", { name: "Panels" });
+
+    expect(
+      screen.queryByRole("button", { name: "Connect Google Calendar" })
+    ).toBeNull();
+  });
 });

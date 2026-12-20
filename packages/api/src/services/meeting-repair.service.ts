@@ -13,7 +13,7 @@ import type { Snapshot } from "../scheduling/types";
 import { setBlocks } from "./availability-block.service";
 import { eventNotFound, findEvent, updateEvent } from "./event.service";
 import { removeMember, setMemberTeams } from "./event-member.service";
-import { enqueueEmails } from "./job.service";
+import { enqueueCalendarSync, enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
   flagMeetings,
@@ -61,6 +61,8 @@ const repairAll = async (
     event: Event;
     meetingIds: string[];
     snapshot: Snapshot;
+    // Meetings whose calendar entry changed whether or not they are repaired.
+    syncIds?: string[];
   }
 ): Promise<void> => {
   if (request.meetingIds.length === 0) {
@@ -130,6 +132,11 @@ const repairAll = async (
       : listMeetings(db, event.id, {
           meetingIds: announced.map(({ found }) => found.id),
         }),
+  ]);
+
+  await enqueueCalendarSync(db, event, [
+    ...announced.map(({ found }) => found.id),
+    ...(request.syncIds ?? []),
   ]);
 
   if (announced.length === 0) {
@@ -205,6 +212,7 @@ export const removeMemberWithRepairs = async (
       event,
       meetingIds,
       snapshot: await loadSnapshot(tx, event.id, event),
+      syncIds: meetingIds,
     });
   });
 };

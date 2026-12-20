@@ -10,6 +10,8 @@ import {
   createTestDb,
   createUser,
   eventSettings,
+  idTokenWith,
+  insertAccount,
   insertEvent,
   insertMember,
 } from "../helpers/db";
@@ -113,6 +115,30 @@ describe("event controller", () => {
       expect(found).toMatchObject({ id: created.id, role: "host" });
     });
 
+    it("names the Google account a linked calendar belongs to", async () => {
+      const google = await insertAccount(db, {
+        providerId: "google",
+        scope: "https://www.googleapis.com/auth/calendar.events",
+        user: alice,
+        idToken: idTokenWith({ email: "alice.work@gmail.com" }),
+      });
+      const created = await insertEvent(db, { calendarAccountId: google.id });
+      await insertMember(db, {
+        eventId: created.id,
+        role: "organiser",
+        status: "active",
+        user: alice,
+      });
+
+      const found = await call(
+        appRouter.event.get,
+        { eventId: created.id },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(found.calendarEmail).toBe("alice.work@gmail.com");
+    });
+
     it("rejects an ID of another kind", async () => {
       await expect(
         call(
@@ -142,6 +168,59 @@ describe("event controller", () => {
         )
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
+  });
+
+  describe("linkCalendar and unlinkCalendar", () => {
+    it("links the organiser's calendar, then unlinks it", async () => {
+      const { id } = await insertEvent(db);
+      await insertMember(db, {
+        eventId: id,
+        user: alice,
+        role: "organiser",
+        status: "active",
+      });
+      const google = await insertAccount(db, {
+        providerId: "google",
+        scope: "https://www.googleapis.com/auth/calendar.events",
+        user: alice,
+      });
+      const context = { context: contextFor(db, alice) };
+
+      const linked = await call(
+        appRouter.event.linkCalendar,
+        { eventId: id },
+        context
+      );
+      const unlinked = await call(
+        appRouter.event.unlinkCalendar,
+        { eventId: id },
+        context
+      );
+
+      expect(linked.calendarAccountId).toBe(google.id);
+      expect(unlinked.calendarAccountId).toBeNull();
+    });
+
+    it.each(["linkCalendar", "unlinkCalendar"] as const)(
+      "%s is forbidden to a host",
+      async (procedure) => {
+        const { id } = await insertEvent(db);
+        await insertMember(db, {
+          eventId: id,
+          user: alice,
+          role: "host",
+          status: "active",
+        });
+
+        await expect(
+          call(
+            appRouter.event[procedure],
+            { eventId: id },
+            { context: contextFor(db, alice) }
+          )
+        ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+    );
   });
 
   describe("getPublic", () => {

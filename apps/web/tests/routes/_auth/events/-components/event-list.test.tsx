@@ -24,6 +24,7 @@ const event: EventListItem = {
   autoReassign: false,
   status: "open",
   calendarAccountId: null,
+  calendarBrokenAt: null,
   createdAt: new Date("2026-12-01T00:00:00Z"),
   updatedAt: new Date("2026-12-01T00:00:00Z"),
   role: "organiser",

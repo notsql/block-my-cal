@@ -21,6 +21,8 @@ export const eventFixture = (
   autoReassign: false,
   status: "draft",
   calendarAccountId: null,
+  calendarBrokenAt: null,
+  calendarEmail: null,
   createdAt: new Date("2026-12-01T00:00:00Z"),
   updatedAt: new Date("2026-12-01T00:00:00Z"),
   role: "organiser",

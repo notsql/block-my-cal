@@ -51,6 +51,8 @@ export const event = pgTable(
       () => account.id,
       "set null"
     ),
+    // When Google last refused the linked calendar's access; null while it works.
+    calendarBrokenAt: timestamp("calendar_broken_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [

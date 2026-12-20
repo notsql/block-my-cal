@@ -31,7 +31,11 @@ import {
   setGuestsStatus,
   storeGuestTokens,
 } from "./guest.service";
-import { enqueueEmails } from "./job.service";
+import {
+  enqueueCalendarRemoval,
+  enqueueCalendarSync,
+  enqueueEmails,
+} from "./job.service";
 import {
   leaveMeeting,
   listMeetings,
@@ -218,8 +222,9 @@ export const cancelMeeting = async (
     }
 
     // Sent in one round trip, in this order, so the re-read sees the writes.
-    const [, , , cancelled] = await Promise.all([
+    const [, , , , cancelled] = await Promise.all([
       setMeetingStatus(tx, found.id, MeetingStatus.Cancelled),
+      enqueueCalendarSync(tx, event, [found.id]),
       setGuestsStatus(
         tx,
         found.guests.map(({ id }) => id),
@@ -287,6 +292,54 @@ export const releaseGuest = async (
   });
 };
 
+// With a linked calendar, Google's invite tells the guest and panel; otherwise an email does.
+// Emails "meeting confirmed" to everyone given, for when no calendar invite will reach them.
+export const enqueueConfirmations = async (
+  db: Database,
+  confirmed: { event: Event; found: MeetingView; replyTo: string; to: string[] }
+): Promise<void> => {
+  const { event, found } = confirmed;
+
+  await enqueueEmails(
+    db,
+    confirmed.to.map((to) =>
+      meetingConfirmedEmail({
+        to,
+        replyTo: confirmed.replyTo,
+        eventName: event.name,
+        time: timeOf(found, event),
+      })
+    )
+  );
+};
+
+// A working linked calendar confirms by its invite; otherwise, or while Google refuses the
+// link, the guest and panel are emailed.
+const confirmAccepted = async (
+  db: Database,
+  accepted: {
+    event: Event;
+    found: MeetingView;
+    guestEmail: string;
+    replyTo: string;
+  }
+): Promise<void> => {
+  const { event, found } = accepted;
+
+  await enqueueCalendarSync(db, event, [found.id]);
+
+  if (event.calendarAccountId !== null && event.calendarBrokenAt === null) {
+    return;
+  }
+
+  await enqueueConfirmations(db, {
+    event,
+    found,
+    replyTo: accepted.replyTo,
+    to: [accepted.guestEmail, ...found.hosts.map(({ email }) => email)],
+  });
+};
+
 // Accepting twice changes nothing and sends nothing.
 export const acceptMeeting = async (
   db: Database,
@@ -331,18 +384,12 @@ export const acceptMeeting = async (
               acceptedAt: request.now,
             }),
             setGuestStatus(tx, guest.id, GuestStatus.Accepted),
-            enqueueEmails(
-              tx,
-              [guest.email, ...found.hosts.map(({ email }) => email)].map(
-                (to) =>
-                  meetingConfirmedEmail({
-                    to,
-                    replyTo,
-                    eventName: event.name,
-                    time: timeOf(found, event),
-                  })
-              )
-            ),
+            confirmAccepted(tx, {
+              event,
+              found,
+              guestEmail: guest.email,
+              replyTo,
+            }),
           ]
         : [];
     const [, booking] = await Promise.all([
@@ -384,6 +431,11 @@ export const deleteEventAndMeetings = async (
 
     await Promise.all([
       enqueueEmails(tx, told),
+      enqueueCalendarRemoval(
+        tx,
+        event.calendarAccountId,
+        meetings.map(({ id }) => id)
+      ),
       deleteEvent(tx, request.eventId),
     ]);
   });

@@ -12,12 +12,15 @@ import {
   publicProcedure,
 } from "../index";
 import { idSchema } from "../lib/id";
+import { findCalendarEmail } from "../services/account.service";
+import { linkEventCalendar } from "../services/calendar.service";
 import {
   closeEvent,
   createEvent,
   getPublicEvent,
   listEventsForUser,
   openEvent,
+  unlinkCalendar,
 } from "../services/event.service";
 import { getDashboard } from "../services/event-dashboard.service";
 import { updateEventWithRepairs } from "../services/meeting-repair.service";
@@ -40,9 +43,13 @@ export const eventController = {
       async ({ context, input }) =>
         await createEvent(context.db, context.session.user, input)
     ),
-  get: eventProcedure.input(eventIdInput).handler(({ context }) => ({
+  get: eventProcedure.input(eventIdInput).handler(async ({ context }) => ({
     ...context.event,
     role: context.member.role,
+    calendarEmail: await findCalendarEmail(
+      context.db,
+      context.event.calendarAccountId
+    ),
   })),
   update: eventProcedure.input(updateInput).handler(
     async ({ context, input: { eventId: _eventId, ...settings } }) =>
@@ -74,6 +81,20 @@ export const eventController = {
         now: new Date(),
       });
     }),
+  linkCalendar: organiserProcedure.input(eventIdInput).handler(
+    async ({ context }) =>
+      await linkEventCalendar(context.db, {
+        eventId: context.member.eventId,
+        userId: context.session.user.id,
+        now: new Date(),
+      })
+  ),
+  unlinkCalendar: organiserProcedure
+    .input(eventIdInput)
+    .handler(
+      async ({ context }) =>
+        await unlinkCalendar(context.db, context.member.eventId)
+    ),
   dashboard: eventProcedure
     .input(eventIdInput)
     .handler(

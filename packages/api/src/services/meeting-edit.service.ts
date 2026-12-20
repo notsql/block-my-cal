@@ -30,7 +30,7 @@ import {
   rotateGuestTokens,
   setGuestsStatus,
 } from "./guest.service";
-import { enqueueEmails } from "./job.service";
+import { enqueueCalendarSync, enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
   clearAcceptance,
@@ -318,6 +318,7 @@ export const swapHost = async (
     ]);
 
     if (found.status === MeetingStatus.Sent) {
+      await enqueueCalendarSync(tx, editing.event, [found.id]);
       await enqueueEmails(
         tx,
         panelChangeEmails(editing, edited.meeting, {
@@ -359,6 +360,7 @@ export const clearHost = async (
     ]);
 
     if (found.status === MeetingStatus.Sent) {
+      await enqueueCalendarSync(tx, editing.event, [found.id]);
       await enqueueEmails(
         tx,
         panelChangeEmails(editing, edited.meeting, {
@@ -524,7 +526,10 @@ export const moveMeeting = async (
       })
     );
 
-    await enqueueEmails(tx, [...toGuests, ...toHosts]);
+    await Promise.all([
+      enqueueCalendarSync(tx, event, [found.id]),
+      enqueueEmails(tx, [...toGuests, ...toHosts]),
+    ]);
 
     return edited;
   });
@@ -566,6 +571,7 @@ export const reassignMeeting = async (
     ]);
 
     if (found.status === MeetingStatus.Sent && repair.changed) {
+      await enqueueCalendarSync(tx, editing.event, [found.id]);
       await enqueueEmails(
         tx,
         panelChangeEmails(editing, edited.meeting, {

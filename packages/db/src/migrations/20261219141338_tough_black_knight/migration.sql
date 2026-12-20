@@ -1,0 +1,1 @@
+ALTER TABLE "event" ADD COLUMN "calendar_broken_at" timestamp with time zone;
