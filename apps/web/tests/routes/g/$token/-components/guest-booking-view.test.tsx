@@ -71,7 +71,11 @@ const sentMeeting = {
   endsAt: HALF_TEN,
   format: "in_person" as const,
   roomName: "Seminar Room 1",
+  meetUrl: null,
+  onOrganiserCalendar: false,
 };
+
+const MEET_URL = "https://meet.google.com/abc-defg-hij";
 
 const renderView = (
   booking: GuestBooking = bookingFixture(),
@@ -195,6 +199,78 @@ describe("GuestBookingView", () => {
 
     await screen.findByRole("heading", { name: "You're confirmed" });
     expect(screen.queryByRole("button", { name: "Accept meeting" })).toBeNull();
+  });
+
+  it("offers to add an accepted meeting to the guest's own calendar", async () => {
+    renderView(bookingFixture({ status: "accepted", meeting: sentMeeting }));
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add to calendar" })
+    );
+
+    const google = await screen.findByRole("menuitem", {
+      name: "Google Calendar",
+    });
+    const params = new URL(google.getAttribute("href") ?? "").searchParams;
+    expect(params.get("text")).toBe("Robotics Society Recruitment");
+    expect(params.get("dates")).toBe("20270109T020000Z/20270109T023000Z");
+    expect(params.get("location")).toBe("Seminar Room 1");
+    screen.getByRole("menuitem", { name: "Outlook" });
+    const ics = screen.getByRole("menuitem", { name: "Download .ics" });
+    expect(ics.getAttribute("download")).toBe(
+      "robotics-society-recruitment.ics"
+    );
+    expect(decodeURIComponent(ics.getAttribute("href") ?? "")).toContain(
+      "DTSTART:20270109T020000Z"
+    );
+  });
+
+  it("still offers to add it when the organiser's calendar has sent an invite", async () => {
+    renderView(
+      bookingFixture({
+        status: "accepted",
+        meeting: { ...sentMeeting, onOrganiserCalendar: true },
+      })
+    );
+
+    await screen.findByText(
+      "We've told your hosts you're coming. Your calendar invite is in your inbox."
+    );
+    screen.getByRole("button", { name: "Add to calendar" });
+  });
+
+  it("links to the Meet call once the meeting has one", async () => {
+    renderView(
+      bookingFixture({
+        status: "accepted",
+        meeting: {
+          ...sentMeeting,
+          format: "online",
+          roomName: null,
+          meetUrl: MEET_URL,
+          onOrganiserCalendar: true,
+        },
+      })
+    );
+
+    const join = await screen.findByRole("link", { name: "Join meeting" });
+    expect(join.getAttribute("href")).toBe(MEET_URL);
+    expect(join.getAttribute("rel")).toBe("noopener");
+  });
+
+  it("offers no calendar or Meet link before the guest accepts", async () => {
+    renderView(
+      bookingFixture({
+        status: "sent",
+        meeting: { ...sentMeeting, meetUrl: MEET_URL },
+      })
+    );
+
+    await screen.findByRole("heading", { name: "Your meeting is ready" });
+    expect(
+      screen.queryByRole("button", { name: "Add to calendar" })
+    ).toBeNull();
+    expect(screen.queryByRole("link", { name: "Join meeting" })).toBeNull();
   });
 
   it("cancels after asking, saying the guest leaves their meeting", async () => {

@@ -1,10 +1,11 @@
 import { GuestStatus } from "@bmc/models/guest";
-import { Button } from "@bmc/ui/components/button";
+import { Button, buttonVariants } from "@bmc/ui/components/button";
 import { useState } from "react";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
 
 import { AcceptMeetingButton } from "./accept-meeting-button";
+import { AddToCalendar } from "./add-to-calendar";
 import { canChangeTimes, whatHappensNext } from "./booking-steps";
 import { BookingSummary } from "./booking-summary";
 import { CancelBookingButton } from "./cancel-booking-button";
@@ -43,23 +44,54 @@ export const GuestBookingBody = ({
     );
   }
 
-  if (booking.meeting !== null) {
-    const isAccepted = booking.status === GuestStatus.Accepted;
+  if (booking.meeting !== null && booking.status === GuestStatus.Accepted) {
+    const { meeting } = booking;
 
     return (
       <StatusPanel
         actions={
           <>
-            {isAccepted ? null : <AcceptMeetingButton token={token} />}
+            {meeting.meetUrl ? (
+              <a
+                className={buttonVariants()}
+                href={meeting.meetUrl}
+                rel="noopener"
+                target="_blank"
+              >
+                Join meeting
+              </a>
+            ) : null}
+            <AddToCalendar
+              eventName={booking.eventName}
+              meeting={meeting}
+              publicSlug={booking.publicSlug}
+            />
             <CancelBookingButton hasMeeting token={token} />
           </>
         }
         description={
-          isAccepted
-            ? "We've told your hosts you're coming. See you there."
-            : "Accept it to let your hosts know you're coming."
+          meeting.onOrganiserCalendar
+            ? "We've told your hosts you're coming. Your calendar invite is in your inbox."
+            : "We've told your hosts you're coming. See you there."
         }
-        title={isAccepted ? "You're confirmed" : "Your meeting is ready"}
+        title="You're confirmed"
+      >
+        <MeetingSummary meeting={meeting} timeZone={localTimeZone} />
+      </StatusPanel>
+    );
+  }
+
+  if (booking.meeting !== null) {
+    return (
+      <StatusPanel
+        actions={
+          <>
+            <AcceptMeetingButton token={token} />
+            <CancelBookingButton hasMeeting token={token} />
+          </>
+        }
+        description="Accept it to let your hosts know you're coming."
+        title="Your meeting is ready"
       >
         <MeetingSummary meeting={booking.meeting} timeZone={localTimeZone} />
       </StatusPanel>

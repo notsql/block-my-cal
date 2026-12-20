@@ -2,6 +2,7 @@ import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
+import { meeting } from "@bmc/db/schema/meeting";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hashToken } from "../../src/lib/token";
@@ -438,6 +439,30 @@ describe("guest booking service", () => {
         endsAt: slot("01:30"),
         format: "online",
         roomName: null,
+        meetUrl: null,
+        onOrganiserCalendar: false,
+      });
+    });
+
+    it("gives the Meet link once the meeting is on the organiser's calendar", async () => {
+      await setUp();
+      const guest = await insertGuest(db, { eventId, status: "accepted" });
+      await insertMeeting(db, {
+        eventId,
+        startsAt: "2027-01-11T01:00:00Z",
+        endsAt: "2027-01-11T01:30:00Z",
+        status: "sent",
+        hosts: [host],
+        guestIds: [guest.id],
+      });
+      await db.update(meeting).set({
+        calendarEventId: "abc123",
+        meetUrl: "https://meet.google.com/abc-defg-hij",
+      });
+
+      expect((await getBooking(db, guest.id)).meeting).toMatchObject({
+        meetUrl: "https://meet.google.com/abc-defg-hij",
+        onOrganiserCalendar: true,
       });
     });
   });

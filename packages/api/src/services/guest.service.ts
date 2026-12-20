@@ -137,7 +137,13 @@ const readBooking = async (
         where: { meeting: { status: MeetingStatus.Sent } },
         with: {
           meeting: {
-            columns: { startsAt: true, endsAt: true, format: true },
+            columns: {
+              startsAt: true,
+              endsAt: true,
+              format: true,
+              calendarEventId: true,
+              meetUrl: true,
+            },
             with: { room: { columns: { name: true } } },
           },
         },
@@ -164,6 +170,8 @@ const toBooking = (found: FoundBooking): Booking => {
           endsAt: sent.endsAt,
           format: sent.format,
           roomName: sent.room?.name ?? null,
+          meetUrl: sent.meetUrl,
+          onOrganiserCalendar: sent.calendarEventId !== null,
         }
       : null,
   };
