@@ -1,7 +1,6 @@
 import type { Email } from "./email";
 import { composeEmail } from "./email";
 import type { MeetingTime } from "./meeting-time";
-import { describeMeetingTime } from "./meeting-time";
 
 export const meetingChangedEmail = (changed: {
   eventName: string;
@@ -16,8 +15,9 @@ export const meetingChangedEmail = (changed: {
     to: changed.to,
     replyTo: changed.replyTo,
     subject: `Meeting changed for ${changed.eventName}`,
+    meeting: changed.time,
     paragraphs: [
-      `There has been a change to the ${changed.eventName} meeting on ${describeMeetingTime(changed.time)}.`,
+      `There has been a change to your ${changed.eventName} meeting.`,
       changed.note,
     ],
     link: changed.link

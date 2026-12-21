@@ -1,7 +1,6 @@
 import type { Email } from "./email";
 import { composeEmail } from "./email";
 import type { MeetingTime } from "./meeting-time";
-import { describeMeetingTime } from "./meeting-time";
 
 export const meetingCancelledEmail = (cancelled: {
   eventName: string;
@@ -13,8 +12,9 @@ export const meetingCancelledEmail = (cancelled: {
     to: cancelled.to,
     replyTo: cancelled.replyTo,
     subject: `Meeting cancelled for ${cancelled.eventName}`,
+    meeting: cancelled.time,
     paragraphs: [
-      `The ${cancelled.eventName} meeting on ${describeMeetingTime(cancelled.time)} has been cancelled.`,
+      `Your ${cancelled.eventName} meeting has been cancelled.`,
       "Reply to this email if you have any questions.",
     ],
   });

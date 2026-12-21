@@ -1,7 +1,6 @@
 import type { Email } from "./email";
 import { composeEmail } from "./email";
 import type { MeetingTime } from "./meeting-time";
-import { describeMeetingTime } from "./meeting-time";
 
 export const meetingSentEmail = (sent: {
   eventName: string;
@@ -14,8 +13,9 @@ export const meetingSentEmail = (sent: {
     to: sent.to,
     replyTo: sent.replyTo,
     subject: `Your meeting for ${sent.eventName}`,
+    meeting: sent.time,
     paragraphs: [
-      `Your meeting for ${sent.eventName} is on ${describeMeetingTime(sent.time)}.`,
+      `Your meeting for ${sent.eventName} has been booked.`,
       "Please accept it so the panel knows you are coming. Keep this email: the link is also how you view or cancel your booking.",
     ],
     link: { label: "Accept your meeting", href: sent.link },

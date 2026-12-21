@@ -17,6 +17,7 @@
     "@bmc/models": "workspace:*",
     "@orpc/server": "catalog:",
     "drizzle-orm": "catalog:",
+    "hono": "catalog:",
     "resend": "catalog:",
     "zod": "catalog:"
   },

@@ -1,3 +1,7 @@
+import type { EmailParts } from "./components/email-layout";
+import { EmailLayout } from "./components/email-layout";
+import { describeMeetingTime } from "./meeting-time";
+
 export interface Email {
   html: string;
   replyTo: string;
@@ -12,45 +16,45 @@ export type EmailSender = (
   idempotencyKey: string
 ) => Promise<void>;
 
-const HTML_ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
+// The text part reads in the same order as the HTML: the lead, the meeting or list, the
+// rest, then the link.
+const composeText = (parts: EmailParts): string => {
+  const [lead, ...rest] = parts.paragraphs;
+  const lines = lead === undefined ? [] : [lead];
 
-const escapeHtml = (value: string): string =>
-  value.replace(
-    /[&<>"']/gu,
-    (character) => HTML_ESCAPES[character] ?? character
-  );
-
-// Paragraphs of plain text with an optional link, as both the text and HTML parts.
-export const composeEmail = (parts: {
-  link?: { href: string; label: string };
-  paragraphs: string[];
-  replyTo: string;
-  subject: string;
-  to: string;
-}): Email => {
-  const { link, paragraphs, replyTo, subject, to } = parts;
-  const textLines = link
-    ? [...paragraphs, `${link.label}: ${link.href}`]
-    : paragraphs;
-  const htmlLines = paragraphs.map((line) => `<p>${escapeHtml(line)}</p>`);
-
-  if (link) {
-    htmlLines.push(
-      `<p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>`
-    );
+  if (parts.meeting) {
+    lines.push(`When: ${describeMeetingTime(parts.meeting)}`);
   }
 
-  return {
-    to,
-    replyTo,
-    subject,
-    text: textLines.join("\n\n"),
-    html: htmlLines.join("\n"),
-  };
+  if (parts.list) {
+    lines.push(`${parts.list.label}: ${parts.list.items.join(", ")}`);
+  }
+
+  lines.push(...rest);
+
+  if (parts.link) {
+    lines.push(`${parts.link.label}: ${parts.link.href}`);
+  }
+
+  return lines.join("\n\n");
 };
+
+const composeHtml = (parts: EmailParts): string => {
+  const html = EmailLayout({ parts }).toString();
+
+  if (typeof html !== "string") {
+    throw new Error("[email] A template rendered asynchronously");
+  }
+
+  return `<!DOCTYPE html>${html}`;
+};
+
+export const composeEmail = (
+  parts: EmailParts & { replyTo: string; to: string }
+): Email => ({
+  to: parts.to,
+  replyTo: parts.replyTo,
+  subject: parts.subject,
+  text: composeText(parts),
+  html: composeHtml(parts),
+});
