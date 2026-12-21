@@ -180,7 +180,7 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 - **Muted Slate** (`slate-muted`): secondary text, ledes, hour labels, footers.
 - **Hairline** (`hairline`): every border and divider.
 - **Input Stroke** (`input-stroke`): input and outline-toggle borders, a step darker than hairline.
-- **Grid Line** (`grid-line`): the hour ruling inside timetable figures (role sketches, and later the availability grid). Never a page background.
+- **Grid Line** (`grid-line`): the hour ruling inside timetable figures (the availability and booking grids). Never a page background.
 - **Selection** (`selection`): text selection fill.
 - **Destructive Red** (`destructive`): form errors and destructive alerts only, applied at 10% fill with red text.
 
@@ -217,9 +217,9 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 
 Marketing surfaces use a 72rem centred column; signed-in app surfaces use a 56rem column. Horizontal gutters are 20px on phones and 32px from sm (640px). The bar is 64px tall on public pages and 56px with a bottom hairline in the app.
 
-The landing hero is a two-column grid from lg (headline, lede and actions on the left; the product glimpse on a slightly wider right column, vertically centred); below lg the glimpse follows the actions. Sections are separated by 96px (128px from sm) of space or by hairline rules; the "how it works" list is a definition list ruled top and bottom, three columns from sm (10rem role, flexible description, 18rem sketch).
+The landing hero is centred: the headline (two lines from sm), lede, Start an event and How it works, and the who-pays line, then a large preview of the guest booking page (max 64rem) below them. Sections are separated by 96px (128px from sm) of space or by hairline rules; the "how it works" list is a definition list of three ruled columns from lg, each role headed by a tiny role mark.
 
-The timetable grid is a 2.75rem (3.5rem from sm) hour gutter plus five equal day columns; hour rows are 36px on phones and 48px from sm. Team lanes are 3px wide on a 5px step on phones, 5px on an 8px step from sm, with the slot block filling the rest of the column.
+The working availability grid keeps its own geometry.
 
 Breakpoints are Tailwind's defaults: sm 640px, md 768px, lg 1024px.
 
@@ -229,13 +229,13 @@ Near-flat. Depth comes from hairline borders and the 1px ink-at-10% ring on card
 
 ### Named Rules
 
-**The Hairline Rule.** Separate with hairlines, not shadows or background grids. The only shadow is Vega's extra-small one (the hero glimpse's soft drop shadows are the single exception).
+**The Hairline Rule.** Separate with hairlines, not shadows or background grids. The only shadow is Vega's extra-small one; there are no exceptions.
 
-**The Frame (public pages only).** The landing page and sign in sit in a column (`PageFrame`) framed by hairline rails (12px from the viewport edge on phones, 24px from sm, max 72rem). Section boundaries are hairlines that run the full viewport width, with a small muted plus where each meets a rail (`FrameDivider`, `FrameCross`). Inside a section, cells split with inset hairlines, and figure cells (the product glimpse, the role sketches) sit on mist (`bg-muted/50`) so the white product pictures lift off them. Sign in puts its card on a mist cell between two full-width dividers. Signed-in app screens (My events onward) do not use the frame: they keep a plain bar with a bottom hairline, a 56rem column, outline rows and a rounded empty state. Lines only: never a ruled or dotted background pattern.
+**The Frame (public pages only).** The landing page and sign in sit in a column (`PageFrame`) framed by hairline rails (12px from the viewport edge on phones, 24px from sm, max 72rem). Section boundaries are hairlines that run the full viewport width, with a small muted plus where each meets a rail (`FrameDivider`, `FrameCross`). Inside a section, cells split with inset hairlines; figures sit directly on white, drawn in the same hairlines. Sign in puts its card on a mist cell between two full-width dividers. Signed-in app screens (My events onward) do not use the frame: they keep a plain bar with a bottom hairline, a 56rem column, outline rows and a rounded empty state. Lines only: never a ruled or dotted background pattern.
 
 ## Shapes
 
-Gently curved, from a 10px base radius: 6px on slot blocks and sketch blocks, 8px on buttons, inputs, toggles and list rows, 10px on small framed figures (role sketches), 14px on cards and the empty state. Team lanes, swatches and badges are fully rounded. The logo mark is an ink tile (6.5px corners on 24px) holding two white slots: a faint open one above a solid blocked one.
+Gently curved, from a 10px base radius: 6px on slot blocks, 8px on buttons, inputs, toggles and list rows, 14px on cards and the empty state. Team lanes, swatches and badges are fully rounded. The logo mark is an ink tile (6.5px corners on 24px) holding two white slots: a faint open one above a solid blocked one.
 
 ## Components
 
@@ -278,13 +278,13 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 - **Event rows:** outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
 - **Loading:** skeleton rows in the same Item shape.
 
-### Product Glimpse (hero)
+### Booking Preview (hero)
 
-A still, inert picture of the real product inside a labelled `figure`: the organiser's Meetings screen (a shadcn Card with the event name, tabs, "3 drafts ready to send", a Send button, and rows of guest, team dots, DD/MM time and a Draft/Sent/Accepted badge) with the guest's booking page in an ink phone frame overlapping its lower right. Both carry soft ink-tinted drop shadows, the only shadows on the page. Status badges sit on the row's second line so the phone never hides them. A muted caption says the event is a sample and the names are made up. It is `aria-hidden` and `inert`, so its controls never take focus.
+The real guest booking page's header and grid (GuestCard, BookingHeader, GridLegend and AvailabilityGrid, without SlotPicker's instructions, paging or picked list, so the hero stays short) rendered with a made-up event and a three-hour sample window, inside a plain browser frame: a hairline-bordered rounded box, three muted dots and the page's path in a muted pill, the card on mist. It is `aria-hidden` and `inert`, so its controls never take focus, and a caption says the event is a sample. It shows the product as it is instead of a drawing of it.
 
-### Module Timetable (signature)
+### Role Marks
 
-Three-hour slices of an hour-ruled grid (role sketches) explain each role on the landing page: a dashed draft block and an ink sent block for organisers, a single team lane matching its "Free" label for hosts, and ink picked slots for guests. The full week grid returns as the working availability and booking screens. Under reduced motion every transition and animation collapses to instant.
+Each role on the landing page is headed by a tiny mark in the timetable's language: two cobalt slots side by side for organisers (meetings sent together), one team lane for hosts, one cobalt slot for guests. Under reduced motion every transition and animation collapses to instant.
 
 ## Do's and Don'ts
 

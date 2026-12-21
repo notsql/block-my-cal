@@ -1,6 +1,15 @@
 import { buttonVariants } from "@bmc/ui/components/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@bmc/ui/components/table";
 import { cn } from "@bmc/ui/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CheckIcon } from "lucide-react";
 
 import { FrameDivider } from "@/components/frame-divider";
 import { PageFrame } from "@/components/page-frame";
@@ -8,29 +17,67 @@ import { SiteFooter } from "@/components/site-footer";
 import { Wordmark } from "@/components/wordmark";
 import { AuthMode } from "@/lib/auth-mode";
 
-import { ProductGlimpse } from "./-components/product-glimpse";
-import { RoleSketch } from "./-components/role-sketch";
-import { SketchKind } from "./-components/role-sketch-grid";
+import { BookingPreview } from "./-components/booking-preview";
+import { RoleMark, RoleMarkKind } from "./-components/role-mark";
 
 const ROLES = [
   {
     role: "Organisers",
-    sketch: SketchKind.Organiser,
-    does: "Set up teams and share two links. Every meeting arrives as a draft; nothing reaches a guest until you or a host send it.",
+    mark: RoleMarkKind.Organiser,
+    does: "Set up teams and rooms, then share two links: an invite for hosts and a booking page for guests. Send drafted meetings one at a time or in bulk; nothing reaches a guest until someone sends it.",
   },
   {
     role: "Hosts",
-    sketch: SketchKind.Host,
-    does: "Join free from their invite and mark the hours they can interview. That is all they need to learn.",
+    mark: RoleMarkKind.Host,
+    does: "Join free from their invite, mark the hours they can interview, and see the meetings they are on. That is all they need to learn.",
   },
   {
     role: "Guests",
-    sketch: SketchKind.Guest,
-    does: "No account. They pick their teams and every slot that works, and hear back once you send the meeting.",
+    mark: RoleMarkKind.Guest,
+    does: "No account. They pick their teams and every time that works, then accept the meeting they are sent.",
+  },
+];
+
+const COMPARISON = [
+  {
+    usual: "Availability collected in a form, then matched by hand.",
+    notcal:
+      "Guests are only offered times when every team they picked has interviewers free.",
+  },
+  {
+    usual: "Invites typed out one by one.",
+    notcal: "Drafted meetings sent together, in bulk.",
+  },
+  {
+    usual: "Reschedules chased over email.",
+    notcal: "Guests change their times, accept or cancel from their own link.",
+  },
+  {
+    usual: "A spreadsheet kept up to date by hand.",
+    notcal: "A Google Sheet that updates itself.",
+  },
+];
+
+const TOOLS = [
+  {
+    tool: "Google Calendar",
+    does: "Sent meetings go on the organiser's calendar, with the panel and the guest invited.",
+  },
+  {
+    tool: "Google Sheets",
+    does: "Guests and meetings are copied into a sheet you pick and kept up to date. Edits in the sheet are not read back.",
+  },
+  {
+    tool: "Any calendar",
+    does: "Guests add their meeting to Google Calendar, Outlook or Apple Calendar from their booking page.",
   },
 ];
 
 const startClasses = cn(buttonVariants(), "h-11 px-5 text-sm");
+const sectionHead =
+  "max-w-2xl px-4 py-12 text-3xl font-semibold tracking-tight text-balance sm:px-8 sm:py-16 sm:text-4xl";
+const bandHead =
+  "max-w-2xl px-4 py-10 text-2xl font-semibold tracking-tight text-balance sm:px-8 sm:py-12 sm:text-3xl";
 
 const HomePage = () => (
   <PageFrame>
@@ -64,17 +111,17 @@ const HomePage = () => (
     <FrameDivider />
 
     <main className="flex-1">
-      <section className="grid lg:grid-cols-2">
-        <div className="flex flex-col justify-center gap-6 px-4 py-12 sm:px-8 sm:py-20">
+      <section className="flex flex-col items-center gap-10 px-4 pt-12 pb-10 sm:gap-12 sm:px-8 sm:pt-16 sm:pb-12">
+        <div className="flex max-w-4xl flex-col items-center gap-5 text-center">
           <h1 className="text-4xl leading-none font-semibold tracking-tight text-balance sm:text-6xl">
             Interview panels, without the spreadsheet.
           </h1>
-          <p className="text-muted-foreground max-w-xl text-base leading-relaxed text-pretty sm:text-lg">
-            Hosts mark when they are free. Guests choose from the slots where
-            every team they picked can sit on the panel. You check the drafts
-            and send.
+          <p className="text-muted-foreground max-w-2xl text-base leading-relaxed text-pretty sm:text-lg">
+            Guests tick the teams they are applying to and pick every time that
+            suits them. Hosts mark when they are free. You check the drafts and
+            send, and the meeting lands in everyone's calendar.
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap justify-center gap-3">
             <Link
               className={startClasses}
               search={{ mode: AuthMode.SignUp }}
@@ -92,32 +139,91 @@ const HomePage = () => (
               How it works
             </a>
           </div>
+          <p className="text-muted-foreground text-sm text-pretty">
+            Hosts join free. Guests need no account: if you have a booking link,
+            just open it.
+          </p>
         </div>
-        <div className="bg-muted/50 border-t px-4 py-10 sm:px-10 sm:py-14 lg:border-t-0 lg:border-l">
-          <ProductGlimpse />
+        <div className="w-full max-w-3xl">
+          <BookingPreview />
         </div>
       </section>
 
       <FrameDivider />
 
       <section className="scroll-mt-4" id="how-it-works">
-        <h2 className="max-w-2xl px-4 py-12 text-3xl font-semibold tracking-tight text-balance sm:px-8 sm:py-16 sm:text-4xl">
-          Three roles. Two links.
-        </h2>
-        <dl className="divide-y border-t">
+        <h2 className={sectionHead}>Three roles. Two links.</h2>
+        <dl className="grid divide-y border-t lg:grid-cols-3 lg:divide-x lg:divide-y-0">
           {ROLES.map((item) => (
             <div
-              className="grid sm:grid-cols-4 lg:grid-cols-12"
+              className="flex flex-col gap-4 px-4 py-8 sm:px-8 sm:py-10"
               key={item.role}
             >
-              <dt className="px-4 pt-8 text-lg font-semibold sm:col-span-1 sm:px-8 sm:py-10 lg:col-span-2">
+              <dt className="flex items-center gap-3 text-lg font-semibold">
+                <RoleMark kind={item.mark} />
                 {item.role}
               </dt>
-              <dd className="text-muted-foreground px-4 pt-2 pb-6 text-base leading-relaxed sm:col-span-3 sm:border-l sm:px-8 sm:py-10 sm:text-lg lg:col-span-6">
+              <dd className="text-muted-foreground text-base leading-relaxed text-pretty sm:text-lg">
                 {item.does}
               </dd>
-              <dd className="bg-muted/50 flex items-center border-t px-4 py-6 sm:col-span-4 sm:px-8 lg:col-span-4 lg:border-t-0 lg:border-l">
-                <RoleSketch kind={item.sketch} />
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <FrameDivider />
+
+      <section>
+        <h2 className={bandHead}>Why not just Forms and a sheet?</h2>
+        <Table className="table-fixed border-t text-base">
+          <TableHeader className="max-sm:sr-only">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="text-muted-foreground h-auto w-2/5 px-4 py-4 font-medium sm:px-8">
+                The usual way
+              </TableHead>
+              <TableHead className="h-auto border-l px-4 py-4 font-semibold sm:px-8">
+                With notcal
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {COMPARISON.map((row) => (
+              <TableRow
+                className="hover:bg-transparent max-sm:flex max-sm:flex-col"
+                key={row.usual}
+              >
+                <TableCell className="text-muted-foreground px-4 pt-6 pb-1 align-top text-sm leading-relaxed text-pretty whitespace-normal sm:px-8 sm:py-8 sm:text-base">
+                  {row.usual}
+                </TableCell>
+                <TableCell className="px-4 pb-6 align-top whitespace-normal sm:border-l sm:px-8 sm:py-8">
+                  <span className="flex items-start gap-3">
+                    <CheckIcon
+                      aria-hidden="true"
+                      className="text-muted-foreground mt-1 size-5 shrink-0"
+                    />
+                    <span className="text-lg leading-relaxed font-medium text-pretty sm:text-xl">
+                      {row.notcal}
+                    </span>
+                  </span>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
+
+      <FrameDivider />
+
+      <section>
+        <h2 className={bandHead}>Works with what you already use</h2>
+        <dl className="grid divide-y border-t lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+          {TOOLS.map((item) => (
+            <div className="flex flex-col" key={item.tool}>
+              <dt className="px-4 pt-8 text-lg font-semibold sm:px-8 sm:pt-10">
+                {item.tool}
+              </dt>
+              <dd className="text-muted-foreground px-4 pt-3 pb-8 text-base leading-relaxed text-pretty sm:px-8 sm:pb-10">
+                {item.does}
               </dd>
             </div>
           ))}
@@ -132,8 +238,8 @@ const HomePage = () => (
             Run your next recruitment round here.
           </h2>
           <p className="text-muted-foreground text-base leading-relaxed sm:text-lg">
-            Hosts join free, so volunteers never need a paid seat. Guests need
-            no account, just the link.
+            Set up your teams, share the two links, and send meetings as guests
+            book. Volunteers never need a paid seat.
           </p>
         </div>
         <Link
@@ -154,4 +260,7 @@ const HomePage = () => (
 
 export const Route = createFileRoute("/")({
   component: HomePage,
+  head: () => ({
+    meta: [{ title: "notcal: interview scheduling for recruitment rounds" }],
+  }),
 });
