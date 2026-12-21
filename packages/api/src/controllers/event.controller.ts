@@ -1,8 +1,12 @@
+import type { Database } from "@bmc/db";
+import type { Event } from "@bmc/db/schema/event";
+import { ConnectorKind } from "@bmc/models/connector";
 import {
   eventSettingsSchema,
   eventSettingsShape,
   withEventRules,
 } from "@bmc/models/event";
+import type { MemberRole } from "@bmc/models/event-member";
 import { z } from "zod";
 
 import {
@@ -13,16 +17,17 @@ import {
   syncsEventSheet,
 } from "../index";
 import { idSchema } from "../lib/id";
-import { findGoogleEmail } from "../services/account.service";
 import { linkEventCalendar } from "../services/calendar.service";
+import {
+  legacyConnectorFields,
+  unlinkConnection,
+} from "../services/connection.service";
 import {
   closeEvent,
   createEvent,
   getPublicEvent,
   listEventsForUser,
   openEvent,
-  unlinkCalendar,
-  unlinkSheet,
 } from "../services/event.service";
 import { getDashboard } from "../services/event-dashboard.service";
 import { updateEventWithRepairs } from "../services/meeting-repair.service";
@@ -35,6 +40,17 @@ const updateInput = withEventRules(
 
 const eventIdInput = z.object({ eventId: idSchema("evt") });
 
+// The event as its organisers and hosts see it, its links read fresh from its connections.
+const eventDetail = async (context: {
+  db: Database;
+  event: Event;
+  member: { role: MemberRole };
+}) => ({
+  ...context.event,
+  role: context.member.role,
+  ...(await legacyConnectorFields(context.db, context.event.id)),
+});
+
 export const eventController = {
   list: protectedProcedure.handler(
     async ({ context }) =>
@@ -46,15 +62,9 @@ export const eventController = {
       async ({ context, input }) =>
         await createEvent(context.db, context.session.user, input)
     ),
-  get: eventProcedure.input(eventIdInput).handler(async ({ context }) => ({
-    ...context.event,
-    role: context.member.role,
-    calendarEmail: await findGoogleEmail(
-      context.db,
-      context.event.calendarAccountId
-    ),
-    sheetEmail: await findGoogleEmail(context.db, context.event.sheetAccountId),
-  })),
+  get: eventProcedure
+    .input(eventIdInput)
+    .handler(async ({ context }) => await eventDetail(context)),
   update: eventProcedure
     .use(syncsEventSheet)
     .input(updateInput)
@@ -88,37 +98,53 @@ export const eventController = {
         now: new Date(),
       });
     }),
-  linkCalendar: organiserProcedure.input(eventIdInput).handler(
-    async ({ context }) =>
+  // The four procedures below are superseded by connection.*; they stay until the web app
+  // has moved over, since the two Workers deploy independently.
+  linkCalendar: organiserProcedure
+    .input(eventIdInput)
+    .handler(async ({ context }) => {
       await linkEventCalendar(context.db, {
         eventId: context.member.eventId,
         userId: context.session.user.id,
         now: new Date(),
-      })
-  ),
+      });
+
+      return await eventDetail(context);
+    }),
   unlinkCalendar: organiserProcedure
     .input(eventIdInput)
-    .handler(
-      async ({ context }) =>
-        await unlinkCalendar(context.db, context.member.eventId)
-    ),
+    .handler(async ({ context }) => {
+      await unlinkConnection(
+        context.db,
+        context.member.eventId,
+        ConnectorKind.GoogleCalendar
+      );
+
+      return await eventDetail(context);
+    }),
   // With no spreadsheet ID, the first sync creates a sheet in the organiser's Drive.
   linkSheet: organiserProcedure
     .input(eventIdInput.extend({ spreadsheetId: z.string().min(1).optional() }))
-    .handler(
-      async ({ context, input }) =>
-        await linkEventSheet(context.db, {
-          eventId: context.member.eventId,
-          userId: context.session.user.id,
-          spreadsheetId: input.spreadsheetId,
-        })
-    ),
+    .handler(async ({ context, input }) => {
+      await linkEventSheet(context.db, {
+        eventId: context.member.eventId,
+        userId: context.session.user.id,
+        spreadsheetId: input.spreadsheetId,
+      });
+
+      return await eventDetail(context);
+    }),
   unlinkSheet: organiserProcedure
     .input(eventIdInput)
-    .handler(
-      async ({ context }) =>
-        await unlinkSheet(context.db, context.member.eventId)
-    ),
+    .handler(async ({ context }) => {
+      await unlinkConnection(
+        context.db,
+        context.member.eventId,
+        ConnectorKind.GoogleSheets
+      );
+
+      return await eventDetail(context);
+    }),
   dashboard: eventProcedure
     .input(eventIdInput)
     .handler(

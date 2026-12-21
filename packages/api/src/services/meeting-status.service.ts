@@ -14,6 +14,10 @@ import type { MeetingTime } from "../emails/meeting-time";
 import { slotReleasedEmail } from "../emails/slot-released";
 import { moduleError } from "../lib/errors";
 import {
+  enqueueCalendarSync,
+  findCalendarConnection,
+} from "./connection.service";
+import {
   deleteEvent,
   eventNotFound,
   findEvent,
@@ -31,11 +35,7 @@ import {
   setGuestsStatus,
   storeGuestTokens,
 } from "./guest.service";
-import {
-  enqueueCalendarRemoval,
-  enqueueCalendarSync,
-  enqueueEmails,
-} from "./job.service";
+import { enqueueCalendarRemoval, enqueueEmails } from "./job.service";
 import {
   leaveMeeting,
   listMeetings,
@@ -224,7 +224,7 @@ export const cancelMeeting = async (
     // Sent in one round trip, in this order, so the re-read sees the writes.
     const [, , , , cancelled] = await Promise.all([
       setMeetingStatus(tx, found.id, MeetingStatus.Cancelled),
-      enqueueCalendarSync(tx, event, [found.id]),
+      enqueueCalendarSync(tx, event.id, [found.id]),
       setGuestsStatus(
         tx,
         found.guests.map(({ id }) => id),
@@ -326,9 +326,12 @@ const confirmAccepted = async (
 ): Promise<void> => {
   const { event, found } = accepted;
 
-  await enqueueCalendarSync(db, event, [found.id]);
+  const [, calendar] = await Promise.all([
+    enqueueCalendarSync(db, event.id, [found.id]),
+    findCalendarConnection(db, event.id),
+  ]);
 
-  if (event.calendarAccountId !== null && event.calendarBrokenAt === null) {
+  if (calendar && calendar.brokenAt === null) {
     return;
   }
 
@@ -411,12 +414,13 @@ export const deleteEventAndMeetings = async (
   request: { eventId: string; now: Date; replyTo: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    const [event, meetings] = await Promise.all([
+    const [event, meetings, calendar] = await Promise.all([
       findLockedEvent(tx, request.eventId),
       listMeetings(tx, request.eventId, {
         status: MeetingStatus.Sent,
         endsAfter: request.now,
       }),
+      findCalendarConnection(tx, request.eventId),
     ]);
     const told = meetings.flatMap((found) =>
       [...found.guests, ...found.hosts].map(({ email }) =>
@@ -433,7 +437,7 @@ export const deleteEventAndMeetings = async (
       enqueueEmails(tx, told),
       enqueueCalendarRemoval(
         tx,
-        event.calendarAccountId,
+        calendar?.accountId ?? null,
         meetings.map(({ id }) => id)
       ),
       deleteEvent(tx, request.eventId),

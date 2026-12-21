@@ -1,6 +1,6 @@
 import type { Database } from "@bmc/db";
 import { availabilityBlock } from "@bmc/db/schema/availability-block";
-import { event } from "@bmc/db/schema/event";
+import { eventConnection } from "@bmc/db/schema/event-connection";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import { job } from "@bmc/db/schema/job";
 import { meeting } from "@bmc/db/schema/meeting";
@@ -16,6 +16,11 @@ import {
   linkEventCalendar,
   runCalendarJobs,
 } from "../../src/services/calendar.service";
+import {
+  findCalendarConnection,
+  setAccountBroken,
+  unlinkConnection,
+} from "../../src/services/connection.service";
 import { cancelBooking } from "../../src/services/guest-booking.service";
 import {
   clearHost,
@@ -76,8 +81,7 @@ describe("calendar service", () => {
       orderBy: { createdAt: "asc" },
     });
 
-  const eventRow = async () =>
-    await db.query.event.findFirst({ where: { id: eventId } });
+  const calendarRow = async () => await findCalendarConnection(db, eventId);
 
   const meetingRow = async (meetingId: string) =>
     await db.query.meeting.findFirst({ where: { id: meetingId } });
@@ -145,10 +149,7 @@ describe("calendar service", () => {
       .map(({ to }) => to);
 
   const breakLink = async () => {
-    await db
-      .update(event)
-      .set({ calendarBrokenAt: NOW })
-      .where(eq(event.id, eventId));
+    await setAccountBroken(db, "google-calendar", accountId, NOW);
   };
 
   const refuseAccess = () => {
@@ -177,10 +178,12 @@ describe("calendar service", () => {
   });
 
   it("queues a sheet sync once Google gives the meeting a Meet link", async () => {
-    await db
-      .update(event)
-      .set({ sheetAccountId: accountId })
-      .where(eq(event.id, eventId));
+    await db.insert(eventConnection).values({
+      eventId,
+      kind: "google-sheets",
+      accountId,
+      settings: { spreadsheetId: null, tabId: null },
+    });
     await link();
     await acceptedMeeting();
     await db.delete(job).where(eq(job.kind, "sheet.sync"));
@@ -346,10 +349,7 @@ describe("calendar service", () => {
   it("does nothing once the calendar is unlinked", async () => {
     await link();
     await acceptedMeeting();
-    await db
-      .update(event)
-      .set({ calendarAccountId: null })
-      .where(eq(event.id, eventId));
+    await unlinkConnection(db, eventId, "google-calendar");
 
     await runCalendarJobs(db, calendar);
 
@@ -368,7 +368,7 @@ describe("calendar service", () => {
 
     await runCalendarJobs(db, calendar);
 
-    expect((await eventRow())?.calendarBrokenAt).toBeInstanceOf(Date);
+    expect((await calendarRow())?.brokenAt).toBeInstanceOf(Date);
     expect(await calendarJobs()).toMatchObject([
       {
         status: "pending",
@@ -380,14 +380,11 @@ describe("calendar service", () => {
   it("clears the broken mark once Google accepts access again", async () => {
     await link();
     await acceptedMeeting();
-    await db
-      .update(event)
-      .set({ calendarBrokenAt: NOW })
-      .where(eq(event.id, eventId));
+    await breakLink();
 
     await runCalendarJobs(db, calendar);
 
-    expect((await eventRow())?.calendarBrokenAt).toBeNull();
+    expect((await calendarRow())?.brokenAt).toBeNull();
   });
 
   it("linking puts the meetings already accepted on the calendar", async () => {
@@ -406,14 +403,11 @@ describe("calendar service", () => {
 
   it("linking again clears the broken mark", async () => {
     await link();
-    await db
-      .update(event)
-      .set({ calendarBrokenAt: NOW })
-      .where(eq(event.id, eventId));
+    await breakLink();
 
     await link();
 
-    expect((await eventRow())?.calendarBrokenAt).toBeNull();
+    expect((await calendarRow())?.brokenAt).toBeNull();
   });
   it("updates the calendar when a host is swapped", async () => {
     await link();

@@ -9,10 +9,8 @@ import {
   deleteEvent,
   getEvent,
   getPublicEvent,
-  linkCalendar,
   listEventsForUser,
   openEvent,
-  unlinkCalendar,
   updateEvent,
 } from "../../src/services/event.service";
 import type { TestUser } from "../helpers/db";
@@ -20,7 +18,6 @@ import {
   createTestDb,
   createUser,
   eventSettings,
-  insertAccount,
   insertEvent,
   insertMember,
   insertTeam,
@@ -284,81 +281,6 @@ describe("event service", () => {
       await expect(getPublicEvent(db, "nosuchslug")).rejects.toMatchObject({
         code: "NOT_FOUND",
       });
-    });
-  });
-  describe("linkCalendar", () => {
-    const CALENDAR = "https://www.googleapis.com/auth/calendar.events";
-
-    it("links the caller's Google account that has calendar access", async () => {
-      const created = await insertEvent(db);
-      const google = await insertAccount(db, {
-        providerId: "google",
-        scope: `openid,email,profile,${CALENDAR}`,
-        user: alice,
-      });
-
-      const linked = await linkCalendar(db, {
-        eventId: created.id,
-        userId: alice.id,
-      });
-
-      expect(linked.calendarAccountId).toBe(google.id);
-    });
-
-    it("refuses when the caller's Google account lacks calendar access", async () => {
-      const created = await insertEvent(db);
-      await insertAccount(db, {
-        providerId: "google",
-        scope: "openid,email,profile",
-        user: alice,
-      });
-
-      await expect(
-        linkCalendar(db, { eventId: created.id, userId: alice.id })
-      ).rejects.toMatchObject({
-        code: "BAD_REQUEST",
-        message: "[event] Connect Google Calendar first",
-      });
-    });
-
-    it("never uses another person's Google account", async () => {
-      const created = await insertEvent(db);
-      await insertAccount(db, {
-        providerId: "google",
-        scope: CALENDAR,
-        user: bob,
-      });
-
-      await expect(
-        linkCalendar(db, { eventId: created.id, userId: alice.id })
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    });
-
-    it("throws NOT_FOUND for an unknown event", async () => {
-      await insertAccount(db, {
-        providerId: "google",
-        scope: CALENDAR,
-        user: alice,
-      });
-
-      await expect(
-        linkCalendar(db, { eventId: newId("evt"), userId: alice.id })
-      ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    });
-  });
-
-  describe("unlinkCalendar", () => {
-    it("clears the event's calendar account", async () => {
-      const google = await insertAccount(db, {
-        providerId: "google",
-        scope: "https://www.googleapis.com/auth/calendar.events",
-        user: alice,
-      });
-      const created = await insertEvent(db, { calendarAccountId: google.id });
-
-      const unlinked = await unlinkCalendar(db, created.id);
-
-      expect(unlinked.calendarAccountId).toBeNull();
     });
   });
 });

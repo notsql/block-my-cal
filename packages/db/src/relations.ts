@@ -3,6 +3,7 @@ import { defineRelations } from "drizzle-orm";
 import { account, session, user, verification } from "./schema/auth";
 import { availabilityBlock } from "./schema/availability-block";
 import { event } from "./schema/event";
+import { eventConnection } from "./schema/event-connection";
 import { eventMember } from "./schema/event-member";
 import { guest } from "./schema/guest";
 import { guestSlotChoice } from "./schema/guest-slot-choice";
@@ -23,6 +24,7 @@ const schema = {
   verification,
   availabilityBlock,
   event,
+  eventConnection,
   eventMember,
   guest,
   guestSlotChoice,
@@ -60,6 +62,10 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.user.id,
       optional: false,
     }),
+    connections: r.many.eventConnection({
+      from: r.account.id,
+      to: r.eventConnection.accountId,
+    }),
   },
   event: {
     teams: r.many.team({ from: r.event.id, to: r.team.eventId }),
@@ -67,13 +73,21 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.event.id,
       to: r.eventMember.eventId,
     }),
-    calendarAccount: r.one.account({
-      from: r.event.calendarAccountId,
-      to: r.account.id,
+    connections: r.many.eventConnection({
+      from: r.event.id,
+      to: r.eventConnection.eventId,
     }),
-    sheetAccount: r.one.account({
-      from: r.event.sheetAccountId,
+  },
+  eventConnection: {
+    event: r.one.event({
+      from: r.eventConnection.eventId,
+      to: r.event.id,
+      optional: false,
+    }),
+    account: r.one.account({
+      from: r.eventConnection.accountId,
       to: r.account.id,
+      optional: false,
     }),
   },
   eventMember: {

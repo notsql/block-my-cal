@@ -1,11 +1,15 @@
 import type { Database } from "@bmc/db";
-import { event } from "@bmc/db/schema/event";
 import { job } from "@bmc/db/schema/job";
-import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SheetsClient } from "../../src/lib/google-sheets";
 import { SheetAccessError } from "../../src/lib/google-sheets";
+import {
+  findSheetsConnection,
+  setConnectionBroken,
+  setSheetsSettings,
+  unlinkConnection,
+} from "../../src/services/connection.service";
 import {
   enqueueSheetSync,
   linkEventSheet,
@@ -50,8 +54,7 @@ describe("sheet service", () => {
   const sheetJobs = async () =>
     await db.query.job.findMany({ where: { kind: "sheet.sync" } });
 
-  const eventRow = async () =>
-    await db.query.event.findFirst({ where: { id: eventId } });
+  const sheetRow = async () => await findSheetsConnection(db, eventId);
 
   const link = async (spreadsheetId?: string) =>
     await linkEventSheet(db, { eventId, userId: alice.id, spreadsheetId });
@@ -98,37 +101,39 @@ describe("sheet service", () => {
     });
 
     it("links the organiser's Google login and queues the first sync", async () => {
-      const linked = await link();
+      await link();
 
-      expect(linked).toMatchObject({
-        sheetAccountId: accountId,
-        spreadsheetId: null,
-        sheetTabId: null,
-        sheetBrokenAt: null,
+      expect(await sheetRow()).toMatchObject({
+        accountId,
+        settings: { spreadsheetId: null, tabId: null },
+        brokenAt: null,
       });
       expect(await sheetJobs()).toHaveLength(1);
     });
 
     it("keeps a sheet the organiser picked", async () => {
-      expect(await link("picked-1")).toMatchObject({
+      await link("picked-1");
+
+      expect((await sheetRow())?.settings).toEqual({
         spreadsheetId: "picked-1",
-        sheetTabId: null,
+        tabId: null,
       });
     });
 
     it("keeps the tab when the same sheet is linked again", async () => {
-      await db
-        .update(event)
-        .set({
-          spreadsheetId: "picked-1",
-          sheetTabId: 5,
-          sheetBrokenAt: new Date(),
-        })
-        .where(eq(event.id, eventId));
+      await link("picked-1");
+      const linked = await sheetRow();
+      await setSheetsSettings(db, linked?.id ?? "", {
+        spreadsheetId: "picked-1",
+        tabId: 5,
+      });
+      await setConnectionBroken(db, linked?.id ?? "", new Date());
 
-      expect(await link("picked-1")).toMatchObject({
-        sheetTabId: 5,
-        sheetBrokenAt: null,
+      await link("picked-1");
+
+      expect(await sheetRow()).toMatchObject({
+        settings: { tabId: 5 },
+        brokenAt: null,
       });
     });
   });
@@ -184,9 +189,9 @@ describe("sheet service", () => {
           ],
         ]
       );
-      expect(await eventRow()).toMatchObject({
+      expect((await sheetRow())?.settings).toEqual({
         spreadsheetId: "created-1",
-        sheetTabId: 0,
+        tabId: 0,
       });
       expect(await sheetJobs()).toMatchObject([{ status: "done" }]);
     });
@@ -208,12 +213,12 @@ describe("sheet service", () => {
         5,
         [HEADER]
       );
-      expect((await eventRow())?.sheetTabId).toBe(5);
+      expect((await sheetRow())?.settings.tabId).toBe(5);
     });
 
     it("does nothing once the sheet is disconnected", async () => {
       await link();
-      await db.update(event).set({ sheetAccountId: null });
+      await unlinkConnection(db, eventId, "google-sheets");
 
       await runSheetJobs(db, sheets);
 
@@ -229,13 +234,13 @@ describe("sheet service", () => {
 
       await runSheetJobs(db, sheets);
 
-      expect((await eventRow())?.sheetBrokenAt).toBeInstanceOf(Date);
+      expect((await sheetRow())?.brokenAt).toBeInstanceOf(Date);
       expect(await sheetJobs()).toMatchObject([{ status: "pending" }]);
 
       await retryNow();
       await runSheetJobs(db, sheets);
 
-      expect((await eventRow())?.sheetBrokenAt).toBeNull();
+      expect((await sheetRow())?.brokenAt).toBeNull();
     });
   });
 });

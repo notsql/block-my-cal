@@ -9,15 +9,13 @@ import {
   boolean,
   check,
   date,
-  index,
   integer,
   pgEnum,
   pgTable,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
-import { foreignId, primaryId, timestamps } from "../lib/columns";
-import { account } from "./auth";
+import { primaryId, timestamps } from "../lib/columns";
 
 export const eventMode = pgEnum("event_mode", EventMode);
 export const eventFormat = pgEnum("event_format", EventFormat);
@@ -46,28 +44,11 @@ export const event = pgTable(
     bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
     autoReassign: boolean("auto_reassign").default(false).notNull(),
     status: eventStatus("status").default(EventStatus.Draft).notNull(),
-    calendarAccountId: foreignId(
-      "calendar_account_id",
-      () => account.id,
-      "set null"
-    ),
-    // When Google last refused the linked calendar's access; null while it works.
-    calendarBrokenAt: timestamp("calendar_broken_at", { withTimezone: true }),
-    // The Google login whose Drive holds the event's sheet, kept in step one way.
-    sheetAccountId: foreignId("sheet_account_id", () => account.id, "set null"),
-    // Null until the first sync creates the sheet, when the organiser did not pick one.
-    spreadsheetId: text("spreadsheet_id"),
-    // The tab meetings are written to; an ID, so renaming the tab does not lose it.
-    sheetTabId: integer("sheet_tab_id"),
-    // When Google last refused the sheet; null while it works.
-    sheetBrokenAt: timestamp("sheet_broken_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     check("event_hosts_per_team_check", sql`${table.hostsPerTeam} >= 1`),
     check("event_max_teams_check", sql`${table.maxTeams} >= 1`),
-    index("event_calendar_account_id_idx").on(table.calendarAccountId),
-    index("event_sheet_account_id_idx").on(table.sheetAccountId),
   ]
 );
 

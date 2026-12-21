@@ -1,0 +1,585 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4dd2714e-98af-42fb-acb3-9e4c0c2fd508",
+  "prevIds": [
+    "6ce4daa5-1b05-46e3-9865-440f6d99782e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "connector_kind"
+      ],
+      "writes": [
+        "s|enum|public.connector_kind",
+        "n|enum|public.connector_kind",
+        "e|enum|public.connector_kind",
+        "n|type|public.connector_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_connection"
+      ],
+      "writes": [
+        "s|tbl|public.event_connection",
+        "n|tbl|public.event_connection",
+        "e|tbl|public.event_connection",
+        "n|rel|public.event_connection",
+        "n|type|public.event_connection",
+        "n|rel|public.event_connection_pkey",
+        "n|rel|public.event_connection_event_id_kind_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.connector_kind"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event"
+      ],
+      "writes": [
+        "s|fk|public.event.event_calendar_account_id_account_id_fkey",
+        "n|fk|public.event.event_calendar_account_id_account_id_fkey",
+        "e|fk|public.event.event_calendar_account_id_account_id_fkey",
+        "n|con|public.event.event_calendar_account_id_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "e|col|public.event.calendar_account_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event"
+      ],
+      "writes": [
+        "s|fk|public.event.event_sheet_account_id_account_id_fkey",
+        "n|fk|public.event.event_sheet_account_id_account_id_fkey",
+        "e|fk|public.event.event_sheet_account_id_account_id_fkey",
+        "n|con|public.event.event_sheet_account_id_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "e|col|public.event.sheet_account_id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event",
+        "event_calendar_account_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.event_calendar_account_id_idx",
+        "n|idx|public.event_calendar_account_id_idx",
+        "e|idx|public.event_calendar_account_id_idx",
+        "n|rel|public.event_calendar_account_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.event",
+        "n|sch|public",
+        "e|col|public.event.calendar_account_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event",
+        "event_sheet_account_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.event_sheet_account_id_idx",
+        "n|idx|public.event_sheet_account_id_idx",
+        "e|idx|public.event_sheet_account_id_idx",
+        "n|rel|public.event_sheet_account_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.event",
+        "n|sch|public",
+        "e|col|public.event.sheet_account_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "calendar_account_id"
+      ],
+      "writes": [
+        "s|col|public.event.calendar_account_id",
+        "n|col|public.event.calendar_account_id",
+        "e|col|public.event.calendar_account_id"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "calendar_broken_at"
+      ],
+      "writes": [
+        "s|col|public.event.calendar_broken_at",
+        "n|col|public.event.calendar_broken_at",
+        "e|col|public.event.calendar_broken_at"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "sheet_account_id"
+      ],
+      "writes": [
+        "s|col|public.event.sheet_account_id",
+        "n|col|public.event.sheet_account_id",
+        "e|col|public.event.sheet_account_id"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "spreadsheet_id"
+      ],
+      "writes": [
+        "s|col|public.event.spreadsheet_id",
+        "n|col|public.event.spreadsheet_id",
+        "e|col|public.event.spreadsheet_id"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "sheet_tab_id"
+      ],
+      "writes": [
+        "s|col|public.event.sheet_tab_id",
+        "n|col|public.event.sheet_tab_id",
+        "e|col|public.event.sheet_tab_id"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "sheet_broken_at"
+      ],
+      "writes": [
+        "s|col|public.event.sheet_broken_at",
+        "n|col|public.event.sheet_broken_at",
+        "e|col|public.event.sheet_broken_at"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event_connection",
+        "event_connection_account_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.event_connection_account_id_idx",
+        "n|idx|public.event_connection_account_id_idx",
+        "e|idx|public.event_connection_account_id_idx",
+        "n|rel|public.event_connection_account_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.event_connection",
+        "n|sch|public",
+        "n|col|public.event_connection.account_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_connection"
+      ],
+      "writes": [
+        "s|fk|public.event_connection.event_connection_event_id_event_id_fkey",
+        "n|fk|public.event_connection.event_connection_event_id_event_id_fkey",
+        "e|fk|public.event_connection.event_connection_event_id_event_id_fkey",
+        "n|con|public.event_connection.event_connection_event_id_event_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_connection",
+        "n|sch|public",
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.event_connection.event_id",
+        "n|col|public.event.id",
+        "e|uniqueness|public.event.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_connection"
+      ],
+      "writes": [
+        "s|fk|public.event_connection.event_connection_account_id_account_id_fkey",
+        "n|fk|public.event_connection.event_connection_account_id_account_id_fkey",
+        "e|fk|public.event_connection.event_connection_account_id_account_id_fkey",
+        "n|con|public.event_connection.event_connection_account_id_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_connection",
+        "n|sch|public",
+        "n|tbl|public.account",
+        "n|sch|public",
+        "n|col|public.event_connection.account_id",
+        "n|col|public.account.id",
+        "e|uniqueness|public.account.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "event_connection",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "connector_kind",
+        "values": [
+          "google-calendar",
+          "google-sheets"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "event_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "kind",
+        "type": "connector_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "broken_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "settings",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "event_connection_account_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "event_connection_event_id_event_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "event",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "event_connection_account_id_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "event_connection_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_connection",
+        "name": "event_connection_event_id_kind_key",
+        "nameExplicit": true,
+        "columns": [
+          "event_id",
+          "kind"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"event\",\"calendar_account_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"event\",\"calendar_broken_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"event\",\"sheet_account_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"event\",\"spreadsheet_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"event\",\"sheet_tab_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"event\",\"sheet_broken_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"event_calendar_account_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"event_sheet_account_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"event\",\"event_calendar_account_id_account_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"event\",\"event_sheet_account_id_account_id_fkey\"]"
+    }
+  ]
+}

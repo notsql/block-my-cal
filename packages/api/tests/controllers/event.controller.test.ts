@@ -1,5 +1,6 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
+import { eventConnection } from "@bmc/db/schema/event-connection";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -122,7 +123,12 @@ describe("event controller", () => {
         user: alice,
         idToken: idTokenWith({ email: "alice.work@gmail.com" }),
       });
-      const created = await insertEvent(db, { calendarAccountId: google.id });
+      const created = await insertEvent(db);
+      await db.insert(eventConnection).values({
+        eventId: created.id,
+        kind: "google-calendar",
+        accountId: google.id,
+      });
       await insertMember(db, {
         eventId: created.id,
         role: "organiser",

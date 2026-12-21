@@ -14,7 +14,8 @@ import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import type { MeetingTime } from "../emails/meeting-time";
-import { enqueueCalendarSync, enqueueEmails } from "./job.service";
+import { enqueueCalendarSync } from "./connection.service";
+import { enqueueEmails } from "./job.service";
 
 // Cancelled meetings just lose the room; any other meeting would silently have none.
 export const roomHasLiveMeetings = async (
@@ -343,7 +344,6 @@ export const leaveMeeting = async (
                 id: true,
                 name: true,
                 timeZone: true,
-                calendarAccountId: true,
               },
             },
             room: { columns: { name: true } },
@@ -398,7 +398,7 @@ export const leaveMeeting = async (
       .returning({ id: meeting.id }),
   ]);
 
-  await enqueueCalendarSync(db, left.event, [joined.meetingId]);
+  await enqueueCalendarSync(db, left.event.id, [joined.meetingId]);
 
   if (emptied.length === 0) {
     return notice;

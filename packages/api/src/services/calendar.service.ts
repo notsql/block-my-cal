@@ -1,5 +1,6 @@
 import type { Database } from "@bmc/db";
 import type { Event } from "@bmc/db/schema/event";
+import { ConnectorKind } from "@bmc/models/connector";
 import { JobKind } from "@bmc/models/job";
 import type { MeetingView } from "@bmc/models/meeting";
 import { MeetingFormat, MeetingStatus } from "@bmc/models/meeting";
@@ -15,15 +16,15 @@ import {
   calendarEventIdFor,
 } from "../lib/google-calendar";
 import { findAccountOwner } from "./account.service";
-import { findEvent, linkCalendar, setCalendarBroken } from "./event.service";
-import { findOrganiserEmail } from "./event-member.service";
 import {
-  claimJobs,
   enqueueCalendarSync,
-  failJob,
-  finishJob,
-  MAX_ATTEMPTS,
-} from "./job.service";
+  findCalendarConnection,
+  linkConnection,
+  setAccountBroken,
+} from "./connection.service";
+import { findEvent } from "./event.service";
+import { findOrganiserEmail } from "./event-member.service";
+import { claimJobs, failJob, finishJob, MAX_ATTEMPTS } from "./job.service";
 import {
   findCalendarEventId,
   listMeetings,
@@ -79,13 +80,18 @@ const asAccount = async (
     await work({ id: accountId, userId: owner.userId });
   } catch (error) {
     if (error instanceof CalendarAccessError) {
-      await setCalendarBroken(db, accountId, new Date());
+      await setAccountBroken(
+        db,
+        ConnectorKind.GoogleCalendar,
+        accountId,
+        new Date()
+      );
     }
 
     throw error;
   }
 
-  await setCalendarBroken(db, accountId, null);
+  await setAccountBroken(db, ConnectorKind.GoogleCalendar, accountId, null);
 };
 
 // Google refusing a meeting that never reached the calendar would leave its accepted guests
@@ -122,25 +128,29 @@ const syncMeeting = async (
   calendar: CalendarClient,
   { eventId, meetingId }: z.infer<typeof syncPayload>
 ): Promise<void> => {
-  const found = await findEvent(db, eventId);
-  const accountId = found?.calendarAccountId;
+  const [found, linked] = await Promise.all([
+    findEvent(db, eventId),
+    findCalendarConnection(db, eventId),
+  ]);
 
-  if (!(found && accountId)) {
+  if (!(found && linked)) {
     return;
   }
 
-  const [[current], linked] = await Promise.all([
+  const { accountId } = linked;
+
+  const [[current], onCalendar] = await Promise.all([
     listMeetings(db, eventId, { meetingIds: [meetingId] }),
     findCalendarEventId(db, meetingId),
   ]);
 
   if (current?.status !== MeetingStatus.Sent) {
-    if (linked === null) {
+    if (onCalendar === null) {
       return;
     }
 
     await asAccount(db, accountId, async (account) => {
-      await calendar.remove(account, linked);
+      await calendar.remove(account, onCalendar);
       await setCalendarEvent(db, meetingId, {
         calendarEventId: null,
         meetUrl: null,
@@ -152,11 +162,11 @@ const syncMeeting = async (
 
   const accepted = current.guests.some(({ acceptedAt }) => acceptedAt);
 
-  if (linked === null && !accepted) {
+  if (onCalendar === null && !accepted) {
     return;
   }
 
-  const calendarEventId = linked ?? calendarEventIdFor(meetingId);
+  const calendarEventId = onCalendar ?? calendarEventIdFor(meetingId);
 
   try {
     await asAccount(db, accountId, async (account) => {
@@ -170,8 +180,8 @@ const syncMeeting = async (
   } catch (error) {
     if (
       error instanceof CalendarAccessError &&
-      linked === null &&
-      found.calendarBrokenAt === null
+      onCalendar === null &&
+      linked.brokenAt === null
     ) {
       await confirmByEmail(db, found, current);
     }
@@ -237,9 +247,14 @@ export const runCalendarJobs = async (
 export const linkEventCalendar = async (
   db: Database,
   request: { eventId: string; now: Date; userId: string }
-): Promise<Event> =>
+): Promise<void> =>
   await db.transaction(async (tx) => {
-    const linked = await linkCalendar(tx, request);
+    await linkConnection(tx, {
+      eventId: request.eventId,
+      kind: ConnectorKind.GoogleCalendar,
+      userId: request.userId,
+      settings: {},
+    });
     const meetings = await listMeetings(tx, request.eventId, {
       status: MeetingStatus.Sent,
       endsAfter: request.now,
@@ -247,9 +262,7 @@ export const linkEventCalendar = async (
 
     await enqueueCalendarSync(
       tx,
-      linked,
+      request.eventId,
       meetings.map(({ id }) => id)
     );
-
-    return linked;
   });

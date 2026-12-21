@@ -1,8 +1,7 @@
 import type { Database } from "@bmc/db";
-import { event } from "@bmc/db/schema/event";
+import { eventConnection } from "@bmc/db/schema/event-connection";
 import { job } from "@bmc/db/schema/job";
 import { call } from "@orpc/server";
-import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { appRouter } from "../../src/router";
@@ -35,10 +34,12 @@ describe("Google Sheets procedures", () => {
     await db.query.job.findMany({ where: { kind: "sheet.sync" } });
 
   const linkDirectly = async () => {
-    await db
-      .update(event)
-      .set({ sheetAccountId: accountId })
-      .where(eq(event.id, eventId));
+    await db.insert(eventConnection).values({
+      eventId,
+      kind: "google-sheets",
+      accountId,
+      settings: { spreadsheetId: null, tabId: null },
+    });
   };
 
   beforeEach(async () => {

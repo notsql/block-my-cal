@@ -1,9 +1,9 @@
 import type { Database } from "@bmc/db";
-import type { Event } from "@bmc/db/schema/event";
+import { newId } from "@bmc/db/lib/id";
 import { job } from "@bmc/db/schema/job";
 import { JobKind, JobStatus } from "@bmc/models/job";
 import type { AnyColumn, SQL } from "drizzle-orm";
-import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Email, EmailSender } from "../emails/email";
@@ -45,21 +45,43 @@ export const enqueueEmails = async (
     .values(emails.map((payload) => ({ kind: JobKind.EmailSend, payload })));
 };
 
-// Keeps a linked calendar in step with these meetings; the runner reads what they are now.
-export const enqueueCalendarSync = async (
+// Queues the rows only while `when` holds, checked in the same statement, so a caller's
+// guard costs no round trip of its own. That is why this is a select builder, not db.query:
+// no unique key exists for ON CONFLICT to check against.
+const insertJobsWhen = async (
   db: Database,
-  event: Pick<Event, "id" | "calendarAccountId">,
-  meetingIds: string[]
+  kind: JobKind,
+  payloads: unknown[],
+  when: SQL | undefined
 ): Promise<void> => {
-  if (event.calendarAccountId === null || meetingIds.length === 0) {
-    return;
-  }
+  const rows = payloads.map((payload) => ({ id: newId("job"), payload }));
 
-  await db.insert(job).values(
-    [...new Set(meetingIds)].map((meetingId) => ({
-      kind: JobKind.CalendarUpsert,
-      payload: { eventId: event.id, meetingId },
-    }))
+  await db.insert(job).select(
+    db
+      .select({
+        id: sql<string>`queued.id`.as("id"),
+        kind: sql<JobKind>`${kind}::job_kind`.as("kind"),
+        payload: sql<unknown>`queued.payload`.as("payload"),
+      })
+      .from(
+        sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as queued(id text, payload jsonb)`
+      )
+      .where(when)
+  );
+};
+
+// The runner reads what the meetings are now. Queued only while `when` holds.
+export const enqueueCalendarJobs = async (
+  db: Database,
+  eventId: string,
+  meetingIds: string[],
+  when: SQL
+): Promise<void> => {
+  await insertJobsWhen(
+    db,
+    JobKind.CalendarUpsert,
+    [...new Set(meetingIds)].map((meetingId) => ({ eventId, meetingId })),
+    when
   );
 };
 
@@ -87,27 +109,30 @@ const payloadEventIs =
     sql`${t.payload} ->> 'eventId' = ${eventId}`;
 
 // Each sync rewrites the whole sheet, so one waiting per event is enough. A sync already
-// running does not count: it may have read the meetings before this change.
+// running does not count: it may have read the meetings before this change. Queued only
+// while `when` holds, in the same statement as the check for one waiting.
 export const enqueueSheetJob = async (
   db: Database,
-  eventId: string
+  eventId: string,
+  when?: SQL
 ): Promise<void> => {
-  const waiting = await db.query.job.findFirst({
-    where: {
-      kind: JobKind.SheetSync,
-      status: JobStatus.Pending,
-      RAW: payloadEventIs(eventId),
-    },
-    columns: { id: true },
-  });
+  const waiting = db
+    .select({ id: job.id })
+    .from(job)
+    .where(
+      and(
+        eq(job.kind, JobKind.SheetSync),
+        eq(job.status, JobStatus.Pending),
+        payloadEventIs(eventId)(job)
+      )
+    );
 
-  if (waiting) {
-    return;
-  }
-
-  await db
-    .insert(job)
-    .values({ kind: JobKind.SheetSync, payload: { eventId } });
+  await insertJobsWhen(
+    db,
+    JobKind.SheetSync,
+    [{ eventId }],
+    and(notExists(waiting), when)
+  );
 };
 
 // One statement claims the batch, and SKIP LOCKED keeps two requests from claiming the same

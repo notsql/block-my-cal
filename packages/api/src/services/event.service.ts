@@ -6,13 +6,12 @@ import { eventMember } from "@bmc/db/schema/event-member";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
 import { EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import type { TimeRange } from "../lib/time";
 import { zonedToInstant } from "../lib/time";
 import type { EngineEvent } from "../scheduling/types";
-import { findCalendarAccount, findSheetsAccount } from "./account.service";
 
 const SLUG_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const SLUG_LENGTH = 10;
@@ -249,138 +248,6 @@ const moveStatus = async (
       `Cannot change an event from ${current.status} to ${to}`
     );
   });
-
-const setCalendarAccount = async (
-  db: Database,
-  eventId: string,
-  calendarAccountId: string | null
-): Promise<Event> => {
-  const [updated] = await db
-    .update(event)
-    .set({ calendarAccountId, calendarBrokenAt: null })
-    .where(eq(event.id, eventId))
-    .returning();
-
-  if (!updated) {
-    throw eventNotFound();
-  }
-
-  return updated;
-};
-
-// Meetings go on the calendar of the organiser who links it, through their own Google login.
-export const linkCalendar = async (
-  db: Database,
-  { eventId, userId }: { eventId: string; userId: string }
-): Promise<Event> => {
-  const found = await findCalendarAccount(db, userId);
-
-  if (!found) {
-    throw moduleError("event", "BAD_REQUEST", "Connect Google Calendar first");
-  }
-
-  return await setCalendarAccount(db, eventId, found.id);
-};
-
-export const unlinkCalendar = async (
-  db: Database,
-  eventId: string
-): Promise<Event> => await setCalendarAccount(db, eventId, null);
-
-// Marks every event on this calendar as refused by Google, or clears the mark with null.
-export const setCalendarBroken = async (
-  db: Database,
-  accountId: string,
-  brokenAt: Date | null
-): Promise<void> => {
-  const marked =
-    brokenAt === null ? isNotNull(event.calendarBrokenAt) : undefined;
-
-  await db
-    .update(event)
-    .set({ calendarBrokenAt: brokenAt })
-    .where(and(eq(event.calendarAccountId, accountId), marked));
-};
-
-// Meetings go on a sheet in the Drive of the organiser who links it: the one they picked, or,
-// with none, one the first sync creates. Linking the same sheet again keeps its tab.
-export const linkSheet = async (
-  db: Database,
-  request: { eventId: string; spreadsheetId?: string; userId: string }
-): Promise<Event> => {
-  const [account, found] = await Promise.all([
-    findSheetsAccount(db, request.userId),
-    findEvent(db, request.eventId),
-  ]);
-
-  if (!found) {
-    throw eventNotFound();
-  }
-
-  if (!account) {
-    throw moduleError("event", "BAD_REQUEST", "Connect Google Sheets first");
-  }
-
-  const spreadsheetId = request.spreadsheetId ?? null;
-  const sameSheet =
-    spreadsheetId !== null && spreadsheetId === found.spreadsheetId;
-
-  return await setSheet(db, request.eventId, {
-    sheetAccountId: account.id,
-    spreadsheetId,
-    sheetTabId: sameSheet ? found.sheetTabId : null,
-  });
-};
-
-// The sheet keeps what was written to it; bmc just stops writing.
-export const unlinkSheet = async (
-  db: Database,
-  eventId: string
-): Promise<Event> =>
-  await setSheet(db, eventId, {
-    sheetAccountId: null,
-    spreadsheetId: null,
-    sheetTabId: null,
-  });
-
-const setSheet = async (
-  db: Database,
-  eventId: string,
-  sheet: Pick<Event, "sheetAccountId" | "spreadsheetId" | "sheetTabId">
-): Promise<Event> => {
-  const [updated] = await db
-    .update(event)
-    .set({ ...sheet, sheetBrokenAt: null })
-    .where(eq(event.id, eventId))
-    .returning();
-
-  if (!updated) {
-    throw eventNotFound();
-  }
-
-  return updated;
-};
-
-// Where the first sync put the meetings: the sheet it created, or its tab in a picked one.
-export const setSheetTab = async (
-  db: Database,
-  eventId: string,
-  tab: { sheetTabId: number; spreadsheetId: string }
-): Promise<void> => {
-  await db.update(event).set(tab).where(eq(event.id, eventId));
-};
-
-// Marks the event's sheet as refused by Google, or clears the mark with null.
-export const setSheetBroken = async (
-  db: Database,
-  eventId: string,
-  brokenAt: Date | null
-): Promise<void> => {
-  await db
-    .update(event)
-    .set({ sheetBrokenAt: brokenAt })
-    .where(eq(event.id, eventId));
-};
 
 export const openEvent = async (db: Database, eventId: string) =>
   await moveStatus(

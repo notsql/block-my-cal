@@ -11,9 +11,10 @@ import type { RepairCause } from "../scheduling/repair";
 import { affectedMeetings, repairMeetings } from "../scheduling/repair";
 import type { Snapshot } from "../scheduling/types";
 import { setBlocks } from "./availability-block.service";
+import { enqueueCalendarSync } from "./connection.service";
 import { eventNotFound, findEvent, updateEvent } from "./event.service";
 import { removeMember, setMemberTeams } from "./event-member.service";
-import { enqueueCalendarSync, enqueueEmails } from "./job.service";
+import { enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
   flagMeetings,
@@ -134,7 +135,7 @@ const repairAll = async (
         }),
   ]);
 
-  await enqueueCalendarSync(db, event, [
+  await enqueueCalendarSync(db, event.id, [
     ...announced.map(({ found }) => found.id),
     ...(request.syncIds ?? []),
   ]);

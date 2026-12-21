@@ -288,7 +288,11 @@ before finishing. What follows is what tooling cannot check.
   `db.select()`. The exception is aggregates (counts, sums): the relational
   API has no `GROUP BY`, so use `db.select()` with `groupBy` and aggregate in
   SQL, never by loading rows and tallying in JS. Writes use `insert` /
-  `update` / `delete`.
+  `update` / `delete`. A second exception is a write guarded by a check
+  (`insert ... select ... where exists`), which saves the round trip a read
+  first would cost: `db.query` cannot be nested in a write, so the guard is a
+  `db.select()` subquery. Prefer `onConflictDoNothing` / `onConflictDoUpdate`
+  wherever a unique key can do the check instead.
 - Separate a function's sections with a blank line: setup, each guard
   (`if ... throw/return`), the main work, and the final `return`.
 - **No barrel files.** Import from the specific module. `packages/api/src/router.ts`

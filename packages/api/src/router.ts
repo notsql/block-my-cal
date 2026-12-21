@@ -1,6 +1,7 @@
 import type { RouterClient } from "@orpc/server";
 
 import { availabilityBlockController } from "./controllers/availability-block.controller";
+import { connectionController } from "./controllers/connection.controller";
 import { eventController } from "./controllers/event.controller";
 import { eventMemberController } from "./controllers/event-member.controller";
 import { guestController } from "./controllers/guest.controller";
@@ -24,6 +25,7 @@ export const appRouter = {
   guestBooking: guestBookingController,
   meeting: meetingController,
   meetingEdit: meetingEditController,
+  connection: connectionController,
 };
 export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;

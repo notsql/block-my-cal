@@ -23,6 +23,7 @@ import { availableStarts, meetingOptions } from "../scheduling/options";
 import { isPanelShort } from "../scheduling/panel";
 import { repairMeeting } from "../scheduling/repair";
 import type { Snapshot } from "../scheduling/types";
+import { enqueueCalendarSync } from "./connection.service";
 import { eventNotFound, findEvent, isWithinEventDates } from "./event.service";
 import {
   guestLink,
@@ -30,7 +31,7 @@ import {
   rotateGuestTokens,
   setGuestsStatus,
 } from "./guest.service";
-import { enqueueCalendarSync, enqueueEmails } from "./job.service";
+import { enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
   clearAcceptance,
@@ -318,7 +319,7 @@ export const swapHost = async (
     ]);
 
     if (found.status === MeetingStatus.Sent) {
-      await enqueueCalendarSync(tx, editing.event, [found.id]);
+      await enqueueCalendarSync(tx, editing.event.id, [found.id]);
       await enqueueEmails(
         tx,
         panelChangeEmails(editing, edited.meeting, {
@@ -360,7 +361,7 @@ export const clearHost = async (
     ]);
 
     if (found.status === MeetingStatus.Sent) {
-      await enqueueCalendarSync(tx, editing.event, [found.id]);
+      await enqueueCalendarSync(tx, editing.event.id, [found.id]);
       await enqueueEmails(
         tx,
         panelChangeEmails(editing, edited.meeting, {
@@ -527,7 +528,7 @@ export const moveMeeting = async (
     );
 
     await Promise.all([
-      enqueueCalendarSync(tx, event, [found.id]),
+      enqueueCalendarSync(tx, event.id, [found.id]),
       enqueueEmails(tx, [...toGuests, ...toHosts]),
     ]);
 
@@ -571,7 +572,7 @@ export const reassignMeeting = async (
     ]);
 
     if (found.status === MeetingStatus.Sent && repair.changed) {
-      await enqueueCalendarSync(tx, editing.event, [found.id]);
+      await enqueueCalendarSync(tx, editing.event.id, [found.id]);
       await enqueueEmails(
         tx,
         panelChangeEmails(editing, edited.meeting, {
