@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
@@ -37,6 +37,14 @@ const linked = {
   sheetEmail: "alex.work@gmail.com",
   spreadsheetId: "picked-1",
   sheetTabId: 5,
+};
+
+const openOptions = async (): Promise<HTMLElement> => {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Google Sheets options" })
+  );
+
+  return await screen.findByRole("menu");
 };
 
 const linkRequest = () => vi.mocked(authClient.linkSocial).mock.calls[0]?.[0];
@@ -85,6 +93,7 @@ describe("GoogleSheets", () => {
     renderWithRouter(<GoogleSheets event={eventFixture(linked)} />);
 
     await screen.findByText(IN_DRIVE);
+    screen.getByText("Connected");
     const open = screen.getByRole("link", { name: "Open sheet" });
     expect(open.getAttribute("href")).toBe(
       "https://docs.google.com/spreadsheets/d/picked-1/edit#gid=5"
@@ -97,8 +106,9 @@ describe("GoogleSheets", () => {
     const event = eventFixture(linked);
     renderWithRouter(<GoogleSheets event={event} />);
 
+    const menu = await openOptions();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Choose another sheet" })
+      within(menu).getByRole("menuitem", { name: "Choose another sheet" })
     );
 
     await waitFor(() => {
@@ -121,6 +131,7 @@ describe("GoogleSheets", () => {
     );
 
     await screen.findByText(CREATING);
+    screen.getByText("Creating sheet");
     expect(screen.queryByRole("link", { name: "Open sheet" })).toBeNull();
   });
 
@@ -135,17 +146,20 @@ describe("GoogleSheets", () => {
     );
 
     await screen.findByText(STOPPED_ACCEPTING);
+    screen.getByText("Needs reconnecting");
     screen.getByRole("button", { name: "Create new sheet" });
     screen.getByRole("button", { name: "Choose existing sheet" });
-    screen.getByRole("button", { name: "Unlink sheet" });
+    const menu = await openOptions();
+    within(menu).getByRole("menuitem", { name: "Unlink sheet" });
   });
 
   it("unlinks a linked sheet", async () => {
     const event = eventFixture(linked);
     renderWithRouter(<GoogleSheets event={event} />);
 
+    const menu = await openOptions();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Unlink sheet" })
+      within(menu).getByRole("menuitem", { name: "Unlink sheet" })
     );
 
     await waitFor(() => {

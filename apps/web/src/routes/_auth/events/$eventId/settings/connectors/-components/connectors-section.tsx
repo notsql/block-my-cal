@@ -14,7 +14,9 @@ export const ConnectorsSection = ({ event }: { event: EventDetail }) => (
         Services this event works with once you connect them.
       </p>
     </div>
-    <GoogleCalendar event={event} />
-    <GoogleSheets event={event} />
+    <ul aria-label="Connectors" className="grid gap-4 lg:grid-cols-2">
+      <GoogleCalendar event={event} />
+      <GoogleSheets event={event} />
+    </ul>
   </section>
 );

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
@@ -9,6 +9,14 @@ import { eventFixture } from "../../../-components/event-fixture";
 
 const STOPPED_ACCEPTING = /Google stopped accepting alex\.work@gmail\.com/u;
 const CONNECTED_TO = /Connected to alex\.work@gmail\.com\./u;
+
+const openOptions = async (): Promise<HTMLElement> => {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Google Calendar options" })
+  );
+
+  return await screen.findByRole("menu");
+};
 
 const { unlink } = vi.hoisted(() => ({ unlink: vi.fn() }));
 
@@ -61,12 +69,22 @@ describe("GoogleCalendar", () => {
     const event = eventFixture({ calendarAccountId: "acc_01" });
     renderWithRouter(<GoogleCalendar event={event} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+    const menu = await openOptions();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Disconnect" }));
 
     await waitFor(() => {
       expect(unlink).toHaveBeenCalled();
     });
     expect(unlink.mock.calls[0]?.[0]).toEqual({ eventId: event.id });
+  });
+
+  it("offers no options before a calendar is linked", async () => {
+    renderWithRouter(<GoogleCalendar event={eventFixture()} />);
+
+    await screen.findByRole("button", { name: "Connect Google Calendar" });
+    expect(
+      screen.queryByRole("button", { name: "Google Calendar options" })
+    ).toBeNull();
   });
 
   it("names the Google account a linked calendar belongs to", async () => {
@@ -80,6 +98,25 @@ describe("GoogleCalendar", () => {
     );
 
     await screen.findByText(CONNECTED_TO);
+    screen.getByText("Connected");
+  });
+
+  it("opens the linked account's Google Calendar in a new tab", async () => {
+    renderWithRouter(
+      <GoogleCalendar
+        event={eventFixture({
+          calendarAccountId: "acc_01",
+          calendarEmail: "alex.work@gmail.com",
+        })}
+      />
+    );
+
+    const open = await screen.findByRole("link", { name: "Open calendar" });
+    expect(open.getAttribute("href")).toBe(
+      "https://calendar.google.com/calendar/r?authuser=alex.work%40gmail.com"
+    );
+    expect(open.getAttribute("target")).toBe("_blank");
+    expect(open.getAttribute("rel")).toContain("noopener");
   });
 
   it("asks to reconnect once Google stops accepting the link", async () => {
@@ -91,12 +128,14 @@ describe("GoogleCalendar", () => {
     renderWithRouter(<GoogleCalendar event={event} />);
 
     await screen.findByText(STOPPED_ACCEPTING);
+    screen.getByText("Needs reconnecting");
     fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
 
     await waitFor(() => {
       expect(authClient.linkSocial).toHaveBeenCalled();
     });
-    screen.getByRole("button", { name: "Disconnect" });
+    const menu = await openOptions();
+    within(menu).getByRole("menuitem", { name: "Disconnect" });
   });
 
   it("shows hosts nothing", async () => {

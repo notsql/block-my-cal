@@ -41,7 +41,7 @@ const ROOMS: SettingsPage = {
 };
 
 const CONNECTORS: SettingsPage = {
-  description: "Google Calendar and Meet",
+  description: "Google Calendar and Sheets",
   title: "Connectors",
   to: "/events/$eventId/settings/connectors",
 };

@@ -1,14 +1,10 @@
 import { AuthProvider, GOOGLE_SHEETS_SCOPE } from "@bmc/models/auth";
 import { MemberRole } from "@bmc/models/event-member";
 import { Button, buttonVariants } from "@bmc/ui/components/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@bmc/ui/components/item";
+import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
+import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ExternalLinkIcon, FileSpreadsheetIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -17,10 +13,27 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
+import { ConnectorCard, ConnectorState } from "./connector-card";
 import { describeSheet, sheetUrl } from "./google-sheets-status";
 
 const COULD_NOT_UNLINK =
   "We couldn't unlink the sheet. Check your connection and try again.";
+
+const stateOf = (event: EventDetail): ConnectorState => {
+  if (event.sheetAccountId === null) {
+    return ConnectorState.NotConnected;
+  }
+
+  if (event.sheetBrokenAt !== null) {
+    return ConnectorState.Broken;
+  }
+
+  if (event.spreadsheetId === null) {
+    return ConnectorState.Pending;
+  }
+
+  return ConnectorState.Connected;
+};
 
 // Organisers only: the API refuses hosts, so they never see it.
 export const GoogleSheets = ({ event }: { event: EventDetail }) => {
@@ -76,65 +89,60 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
   };
 
   return (
-    <Item variant="outline">
-      <ItemContent className="basis-full sm:basis-0">
-        <ItemTitle>Google Sheets</ItemTitle>
-        <ItemDescription className="line-clamp-none">
-          {describeSheet(event)}
-        </ItemDescription>
-      </ItemContent>
-      <ItemActions className="flex-wrap">
-        {needsConnecting ? (
+    <ConnectorCard
+      actions={
+        <>
+          {needsConnecting ? (
+            <>
+              <Button disabled={opening} onClick={createSheet} type="button">
+                Create new sheet
+              </Button>
+              <Button
+                disabled={opening}
+                onClick={chooseSheet}
+                type="button"
+                variant="outline"
+              >
+                Choose existing sheet
+              </Button>
+            </>
+          ) : null}
+          {openable && event.spreadsheetId !== null ? (
+            <a
+              className={cn(buttonVariants({ variant: "outline" }))}
+              href={sheetUrl(event.spreadsheetId, event.sheetTabId)}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Open sheet
+              <ExternalLinkIcon aria-hidden="true" data-icon="inline-end" />
+            </a>
+          ) : null}
+        </>
+      }
+      description={describeSheet(event)}
+      icon={FileSpreadsheetIcon}
+      menu={
+        linked ? (
           <>
-            <Button
-              disabled={opening}
-              onClick={createSheet}
-              type="button"
-              variant="outline"
+            {needsConnecting ? null : (
+              <DropdownMenuItem disabled={opening} onClick={chooseSheet}>
+                Choose another sheet
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              disabled={unlink.isPending}
+              onClick={unlinkSheet}
+              variant="destructive"
             >
-              Create new sheet
-            </Button>
-            <Button
-              disabled={opening}
-              onClick={chooseSheet}
-              type="button"
-              variant="outline"
-            >
-              Choose existing sheet
-            </Button>
+              {unlink.isPending ? "Unlinking…" : "Unlink sheet"}
+            </DropdownMenuItem>
           </>
-        ) : null}
-        {openable && event.spreadsheetId !== null ? (
-          <a
-            className={buttonVariants({ variant: "outline" })}
-            href={sheetUrl(event.spreadsheetId, event.sheetTabId)}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Open sheet
-          </a>
-        ) : null}
-        {needsConnecting ? null : (
-          <Button
-            disabled={opening}
-            onClick={chooseSheet}
-            type="button"
-            variant="outline"
-          >
-            Choose another sheet
-          </Button>
-        )}
-        {linked ? (
-          <Button
-            disabled={unlink.isPending}
-            onClick={unlinkSheet}
-            type="button"
-            variant="outline"
-          >
-            {unlink.isPending ? "Unlinking…" : "Unlink sheet"}
-          </Button>
-        ) : null}
-      </ItemActions>
-    </Item>
+        ) : undefined
+      }
+      pendingLabel="Creating sheet"
+      state={stateOf(event)}
+      title="Google Sheets"
+    />
   );
 };

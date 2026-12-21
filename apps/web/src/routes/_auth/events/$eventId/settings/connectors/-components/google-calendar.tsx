@@ -1,14 +1,10 @@
 import { AuthProvider, GOOGLE_CALENDAR_SCOPE } from "@bmc/models/auth";
 import { MemberRole } from "@bmc/models/event-member";
-import { Button } from "@bmc/ui/components/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@bmc/ui/components/item";
+import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
+import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CalendarDaysIcon, ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -17,6 +13,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
+import { ConnectorCard, ConnectorState } from "./connector-card";
 
 const COULD_NOT_DISCONNECT =
   "We couldn't disconnect Google Calendar. Check your connection and try again.";
@@ -41,6 +38,29 @@ const describe = (event: EventDetail): string => {
   }
 
   return `Connected to ${event.calendarEmail}. Sent meetings go on that calendar with a Meet link, and everyone on them is invited.`;
+};
+
+// Opens Google Calendar signed in as the linked account, which may not be the browser's first.
+const calendarUrl = (email: string | null): string => {
+  const url = new URL("https://calendar.google.com/calendar/r");
+
+  if (email !== null) {
+    url.searchParams.set("authuser", email);
+  }
+
+  return url.toString();
+};
+
+const stateOf = (event: EventDetail): ConnectorState => {
+  if (event.calendarAccountId === null) {
+    return ConnectorState.NotConnected;
+  }
+
+  if (event.calendarBrokenAt !== null) {
+    return ConnectorState.Broken;
+  }
+
+  return ConnectorState.Connected;
 };
 
 const connectText = (state: { broken: boolean; opening: boolean }): string => {
@@ -98,35 +118,39 @@ export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
   };
 
   return (
-    <Item variant="outline">
-      <ItemContent className="basis-full sm:basis-0">
-        <ItemTitle>Google Calendar</ItemTitle>
-        <ItemDescription className="line-clamp-none">
-          {describe(event)}
-        </ItemDescription>
-      </ItemContent>
-      <ItemActions>
-        {needsConnecting ? (
-          <Button
-            disabled={opening}
-            onClick={connect}
-            type="button"
-            variant="outline"
-          >
+    <ConnectorCard
+      actions={
+        needsConnecting ? (
+          <Button disabled={opening} onClick={connect} type="button">
             {connectLabel}
           </Button>
-        ) : null}
-        {linked ? (
-          <Button
+        ) : (
+          <a
+            className={cn(buttonVariants({ variant: "outline" }))}
+            href={calendarUrl(event.calendarEmail)}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            Open calendar
+            <ExternalLinkIcon aria-hidden="true" data-icon="inline-end" />
+          </a>
+        )
+      }
+      description={describe(event)}
+      icon={CalendarDaysIcon}
+      menu={
+        linked ? (
+          <DropdownMenuItem
             disabled={unlink.isPending}
             onClick={disconnect}
-            type="button"
-            variant="outline"
+            variant="destructive"
           >
             {unlink.isPending ? "Disconnecting…" : "Disconnect"}
-          </Button>
-        ) : null}
-      </ItemActions>
-    </Item>
+          </DropdownMenuItem>
+        ) : undefined
+      }
+      state={stateOf(event)}
+      title="Google Calendar"
+    />
   );
 };
