@@ -13,7 +13,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
-import { ConnectorCard, ConnectorState } from "./connector-card";
+import { ConnectorRow, ConnectorState } from "./connector-row";
 import { describeSheet, sheetUrl } from "./google-sheets-status";
 
 const COULD_NOT_UNLINK =
@@ -89,7 +89,7 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
   };
 
   return (
-    <ConnectorCard
+    <ConnectorRow
       actions={
         <>
           {needsConnecting ? (

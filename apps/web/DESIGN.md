@@ -277,6 +277,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 
 - **Event rows:** outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
 - **Loading:** skeleton rows in the same Item shape.
+- **Phone lists are line items, not cards.** Below md (768px), a list of things (settings pages, connectors) runs edge to edge: full-bleed past the gutter, a hairline above and below, hairlines between rows, no rounded box, no card around each row, and row icons hidden, to give the content the whole width. From md up the same rows may become separate outline cards in a 12px-gap stack. The switch is styling only; desktop does not change when a phone layout does.
 
 ### Booking Preview (hero)
 
@@ -297,6 +298,7 @@ Each role on the landing page is headed by a tiny mark in the timetable's langua
 - **Do** set Archivo semibold with negative tracking (-0.02em to -0.035em) for headings and tabular figures for every time.
 - **Don't** put grid-line patterns behind pages or containers; use mist and hairlines.
 - **Do** write UI copy in British spelling.
+- **Do** show lists on phones as edge-to-edge line items divided by hairlines, never as cards or a boxed list.
 
 ### Don't:
 

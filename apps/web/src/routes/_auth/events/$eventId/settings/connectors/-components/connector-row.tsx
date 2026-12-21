@@ -5,6 +5,14 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@bmc/ui/components/item";
 import { Spinner } from "@bmc/ui/components/spinner";
 import type { LucideIcon } from "lucide-react";
 import { CheckIcon, EllipsisIcon, TriangleAlertIcon } from "lucide-react";
@@ -57,9 +65,10 @@ const StateBadge = ({
   return null;
 };
 
-// One service this event can hand its meetings to: what it is, whether it is linked, and
-// what to do next. Rarer and destructive actions wait in the options menu.
-export const ConnectorCard = ({
+// One service this event can hand its meetings to: a line of the list on a phone, its own
+// card from md up. It says what the service is, whether it is linked, and what to do next.
+// Rarer and destructive actions wait in the options menu.
+export const ConnectorRow = ({
   actions,
   description,
   icon: Icon,
@@ -76,19 +85,27 @@ export const ConnectorCard = ({
   state: ConnectorState;
   title: string;
 }) => (
-  <li className="bg-card flex flex-col gap-4 rounded-xl border p-5">
-    <div className="flex items-start justify-between gap-3">
-      <div className="bg-muted text-foreground flex size-11 shrink-0 items-center justify-center rounded-lg border">
-        <Icon aria-hidden="true" className="size-5" />
+  <Item
+    className="rounded-none border-x-0 border-t-0 px-5 py-4 last:border-b-0 md:rounded-xl md:border md:last:border-b"
+    render={<li />}
+    variant="outline"
+  >
+    <ItemMedia className="bg-muted hidden size-9 rounded-md border md:flex">
+      <Icon aria-hidden="true" className="size-4" />
+    </ItemMedia>
+    <ItemContent className="min-w-0">
+      <ItemTitle className="flex-wrap">
+        <h3 className="font-semibold tracking-tight">{title}</h3>
+        <StateBadge pendingLabel={pendingLabel} state={state} />
+      </ItemTitle>
+      <ItemDescription className="line-clamp-none text-pretty">
+        {description}
+      </ItemDescription>
+    </ItemContent>
+    <ItemActions className="basis-full justify-end md:basis-auto">
+      <div className="flex flex-1 flex-wrap gap-2 md:justify-end">
+        {actions}
       </div>
-      <StateBadge pendingLabel={pendingLabel} state={state} />
-    </div>
-    <div className="flex flex-col gap-1.5">
-      <h3 className="font-semibold tracking-tight">{title}</h3>
-      <p className="text-muted-foreground text-sm text-pretty">{description}</p>
-    </div>
-    <div className="mt-auto flex items-center gap-2 border-t pt-4">
-      <div className="flex flex-1 flex-wrap gap-2">{actions}</div>
       {menu === undefined ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -107,6 +124,6 @@ export const ConnectorCard = ({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-    </div>
-  </li>
+    </ItemActions>
+  </Item>
 );

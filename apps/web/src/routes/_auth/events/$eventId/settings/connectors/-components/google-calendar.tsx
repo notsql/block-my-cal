@@ -13,7 +13,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
-import { ConnectorCard, ConnectorState } from "./connector-card";
+import { ConnectorRow, ConnectorState } from "./connector-row";
 
 const COULD_NOT_DISCONNECT =
   "We couldn't disconnect Google Calendar. Check your connection and try again.";
@@ -118,7 +118,7 @@ export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
   };
 
   return (
-    <ConnectorCard
+    <ConnectorRow
       actions={
         needsConnecting ? (
           <Button disabled={opening} onClick={connect} type="button">
