@@ -21,7 +21,7 @@ const EventUnavailable = ({
 }) => {
   // The route's title promises a booking page; say what this one is instead.
   useEffect(() => {
-    document.title = `${tabTitle} · Block My Cal`;
+    document.title = `${tabTitle} · notcal`;
   }, [tabTitle]);
 
   return (

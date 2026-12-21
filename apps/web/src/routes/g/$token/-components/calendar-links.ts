@@ -90,7 +90,7 @@ export const icsFile = (
   [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Block My Cal//Guest booking//EN",
+    "PRODID:-//notcal//Guest booking//EN",
     "BEGIN:VEVENT",
     `UID:${stamp.uid}`,
     `DTSTAMP:${basicUtc(stamp.stampedAt)}`,

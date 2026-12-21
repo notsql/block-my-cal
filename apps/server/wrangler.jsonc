@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-30",
   "compatibility_flags": ["nodejs_compat", "temporal"],
   "observability": { "enabled": true },
-  "routes": [{ "pattern": "api.bmc.notdns.me", "custom_domain": true }],
+  "routes": [{ "pattern": "api.cal.notdns.me", "custom_domain": true }],
   // Values come from Infisical: `infisical run` in dev, Infisical secret sync to Cloudflare in production.
   "secrets": {
     "required": [
@@ -18,8 +18,8 @@
     ]
   },
   "vars": {
-    // A sender on bmc.notdns.me, the domain verified in Resend.
-    "EMAIL_FROM": "Block My Cal <noreply@bmc.notdns.me>"
+    // A sender on cal.notdns.me, the domain verified in Resend.
+    "EMAIL_FROM": "notcal <noreply@cal.notdns.me>"
   },
   // Local dev connects to the database in CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE (Infisical /apps/server).
   "hyperdrive": [

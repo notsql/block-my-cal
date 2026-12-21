@@ -24,7 +24,7 @@ const PendingPage = () => (
 
 export const Route = createFileRoute("/book/$slug/")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Book a meeting · Block My Cal" }] }),
+  head: () => ({ meta: [{ title: "Book a meeting · notcal" }] }),
   pendingComponent: PendingPage,
   component: BookingPage,
 });

@@ -17,7 +17,7 @@ const meeting = (values: Partial<CalendarMeeting> = {}): CalendarMeeting => ({
   calendarEventId: "abc123",
   conferenceRequestId: "mtg_01",
   summary: "Committee interviews: Gina",
-  description: "Arranged with Block My Cal.",
+  description: "Arranged with notcal.",
   startsAt: new Date("2027-01-11T01:00:00Z"),
   endsAt: new Date("2027-01-11T01:30:00Z"),
   timeZone: "Asia/Singapore",

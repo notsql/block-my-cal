@@ -52,7 +52,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "Block My Cal",
+        title: "notcal",
       },
       {
         name: "description",
@@ -65,6 +65,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       },
     ],
     links: [
+      {
+        rel: "icon",
+        href: "/favicon.svg",
+        type: "image/svg+xml",
+      },
       {
         rel: "preload",
         href: "/fonts/archivo-latin.woff2",

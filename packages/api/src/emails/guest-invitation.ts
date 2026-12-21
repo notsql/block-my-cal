@@ -13,7 +13,7 @@ export const guestInvitationEmail = (invitation: {
     replyTo: invitation.replyTo,
     subject: `Book a time for ${invitation.eventName}`,
     paragraphs: [
-      `${invitation.inviterName} has invited you to book a time for ${invitation.eventName} on Block My Cal.`,
+      `${invitation.inviterName} has invited you to book a time for ${invitation.eventName} on notcal.`,
       "Keep this email: the link is how you change or cancel your booking.",
     ],
     link: { label: "Choose your times", href: invitation.link },

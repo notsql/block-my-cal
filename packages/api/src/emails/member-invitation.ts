@@ -19,7 +19,7 @@ export const memberInvitationEmail = (invitation: {
     replyTo: invitation.replyTo,
     subject: `You're invited to help run ${invitation.eventName}`,
     paragraphs: [
-      `${invitation.inviterName} has invited you to help run ${invitation.eventName} on Block My Cal ${asRole}.`,
+      `${invitation.inviterName} has invited you to help run ${invitation.eventName} on notcal ${asRole}.`,
       "If you were not expecting this, you can ignore this email.",
     ],
     link: { label: "Accept the invitation", href: invitation.link },

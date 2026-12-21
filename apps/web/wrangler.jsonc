@@ -6,5 +6,5 @@
   // global_fetch_strictly_public: SSR fetches to the API go over the public internet, not same-zone routing.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },
-  "routes": [{ "pattern": "bmc.notdns.me", "custom_domain": true }]
+  "routes": [{ "pattern": "cal.notdns.me", "custom_domain": true }]
 }

@@ -12,7 +12,7 @@ const entry = (overrides: Partial<CalendarEntry> = {}): CalendarEntry => ({
   startsAt: new Date("2027-01-09T02:00:00Z"),
   endsAt: new Date("2027-01-09T02:30:00Z"),
   location: "Seminar Room 1",
-  details: "Arranged with Block My Cal.",
+  details: "Arranged with notcal.",
   ...overrides,
 });
 
@@ -28,7 +28,7 @@ describe("calendar links", () => {
       text: "Robotics Society Recruitment",
       dates: "20270109T020000Z/20270109T023000Z",
       location: "Seminar Room 1",
-      details: "Arranged with Block My Cal.",
+      details: "Arranged with notcal.",
     });
   });
 
@@ -43,28 +43,28 @@ describe("calendar links", () => {
       startdt: "2027-01-09T02:00:00.000Z",
       enddt: "2027-01-09T02:30:00.000Z",
       location: "Seminar Room 1",
-      body: "Arranged with Block My Cal.",
+      body: "Arranged with notcal.",
     });
   });
 
   it("writes an iCalendar file with the meeting's times", () => {
     const ics = icsFile(entry(), {
-      uid: "abc@blockmycal",
+      uid: "abc@notcal",
       stampedAt: new Date("2027-01-01T00:00:00Z"),
     });
 
     expect(ics.split("\r\n")).toEqual([
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//Block My Cal//Guest booking//EN",
+      "PRODID:-//notcal//Guest booking//EN",
       "BEGIN:VEVENT",
-      "UID:abc@blockmycal",
+      "UID:abc@notcal",
       "DTSTAMP:20270101T000000Z",
       "DTSTART:20270109T020000Z",
       "DTEND:20270109T023000Z",
       "SUMMARY:Robotics Society Recruitment",
       "LOCATION:Seminar Room 1",
-      "DESCRIPTION:Arranged with Block My Cal.",
+      "DESCRIPTION:Arranged with notcal.",
       "END:VEVENT",
       "END:VCALENDAR",
       "",
@@ -75,7 +75,7 @@ describe("calendar links", () => {
     const ics = icsFile(
       entry({ title: `Interviews, round 1; ${"x".repeat(80)}` }),
       {
-        uid: "abc@blockmycal",
+        uid: "abc@notcal",
         stampedAt: new Date("2027-01-01T00:00:00Z"),
       }
     );
@@ -89,7 +89,7 @@ describe("calendar links", () => {
 
   it("leaves the location out when there is none", () => {
     const ics = icsFile(entry({ location: null }), {
-      uid: "abc@blockmycal",
+      uid: "abc@notcal",
       stampedAt: new Date("2027-01-01T00:00:00Z"),
     });
 

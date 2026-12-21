@@ -48,7 +48,7 @@ const toCalendarMeeting = (
   calendarEventId,
   conferenceRequestId: found.id,
   summary: `${event.name}: ${found.guests.map(({ name }) => name).join(", ")}`,
-  description: "Arranged with Block My Cal.",
+  description: "Arranged with notcal.",
   startsAt: found.startsAt,
   endsAt: found.endsAt,
   timeZone: event.timeZone,

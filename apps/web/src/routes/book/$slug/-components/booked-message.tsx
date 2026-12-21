@@ -44,7 +44,7 @@ export const BookedMessage = ({
   // The form this replaces held focus; move it to the news, and say so in the tab.
   useEffect(() => {
     heading.current?.focus();
-    document.title = "Booked · Block My Cal";
+    document.title = "Booked · notcal";
   }, []);
 
   return (

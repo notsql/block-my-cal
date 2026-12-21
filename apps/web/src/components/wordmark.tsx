@@ -10,6 +10,6 @@ export const Wordmark = ({ className }: { className?: string }) => (
     )}
   >
     <LogoMark />
-    Block My Cal
+    notcal
   </span>
 );

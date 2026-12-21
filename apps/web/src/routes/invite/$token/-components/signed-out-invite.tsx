@@ -9,7 +9,7 @@ export const SignedOutInvite = ({ token }: { token: string }) => {
 
   return (
     <MessageCard
-      description="An organiser has asked you to help run their event on Block My Cal. Use the email address this invitation was sent to."
+      description="An organiser has asked you to help run their event on notcal. Use the email address this invitation was sent to."
       title="You're invited to an event"
     >
       <Link

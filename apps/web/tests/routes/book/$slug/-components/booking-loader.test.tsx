@@ -64,7 +64,7 @@ describe("BookingLoader", () => {
 
     await screen.findByRole("heading", { name: "We couldn't find this event" });
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(document.title).toBe("Event not found · Block My Cal");
+    expect(document.title).toBe("Event not found · notcal");
     expect(toastError).not.toHaveBeenCalled();
   });
 
@@ -80,7 +80,7 @@ describe("BookingLoader", () => {
       name: "This event isn't published yet",
     });
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(document.title).toBe("Not published yet · Block My Cal");
+    expect(document.title).toBe("Not published yet · notcal");
     expect(toastError).not.toHaveBeenCalled();
   });
 

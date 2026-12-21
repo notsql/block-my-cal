@@ -20,6 +20,6 @@ const InvitePage = () => {
 export const Route = createFileRoute("/invite/$token/")({
   ssr: false,
   beforeLoad: async () => ({ signedInAs: await signedInEmail() }),
-  head: () => ({ meta: [{ title: "Your invitation · Block My Cal" }] }),
+  head: () => ({ meta: [{ title: "Your invitation · notcal" }] }),
   component: InvitePage,
 });

@@ -54,7 +54,7 @@ export const Route = createFileRoute("/_auth/events/$eventId")({
       )
       .catch(() => null),
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.name ?? "Event"} · Block My Cal` }],
+    meta: [{ title: `${loaderData?.name ?? "Event"} · notcal` }],
   }),
   component: EventLayout,
 });

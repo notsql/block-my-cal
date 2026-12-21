@@ -14,6 +14,6 @@ const EventsPage = () => (
 );
 
 export const Route = createFileRoute("/_auth/events/")({
-  head: () => ({ meta: [{ title: "My events · Block My Cal" }] }),
+  head: () => ({ meta: [{ title: "My events · notcal" }] }),
   component: EventsPage,
 });

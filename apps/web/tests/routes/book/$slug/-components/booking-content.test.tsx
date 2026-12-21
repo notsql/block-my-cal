@@ -327,6 +327,9 @@ describe("BookingContent", () => {
     await screen.findByText(
       "The organisers and hosts of Robotics Society Recruitment see your name, email and the times you pick, and use them only to arrange your meeting. Everything you enter here is deleted when the organiser deletes the event."
     );
+    const policy = screen.getByRole("link", { name: "privacy policy" });
+
+    expect(policy.getAttribute("href")).toBe("/privacy");
   });
 
   it("says how long each meeting is", async () => {
@@ -581,7 +584,7 @@ describe("BookingContent", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(heading);
     });
-    expect(document.title).toBe("Booked · Block My Cal");
+    expect(document.title).toBe("Booked · notcal");
   });
 
   it("says when no times are free", async () => {

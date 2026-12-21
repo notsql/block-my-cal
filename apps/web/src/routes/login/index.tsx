@@ -37,6 +37,6 @@ export const Route = createFileRoute("/login/")({
 
     throw redirect({ to: "/events" });
   },
-  head: () => ({ meta: [{ title: "Sign in · Block My Cal" }] }),
+  head: () => ({ meta: [{ title: "Sign in · notcal" }] }),
   component: LoginPage,
 });

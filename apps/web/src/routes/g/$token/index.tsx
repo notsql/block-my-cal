@@ -25,7 +25,7 @@ const PendingPage = () => (
 
 export const Route = createFileRoute("/g/$token/")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Your booking · Block My Cal" }] }),
+  head: () => ({ meta: [{ title: "Your booking · notcal" }] }),
   pendingComponent: PendingPage,
   component: GuestBookingPage,
 });

@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
+import { Route as PrivacyIndexRouteImport } from './routes/privacy/index'
+import { Route as TermsIndexRouteImport } from './routes/terms/index'
 import { Route as AuthEventsIndexRouteImport } from './routes/_auth/events/index'
 import { Route as AuthEventsEventIdRouteRouteImport } from './routes/_auth/events/$eventId/route'
 import { Route as BookSlugIndexRouteImport } from './routes/book/$slug/index'
@@ -42,6 +44,16 @@ const AuthRouteRoute = AuthRouteRouteImport.update({
 const LoginIndexRoute = LoginIndexRouteImport.update({
   id: '/login/',
   path: '/login/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyIndexRoute = PrivacyIndexRouteImport.update({
+  id: '/privacy/',
+  path: '/privacy/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsIndexRoute = TermsIndexRouteImport.update({
+  id: '/terms/',
+  path: '/terms/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthEventsIndexRoute = AuthEventsIndexRouteImport.update({
@@ -143,6 +155,8 @@ const AuthEventsEventIdSettingsRoomsRoomIdIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login/': typeof LoginIndexRoute
+  '/privacy/': typeof PrivacyIndexRoute
+  '/terms/': typeof TermsIndexRoute
   '/events/$eventId': typeof AuthEventsEventIdRouteRouteWithChildren
   '/events/': typeof AuthEventsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
@@ -164,6 +178,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginIndexRoute
+  '/privacy': typeof PrivacyIndexRoute
+  '/terms': typeof TermsIndexRoute
   '/events': typeof AuthEventsIndexRoute
   '/book/$slug': typeof BookSlugIndexRoute
   '/g/$token': typeof GTokenIndexRoute
@@ -185,6 +201,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteRouteWithChildren
   '/login/': typeof LoginIndexRoute
+  '/privacy/': typeof PrivacyIndexRoute
+  '/terms/': typeof TermsIndexRoute
   '/_auth/events/$eventId': typeof AuthEventsEventIdRouteRouteWithChildren
   '/_auth/events/': typeof AuthEventsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
@@ -208,6 +226,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login/'
+    | '/privacy/'
+    | '/terms/'
     | '/events/$eventId'
     | '/events/'
     | '/book/$slug/'
@@ -229,6 +249,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/privacy'
+    | '/terms'
     | '/events'
     | '/book/$slug'
     | '/g/$token'
@@ -249,6 +271,8 @@ export interface FileRouteTypes {
     | '/'
     | '/_auth'
     | '/login/'
+    | '/privacy/'
+    | '/terms/'
     | '/_auth/events/$eventId'
     | '/_auth/events/'
     | '/book/$slug/'
@@ -272,6 +296,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   LoginIndexRoute: typeof LoginIndexRoute
+  PrivacyIndexRoute: typeof PrivacyIndexRoute
+  TermsIndexRoute: typeof TermsIndexRoute
   BookSlugIndexRoute: typeof BookSlugIndexRoute
   GTokenIndexRoute: typeof GTokenIndexRoute
   InviteTokenIndexRoute: typeof InviteTokenIndexRoute
@@ -298,6 +324,20 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login/'
       preLoaderRoute: typeof LoginIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy/': {
+      id: '/privacy/'
+      path: '/privacy'
+      fullPath: '/privacy/'
+      preLoaderRoute: typeof PrivacyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms/': {
+      id: '/terms/'
+      path: '/terms'
+      fullPath: '/terms/'
+      preLoaderRoute: typeof TermsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/events/': {
@@ -497,6 +537,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRouteRoute: AuthRouteRouteWithChildren,
   LoginIndexRoute: LoginIndexRoute,
+  PrivacyIndexRoute: PrivacyIndexRoute,
+  TermsIndexRoute: TermsIndexRoute,
   BookSlugIndexRoute: BookSlugIndexRoute,
   GTokenIndexRoute: GTokenIndexRoute,
   InviteTokenIndexRoute: InviteTokenIndexRoute,

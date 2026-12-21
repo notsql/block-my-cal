@@ -31,7 +31,7 @@ const entryFor = (eventName: string, meeting: Meeting): CalendarEntry => {
     location: online ? meeting.meetUrl : meeting.roomName,
     details: meeting.meetUrl
       ? `Join with Google Meet: ${meeting.meetUrl}`
-      : "Arranged with Block My Cal.",
+      : "Arranged with notcal.",
   };
 };
 
@@ -49,7 +49,7 @@ export const AddToCalendar = ({
 }) => {
   const entry = entryFor(eventName, meeting);
   const ics = icsFile(entry, {
-    uid: `${meeting.startsAt.getTime()}-${publicSlug}@blockmycal`,
+    uid: `${meeting.startsAt.getTime()}-${publicSlug}@notcal`,
     stampedAt: new Date(),
   });
 

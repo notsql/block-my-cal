@@ -13,7 +13,7 @@ const EMAIL: Email = {
 
 const send = createResendSender({
   apiKey: "re_test",
-  from: "Block My Cal <noreply@bmc.test>",
+  from: "notcal <noreply@bmc.test>",
 });
 
 describe("createResendSender", () => {
@@ -41,7 +41,7 @@ describe("createResendSender", () => {
     );
     expect(new Headers(init.headers).get("Idempotency-Key")).toBe("job_1");
     expect(JSON.parse(String(init.body))).toEqual({
-      from: "Block My Cal <noreply@bmc.test>",
+      from: "notcal <noreply@bmc.test>",
       to: "guest@example.com",
       reply_to: "organiser@example.com",
       subject: "Your interview",

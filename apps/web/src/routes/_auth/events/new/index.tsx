@@ -11,6 +11,6 @@ const NewEventPage = () => (
 );
 
 export const Route = createFileRoute("/_auth/events/new/")({
-  head: () => ({ meta: [{ title: "Create an event · Block My Cal" }] }),
+  head: () => ({ meta: [{ title: "Create an event · notcal" }] }),
   component: NewEventPage,
 });

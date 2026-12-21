@@ -19,7 +19,7 @@ import { AuthMode } from "@/lib/auth-mode";
 
 const MIN_PASSWORD = 8;
 const UNREACHABLE =
-  "We couldn't reach Block My Cal. Check your connection and try again.";
+  "We couldn't reach notcal. Check your connection and try again.";
 
 const signInSchema = z.object({
   name: z.string(),
@@ -41,7 +41,7 @@ const COPY = {
     lede: "Pick up your events where you left them.",
     submit: "Sign in",
     pending: "Signing in…",
-    switchPrompt: "New to Block My Cal?",
+    switchPrompt: "New to notcal?",
     switchLabel: "Create an account",
     switchTo: AuthMode.SignUp,
   },
@@ -55,6 +55,9 @@ const COPY = {
     switchTo: AuthMode.SignIn,
   },
 } as const;
+
+const legalLink =
+  "text-foreground underline underline-offset-4 hover:decoration-2";
 
 export const LoginPanel = ({
   mode,
@@ -159,6 +162,20 @@ export const LoginPanel = ({
                 pendingLabel={copy.pending}
               />
             </form.AppForm>
+
+            {isSignUp ? (
+              <p className="text-muted-foreground text-sm text-pretty">
+                By creating an account you agree to the{" "}
+                <Link className={legalLink} to="/terms">
+                  Terms of service
+                </Link>{" "}
+                and{" "}
+                <Link className={legalLink} to="/privacy">
+                  Privacy policy
+                </Link>
+                .
+              </p>
+            ) : null}
           </FieldGroup>
         </form>
       </CardContent>

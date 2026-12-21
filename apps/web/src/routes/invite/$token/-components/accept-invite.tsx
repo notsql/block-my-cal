@@ -65,7 +65,7 @@ export const AcceptInvite = ({
     return (
       <MessageCard
         description="Check your connection and try again."
-        title="We couldn't reach Block My Cal"
+        title="We couldn't reach notcal"
       >
         <Button className="w-full" onClick={retry}>
           Try again

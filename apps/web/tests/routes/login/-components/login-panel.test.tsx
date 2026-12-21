@@ -31,6 +31,16 @@ describe("LoginPanel", () => {
     screen.getByRole("link", { name: "Sign in instead" });
   });
 
+  it("points new accounts to the terms and privacy policy", async () => {
+    renderWithRouter(<LoginPanel mode="signup" />);
+
+    const terms = await screen.findByRole("link", { name: "Terms of service" });
+    const privacy = screen.getByRole("link", { name: "Privacy policy" });
+
+    expect(terms.getAttribute("href")).toBe("/terms");
+    expect(privacy.getAttribute("href")).toBe("/privacy");
+  });
+
   it("names the button for what it does", async () => {
     renderWithRouter(<LoginPanel mode="signup" />);
 
@@ -77,7 +87,7 @@ describe("LoginPanel", () => {
     const alert = await signInFailing({ statusText: "Not Found" });
 
     expect(alert.textContent).toBe(
-      "We couldn't reach Block My Cal. Check your connection and try again."
+      "We couldn't reach notcal. Check your connection and try again."
     );
   });
 

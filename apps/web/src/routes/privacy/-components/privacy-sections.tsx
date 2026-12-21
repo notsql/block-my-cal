@@ -1,0 +1,284 @@
+import type { LegalSection } from "@/components/legal-page";
+import { ContactLink, LegalList, proseLink } from "@/components/legal-page";
+
+export const PRIVACY_SECTIONS: LegalSection[] = [
+  {
+    id: "who-we-are",
+    heading: "Who we are",
+    body: (
+      <p>
+        notcal (“we”, “us”) is an interview scheduling service at cal.notdns.me.
+        This policy explains what personal data we collect, why, and what you
+        can ask us to do with it. We handle personal data in line with
+        Singapore’s Personal Data Protection Act 2012 (PDPA). Questions go to{" "}
+        <ContactLink />.
+      </p>
+    ),
+  },
+  {
+    id: "what-we-collect",
+    heading: "What we collect",
+    body: (
+      <LegalList>
+        <li>
+          <strong>Your account:</strong> your name, email address and a hashed
+          form of your password. We never store the password itself.
+        </li>
+        <li>
+          <strong>Events you run:</strong> event details, teams, rooms, the
+          hours hosts mark as free, and the meetings drafted and sent.
+        </li>
+        <li>
+          <strong>Guests:</strong> the name and email a guest enters, the teams
+          and times they choose, and whether they accept or cancel.
+        </li>
+        <li>
+          <strong>Invitations:</strong> the email addresses an organiser enters
+          to invite hosts or guests.
+        </li>
+        <li>
+          <strong>Google connections:</strong> if you connect Google Calendar or
+          Google Sheets, the access tokens Google issues and the permissions you
+          granted. See “Google user data” below.
+        </li>
+        <li>
+          <strong>Technical data:</strong> your IP address and browser details,
+          kept with your sign-in session and used to limit abuse.
+        </li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "how-we-use-it",
+    heading: "How we use it",
+    body: (
+      <>
+        <p>We use personal data only to run notcal:</p>
+        <LegalList>
+          <li>to sign you in and keep your account secure;</li>
+          <li>
+            to match guests with the slots their chosen teams can staff, and to
+            show organisers and hosts who has booked;
+          </li>
+          <li>
+            to send invitations, booking confirmations and changes by email;
+          </li>
+          <li>
+            to put sent meetings on a connected Google Calendar and keep a
+            connected Google Sheet up to date;
+          </li>
+          <li>to prevent abuse, such as password guessing and spam.</li>
+        </LegalList>
+        <p>
+          We do not sell personal data, show advertising, or build profiles of
+          you.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "organisers-and-guests",
+    heading: "Organisers and guests",
+    body: (
+      <>
+        <p>
+          When you book a meeting, the organisers and hosts of that event see
+          your name, email and the times you pick. They decide why they collect
+          it and are responsible for how they use it. For that event’s data, we
+          act on the organiser’s behalf.
+        </p>
+        <p>
+          If you have a question about an event you booked, ask its organiser
+          first. You can also write to us and we will pass it on or help where
+          we can.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "google-user-data",
+    heading: "Google user data",
+    body: (
+      <>
+        <p>
+          Connecting Google is optional and only organisers and hosts can do it.
+          We ask for the narrowest access each feature needs:
+        </p>
+        <LegalList>
+          <li>
+            <strong>Google Calendar</strong> (calendar.events): to create,
+            update and remove the meetings you send, with their hosts and guests
+            as attendees. We do not read or change your other events.
+          </li>
+          <li>
+            <strong>Google Sheets</strong> (drive.file): to write an event’s
+            guests and meetings to the one spreadsheet you pick or create
+            through notcal. We cannot see any other file in your Drive.
+          </li>
+        </LegalList>
+        <p>
+          We store the tokens Google gives us only to make these changes. We do
+          not use Google user data for advertising or to train AI models, and no
+          person reads it unless you ask us to, or security or the law requires
+          it.
+        </p>
+        <p>
+          notcal’s use and transfer of information received from Google APIs
+          will adhere to the{" "}
+          <a
+            className={proseLink}
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            rel="noopener"
+            target="_blank"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements.
+        </p>
+        <p>
+          You can remove notcal’s access at any time from your{" "}
+          <a
+            className={proseLink}
+            href="https://myaccount.google.com/permissions"
+            rel="noopener"
+            target="_blank"
+          >
+            Google Account permissions
+          </a>
+          .
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "who-we-share-it-with",
+    heading: "Who we share it with",
+    body: (
+      <>
+        <p>
+          We use a few service providers to run notcal. They process data only
+          on our instructions:
+        </p>
+        <LegalList>
+          <li>Cloudflare, which hosts the app and protects it from abuse;</li>
+          <li>Neon, which hosts our database;</li>
+          <li>Resend, which delivers our emails;</li>
+          <li>Google, only for the features you choose to connect.</li>
+        </LegalList>
+        <p>
+          We may also disclose data where the law requires it, or to protect the
+          safety of our users or the service.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "where-it-is-stored",
+    heading: "Where it is stored",
+    body: (
+      <p>
+        Our database is in Singapore. Emails are sent through Resend’s servers
+        in Japan, and Cloudflare serves the app from data centres around the
+        world. Where data leaves Singapore, we rely on providers bound to
+        protect it to a standard comparable to the PDPA.
+      </p>
+    ),
+  },
+  {
+    id: "cookies",
+    heading: "Cookies",
+    body: (
+      <p>
+        We use only the cookies needed to keep you signed in. There are no
+        analytics, advertising or tracking cookies. Guests do not need an
+        account, so booking sets no sign-in cookie.
+      </p>
+    ),
+  },
+  {
+    id: "how-long-we-keep-it",
+    heading: "How long we keep it",
+    body: (
+      <LegalList>
+        <li>
+          Everything entered for an event, including its guests’ details, is
+          deleted when the organiser deletes the event.
+        </li>
+        <li>
+          Your account stays until you ask us to delete it. Write to{" "}
+          <ContactLink /> and we will delete it and the events you organise.
+        </li>
+        <li>Sign-in sessions expire on their own.</li>
+        <li>
+          Our providers’ backups can hold deleted data for a short time before
+          it is overwritten.
+        </li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "security",
+    heading: "Security",
+    body: (
+      <p>
+        Traffic to notcal is encrypted, passwords are hashed, and access to
+        production data is limited. Sign-in and public forms are rate-limited.
+        No system is perfectly secure; if a breach affects you, we will tell you
+        and the Personal Data Protection Commission as the PDPA requires.
+      </p>
+    ),
+  },
+  {
+    id: "your-rights",
+    heading: "Your rights",
+    body: (
+      <>
+        <p>You can ask us to:</p>
+        <LegalList>
+          <li>
+            tell you what personal data we hold about you and how we have used
+            it;
+          </li>
+          <li>correct data that is wrong;</li>
+          <li>delete your data, or withdraw your consent to our using it.</li>
+        </LegalList>
+        <p>
+          Write to <ContactLink />. We will reply within 30 days. If you
+          withdraw consent, we may no longer be able to provide the service to
+          you. If you are unhappy with our answer, you can complain to the
+          Personal Data Protection Commission of Singapore.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "children",
+    heading: "Children",
+    body: (
+      <p>
+        notcal is not meant for children under 13. If you think a child has
+        given us personal data, write to us and we will delete it.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    heading: "Changes to this policy",
+    body: (
+      <p>
+        We will post any change here and update the date at the top. If a change
+        is significant, we will also tell account holders by email before it
+        takes effect.
+      </p>
+    ),
+  },
+  {
+    id: "contact",
+    heading: "Contact",
+    body: (
+      <p>
+        For anything about your personal data, write to <ContactLink />.
+      </p>
+    ),
+  },
+];

@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { FrameDivider } from "@/components/frame-divider";
 import { PageFrame } from "@/components/page-frame";
+import { SiteFooter } from "@/components/site-footer";
 import { Wordmark } from "@/components/wordmark";
 import { AuthMode } from "@/lib/auth-mode";
 
@@ -147,10 +148,7 @@ const HomePage = () => (
 
     <FrameDivider />
 
-    <footer className="text-muted-foreground flex flex-col gap-3 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
-      <Wordmark className="text-foreground" />
-      <p>Interview scheduling for recruitment rounds.</p>
-    </footer>
+    <SiteFooter />
   </PageFrame>
 );
 

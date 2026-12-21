@@ -1,5 +1,5 @@
 ---
-name: Block My Cal
+name: notcal
 description: Many-to-many interview scheduling, drawn as a module timetable where team availability overlaps into bookable slots.
 colors:
   cobalt: "oklch(0.5 0.19 258)"
@@ -139,13 +139,13 @@ components:
     padding: "16px"
 ---
 
-# Design System: Block My Cal
+# Design System: notcal
 
 ## Overview
 
 **Creative North Star: "The Resolved Timetable"**
 
-Block My Cal looks like a university module timetable after the clash has been sorted out. Everything sits on plain white, separated by hairlines; type is one cool ink, and every decisive mark (primary actions, focus, the bookable slot) is one cobalt. Otherwise the only colour on screen is a team: thin rounded lanes in green, amber, teal and rose show who is free, and where every chosen team overlaps, a solid cobalt block with white tabular time marks the bookable slot. The product's mechanism is the picture.
+notcal looks like a university module timetable after the clash has been sorted out. Everything sits on plain white, separated by hairlines; type is one cool ink, and every decisive mark (primary actions, focus, the bookable slot) is one cobalt. Otherwise the only colour on screen is a team: thin rounded lanes in green, amber, teal and rose show who is free, and where every chosen team overlaps, a solid cobalt block with white tabular time marks the bookable slot. The product's mechanism is the picture.
 
 The system is shadcn's Vega style on base-ui, used as shipped and tuned rather than replaced: one cobalt primary, hairline borders, gently curved corners, a near-flat surface. Density is calm on persuasion surfaces (wide margins, 4.5rem display headline) and plain on operating surfaces (a 56rem column, outlined rows, badges). The world is light only for now.
 

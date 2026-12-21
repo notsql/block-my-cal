@@ -14,7 +14,7 @@ web
 
 ## Product Purpose
 
-Block My Cal schedules many-to-many recruitment events: many hosts, many guests, one link each, without per-seat pricing. It replaces the Google Forms and Sheets routine of availability in a sheet, matching by hand and invites by hand.
+notcal schedules many-to-many recruitment events: many hosts, many guests, one link each, without per-seat pricing. It replaces the Google Forms and Sheets routine of availability in a sheet, matching by hand and invites by hand.
 
 Success: an organiser runs a whole round end to end in the app, hosts only have to mark availability, and guests book in two clicks.
 
@@ -41,7 +41,7 @@ Panels form from team pools: each team has a minimum and maximum number of hosts
 
 ## Brand Commitments
 
-The name is Block My Cal. No logo, palette, voice or theme default is fixed.
+The name is notcal. No logo, palette, voice or theme default is fixed.
 
 UI copy uses British spelling (organise, colour, cancelled). Dates are DD/MM/YYYY and times 24-hour.
 
