@@ -414,6 +414,19 @@ export const leaveMeeting = async (
   return notice;
 };
 
+// The Meet links the calendar sync gave the event's meetings, by meeting ID.
+export const listMeetUrls = async (
+  db: Database,
+  eventId: string
+): Promise<Map<string, string>> => {
+  const linked = await db.query.meeting.findMany({
+    where: { eventId, meetUrl: { isNotNull: true } },
+    columns: { id: true, meetUrl: true },
+  });
+
+  return new Map(linked.map(({ id, meetUrl }) => [id, meetUrl ?? ""]));
+};
+
 // The Google event this meeting was put on, or null while it is on no calendar.
 export const findCalendarEventId = async (
   db: Database,

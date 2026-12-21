@@ -1,22 +1,41 @@
 import type { Database } from "@bmc/db";
-import { AuthProvider, GOOGLE_CALENDAR_SCOPE } from "@bmc/models/auth";
+import {
+  AuthProvider,
+  GOOGLE_CALENDAR_SCOPE,
+  GOOGLE_SHEETS_SCOPE,
+} from "@bmc/models/auth";
 import { z } from "zod";
 
-// The user's Google login that may write to their calendar, the latest linked if several.
-// Better Auth keeps the granted scopes comma-separated.
-export const findCalendarAccount = async (
+// The user's Google login granted this scope, the latest linked if several. Better Auth keeps
+// the granted scopes comma-separated.
+const findGoogleAccount = async (
   db: Database,
-  userId: string
+  userId: string,
+  scope: string
 ): Promise<{ id: string } | undefined> =>
   await db.query.account.findFirst({
     where: {
       userId,
       providerId: AuthProvider.Google,
-      scope: { like: `%${GOOGLE_CALENDAR_SCOPE}%` },
+      scope: { like: `%${scope}%` },
     },
     columns: { id: true },
     orderBy: { updatedAt: "desc" },
   });
+
+// The user's Google login that may write to their calendar.
+export const findCalendarAccount = async (
+  db: Database,
+  userId: string
+): Promise<{ id: string } | undefined> =>
+  await findGoogleAccount(db, userId, GOOGLE_CALENDAR_SCOPE);
+
+// The user's Google login that may create sheets, and write to the ones they pick.
+export const findSheetsAccount = async (
+  db: Database,
+  userId: string
+): Promise<{ id: string } | undefined> =>
+  await findGoogleAccount(db, userId, GOOGLE_SHEETS_SCOPE);
 
 export const findAccountOwner = async (
   db: Database,
@@ -50,7 +69,7 @@ const emailFromIdToken = (idToken: string): string | null => {
 };
 
 // The Google address a linked calendar belongs to, which may differ from the organiser's sign-in email.
-export const findCalendarEmail = async (
+export const findGoogleEmail = async (
   db: Database,
   accountId: string | null
 ): Promise<string | null> => {

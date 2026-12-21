@@ -1,7 +1,7 @@
 import type { Database } from "@bmc/db";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { findCalendarEmail } from "../../src/services/account.service";
+import { findGoogleEmail } from "../../src/services/account.service";
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
@@ -12,7 +12,7 @@ import {
 
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
-describe("findCalendarEmail", () => {
+describe("findGoogleEmail", () => {
   let db: Database;
   let alice: TestUser;
 
@@ -29,11 +29,11 @@ describe("findCalendarEmail", () => {
       idToken: idTokenWith({ email: "alice.work@gmail.com" }),
     });
 
-    expect(await findCalendarEmail(db, google.id)).toBe("alice.work@gmail.com");
+    expect(await findGoogleEmail(db, google.id)).toBe("alice.work@gmail.com");
   });
 
   it("is null when no calendar is linked", async () => {
-    expect(await findCalendarEmail(db, null)).toBeNull();
+    expect(await findGoogleEmail(db, null)).toBeNull();
   });
 
   it.each([
@@ -48,6 +48,6 @@ describe("findCalendarEmail", () => {
       idToken,
     });
 
-    expect(await findCalendarEmail(db, google.id)).toBeNull();
+    expect(await findGoogleEmail(db, google.id)).toBeNull();
   });
 });

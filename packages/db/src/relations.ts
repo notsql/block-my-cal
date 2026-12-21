@@ -71,6 +71,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.event.calendarAccountId,
       to: r.account.id,
     }),
+    sheetAccount: r.one.account({
+      from: r.event.sheetAccountId,
+      to: r.account.id,
+    }),
   },
   eventMember: {
     event: r.one.event({

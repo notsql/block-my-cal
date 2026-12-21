@@ -11,8 +11,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   // For browsers that predate frame-ancestors.
   "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
-  // Guest and invite links carry their token in the path.
-  "Referrer-Policy": "same-origin",
+  // Guest and invite links carry their token in the path, so other sites get the origin
+  // only. Google needs that origin to accept the Picker's API key.
+  "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 };

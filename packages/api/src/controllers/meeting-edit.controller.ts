@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { eventProcedure } from "../index";
+import { eventProcedure, syncsEventSheet } from "../index";
 import { idSchema } from "../lib/id";
 import {
   clearHost,
@@ -24,15 +24,19 @@ export const meetingEditController = {
         now: new Date(),
       })
   ),
-  times: eventProcedure.input(meetingInput).handler(
-    async ({ context, input }) =>
-      await listAvailableStarts(context.db, {
-        eventId: context.member.eventId,
-        meetingId: input.meetingId,
-        now: new Date(),
-      })
-  ),
+  times: eventProcedure
+    .use(syncsEventSheet)
+    .input(meetingInput)
+    .handler(
+      async ({ context, input }) =>
+        await listAvailableStarts(context.db, {
+          eventId: context.member.eventId,
+          meetingId: input.meetingId,
+          now: new Date(),
+        })
+    ),
   swapHost: eventProcedure
+    .use(syncsEventSheet)
     .input(
       meetingInput.extend({
         // Left out to fill an empty seat.
@@ -51,6 +55,7 @@ export const meetingEditController = {
         })
     ),
   clearHost: eventProcedure
+    .use(syncsEventSheet)
     .input(meetingInput.extend({ memberId: idSchema("mbr") }))
     .handler(
       async ({ context, input }) =>
@@ -62,6 +67,7 @@ export const meetingEditController = {
         })
     ),
   move: eventProcedure
+    .use(syncsEventSheet)
     .input(
       meetingInput.extend({
         startsAt: z.date(),
@@ -79,12 +85,15 @@ export const meetingEditController = {
           webUrl: context.webUrl,
         })
     ),
-  reassign: eventProcedure.input(meetingInput).handler(
-    async ({ context, input }) =>
-      await reassignMeeting(context.db, {
-        eventId: context.member.eventId,
-        meetingId: input.meetingId,
-        replyTo: context.member.email,
-      })
-  ),
+  reassign: eventProcedure
+    .use(syncsEventSheet)
+    .input(meetingInput)
+    .handler(
+      async ({ context, input }) =>
+        await reassignMeeting(context.db, {
+          eventId: context.member.eventId,
+          meetingId: input.meetingId,
+          replyTo: context.member.email,
+        })
+    ),
 };

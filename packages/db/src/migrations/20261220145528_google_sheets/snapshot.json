@@ -1,0 +1,261 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6ce4daa5-1b05-46e3-9865-440f6d99782e",
+  "prevIds": [
+    "855af4e5-1c8f-48e5-acc9-1d212e02c708"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "job_kind"
+      ],
+      "writes": [
+        "s|enum|public.job_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "sheet_account_id"
+      ],
+      "writes": [
+        "s|col|public.event.sheet_account_id",
+        "n|col|public.event.sheet_account_id",
+        "e|col|public.event.sheet_account_id"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "spreadsheet_id"
+      ],
+      "writes": [
+        "s|col|public.event.spreadsheet_id",
+        "n|col|public.event.spreadsheet_id",
+        "e|col|public.event.spreadsheet_id"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "sheet_tab_id"
+      ],
+      "writes": [
+        "s|col|public.event.sheet_tab_id",
+        "n|col|public.event.sheet_tab_id",
+        "e|col|public.event.sheet_tab_id"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "sheet_broken_at"
+      ],
+      "writes": [
+        "s|col|public.event.sheet_broken_at",
+        "n|col|public.event.sheet_broken_at",
+        "e|col|public.event.sheet_broken_at"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event",
+        "event_sheet_account_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.event_sheet_account_id_idx",
+        "n|idx|public.event_sheet_account_id_idx",
+        "e|idx|public.event_sheet_account_id_idx",
+        "n|rel|public.event_sheet_account_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|col|public.event.sheet_account_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event"
+      ],
+      "writes": [
+        "s|fk|public.event.event_sheet_account_id_account_id_fkey",
+        "n|fk|public.event.event_sheet_account_id_account_id_fkey",
+        "e|fk|public.event.event_sheet_account_id_account_id_fkey",
+        "n|con|public.event.event_sheet_account_id_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|tbl|public.account",
+        "n|sch|public",
+        "n|col|public.event.sheet_account_id",
+        "n|col|public.account.id",
+        "e|uniqueness|public.account.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "sheet_account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "spreadsheet_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "sheet_tab_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "sheet_broken_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "event_sheet_account_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "sheet_account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "event_sheet_account_id_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "sheet_account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"job_kind\"]",
+      "set": {
+        "values": [
+          "email.send",
+          "calendar.upsert",
+          "calendar.cancel",
+          "sheet.sync"
+        ]
+      }
+    }
+  ]
+}

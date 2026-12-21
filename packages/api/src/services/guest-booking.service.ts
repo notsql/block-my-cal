@@ -25,6 +25,7 @@ import type { Choices } from "./guest-slot.service";
 import { findPublicEvent, placeChoices } from "./guest-slot.service";
 import { enqueueEmail } from "./job.service";
 import { leaveMeeting } from "./meeting.service";
+import { enqueueSheetSync } from "./sheet.service";
 
 // A guest's own booking, reached through the open booking link or their emailed link.
 const MODULE = "guestBooking";
@@ -133,6 +134,8 @@ export const submitBooking = async (
       ),
       getBooking(tx, created.id),
     ]);
+    // Not a guest procedure, which would queue it: a new guest has no link yet.
+    await enqueueSheetSync(tx, found.id);
 
     return booking;
   });

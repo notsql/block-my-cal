@@ -9,6 +9,8 @@ describe("orpc client", () => {
 
   it("sends the CSRF header the server requires", async () => {
     vi.stubEnv("VITE_SERVER_URL", "http://localhost:3000");
+    vi.stubEnv("VITE_GOOGLE_API_KEY", "api-key-1");
+    vi.stubEnv("VITE_GOOGLE_APP_ID", "123456");
     const fetchMock = vi.fn(
       async (_request: Request) =>
         await Promise.resolve(Response.json({ json: "OK" }))

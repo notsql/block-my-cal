@@ -1,7 +1,7 @@
 import { emailSchema, guestNameSchema } from "@bmc/models/guest";
 import { z } from "zod";
 
-import { eventProcedure, inviteProcedure } from "../index";
+import { eventProcedure, inviteProcedure, syncsEventSheet } from "../index";
 import { idSchema } from "../lib/id";
 import {
   inviteGuest,
@@ -31,6 +31,7 @@ export const guestController = {
         })
     ),
   remove: eventProcedure
+    .use(syncsEventSheet)
     .input(eventIdInput.extend({ guestId: idSchema("gst") }))
     .handler(async ({ context, input }) => {
       await removeGuest(context.db, {

@@ -2,6 +2,7 @@ import type { Database } from "@bmc/db";
 import type { Event } from "@bmc/db/schema/event";
 import { job } from "@bmc/db/schema/job";
 import { JobKind, JobStatus } from "@bmc/models/job";
+import type { AnyColumn, SQL } from "drizzle-orm";
 import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -78,6 +79,35 @@ export const enqueueCalendarRemoval = async (
       payload: { accountId, meetingId },
     }))
   );
+};
+
+const payloadEventIs =
+  (eventId: string) =>
+  (t: { payload: AnyColumn }): SQL =>
+    sql`${t.payload} ->> 'eventId' = ${eventId}`;
+
+// Each sync rewrites the whole sheet, so one waiting per event is enough. A sync already
+// running does not count: it may have read the meetings before this change.
+export const enqueueSheetJob = async (
+  db: Database,
+  eventId: string
+): Promise<void> => {
+  const waiting = await db.query.job.findFirst({
+    where: {
+      kind: JobKind.SheetSync,
+      status: JobStatus.Pending,
+      RAW: payloadEventIs(eventId),
+    },
+    columns: { id: true },
+  });
+
+  if (waiting) {
+    return;
+  }
+
+  await db
+    .insert(job)
+    .values({ kind: JobKind.SheetSync, payload: { eventId } });
 };
 
 // One statement claims the batch, and SKIP LOCKED keeps two requests from claiming the same

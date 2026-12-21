@@ -12,7 +12,7 @@ import { moduleError } from "../lib/errors";
 import type { TimeRange } from "../lib/time";
 import { zonedToInstant } from "../lib/time";
 import type { EngineEvent } from "../scheduling/types";
-import { findCalendarAccount } from "./account.service";
+import { findCalendarAccount, findSheetsAccount } from "./account.service";
 
 const SLUG_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const SLUG_LENGTH = 10;
@@ -300,6 +300,86 @@ export const setCalendarBroken = async (
     .update(event)
     .set({ calendarBrokenAt: brokenAt })
     .where(and(eq(event.calendarAccountId, accountId), marked));
+};
+
+// Meetings go on a sheet in the Drive of the organiser who links it: the one they picked, or,
+// with none, one the first sync creates. Linking the same sheet again keeps its tab.
+export const linkSheet = async (
+  db: Database,
+  request: { eventId: string; spreadsheetId?: string; userId: string }
+): Promise<Event> => {
+  const [account, found] = await Promise.all([
+    findSheetsAccount(db, request.userId),
+    findEvent(db, request.eventId),
+  ]);
+
+  if (!found) {
+    throw eventNotFound();
+  }
+
+  if (!account) {
+    throw moduleError("event", "BAD_REQUEST", "Connect Google Sheets first");
+  }
+
+  const spreadsheetId = request.spreadsheetId ?? null;
+  const sameSheet =
+    spreadsheetId !== null && spreadsheetId === found.spreadsheetId;
+
+  return await setSheet(db, request.eventId, {
+    sheetAccountId: account.id,
+    spreadsheetId,
+    sheetTabId: sameSheet ? found.sheetTabId : null,
+  });
+};
+
+// The sheet keeps what was written to it; bmc just stops writing.
+export const unlinkSheet = async (
+  db: Database,
+  eventId: string
+): Promise<Event> =>
+  await setSheet(db, eventId, {
+    sheetAccountId: null,
+    spreadsheetId: null,
+    sheetTabId: null,
+  });
+
+const setSheet = async (
+  db: Database,
+  eventId: string,
+  sheet: Pick<Event, "sheetAccountId" | "spreadsheetId" | "sheetTabId">
+): Promise<Event> => {
+  const [updated] = await db
+    .update(event)
+    .set({ ...sheet, sheetBrokenAt: null })
+    .where(eq(event.id, eventId))
+    .returning();
+
+  if (!updated) {
+    throw eventNotFound();
+  }
+
+  return updated;
+};
+
+// Where the first sync put the meetings: the sheet it created, or its tab in a picked one.
+export const setSheetTab = async (
+  db: Database,
+  eventId: string,
+  tab: { sheetTabId: number; spreadsheetId: string }
+): Promise<void> => {
+  await db.update(event).set(tab).where(eq(event.id, eventId));
+};
+
+// Marks the event's sheet as refused by Google, or clears the mark with null.
+export const setSheetBroken = async (
+  db: Database,
+  eventId: string,
+  brokenAt: Date | null
+): Promise<void> => {
+  await db
+    .update(event)
+    .set({ sheetBrokenAt: brokenAt })
+    .where(eq(event.id, eventId));
 };
 
 export const openEvent = async (db: Database, eventId: string) =>

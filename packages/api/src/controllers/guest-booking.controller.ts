@@ -1,7 +1,7 @@
 import { emailSchema, guestNameSchema } from "@bmc/models/guest";
 import { z } from "zod";
 
-import { guestProcedure, publicProcedure } from "../index";
+import { guestProcedure, publicProcedure, syncsGuestSheet } from "../index";
 import { enforceLimit } from "../lib/rate-limit";
 import {
   cancelBooking,
@@ -55,28 +55,35 @@ export const guestBookingController = {
       async ({ context, input }) =>
         await getBookingByToken(context.db, input.token)
     ),
-  changeSlots: guestProcedure.input(tokenInput.extend(choicesShape)).handler(
-    async ({ context, input }) =>
-      await changeChoices(context.db, {
-        eventId: context.guest.eventId,
-        guestId: context.guest.id,
-        token: input.token,
-        teamIds: input.teamIds,
-        slotStarts: input.slotStarts,
-        now: new Date(),
-        webUrl: context.webUrl,
-      })
-  ),
+  changeSlots: guestProcedure
+    .use(syncsGuestSheet)
+    .input(tokenInput.extend(choicesShape))
+    .handler(
+      async ({ context, input }) =>
+        await changeChoices(context.db, {
+          eventId: context.guest.eventId,
+          guestId: context.guest.id,
+          token: input.token,
+          teamIds: input.teamIds,
+          slotStarts: input.slotStarts,
+          now: new Date(),
+          webUrl: context.webUrl,
+        })
+    ),
   cancel: guestProcedure
+    .use(syncsGuestSheet)
     .input(tokenInput)
     .handler(
       async ({ context }) => await cancelBooking(context.db, context.guest.id)
     ),
-  accept: guestProcedure.input(tokenInput).handler(
-    async ({ context }) =>
-      await acceptMeeting(context.db, {
-        guestId: context.guest.id,
-        now: new Date(),
-      })
-  ),
+  accept: guestProcedure
+    .use(syncsGuestSheet)
+    .input(tokenInput)
+    .handler(
+      async ({ context }) =>
+        await acceptMeeting(context.db, {
+          guestId: context.guest.id,
+          now: new Date(),
+        })
+    ),
 };

@@ -201,6 +201,9 @@ catalogs:
     '@electric-sql/pglite':
       specifier: ^0.6.1
       version: 0.6.1
+    '@googleworkspace/drive-picker-element':
+      specifier: ^0.7.3
+      version: 0.7.3
     '@orpc/client':
       specifier: ^1.17.3
       version: 1.17.3
@@ -499,6 +502,9 @@ importers:
       '@bmc/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@googleworkspace/drive-picker-element':
+        specifier: 'catalog:'
+        version: 0.7.3
       '@orpc/client':
         specifier: 'catalog:'
         version: 1.17.3
@@ -1421,6 +1427,9 @@ packages:
 
   '@fumari/image-size@0.1.1':
     resolution: {integrity: sha512-iaiV2wyzJ4mW358NX4CX3yGit+WjKYzpaQ+rldK9BjL/5jFpeV6ruWnZVq7MEyMn3Gd0DLi8g/79NZAAQaGscw==}
+
+  '@googleworkspace/drive-picker-element@0.7.3':
+    resolution: {integrity: sha512-z1hZh1HsPAQ19lencw2x3FcUVoymWYexcWgq66iXum4mUfWWaQ37oGtQ6hGvM8dyrC81G79P26gq7HhRtbGb2Q==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -6019,6 +6028,8 @@ snapshots:
       tailwindcss: 4.3.5
 
   '@fumari/image-size@0.1.1': {}
+
+  '@googleworkspace/drive-picker-element@0.7.3': {}
 
   '@img/colour@1.1.0': {}
 

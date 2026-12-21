@@ -2,7 +2,12 @@ import { MemberRole } from "@bmc/models/event-member";
 import { emailSchema } from "@bmc/models/guest";
 import { z } from "zod";
 
-import { eventProcedure, inviteProcedure, protectedProcedure } from "../index";
+import {
+  eventProcedure,
+  inviteProcedure,
+  protectedProcedure,
+  syncsEventSheet,
+} from "../index";
 import { idSchema } from "../lib/id";
 import {
   acceptInvite,
@@ -77,6 +82,7 @@ export const eventMemberController = {
         })
     ),
   setTeams: eventProcedure
+    .use(syncsEventSheet)
     .input(
       memberInput.extend({
         teamIds: z.array(idSchema("team")),
@@ -95,6 +101,7 @@ export const eventMemberController = {
         })
     ),
   remove: eventProcedure
+    .use(syncsEventSheet)
     .input(memberInput)
     .handler(async ({ context, input }) => {
       await removeMemberWithRepairs(context.db, {

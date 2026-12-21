@@ -176,6 +176,22 @@ describe("calendar service", () => {
     calendar = fakeCalendar();
   });
 
+  it("queues a sheet sync once Google gives the meeting a Meet link", async () => {
+    await db
+      .update(event)
+      .set({ sheetAccountId: accountId })
+      .where(eq(event.id, eventId));
+    await link();
+    await acceptedMeeting();
+    await db.delete(job).where(eq(job.kind, "sheet.sync"));
+
+    await runCalendarJobs(db, calendar);
+
+    expect(
+      await db.query.job.findMany({ where: { kind: "sheet.sync" } })
+    ).toHaveLength(1);
+  });
+
   it("puts an accepted meeting on the linked calendar with its panel and guests", async () => {
     await link();
     const { meetingId } = await acceptedMeeting();

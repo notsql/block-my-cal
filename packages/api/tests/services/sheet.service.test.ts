@@ -1,0 +1,241 @@
+import type { Database } from "@bmc/db";
+import { event } from "@bmc/db/schema/event";
+import { job } from "@bmc/db/schema/job";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { SheetsClient } from "../../src/lib/google-sheets";
+import { SheetAccessError } from "../../src/lib/google-sheets";
+import {
+  enqueueSheetSync,
+  linkEventSheet,
+  runSheetJobs,
+} from "../../src/services/sheet.service";
+import type { TestUser } from "../helpers/db";
+import { createTestDb, createUser, insertAccount } from "../helpers/db";
+import type { BookableEvent } from "../helpers/guest";
+import { setUpBookableEvent, slot, submitAs } from "../helpers/guest";
+
+const SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const HEADER = [
+  "Date",
+  "Start",
+  "End",
+  "Status",
+  "Teams",
+  "Hosts",
+  "Guests",
+  "Guest emails",
+  "Room",
+  "Format",
+  "Meet link",
+];
+
+const fakeSheets = () => ({
+  create: vi.fn<SheetsClient["create"]>(() =>
+    Promise.resolve({ spreadsheetId: "created-1", tabId: 0 })
+  ),
+  ensureTab: vi.fn<SheetsClient["ensureTab"]>(() => Promise.resolve(5)),
+  write: vi.fn<SheetsClient["write"]>(() => Promise.resolve()),
+});
+
+describe("sheet service", () => {
+  let db: Database;
+  let setUp: BookableEvent;
+  let alice: TestUser;
+  let eventId: string;
+  let accountId: string;
+  let sheets: ReturnType<typeof fakeSheets>;
+
+  const sheetJobs = async () =>
+    await db.query.job.findMany({ where: { kind: "sheet.sync" } });
+
+  const eventRow = async () =>
+    await db.query.event.findFirst({ where: { id: eventId } });
+
+  const link = async (spreadsheetId?: string) =>
+    await linkEventSheet(db, { eventId, userId: alice.id, spreadsheetId });
+
+  const book = async () =>
+    await submitAs(db, {
+      slug: setUp.slug,
+      email: "gina@example.com",
+      teamIds: [setUp.techId],
+      slotStarts: [slot("01:00")],
+    });
+
+  // Brings retries forward so the next run picks them up.
+  const retryNow = async () => {
+    await db.update(job).set({ runAfter: new Date(0) });
+  };
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    setUp = await setUpBookableEvent(db, { name: "Committee interviews" });
+    ({ alice, eventId } = setUp);
+    accountId = (
+      await insertAccount(db, {
+        providerId: "google",
+        scope: `https://www.googleapis.com/auth/calendar.events,${SHEETS_SCOPE}`,
+        user: alice,
+      })
+    ).id;
+    sheets = fakeSheets();
+  });
+
+  describe("linkEventSheet", () => {
+    it("refuses an organiser who has not let bmc use Google Sheets", async () => {
+      const carol = await createUser(db, "carol");
+      await insertAccount(db, {
+        providerId: "google",
+        scope: "https://www.googleapis.com/auth/calendar.events",
+        user: carol,
+      });
+
+      await expect(
+        linkEventSheet(db, { eventId, userId: carol.id })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("links the organiser's Google login and queues the first sync", async () => {
+      const linked = await link();
+
+      expect(linked).toMatchObject({
+        sheetAccountId: accountId,
+        spreadsheetId: null,
+        sheetTabId: null,
+        sheetBrokenAt: null,
+      });
+      expect(await sheetJobs()).toHaveLength(1);
+    });
+
+    it("keeps a sheet the organiser picked", async () => {
+      expect(await link("picked-1")).toMatchObject({
+        spreadsheetId: "picked-1",
+        sheetTabId: null,
+      });
+    });
+
+    it("keeps the tab when the same sheet is linked again", async () => {
+      await db
+        .update(event)
+        .set({
+          spreadsheetId: "picked-1",
+          sheetTabId: 5,
+          sheetBrokenAt: new Date(),
+        })
+        .where(eq(event.id, eventId));
+
+      expect(await link("picked-1")).toMatchObject({
+        sheetTabId: 5,
+        sheetBrokenAt: null,
+      });
+    });
+  });
+
+  describe("enqueueSheetSync", () => {
+    it("queues nothing for an event with no sheet", async () => {
+      await enqueueSheetSync(db, eventId);
+
+      expect(await sheetJobs()).toHaveLength(0);
+    });
+
+    it("keeps at most one sync waiting per event", async () => {
+      await link();
+
+      await enqueueSheetSync(db, eventId);
+      await enqueueSheetSync(db, eventId);
+
+      expect(await sheetJobs()).toHaveLength(1);
+    });
+  });
+
+  describe("runSheetJobs", () => {
+    it("creates a sheet named after the event, then writes every meeting to it", async () => {
+      await link();
+      await book();
+
+      await runSheetJobs(db, sheets);
+
+      const account = { id: accountId, userId: alice.id };
+      expect(sheets.create).toHaveBeenCalledExactlyOnceWith(
+        account,
+        "Committee interviews"
+      );
+      expect(sheets.ensureTab).not.toHaveBeenCalled();
+      expect(sheets.write).toHaveBeenCalledExactlyOnceWith(
+        account,
+        "created-1",
+        0,
+        [
+          HEADER,
+          [
+            "11/01/2027",
+            "09:00",
+            "09:30",
+            "Draft",
+            "Tech",
+            "alice",
+            "Gina",
+            "gina@example.com",
+            "",
+            "Online",
+            "",
+          ],
+        ]
+      );
+      expect(await eventRow()).toMatchObject({
+        spreadsheetId: "created-1",
+        sheetTabId: 0,
+      });
+      expect(await sheetJobs()).toMatchObject([{ status: "done" }]);
+    });
+
+    it("adds its own tab to a sheet the organiser picked", async () => {
+      await link("picked-1");
+
+      await runSheetJobs(db, sheets);
+
+      expect(sheets.create).not.toHaveBeenCalled();
+      expect(sheets.ensureTab).toHaveBeenCalledWith(
+        { id: accountId, userId: alice.id },
+        "picked-1",
+        null
+      );
+      expect(sheets.write).toHaveBeenCalledWith(
+        expect.anything(),
+        "picked-1",
+        5,
+        [HEADER]
+      );
+      expect((await eventRow())?.sheetTabId).toBe(5);
+    });
+
+    it("does nothing once the sheet is disconnected", async () => {
+      await link();
+      await db.update(event).set({ sheetAccountId: null });
+
+      await runSheetJobs(db, sheets);
+
+      expect(sheets.write).not.toHaveBeenCalled();
+      expect(await sheetJobs()).toMatchObject([{ status: "done" }]);
+    });
+
+    it("marks the sheet broken while Google refuses it, and clears the mark once it works", async () => {
+      await link("picked-1");
+      sheets.ensureTab.mockRejectedValueOnce(
+        new SheetAccessError("Google refused access with 404")
+      );
+
+      await runSheetJobs(db, sheets);
+
+      expect((await eventRow())?.sheetBrokenAt).toBeInstanceOf(Date);
+      expect(await sheetJobs()).toMatchObject([{ status: "pending" }]);
+
+      await retryNow();
+      await runSheetJobs(db, sheets);
+
+      expect((await eventRow())?.sheetBrokenAt).toBeNull();
+    });
+  });
+});

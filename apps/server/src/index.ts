@@ -2,10 +2,12 @@ import { env } from "cloudflare:workers";
 import { csrfProtection } from "@bmc/api/lib/csrf";
 import { logUnexpectedError } from "@bmc/api/lib/errors";
 import { createGoogleCalendar } from "@bmc/api/lib/google-calendar";
+import { createGoogleSheets } from "@bmc/api/lib/google-sheets";
 import { createResendSender } from "@bmc/api/lib/resend";
 import { appRouter } from "@bmc/api/router";
 import { runCalendarJobs } from "@bmc/api/services/calendar.service";
 import { runEmailJobs } from "@bmc/api/services/job.service";
+import { runSheetJobs } from "@bmc/api/services/sheet.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
 import type { Database } from "@bmc/db";
@@ -60,14 +62,19 @@ const sendEmail = createResendSender({
 });
 
 // Better Auth refreshes the organiser's token when it has expired.
-const calendarFor = (auth: Auth) =>
-  createGoogleCalendar({
-    getAccessToken: async ({ id, userId }) =>
-      (await auth.api.getAccessToken({ body: { accountId: id, userId } }))
-        .accessToken,
-  });
+const accessTokenFor =
+  (auth: Auth) =>
+  async ({ id, userId }: { id: string; userId: string }): Promise<string> =>
+    (await auth.api.getAccessToken({ body: { accountId: id, userId } }))
+      .accessToken;
 
-// Sends a batch of queued emails and calendar changes, then closes the client. There is no
+const calendarFor = (auth: Auth) =>
+  createGoogleCalendar({ getAccessToken: accessTokenFor(auth) });
+
+const sheetsFor = (auth: Auth) =>
+  createGoogleSheets({ getAccessToken: accessTokenFor(auth) });
+
+// Sends a batch of queued emails, calendar and sheet changes, then closes the client. There is no
 // cron: each request after the response drains the queue a little, retries included.
 const afterResponse = async (
   db: Awaited<ReturnType<typeof createDb>>,
@@ -76,6 +83,8 @@ const afterResponse = async (
   try {
     await runEmailJobs(db, sendEmail);
     await runCalendarJobs(db, calendarFor(auth));
+    // After the calendar, so a Meet link it just made reaches the sheet in the same pass.
+    await runSheetJobs(db, sheetsFor(auth));
   } finally {
     await db.$client.end();
   }

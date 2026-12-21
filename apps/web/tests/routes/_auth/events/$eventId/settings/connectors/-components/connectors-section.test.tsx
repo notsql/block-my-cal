@@ -19,6 +19,12 @@ vi.mock("@/utils/orpc", () => ({
           mutationFn: vi.fn(),
         }),
       },
+      unlinkSheet: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: vi.fn(),
+        }),
+      },
       get: { key: () => ["event", "get"] },
     },
   },
@@ -30,5 +36,12 @@ describe("ConnectorsSection", () => {
 
     await screen.findByRole("heading", { name: "Connectors" });
     screen.getByRole("button", { name: "Connect Google Calendar" });
+  });
+
+  it("offers Google Sheets beside it", async () => {
+    renderWithRouter(<ConnectorsSection event={eventFixture()} />);
+
+    await screen.findByRole("button", { name: "Create new sheet" });
+    screen.getByRole("button", { name: "Choose existing sheet" });
   });
 });

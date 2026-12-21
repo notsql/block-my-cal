@@ -14,12 +14,16 @@ describe("setSecurityHeaders", () => {
     expect(headers.get("x-frame-options")).toBe("DENY");
   });
 
-  it("keeps link tokens in the path out of other sites' Referer", () => {
+  // Google checks the Picker's API key against the origin in the Referer, so other sites get
+  // the origin; never the path, where guest and invite links carry their token.
+  it("sends other sites the origin only, keeping link tokens out of their Referer", () => {
     const headers = new Headers();
 
     setSecurityHeaders(headers);
 
-    expect(headers.get("referrer-policy")).toBe("same-origin");
+    expect(headers.get("referrer-policy")).toBe(
+      "strict-origin-when-cross-origin"
+    );
   });
 
   it("stops content sniffing and pins HTTPS", () => {

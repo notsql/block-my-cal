@@ -27,6 +27,7 @@ import { Route as AuthEventsEventIdSettingsGeneralIndexRouteImport } from './rou
 import { Route as AuthEventsEventIdSettingsRoomsIndexRouteImport } from './routes/_auth/events/$eventId/settings/rooms/index'
 import { Route as AuthEventsEventIdSettingsTeamsIndexRouteImport } from './routes/_auth/events/$eventId/settings/teams/index'
 import { Route as AuthEventsEventIdSettingsConnectorsCalendarIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/calendar/index'
+import { Route as AuthEventsEventIdSettingsConnectorsSheetIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/sheet/index'
 import { Route as AuthEventsEventIdSettingsRoomsRoomIdIndexRouteImport } from './routes/_auth/events/$eventId/settings/rooms/$roomId/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -126,6 +127,12 @@ const AuthEventsEventIdSettingsConnectorsCalendarIndexRoute =
     path: '/connectors/calendar/',
     getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
   } as any)
+const AuthEventsEventIdSettingsConnectorsSheetIndexRoute =
+  AuthEventsEventIdSettingsConnectorsSheetIndexRouteImport.update({
+    id: '/connectors/sheet/',
+    path: '/connectors/sheet/',
+    getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
+  } as any)
 const AuthEventsEventIdSettingsRoomsRoomIdIndexRoute =
   AuthEventsEventIdSettingsRoomsRoomIdIndexRouteImport.update({
     id: '/rooms/$roomId/',
@@ -151,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/events/$eventId/settings/connectors/calendar/': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  '/events/$eventId/settings/connectors/sheet/': typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
   '/events/$eventId/settings/rooms/$roomId/': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -169,6 +177,7 @@ export interface FileRoutesByTo {
   '/events/$eventId/settings/rooms': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/events/$eventId/settings/connectors/calendar': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  '/events/$eventId/settings/connectors/sheet': typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
   '/events/$eventId/settings/rooms/$roomId': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 export interface FileRoutesById {
@@ -191,6 +200,7 @@ export interface FileRoutesById {
   '/_auth/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/_auth/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/_auth/events/$eventId/settings/connectors/calendar/': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  '/_auth/events/$eventId/settings/connectors/sheet/': typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
   '/_auth/events/$eventId/settings/rooms/$roomId/': typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/settings/rooms/'
     | '/events/$eventId/settings/teams/'
     | '/events/$eventId/settings/connectors/calendar/'
+    | '/events/$eventId/settings/connectors/sheet/'
     | '/events/$eventId/settings/rooms/$roomId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/settings/rooms'
     | '/events/$eventId/settings/teams'
     | '/events/$eventId/settings/connectors/calendar'
+    | '/events/$eventId/settings/connectors/sheet'
     | '/events/$eventId/settings/rooms/$roomId'
   id:
     | '__root__'
@@ -252,6 +264,7 @@ export interface FileRouteTypes {
     | '/_auth/events/$eventId/settings/rooms/'
     | '/_auth/events/$eventId/settings/teams/'
     | '/_auth/events/$eventId/settings/connectors/calendar/'
+    | '/_auth/events/$eventId/settings/connectors/sheet/'
     | '/_auth/events/$eventId/settings/rooms/$roomId/'
   fileRoutesById: FileRoutesById
 }
@@ -392,6 +405,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRouteImport
       parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
     }
+    '/_auth/events/$eventId/settings/connectors/sheet/': {
+      id: '/_auth/events/$eventId/settings/connectors/sheet/'
+      path: '/connectors/sheet'
+      fullPath: '/events/$eventId/settings/connectors/sheet/'
+      preLoaderRoute: typeof AuthEventsEventIdSettingsConnectorsSheetIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
+    }
     '/_auth/events/$eventId/settings/rooms/$roomId/': {
       id: '/_auth/events/$eventId/settings/rooms/$roomId/'
       path: '/rooms/$roomId'
@@ -409,6 +429,7 @@ interface AuthEventsEventIdSettingsRouteRouteChildren {
   AuthEventsEventIdSettingsRoomsIndexRoute: typeof AuthEventsEventIdSettingsRoomsIndexRoute
   AuthEventsEventIdSettingsTeamsIndexRoute: typeof AuthEventsEventIdSettingsTeamsIndexRoute
   AuthEventsEventIdSettingsConnectorsCalendarIndexRoute: typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  AuthEventsEventIdSettingsConnectorsSheetIndexRoute: typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
   AuthEventsEventIdSettingsRoomsRoomIdIndexRoute: typeof AuthEventsEventIdSettingsRoomsRoomIdIndexRoute
 }
 
@@ -425,6 +446,8 @@ const AuthEventsEventIdSettingsRouteRouteChildren: AuthEventsEventIdSettingsRout
       AuthEventsEventIdSettingsTeamsIndexRoute,
     AuthEventsEventIdSettingsConnectorsCalendarIndexRoute:
       AuthEventsEventIdSettingsConnectorsCalendarIndexRoute,
+    AuthEventsEventIdSettingsConnectorsSheetIndexRoute:
+      AuthEventsEventIdSettingsConnectorsSheetIndexRoute,
     AuthEventsEventIdSettingsRoomsRoomIdIndexRoute:
       AuthEventsEventIdSettingsRoomsRoomIdIndexRoute,
   }

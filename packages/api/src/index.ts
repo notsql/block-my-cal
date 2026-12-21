@@ -12,6 +12,7 @@ import {
   findGuestIdentityByToken,
   invalidGuestLink,
 } from "./services/guest.service";
+import { enqueueSheetSync } from "./services/sheet.service";
 
 export const o = os.$context<Context>();
 
@@ -97,3 +98,23 @@ export const guestProcedure = publicProcedure.use(
     return next({ context: { guest } });
   }
 );
+
+// For procedures that can change what the event's meetings look like on its sheet: once the
+// change has succeeded, a sync is queued. Reads never use these.
+export const syncsEventSheet = os
+  .$context<Context & { event: { id: string } }>()
+  .middleware(async ({ context, next }) => {
+    const result = await next();
+    await enqueueSheetSync(context.db, context.event.id);
+
+    return result;
+  });
+
+export const syncsGuestSheet = os
+  .$context<Context & { guest: { eventId: string } }>()
+  .middleware(async ({ context, next }) => {
+    const result = await next();
+    await enqueueSheetSync(context.db, context.guest.eventId);
+
+    return result;
+  });

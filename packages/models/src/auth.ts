@@ -15,3 +15,6 @@ export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 // Lets the job runner create, change and cancel meetings on the organiser's calendar.
 export const GOOGLE_CALENDAR_SCOPE =
   "https://www.googleapis.com/auth/calendar.events";
+
+// Lets the job runner create a sheet, or write to one the organiser picked, and nothing else in their Drive.
+export const GOOGLE_SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";

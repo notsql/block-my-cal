@@ -30,6 +30,7 @@ import {
   setCalendarEvent,
 } from "./meeting.service";
 import { enqueueConfirmations } from "./meeting-status.service";
+import { enqueueSheetSync } from "./sheet.service";
 
 // Sent meetings on the organiser's Google Calendar, kept in step through the job queue.
 
@@ -145,6 +146,7 @@ const syncMeeting = async (
         meetUrl: null,
       });
     });
+    await enqueueSheetSync(db, eventId);
     return;
   }
 
@@ -176,6 +178,9 @@ const syncMeeting = async (
 
     throw error;
   }
+
+  // The sheet shows the Meet link, which Google only gives now.
+  await enqueueSheetSync(db, eventId);
 };
 
 const runJob = async (

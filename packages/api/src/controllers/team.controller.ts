@@ -1,7 +1,7 @@
 import { teamNameSchema } from "@bmc/models/team";
 import { z } from "zod";
 
-import { eventProcedure } from "../index";
+import { eventProcedure, syncsEventSheet } from "../index";
 import { idSchema } from "../lib/id";
 import {
   createTeam,
@@ -32,15 +32,19 @@ export const teamController = {
           name: input.name,
         })
     ),
-  update: eventProcedure.input(teamInput.extend(teamNameSchema.shape)).handler(
-    async ({ context, input }) =>
-      await updateTeam(context.db, {
-        eventId: context.member.eventId,
-        teamId: input.teamId,
-        name: input.name,
-      })
-  ),
+  update: eventProcedure
+    .use(syncsEventSheet)
+    .input(teamInput.extend(teamNameSchema.shape))
+    .handler(
+      async ({ context, input }) =>
+        await updateTeam(context.db, {
+          eventId: context.member.eventId,
+          teamId: input.teamId,
+          name: input.name,
+        })
+    ),
   delete: eventProcedure
+    .use(syncsEventSheet)
     .input(teamInput)
     .handler(async ({ context, input }) => {
       await deleteTeam(context.db, {

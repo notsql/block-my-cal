@@ -1,6 +1,7 @@
 import type { EventDetail } from "../../../-components/event-detail";
 import { SettingsBack } from "../../-components/settings-back";
 import { GoogleCalendar } from "./google-calendar";
+import { GoogleSheets } from "./google-sheets";
 
 export const ConnectorsSection = ({ event }: { event: EventDetail }) => (
   <section aria-labelledby="connectors-heading" className="flex flex-col gap-4">
@@ -14,5 +15,6 @@ export const ConnectorsSection = ({ event }: { event: EventDetail }) => (
       </p>
     </div>
     <GoogleCalendar event={event} />
+    <GoogleSheets event={event} />
   </section>
 );

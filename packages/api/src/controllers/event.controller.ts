@@ -10,9 +10,10 @@ import {
   organiserProcedure,
   protectedProcedure,
   publicProcedure,
+  syncsEventSheet,
 } from "../index";
 import { idSchema } from "../lib/id";
-import { findCalendarEmail } from "../services/account.service";
+import { findGoogleEmail } from "../services/account.service";
 import { linkEventCalendar } from "../services/calendar.service";
 import {
   closeEvent,
@@ -21,10 +22,12 @@ import {
   listEventsForUser,
   openEvent,
   unlinkCalendar,
+  unlinkSheet,
 } from "../services/event.service";
 import { getDashboard } from "../services/event-dashboard.service";
 import { updateEventWithRepairs } from "../services/meeting-repair.service";
 import { deleteEventAndMeetings } from "../services/meeting-status.service";
+import { linkEventSheet } from "../services/sheet.service";
 
 const updateInput = withEventRules(
   z.object({ eventId: idSchema("evt"), ...eventSettingsShape })
@@ -46,20 +49,24 @@ export const eventController = {
   get: eventProcedure.input(eventIdInput).handler(async ({ context }) => ({
     ...context.event,
     role: context.member.role,
-    calendarEmail: await findCalendarEmail(
+    calendarEmail: await findGoogleEmail(
       context.db,
       context.event.calendarAccountId
     ),
+    sheetEmail: await findGoogleEmail(context.db, context.event.sheetAccountId),
   })),
-  update: eventProcedure.input(updateInput).handler(
-    async ({ context, input: { eventId: _eventId, ...settings } }) =>
-      await updateEventWithRepairs(context.db, {
-        eventId: context.member.eventId,
-        settings,
-        replyTo: context.member.email,
-        now: new Date(),
-      })
-  ),
+  update: eventProcedure
+    .use(syncsEventSheet)
+    .input(updateInput)
+    .handler(
+      async ({ context, input: { eventId: _eventId, ...settings } }) =>
+        await updateEventWithRepairs(context.db, {
+          eventId: context.member.eventId,
+          settings,
+          replyTo: context.member.email,
+          now: new Date(),
+        })
+    ),
   open: eventProcedure
     .input(eventIdInput)
     .handler(
@@ -94,6 +101,23 @@ export const eventController = {
     .handler(
       async ({ context }) =>
         await unlinkCalendar(context.db, context.member.eventId)
+    ),
+  // With no spreadsheet ID, the first sync creates a sheet in the organiser's Drive.
+  linkSheet: organiserProcedure
+    .input(eventIdInput.extend({ spreadsheetId: z.string().min(1).optional() }))
+    .handler(
+      async ({ context, input }) =>
+        await linkEventSheet(context.db, {
+          eventId: context.member.eventId,
+          userId: context.session.user.id,
+          spreadsheetId: input.spreadsheetId,
+        })
+    ),
+  unlinkSheet: organiserProcedure
+    .input(eventIdInput)
+    .handler(
+      async ({ context }) =>
+        await unlinkSheet(context.db, context.member.eventId)
     ),
   dashboard: eventProcedure
     .input(eventIdInput)
