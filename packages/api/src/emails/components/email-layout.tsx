@@ -2,15 +2,17 @@
 import type { MeetingTime } from "../meeting-time";
 import { ActionButton } from "./action-button";
 import { LogoMark } from "./logo-mark";
-import { MeetingSlot } from "./meeting-slot";
+import { MeetingDetails } from "./meeting-details";
 import { colour, fontStack } from "./theme";
 
 export interface EmailParts {
   link?: { href: string; label: string };
   // A labelled list of names, such as a panel's guests.
   list?: { items: string[]; label: string };
-  // Drawn as a slot after the first paragraph.
+  // Set out with the list in one details panel after the first paragraph.
   meeting?: MeetingTime;
+  // Strikes the meeting's time through: it no longer holds.
+  meetingCancelled?: boolean;
   paragraphs: string[];
   subject: string;
 }
@@ -30,43 +32,6 @@ const Paragraphs = ({ lines }: { lines: string[] }) => (
       </p>
     ))}
   </>
-);
-
-const NameList = ({ list }: { list: { items: string[]; label: string } }) => (
-  <table
-    cellPadding="0"
-    cellSpacing="0"
-    role="presentation"
-    style={{ margin: "8px 0 24px", width: "100%" }}
-  >
-    <tr>
-      <td
-        style={{
-          color: colour.muted,
-          fontSize: "13px",
-          lineHeight: "20px",
-          paddingBottom: "8px",
-        }}
-      >
-        {list.label}
-      </td>
-    </tr>
-    {list.items.map((item) => (
-      <tr key={item}>
-        <td
-          style={{
-            borderTop: `1px solid ${colour.gridLine}`,
-            color: colour.ink,
-            fontSize: "15px",
-            lineHeight: "24px",
-            padding: "8px 0",
-          }}
-        >
-          {item}
-        </td>
-      </tr>
-    ))}
-  </table>
 );
 
 // One column on mist: the notcal header, the message, then a quiet footer. Tables and
@@ -179,10 +144,13 @@ export const EmailLayout = ({ parts }: { parts: EmailParts }) => {
                           {lead === undefined ? null : (
                             <Paragraphs lines={[lead]} />
                           )}
-                          {parts.meeting ? (
-                            <MeetingSlot time={parts.meeting} />
+                          {parts.meeting || parts.list ? (
+                            <MeetingDetails
+                              cancelled={parts.meetingCancelled === true}
+                              list={parts.list}
+                              time={parts.meeting}
+                            />
                           ) : null}
-                          {parts.list ? <NameList list={parts.list} /> : null}
                           <Paragraphs lines={rest} />
                           {parts.link ? (
                             <ActionButton

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { guestInvitationEmail } from "../../src/emails/guest-invitation";
+import { meetingCancelledEmail } from "../../src/emails/meeting-cancelled";
 import { meetingConfirmedEmail } from "../../src/emails/meeting-confirmed";
 import { meetingScheduledEmail } from "../../src/emails/meeting-scheduled";
 import { meetingSentEmail } from "../../src/emails/meeting-sent";
 
 const LINK_HREF = /href="https:\/\/bmc\.test\/g\/abc"/gu;
 const HIDDEN_PREVIEW = /<div[^>]*display:none[^>]*>Alice has invited you/u;
+
+const DETAILS_TABLE = /data-details/gu;
 
 const time = {
   startsAt: new Date("2027-01-11T01:00:00Z"),
@@ -49,6 +52,31 @@ describe("email layout", () => {
     expect(email.html).toContain("09:00–09:30");
     expect(email.html).toContain("Asia/Singapore");
     expect(email.html).toContain("Room A");
+  });
+
+  it("labels each meeting detail with equal weight", () => {
+    const email = meetingConfirmedEmail(sent);
+
+    expect(email.html).toContain(">Date<");
+    expect(email.html).toContain(">Time<");
+    expect(email.html).toContain(">Where<");
+  });
+
+  it("sets a panel's guests in the same details as the meeting", () => {
+    const email = meetingScheduledEmail({
+      ...sent,
+      guestNames: ["Ada Lovelace"],
+    });
+
+    expect(email.html.match(DETAILS_TABLE)?.length).toBe(1);
+    expect(email.html).toContain(">Guests<");
+  });
+
+  it("strikes a cancelled meeting's time through instead of drawing it as a booked slot", () => {
+    const email = meetingCancelledEmail(sent);
+
+    expect(email.html).toContain("line-through");
+    expect(email.html).not.toContain("background-color:#005ccc");
   });
 
   it("keeps the whole meeting time on one line of the text part", () => {
