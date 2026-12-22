@@ -15,7 +15,7 @@ import { event } from "./event";
 
 export const connectorKind = pgEnum("connector_kind", ConnectorKind);
 
-// One service an event hands its meetings to, run through one organiser's Google login.
+// One service an event hands its meetings to, run through one organiser's linked login.
 // Unlinking deletes the row; the service keeps what was already written to it.
 export const eventConnection = pgTable(
   "event_connection",
@@ -24,7 +24,7 @@ export const eventConnection = pgTable(
     eventId: foreignId("event_id", () => event.id, "cascade").notNull(),
     kind: connectorKind("kind").notNull(),
     accountId: foreignId("account_id", () => account.id, "cascade").notNull(),
-    // When Google last refused access; null while it works.
+    // When the service last refused access; null while it works.
     brokenAt: timestamp("broken_at", { withTimezone: true }),
     // Checked against the connector's own schema in @bmc/models/connector.
     settings: jsonb("settings")

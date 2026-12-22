@@ -72,10 +72,12 @@ const sentMeeting = {
   format: "in_person" as const,
   roomName: "Seminar Room 1",
   meetUrl: null,
+  teamsUrl: null,
   onOrganiserCalendar: false,
 };
 
 const MEET_URL = "https://meet.google.com/abc-defg-hij";
+const TEAMS_URL = "https://teams.microsoft.com/l/meetup-join/abc";
 
 const renderView = (
   booking: GuestBooking = bookingFixture(),
@@ -256,6 +258,47 @@ describe("GuestBookingView", () => {
     const join = await screen.findByRole("link", { name: "Join meeting" });
     expect(join.getAttribute("href")).toBe(MEET_URL);
     expect(join.getAttribute("rel")).toBe("noopener");
+  });
+
+  it("links to the Teams call when only Outlook made one", async () => {
+    renderView(
+      bookingFixture({
+        status: "accepted",
+        meeting: {
+          ...sentMeeting,
+          format: "online",
+          roomName: null,
+          teamsUrl: TEAMS_URL,
+          onOrganiserCalendar: true,
+        },
+      })
+    );
+
+    const join = await screen.findByRole("link", { name: "Join meeting" });
+    expect(join.getAttribute("href")).toBe(TEAMS_URL);
+  });
+
+  it("names each call when the meeting has both a Meet and a Teams link", async () => {
+    renderView(
+      bookingFixture({
+        status: "accepted",
+        meeting: {
+          ...sentMeeting,
+          format: "online",
+          roomName: null,
+          meetUrl: MEET_URL,
+          teamsUrl: TEAMS_URL,
+          onOrganiserCalendar: true,
+        },
+      })
+    );
+
+    const meet = await screen.findByRole("link", {
+      name: "Join on Google Meet",
+    });
+    expect(meet.getAttribute("href")).toBe(MEET_URL);
+    const teams = screen.getByRole("link", { name: "Join on Microsoft Teams" });
+    expect(teams.getAttribute("href")).toBe(TEAMS_URL);
   });
 
   it("offers no calendar or Meet link before the guest accepts", async () => {

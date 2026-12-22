@@ -27,6 +27,21 @@ vi.mock("@/utils/orpc", () => ({
       },
       get: { key: () => ["event", "get"] },
     },
+    connection: {
+      list: {
+        key: () => ["connection", "list"],
+        queryOptions: () => ({
+          queryKey: ["connection", "list"],
+          queryFn: () => [],
+        }),
+      },
+      unlink: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: vi.fn(),
+        }),
+      },
+    },
   },
 }));
 
@@ -36,6 +51,12 @@ describe("ConnectorsSection", () => {
 
     await screen.findByRole("heading", { name: "Connectors" });
     screen.getByRole("button", { name: "Connect Google Calendar" });
+  });
+
+  it("offers Outlook Calendar beside Google Calendar", async () => {
+    renderWithRouter(<ConnectorsSection event={eventFixture()} />);
+
+    await screen.findByRole("button", { name: "Connect Outlook Calendar" });
   });
 
   it("offers Google Sheets beside it", async () => {

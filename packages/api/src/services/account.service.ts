@@ -1,19 +1,19 @@
 import type { Database } from "@bmc/db";
-import { AuthProvider } from "@bmc/models/auth";
+import type { AuthProvider } from "@bmc/models/auth";
 import { z } from "zod";
 
-// The user's Google login granted this scope, the latest linked if several. Better Auth keeps
-// the granted scopes comma-separated.
-export const findGoogleAccount = async (
+// The user's login with this provider that granted this scope, the latest linked if several.
+// Better Auth keeps the granted scopes comma-separated.
+export const findLinkedAccount = async (
   db: Database,
   userId: string,
-  scope: string
+  login: { provider: AuthProvider; scope: string }
 ): Promise<{ id: string } | undefined> =>
   await db.query.account.findFirst({
     where: {
       userId,
-      providerId: AuthProvider.Google,
-      scope: { like: `%${scope}%` },
+      providerId: login.provider,
+      scope: { like: `%${login.scope}%` },
     },
     columns: { id: true },
     orderBy: { updatedAt: "desc" },
@@ -28,10 +28,16 @@ export const findAccountOwner = async (
     columns: { userId: true },
   });
 
-const idTokenClaims = z.object({ email: z.string() });
+// Microsoft often leaves the email out, but its sign-in name is the address.
+const idTokenClaims = z.union([
+  z.object({ email: z.string() }).transform(({ email }) => email),
+  z
+    .object({ preferred_username: z.string() })
+    .transform(({ preferred_username }) => preferred_username),
+]);
 
-// The ID token Google sent when the calendar was linked; it came straight from
-// Google's token endpoint, so its claims need no signature check here.
+// The ID token Google or Microsoft sent when the service was linked; it came straight from
+// their token endpoint, so its claims need no signature check here.
 const emailFromIdToken = (idToken: string): string | null => {
   const [, payload] = idToken.split(".");
 
@@ -44,13 +50,14 @@ const emailFromIdToken = (idToken: string): string | null => {
       Uint8Array.fromBase64(payload, { alphabet: "base64url" })
     );
 
-    return idTokenClaims.safeParse(JSON.parse(json)).data?.email ?? null;
+    return idTokenClaims.safeParse(JSON.parse(json)).data ?? null;
   } catch {
     return null;
   }
 };
 
-// The Google address a linked service runs through, which may differ from the organiser's sign-in email.
+// The address a linked service runs through, which may differ from the organiser's sign-in
+// email. Named for Google, its first provider; it reads Microsoft's too.
 export const findGoogleEmail = async (
   db: Database,
   accountId: string | null

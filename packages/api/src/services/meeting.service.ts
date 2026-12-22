@@ -448,6 +448,61 @@ export const setCalendarEvent = async (
   await db.update(meeting).set(linked).where(eq(meeting.id, meetingId));
 };
 
+// The Teams links the Outlook sync gave the event's meetings, by meeting ID.
+export const listTeamsUrls = async (
+  db: Database,
+  eventId: string
+): Promise<Map<string, string>> => {
+  const linked = await db.query.meeting.findMany({
+    where: { eventId, teamsUrl: { isNotNull: true } },
+    columns: { id: true, teamsUrl: true },
+  });
+
+  return new Map(linked.map(({ id, teamsUrl }) => [id, teamsUrl ?? ""]));
+};
+
+// The Outlook event this meeting was put on, or null while it is on no Outlook calendar.
+export const findOutlookEventId = async (
+  db: Database,
+  meetingId: string
+): Promise<string | null> => {
+  const found = await db.query.meeting.findFirst({
+    where: { id: meetingId },
+    columns: { outlookEventId: true },
+  });
+
+  return found?.outlookEventId ?? null;
+};
+
+// The Outlook events of the event's meetings still to come, to take off before deleting it.
+export const listOutlookEventIds = async (
+  db: Database,
+  eventId: string,
+  endsAfter: Date
+): Promise<string[]> => {
+  const linked = await db.query.meeting.findMany({
+    where: {
+      eventId,
+      outlookEventId: { isNotNull: true },
+      endsAt: { gt: endsAfter },
+    },
+    columns: { outlookEventId: true },
+    orderBy: { startsAt: "asc" },
+  });
+
+  return linked.flatMap(({ outlookEventId }) =>
+    outlookEventId === null ? [] : [outlookEventId]
+  );
+};
+
+export const setOutlookEvent = async (
+  db: Database,
+  meetingId: string,
+  linked: { outlookEventId: string | null; teamsUrl: string | null }
+): Promise<void> => {
+  await db.update(meeting).set(linked).where(eq(meeting.id, meetingId));
+};
+
 export const updateMeeting = async (
   db: Database,
   meetingId: string,

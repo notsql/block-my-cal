@@ -30,9 +30,19 @@ const BROKEN_AT = new Date("2027-01-10T00:00:00Z");
 const GOOGLE_API_SCOPE = /^https:\/\/www\.googleapis\.com\//u;
 
 describe("connector registry", () => {
-  it("gives every connector a title and the Google scope it needs", () => {
+  it("gives every connector a title and the scope it needs", () => {
     for (const definition of Object.values(connectors)) {
       expect(definition.title).not.toBe("");
+      expect(definition.scope).not.toBe("");
+    }
+  });
+
+  it("asks Google connectors for a Google API scope", () => {
+    const google = Object.values(connectors).filter(
+      ({ provider }) => provider === "google"
+    );
+
+    for (const definition of google) {
       expect(definition.scope).toMatch(GOOGLE_API_SCOPE);
     }
   });

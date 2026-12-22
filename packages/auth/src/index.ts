@@ -2,7 +2,11 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import * as schema from "@bmc/db/schema/auth";
-import { AUTH_ID_PREFIXES, AuthProvider } from "@bmc/models/auth";
+import {
+  AUTH_ID_PREFIXES,
+  AuthProvider,
+  OUTLOOK_CALENDAR_SCOPE,
+} from "@bmc/models/auth";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 
@@ -28,6 +32,8 @@ export interface AuthConfig {
   CORS_ORIGIN: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
+  MICROSOFT_CLIENT_ID: string;
+  MICROSOFT_CLIENT_SECRET: string;
 }
 
 export const createAuth = (env: AuthConfig, database: Database) =>
@@ -38,7 +44,8 @@ export const createAuth = (env: AuthConfig, database: Database) =>
     }),
     trustedOrigins: [env.CORS_ORIGIN],
     emailAndPassword: { enabled: true },
-    // Organisers link Google only to put meetings on their calendar; nobody signs in with it.
+    // Organisers link Google and Microsoft only to put meetings on their calendars; nobody signs
+    // in with either.
     socialProviders: {
       [AuthProvider.Google]: {
         clientId: env.GOOGLE_CLIENT_ID,
@@ -50,6 +57,22 @@ export const createAuth = (env: AuthConfig, database: Database) =>
         // Linking only: Google never creates a user, and the client cannot sign in with an ID token.
         disableSignUp: true,
         disableIdTokenSignIn: true,
+      },
+      [AuthProvider.Microsoft]: {
+        clientId: env.MICROSOFT_CLIENT_ID,
+        clientSecret: env.MICROSOFT_CLIENT_SECRET,
+        // Work, school and personal accounts alike.
+        tenantId: "common",
+        // Here rather than at linking, so a refreshed token keeps calendar access too.
+        scope: [OUTLOOK_CALENDAR_SCOPE],
+        prompt: "select_account",
+        disableProfilePhoto: true,
+        disableSignUp: true,
+        disableIdTokenSignIn: true,
+        // Microsoft often leaves the email out; the sign-in name is the address.
+        mapProfileToUser: (profile) => ({
+          email: profile.email ?? profile.preferred_username,
+        }),
       },
     },
     account: {

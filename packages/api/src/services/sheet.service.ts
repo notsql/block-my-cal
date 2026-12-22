@@ -26,7 +26,7 @@ import {
   finishJob,
   MAX_ATTEMPTS,
 } from "./job.service";
-import { listMeetings, listMeetUrls } from "./meeting.service";
+import { listMeetings, listMeetUrls, listTeamsUrls } from "./meeting.service";
 import { listTeams } from "./team.service";
 
 // The event's meetings on a Google Sheet, rewritten whole after each change. One way only:
@@ -46,6 +46,7 @@ const HEADER = [
   "Room",
   "Format",
   "Meet link",
+  "Teams link",
 ];
 
 const STATUS_LABELS: Record<MeetingStatus, string> = {
@@ -81,6 +82,7 @@ const toRow = (
     format: ReturnType<typeof formattersFor>;
     meetUrls: Map<string, string>;
     teamNames: Map<string, string>;
+    teamsUrls: Map<string, string>;
   }
 ): string[] => [
   context.format.day.format(found.startsAt),
@@ -95,18 +97,21 @@ const toRow = (
   found.room?.name ?? "",
   FORMAT_LABELS[found.format],
   context.meetUrls.get(found.id) ?? "",
+  context.teamsUrls.get(found.id) ?? "",
 ];
 
 const rowsFor = async (db: Database, found: Event): Promise<string[][]> => {
-  const [meetings, teams, meetUrls] = await Promise.all([
+  const [meetings, teams, meetUrls, teamsUrls] = await Promise.all([
     listMeetings(db, found.id),
     listTeams(db, found.id),
     listMeetUrls(db, found.id),
+    listTeamsUrls(db, found.id),
   ]);
   const context = {
     format: formattersFor(found.timeZone),
     meetUrls,
     teamNames: new Map(teams.map(({ id, name }) => [id, name])),
+    teamsUrls,
   };
 
   return [HEADER, ...meetings.map((one) => toRow(one, context))];

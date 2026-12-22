@@ -3,10 +3,12 @@ import { csrfProtection } from "@bmc/api/lib/csrf";
 import { logUnexpectedError } from "@bmc/api/lib/errors";
 import { createGoogleCalendar } from "@bmc/api/lib/google-calendar";
 import { createGoogleSheets } from "@bmc/api/lib/google-sheets";
+import { createOutlookCalendar } from "@bmc/api/lib/outlook-calendar";
 import { createResendSender } from "@bmc/api/lib/resend";
 import { appRouter } from "@bmc/api/router";
 import { runCalendarJobs } from "@bmc/api/services/calendar.service";
 import { runEmailJobs } from "@bmc/api/services/job.service";
+import { runOutlookJobs } from "@bmc/api/services/outlook.service";
 import { runSheetJobs } from "@bmc/api/services/sheet.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
@@ -61,7 +63,7 @@ const sendEmail = createResendSender({
   from: env.EMAIL_FROM,
 });
 
-// Better Auth refreshes the organiser's token when it has expired.
+// Better Auth refreshes the organiser's token when it has expired, Google's or Microsoft's.
 const accessTokenFor =
   (auth: Auth) =>
   async ({ id, userId }: { id: string; userId: string }): Promise<string> =>
@@ -70,6 +72,9 @@ const accessTokenFor =
 
 const calendarFor = (auth: Auth) =>
   createGoogleCalendar({ getAccessToken: accessTokenFor(auth) });
+
+const outlookFor = (auth: Auth) =>
+  createOutlookCalendar({ getAccessToken: accessTokenFor(auth) });
 
 const sheetsFor = (auth: Auth) =>
   createGoogleSheets({ getAccessToken: accessTokenFor(auth) });
@@ -83,7 +88,8 @@ const afterResponse = async (
   try {
     await runEmailJobs(db, sendEmail);
     await runCalendarJobs(db, calendarFor(auth));
-    // After the calendar, so a Meet link it just made reaches the sheet in the same pass.
+    await runOutlookJobs(db, outlookFor(auth));
+    // After the calendars, so a Meet or Teams link just made reaches the sheet in the same pass.
     await runSheetJobs(db, sheetsFor(auth));
   } finally {
     await db.$client.end();

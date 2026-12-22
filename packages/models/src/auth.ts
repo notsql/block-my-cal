@@ -9,6 +9,7 @@ export const AUTH_ID_PREFIXES: Record<string, AuthIdPrefix> = {
 
 export const AuthProvider = {
   Google: "google",
+  Microsoft: "microsoft",
 } as const;
 export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 
@@ -18,3 +19,7 @@ export const GOOGLE_CALENDAR_SCOPE =
 
 // Lets the job runner create a sheet, or write to one the organiser picked, and nothing else in their Drive.
 export const GOOGLE_SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+// Lets the job runner create, change and cancel meetings on the organiser's Outlook calendar,
+// Teams link included.
+export const OUTLOOK_CALENDAR_SCOPE = "Calendars.ReadWrite";

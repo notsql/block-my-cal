@@ -13,6 +13,8 @@ const testAuth = async () =>
       CORS_ORIGIN: "http://localhost:3001",
       GOOGLE_CLIENT_ID: "test-client-id",
       GOOGLE_CLIENT_SECRET: "test-client-secret",
+      MICROSOFT_CLIENT_ID: "test-client-id",
+      MICROSOFT_CLIENT_SECRET: "test-client-secret",
     },
     await createTestDb()
   );

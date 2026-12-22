@@ -2,6 +2,7 @@ import type { EventDetail } from "../../../-components/event-detail";
 import { SettingsBack } from "../../-components/settings-back";
 import { GoogleCalendar } from "./google-calendar";
 import { GoogleSheets } from "./google-sheets";
+import { OutlookCalendar } from "./outlook-calendar";
 
 export const ConnectorsSection = ({ event }: { event: EventDetail }) => (
   <section aria-labelledby="connectors-heading" className="flex flex-col gap-4">
@@ -19,6 +20,7 @@ export const ConnectorsSection = ({ event }: { event: EventDetail }) => (
       className="-mx-5 flex flex-col border-y md:mx-0 md:gap-3 md:border-0"
     >
       <GoogleCalendar event={event} />
+      <OutlookCalendar event={event} />
       <GoogleSheets event={event} />
     </ul>
   </section>

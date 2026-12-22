@@ -143,6 +143,8 @@ const readBooking = async (
               format: true,
               calendarEventId: true,
               meetUrl: true,
+              outlookEventId: true,
+              teamsUrl: true,
             },
             with: { room: { columns: { name: true } } },
           },
@@ -171,7 +173,9 @@ const toBooking = (found: FoundBooking): Booking => {
           format: sent.format,
           roomName: sent.room?.name ?? null,
           meetUrl: sent.meetUrl,
-          onOrganiserCalendar: sent.calendarEventId !== null,
+          teamsUrl: sent.teamsUrl,
+          onOrganiserCalendar:
+            sent.calendarEventId !== null || sent.outlookEventId !== null,
         }
       : null,
   };

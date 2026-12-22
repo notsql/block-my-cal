@@ -21,6 +21,18 @@ type Meeting = NonNullable<GuestBooking["meeting"]>;
 const NOT_A_WORD = /[^a-z0-9]+/gu;
 const EDGE_DASHES = /^-|-$/gu;
 
+const detailsFor = (meeting: Meeting): string => {
+  if (meeting.meetUrl !== null) {
+    return `Join with Google Meet: ${meeting.meetUrl}`;
+  }
+
+  if (meeting.teamsUrl !== null) {
+    return `Join with Microsoft Teams: ${meeting.teamsUrl}`;
+  }
+
+  return "Arranged with notcal.";
+};
+
 const entryFor = (eventName: string, meeting: Meeting): CalendarEntry => {
   const online = meeting.format === MeetingFormat.Online;
 
@@ -28,10 +40,8 @@ const entryFor = (eventName: string, meeting: Meeting): CalendarEntry => {
     title: eventName,
     startsAt: meeting.startsAt,
     endsAt: meeting.endsAt,
-    location: online ? meeting.meetUrl : meeting.roomName,
-    details: meeting.meetUrl
-      ? `Join with Google Meet: ${meeting.meetUrl}`
-      : "Arranged with notcal.",
+    location: online ? (meeting.meetUrl ?? meeting.teamsUrl) : meeting.roomName,
+    details: detailsFor(meeting),
   };
 };
 

@@ -1,12 +1,18 @@
 import { z } from "zod";
 
-import { GOOGLE_CALENDAR_SCOPE, GOOGLE_SHEETS_SCOPE } from "./auth";
+import {
+  AuthProvider,
+  GOOGLE_CALENDAR_SCOPE,
+  GOOGLE_SHEETS_SCOPE,
+  OUTLOOK_CALENDAR_SCOPE,
+} from "./auth";
 
 // The services an event can hand its meetings to. Each one needs code behind it, so the
 // list lives here rather than in a table.
 export const ConnectorKind = {
   GoogleCalendar: "google-calendar",
   GoogleSheets: "google-sheets",
+  OutlookCalendar: "outlook-calendar",
 } as const;
 export type ConnectorKind = (typeof ConnectorKind)[keyof typeof ConnectorKind];
 
@@ -23,7 +29,9 @@ export type CalendarSettings = z.infer<typeof calendarSettings>;
 export type SheetsSettings = z.infer<typeof sheetsSettings>;
 
 interface ConnectorDefinition {
-  // The Google scope a login must have granted to run this connector.
+  // The login the connector runs through.
+  provider: AuthProvider;
+  // The scope that login must have granted to run this connector.
   scope: string;
   // What a connection of this kind keeps, checked on every read and write.
   settings: z.ZodType;
@@ -32,14 +40,22 @@ interface ConnectorDefinition {
 
 export const connectors = {
   [ConnectorKind.GoogleCalendar]: {
+    provider: AuthProvider.Google,
     scope: GOOGLE_CALENDAR_SCOPE,
     settings: calendarSettings,
     title: "Google Calendar",
   },
   [ConnectorKind.GoogleSheets]: {
+    provider: AuthProvider.Google,
     scope: GOOGLE_SHEETS_SCOPE,
     settings: sheetsSettings,
     title: "Google Sheets",
+  },
+  [ConnectorKind.OutlookCalendar]: {
+    provider: AuthProvider.Microsoft,
+    scope: OUTLOOK_CALENDAR_SCOPE,
+    settings: calendarSettings,
+    title: "Outlook Calendar",
   },
 } as const satisfies Record<ConnectorKind, ConnectorDefinition>;
 
@@ -50,9 +66,9 @@ export type ConnectorSettings = {
 // One linked service on an event, as the organiser sees it; its kind says what settings hold.
 export type ConnectionView = {
   [K in ConnectorKind]: {
-    // The Google address the link runs through, which may differ from the organiser's sign-in.
+    // The address the link runs through, which may differ from the organiser's sign-in.
     accountEmail: string | null;
-    // When Google last refused access; null while it works.
+    // When the service last refused access; null while it works.
     brokenAt: Date | null;
     kind: K;
     settings: ConnectorSettings[K];
@@ -64,6 +80,7 @@ export const connectorKindSchema = z.enum(ConnectorKind);
 // What linking needs beyond the kind. With no spreadsheet ID, the first sync creates a sheet.
 export const linkConnectionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(ConnectorKind.GoogleCalendar) }),
+  z.object({ kind: z.literal(ConnectorKind.OutlookCalendar) }),
   z.object({
     kind: z.literal(ConnectorKind.GoogleSheets),
     spreadsheetId: z.string().min(1).optional(),

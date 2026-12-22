@@ -32,6 +32,17 @@ describe("findGoogleEmail", () => {
     expect(await findGoogleEmail(db, google.id)).toBe("alice.work@gmail.com");
   });
 
+  it("falls back to the sign-in name when Microsoft leaves the email out", async () => {
+    const microsoft = await insertAccount(db, {
+      providerId: "microsoft",
+      scope: "Calendars.ReadWrite",
+      user: alice,
+      idToken: idTokenWith({ preferred_username: "alice@contoso.com" }),
+    });
+
+    expect(await findGoogleEmail(db, microsoft.id)).toBe("alice@contoso.com");
+  });
+
   it("is null when no calendar is linked", async () => {
     expect(await findGoogleEmail(db, null)).toBeNull();
   });

@@ -440,6 +440,7 @@ describe("guest booking service", () => {
         format: "online",
         roomName: null,
         meetUrl: null,
+        teamsUrl: null,
         onOrganiserCalendar: false,
       });
     });
@@ -462,6 +463,29 @@ describe("guest booking service", () => {
 
       expect((await getBooking(db, guest.id)).meeting).toMatchObject({
         meetUrl: "https://meet.google.com/abc-defg-hij",
+        onOrganiserCalendar: true,
+      });
+    });
+
+    it("gives the Teams link once the meeting is on the organiser's Outlook", async () => {
+      await setUp();
+      const guest = await insertGuest(db, { eventId, status: "accepted" });
+      await insertMeeting(db, {
+        eventId,
+        startsAt: "2027-01-11T01:00:00Z",
+        endsAt: "2027-01-11T01:30:00Z",
+        status: "sent",
+        hosts: [host],
+        guestIds: [guest.id],
+      });
+      await db.update(meeting).set({
+        outlookEventId: "AAMk-1",
+        teamsUrl: "https://teams.microsoft.com/l/meetup-join/abc",
+      });
+
+      expect((await getBooking(db, guest.id)).meeting).toMatchObject({
+        meetUrl: null,
+        teamsUrl: "https://teams.microsoft.com/l/meetup-join/abc",
         onOrganiserCalendar: true,
       });
     });

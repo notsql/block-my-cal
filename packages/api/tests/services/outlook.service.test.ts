@@ -1,0 +1,338 @@
+import type { Database } from "@bmc/db";
+import { job } from "@bmc/db/schema/job";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { CalendarClient } from "../../src/lib/google-calendar";
+import type { OutlookClient } from "../../src/lib/outlook-calendar";
+import { OutlookAccessError } from "../../src/lib/outlook-calendar";
+import {
+  linkEventCalendar,
+  runCalendarJobs,
+} from "../../src/services/calendar.service";
+import {
+  findOutlookConnection,
+  setAccountBroken,
+  unlinkConnection,
+} from "../../src/services/connection.service";
+import { clearHost } from "../../src/services/meeting-edit.service";
+import {
+  acceptMeeting,
+  cancelMeeting,
+  deleteEventAndMeetings,
+  sendMeetings,
+} from "../../src/services/meeting-status.service";
+import {
+  linkEventOutlook,
+  runOutlookJobs,
+} from "../../src/services/outlook.service";
+import type { TestUser } from "../helpers/db";
+import {
+  createTestDb,
+  createUser,
+  insertAccount,
+  WEB_URL,
+} from "../helpers/db";
+import type { BookableEvent } from "../helpers/guest";
+import {
+  emailsSent,
+  lastEmailedGuest,
+  meetingsOf,
+  NOW,
+  setUpBookableEvent,
+  slot,
+  submitAs,
+} from "../helpers/guest";
+
+const OUTLOOK_SCOPE = "Calendars.ReadWrite";
+const TEAMS_URL = "https://teams.microsoft.com/l/meetup-join/abc";
+const CONFIRMED = "Meeting confirmed for Committee interviews";
+
+const fakeOutlook = () => ({
+  upsert: vi.fn<OutlookClient["upsert"]>(() =>
+    Promise.resolve({ outlookEventId: "AAMk-1", teamsUrl: TEAMS_URL })
+  ),
+  remove: vi.fn<OutlookClient["remove"]>(() => Promise.resolve()),
+});
+
+const fakeGoogle = () => ({
+  upsert: vi.fn<CalendarClient["upsert"]>(() =>
+    Promise.resolve({ meetUrl: "https://meet.google.com/abc-defg-hij" })
+  ),
+  remove: vi.fn<CalendarClient["remove"]>(() => Promise.resolve()),
+});
+
+describe("outlook service", () => {
+  let db: Database;
+  let setUp: BookableEvent;
+  let alice: TestUser;
+  let eventId: string;
+  let accountId: string;
+  let outlook: ReturnType<typeof fakeOutlook>;
+
+  const outlookJobs = async () =>
+    await db.query.job.findMany({
+      where: { kind: { in: ["outlook.upsert", "outlook.cancel"] } },
+      orderBy: { createdAt: "asc" },
+    });
+
+  const meetingRow = async (meetingId: string) =>
+    await db.query.meeting.findFirst({ where: { id: meetingId } });
+
+  const link = async () => {
+    await linkEventOutlook(db, { eventId, userId: alice.id, now: NOW });
+  };
+
+  // Books Gina at 01:00Z with Alice on the panel, then sends the meeting.
+  const sentMeeting = async () => {
+    await submitAs(db, {
+      slug: setUp.slug,
+      email: "gina@example.com",
+      teamIds: [setUp.techId],
+      slotStarts: [slot("01:00")],
+    });
+    const guest = await lastEmailedGuest(db);
+    const [drafted] = await meetingsOf(db, eventId);
+
+    if (!drafted) {
+      throw new Error("No meeting was drafted");
+    }
+
+    await sendMeetings(db, {
+      eventId,
+      meetingIds: [drafted.id],
+      sender: { userId: alice.id, email: alice.email },
+      now: NOW,
+      webUrl: WEB_URL,
+    });
+
+    return { guest, meetingId: drafted.id };
+  };
+
+  const acceptedMeeting = async () => {
+    const sent = await sentMeeting();
+    await acceptMeeting(db, { guestId: sent.guest.id, now: NOW });
+
+    return sent;
+  };
+
+  const confirmations = async () =>
+    (await emailsSent(db))
+      .filter(({ subject }) => subject === CONFIRMED)
+      .map(({ to }) => to);
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    setUp = await setUpBookableEvent(db, { name: "Committee interviews" });
+    ({ alice, eventId } = setUp);
+    accountId = (
+      await insertAccount(db, {
+        providerId: "microsoft",
+        scope: `openid,profile,email,User.Read,offline_access,${OUTLOOK_SCOPE}`,
+        user: alice,
+      })
+    ).id;
+    outlook = fakeOutlook();
+  });
+
+  it("refuses an organiser who has not linked an Outlook calendar", async () => {
+    const carol = await createUser(db, "carol");
+    await insertAccount(db, {
+      providerId: "google",
+      scope: "https://www.googleapis.com/auth/calendar.events",
+      user: carol,
+    });
+
+    await expect(
+      linkEventOutlook(db, { eventId, userId: carol.id, now: NOW })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("puts an accepted meeting on Outlook with a Teams link and its panel and guests", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+
+    await runOutlookJobs(db, outlook);
+
+    expect(outlook.upsert).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      expect.objectContaining({
+        outlookEventId: null,
+        transactionId: meetingId,
+        summary: "Committee interviews: Gina",
+        startsAt: slot("01:00"),
+        endsAt: slot("01:30"),
+        attendees: [alice.email, "gina@example.com"],
+      })
+    );
+    expect(await meetingRow(meetingId)).toMatchObject({
+      outlookEventId: "AAMk-1",
+      teamsUrl: TEAMS_URL,
+    });
+    expect((await outlookJobs()).map(({ status }) => status)).toEqual(["done"]);
+  });
+
+  it("lets Outlook invite everyone instead of emailing a confirmation", async () => {
+    await link();
+    const { guest } = await sentMeeting();
+    const before = await emailsSent(db);
+
+    await acceptMeeting(db, { guestId: guest.id, now: NOW });
+
+    expect(await emailsSent(db)).toEqual(before);
+    expect(await outlookJobs()).toHaveLength(1);
+  });
+
+  it("updates the Outlook event it made when the panel changes", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    await runOutlookJobs(db, outlook);
+
+    await clearHost(db, {
+      eventId,
+      meetingId,
+      memberId: setUp.host.id,
+      replyTo: alice.email,
+    });
+    await runOutlookJobs(db, outlook);
+
+    expect(outlook.upsert).toHaveBeenCalledTimes(2);
+    expect(outlook.upsert.mock.calls[1]?.[1]).toMatchObject({
+      outlookEventId: "AAMk-1",
+      attendees: ["gina@example.com"],
+    });
+  });
+
+  it("removes a cancelled meeting from Outlook", async () => {
+    await link();
+    const { meetingId } = await acceptedMeeting();
+    await runOutlookJobs(db, outlook);
+
+    await cancelMeeting(db, { eventId, meetingId, replyTo: alice.email });
+    await runOutlookJobs(db, outlook);
+
+    expect(outlook.remove).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      "AAMk-1"
+    );
+    expect(await meetingRow(meetingId)).toMatchObject({
+      outlookEventId: null,
+      teamsUrl: null,
+    });
+  });
+
+  it("removes a deleted event's meetings from Outlook", async () => {
+    await link();
+    await acceptedMeeting();
+    await runOutlookJobs(db, outlook);
+
+    await deleteEventAndMeetings(db, {
+      eventId,
+      replyTo: alice.email,
+      now: NOW,
+    });
+    await runOutlookJobs(db, outlook);
+
+    expect(outlook.remove).toHaveBeenCalledExactlyOnceWith(
+      { id: accountId, userId: alice.id },
+      "AAMk-1"
+    );
+  });
+
+  it("does nothing once Outlook is unlinked", async () => {
+    await link();
+    await acceptedMeeting();
+    await unlinkConnection(db, eventId, "outlook-calendar");
+
+    await runOutlookJobs(db, outlook);
+
+    expect(outlook.upsert).not.toHaveBeenCalled();
+  });
+
+  it("marks the link broken when Microsoft refuses access, and emails the confirmation once", async () => {
+    await link();
+    await acceptedMeeting();
+    outlook.upsert.mockRejectedValue(
+      new OutlookAccessError("Microsoft refused access with 401")
+    );
+
+    await runOutlookJobs(db, outlook);
+    await db.update(job).set({ runAfter: new Date(0) });
+    await runOutlookJobs(db, outlook);
+
+    expect((await findOutlookConnection(db, eventId))?.brokenAt).toBeInstanceOf(
+      Date
+    );
+    expect(await confirmations()).toEqual(["gina@example.com", alice.email]);
+  });
+
+  it("clears the broken mark once Microsoft accepts access again", async () => {
+    await link();
+    await acceptedMeeting();
+    await setAccountBroken(db, "outlook-calendar", accountId, NOW);
+
+    await runOutlookJobs(db, outlook);
+
+    expect((await findOutlookConnection(db, eventId))?.brokenAt).toBeNull();
+  });
+
+  it("linking puts the meetings already accepted on Outlook", async () => {
+    await acceptedMeeting();
+
+    await link();
+    await runOutlookJobs(db, outlook);
+
+    expect(outlook.upsert).toHaveBeenCalledOnce();
+  });
+
+  describe("beside Google Calendar", () => {
+    let google: ReturnType<typeof fakeGoogle>;
+    let googleAccountId: string;
+
+    beforeEach(async () => {
+      googleAccountId = (
+        await insertAccount(db, {
+          providerId: "google",
+          scope: "https://www.googleapis.com/auth/calendar.events",
+          user: alice,
+        })
+      ).id;
+      google = fakeGoogle();
+      await linkEventCalendar(db, { eventId, userId: alice.id, now: NOW });
+      await link();
+    });
+
+    it("puts each meeting on both calendars, keeping both links", async () => {
+      const { meetingId } = await acceptedMeeting();
+
+      await runCalendarJobs(db, google);
+      await runOutlookJobs(db, outlook);
+
+      expect(google.upsert).toHaveBeenCalledOnce();
+      expect(outlook.upsert).toHaveBeenCalledOnce();
+      expect(await meetingRow(meetingId)).toMatchObject({
+        meetUrl: "https://meet.google.com/abc-defg-hij",
+        teamsUrl: TEAMS_URL,
+      });
+    });
+
+    it("sends no confirmation email while the other calendar still invites", async () => {
+      await acceptedMeeting();
+      outlook.upsert.mockRejectedValue(
+        new OutlookAccessError("Microsoft refused access with 401")
+      );
+
+      await runOutlookJobs(db, outlook);
+
+      expect(await confirmations()).toEqual([]);
+    });
+
+    it("keeps Outlook working while Google refuses access", async () => {
+      await setAccountBroken(db, "google-calendar", googleAccountId, NOW);
+      const { guest } = await sentMeeting();
+
+      await acceptMeeting(db, { guestId: guest.id, now: NOW });
+
+      expect(await confirmations()).toEqual([]);
+    });
+  });
+});

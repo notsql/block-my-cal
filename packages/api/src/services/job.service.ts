@@ -73,13 +73,14 @@ const insertJobsWhen = async (
 // The runner reads what the meetings are now. Queued only while `when` holds.
 export const enqueueCalendarJobs = async (
   db: Database,
-  eventId: string,
-  meetingIds: string[],
-  when: SQL
+  kind: typeof JobKind.CalendarUpsert | typeof JobKind.OutlookUpsert,
+  request: { eventId: string; meetingIds: string[]; when: SQL }
 ): Promise<void> => {
+  const { eventId, meetingIds, when } = request;
+
   await insertJobsWhen(
     db,
-    JobKind.CalendarUpsert,
+    kind,
     [...new Set(meetingIds)].map((meetingId) => ({ eventId, meetingId })),
     when
   );
@@ -99,6 +100,24 @@ export const enqueueCalendarRemoval = async (
     meetingIds.map((meetingId) => ({
       kind: JobKind.CalendarCancel,
       payload: { accountId, meetingId },
+    }))
+  );
+};
+
+// Outlook picked the events' IDs, so the jobs carry them; the meetings will be gone.
+export const enqueueOutlookRemoval = async (
+  db: Database,
+  accountId: string | null,
+  outlookEventIds: string[]
+): Promise<void> => {
+  if (accountId === null || outlookEventIds.length === 0) {
+    return;
+  }
+
+  await db.insert(job).values(
+    outlookEventIds.map((outlookEventId) => ({
+      kind: JobKind.OutlookCancel,
+      payload: { accountId, outlookEventId },
     }))
   );
 };

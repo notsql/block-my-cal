@@ -15,6 +15,30 @@ import type { GuestBooking } from "./guest-booking-types";
 import { MeetingSummary } from "./meeting-summary";
 import { StatusPanel } from "./status-panel";
 
+// One call link is just the meeting's; with both calendars linked, each says which it is.
+const JoinLinks = ({
+  meeting,
+}: {
+  meeting: NonNullable<GuestBooking["meeting"]>;
+}) => {
+  const calls = [
+    { name: "Google Meet", url: meeting.meetUrl },
+    { name: "Microsoft Teams", url: meeting.teamsUrl },
+  ].flatMap(({ name, url }) => (url === null ? [] : [{ name, url }]));
+
+  return calls.map(({ name, url }) => (
+    <a
+      className={buttonVariants()}
+      href={url}
+      key={name}
+      rel="noopener"
+      target="_blank"
+    >
+      {calls.length === 1 ? "Join meeting" : `Join on ${name}`}
+    </a>
+  ));
+};
+
 export const GuestBookingBody = ({
   booking,
   event,
@@ -51,16 +75,7 @@ export const GuestBookingBody = ({
       <StatusPanel
         actions={
           <>
-            {meeting.meetUrl ? (
-              <a
-                className={buttonVariants()}
-                href={meeting.meetUrl}
-                rel="noopener"
-                target="_blank"
-              >
-                Join meeting
-              </a>
-            ) : null}
+            <JoinLinks meeting={meeting} />
             <AddToCalendar
               eventName={booking.eventName}
               meeting={meeting}

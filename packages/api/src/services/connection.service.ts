@@ -8,11 +8,12 @@ import type {
   SheetsSettings,
 } from "@bmc/models/connector";
 import { ConnectorKind, connectors } from "@bmc/models/connector";
+import { JobKind } from "@bmc/models/job";
 import type { SQL } from "drizzle-orm";
 import { and, eq, exists, isNotNull } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
-import { findGoogleAccount, findGoogleEmail } from "./account.service";
+import { findGoogleEmail, findLinkedAccount } from "./account.service";
 import { eventNotFound, findEventName } from "./event.service";
 import { enqueueCalendarJobs } from "./job.service";
 
@@ -77,6 +78,55 @@ export const findSheetsConnection = async (
   };
 };
 
+export const findOutlookConnection = async (
+  db: Database,
+  eventId: string
+): Promise<Connection<CalendarSettings> | undefined> => {
+  const found = await findRow(db, eventId, ConnectorKind.OutlookCalendar);
+
+  if (!found) {
+    return;
+  }
+
+  return {
+    ...found,
+    settings: connectors[ConnectorKind.OutlookCalendar].settings.parse(
+      found.settings
+    ),
+  };
+};
+
+// The calendars that put meetings in front of everyone on them, each by its own invite.
+const CALENDAR_KINDS = [
+  ConnectorKind.GoogleCalendar,
+  ConnectorKind.OutlookCalendar,
+] as const;
+type CalendarKind = (typeof CALENDAR_KINDS)[number];
+
+const UPSERT_JOBS = {
+  [ConnectorKind.GoogleCalendar]: JobKind.CalendarUpsert,
+  [ConnectorKind.OutlookCalendar]: JobKind.OutlookUpsert,
+} as const satisfies Record<CalendarKind, JobKind>;
+
+// True while a linked calendar other than `except` still accepts its link, so its invite
+// confirms the meeting and no email is needed.
+export const hasWorkingCalendar = async (
+  db: Database,
+  eventId: string,
+  except?: CalendarKind
+): Promise<boolean> => {
+  const working = await db.query.eventConnection.findFirst({
+    where: {
+      eventId,
+      kind: { in: CALENDAR_KINDS.filter((kind) => kind !== except) },
+      brokenAt: { isNull: true },
+    },
+    columns: { id: true },
+  });
+
+  return working !== undefined;
+};
+
 const toView = (
   found: EventConnection,
   accountEmail: string | null
@@ -91,6 +141,14 @@ const toView = (
     };
   }
 
+  if (found.kind === ConnectorKind.OutlookCalendar) {
+    return {
+      ...shared,
+      kind: found.kind,
+      settings: connectors[found.kind].settings.parse(found.settings),
+    };
+  }
+
   return {
     ...shared,
     kind: found.kind,
@@ -98,7 +156,7 @@ const toView = (
   };
 };
 
-// Each row with the Google address it runs through, read in one query plus one per row.
+// Each row with the address it runs through, read in one query plus one per row.
 const listWithEmails = async (
   db: Database,
   eventId: string
@@ -154,7 +212,7 @@ export const legacyConnectorFields = async (db: Database, eventId: string) => {
   };
 };
 
-// Runs through the caller's own Google login, which must have granted the connector's scope.
+// Runs through the caller's own login, which must have granted the connector's scope.
 // Linking again replaces the event's link of that kind and clears any refusal.
 export const linkConnection = async (
   db: Database,
@@ -162,7 +220,7 @@ export const linkConnection = async (
 ): Promise<void> => {
   const definition = connectors[request.kind];
   const [account, found] = await Promise.all([
-    findGoogleAccount(db, request.userId, definition.scope),
+    findLinkedAccount(db, request.userId, definition),
     findEventName(db, request.eventId),
   ]);
 
@@ -273,21 +331,36 @@ export const hasConnection = (
       )
   );
 
-// Keeps a linked calendar in step with these meetings; a no-op while the event has none.
-// The check and the insert are one statement, so a caller pays no extra round trip.
+// Keeps one kind of linked calendar in step with these meetings; a no-op while the event has
+// none. The check and the insert are one statement, so a caller pays no extra round trip.
+export const enqueueConnectionSync = async (
+  db: Database,
+  kind: CalendarKind,
+  request: { eventId: string; meetingIds: string[] }
+): Promise<void> => {
+  const { eventId, meetingIds } = request;
+
+  if (meetingIds.length === 0) {
+    return;
+  }
+
+  await enqueueCalendarJobs(db, UPSERT_JOBS[kind], {
+    eventId,
+    meetingIds,
+    when: hasConnection(db, eventId, kind),
+  });
+};
+
+// Keeps every linked calendar in step with these meetings, each by its own jobs so one
+// refusing access holds up none of the others.
 export const enqueueCalendarSync = async (
   db: Database,
   eventId: string,
   meetingIds: string[]
 ): Promise<void> => {
-  if (meetingIds.length === 0) {
-    return;
-  }
-
-  await enqueueCalendarJobs(
-    db,
-    eventId,
-    meetingIds,
-    hasConnection(db, eventId, ConnectorKind.GoogleCalendar)
+  await Promise.all(
+    CALENDAR_KINDS.map((kind) =>
+      enqueueConnectionSync(db, kind, { eventId, meetingIds })
+    )
   );
 };

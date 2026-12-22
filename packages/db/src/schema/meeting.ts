@@ -33,6 +33,10 @@ export const meeting = pgTable(
     sentBy: foreignId("sent_by", () => user.id, "set null"),
     calendarEventId: text("calendar_event_id"),
     meetUrl: text("meet_url"),
+    // The event Outlook made for the meeting, and its Teams link; beside Google's, since an
+    // event can be on both calendars.
+    outlookEventId: text("outlook_event_id"),
+    teamsUrl: text("teams_url"),
     ...timestamps,
   },
   (table) => [

@@ -17,8 +17,9 @@ import {
 } from "../lib/google-calendar";
 import { findAccountOwner } from "./account.service";
 import {
-  enqueueCalendarSync,
+  enqueueConnectionSync,
   findCalendarConnection,
+  hasWorkingCalendar,
   linkConnection,
   setAccountBroken,
 } from "./connection.service";
@@ -95,16 +96,19 @@ const asAccount = async (
 };
 
 // Google refusing a meeting that never reached the calendar would leave its accepted guests
-// unconfirmed, so they and the panel are emailed instead. Only the refusal that breaks the
-// link emails; retries while it stays broken do not.
+// unconfirmed, so they and the panel are emailed instead, unless Outlook still invites them.
+// Only the refusal that breaks the link emails; retries while it stays broken do not.
 const confirmByEmail = async (
   db: Database,
   event: Event,
   found: MeetingView
 ): Promise<void> => {
-  const replyTo = await findOrganiserEmail(db, event.id);
+  const [replyTo, invited] = await Promise.all([
+    findOrganiserEmail(db, event.id),
+    hasWorkingCalendar(db, event.id, ConnectorKind.GoogleCalendar),
+  ]);
 
-  if (!replyTo) {
+  if (!replyTo || invited) {
     return;
   }
 
@@ -260,9 +264,8 @@ export const linkEventCalendar = async (
       endsAfter: request.now,
     });
 
-    await enqueueCalendarSync(
-      tx,
-      request.eventId,
-      meetings.map(({ id }) => id)
-    );
+    await enqueueConnectionSync(tx, ConnectorKind.GoogleCalendar, {
+      eventId: request.eventId,
+      meetingIds: meetings.map(({ id }) => id),
+    });
   });

@@ -16,6 +16,8 @@ import { moduleError } from "../lib/errors";
 import {
   enqueueCalendarSync,
   findCalendarConnection,
+  findOutlookConnection,
+  hasWorkingCalendar,
 } from "./connection.service";
 import {
   deleteEvent,
@@ -35,10 +37,15 @@ import {
   setGuestsStatus,
   storeGuestTokens,
 } from "./guest.service";
-import { enqueueCalendarRemoval, enqueueEmails } from "./job.service";
+import {
+  enqueueCalendarRemoval,
+  enqueueEmails,
+  enqueueOutlookRemoval,
+} from "./job.service";
 import {
   leaveMeeting,
   listMeetings,
+  listOutlookEventIds,
   markMeetingsSent,
   setAccepted,
   setMeetingStatus,
@@ -313,8 +320,8 @@ export const enqueueConfirmations = async (
   );
 };
 
-// A working linked calendar confirms by its invite; otherwise, or while Google refuses the
-// link, the guest and panel are emailed.
+// A working linked calendar confirms by its invite; otherwise, or while every linked calendar
+// refuses its link, the guest and panel are emailed.
 const confirmAccepted = async (
   db: Database,
   accepted: {
@@ -326,12 +333,12 @@ const confirmAccepted = async (
 ): Promise<void> => {
   const { event, found } = accepted;
 
-  const [, calendar] = await Promise.all([
+  const [, invited] = await Promise.all([
     enqueueCalendarSync(db, event.id, [found.id]),
-    findCalendarConnection(db, event.id),
+    hasWorkingCalendar(db, event.id),
   ]);
 
-  if (calendar && calendar.brokenAt === null) {
+  if (invited) {
     return;
   }
 
@@ -414,13 +421,15 @@ export const deleteEventAndMeetings = async (
   request: { eventId: string; now: Date; replyTo: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    const [event, meetings, calendar] = await Promise.all([
+    const [event, meetings, calendar, outlook, onOutlook] = await Promise.all([
       findLockedEvent(tx, request.eventId),
       listMeetings(tx, request.eventId, {
         status: MeetingStatus.Sent,
         endsAfter: request.now,
       }),
       findCalendarConnection(tx, request.eventId),
+      findOutlookConnection(tx, request.eventId),
+      listOutlookEventIds(tx, request.eventId, request.now),
     ]);
     const told = meetings.flatMap((found) =>
       [...found.guests, ...found.hosts].map(({ email }) =>
@@ -440,6 +449,7 @@ export const deleteEventAndMeetings = async (
         calendar?.accountId ?? null,
         meetings.map(({ id }) => id)
       ),
+      enqueueOutlookRemoval(tx, outlook?.accountId ?? null, onOutlook),
       deleteEvent(tx, request.eventId),
     ]);
   });
