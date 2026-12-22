@@ -13,11 +13,11 @@ export interface CalendarAccount {
 // A meeting as it should look on the organiser's calendar.
 export interface CalendarMeeting {
   attendees: string[];
-  calendarEventId: string;
   // Lets Google create the Meet link once, however often the request is retried.
   conferenceRequestId: string;
   description: string;
   endsAt: Date;
+  eventId: string;
   location: string | null;
   online: boolean;
   startsAt: Date;
@@ -26,7 +26,7 @@ export interface CalendarMeeting {
 }
 
 export interface CalendarClient {
-  remove: (account: CalendarAccount, calendarEventId: string) => Promise<void>;
+  remove: (account: CalendarAccount, eventId: string) => Promise<void>;
   upsert: (
     account: CalendarAccount,
     meeting: CalendarMeeting
@@ -88,7 +88,8 @@ const meetRequest = (meeting: CalendarMeeting) => ({
 const eventBody = (meeting: CalendarMeeting) => ({
   summary: meeting.summary,
   description: meeting.description,
-  location: meeting.location ?? undefined,
+  // Sent even when empty, so a place the meeting no longer has is cleared.
+  location: meeting.location ?? "",
   status: "confirmed",
   start: {
     dateTime: meeting.startsAt.toISOString(),
@@ -153,7 +154,7 @@ export const createGoogleCalendar = (config: {
   // Patching keeps the Meet link of an event that has one; a 404 means it is not there yet.
   const upsert: CalendarClient["upsert"] = async (account, meeting) => {
     const token = await tokenFor(account);
-    const path = `/${meeting.calendarEventId}`;
+    const path = `/${meeting.eventId}`;
     const patched = await call(token, {
       method: "PATCH",
       path,
@@ -165,7 +166,7 @@ export const createGoogleCalendar = (config: {
         method: "POST",
         path: "",
         body: {
-          id: meeting.calendarEventId,
+          id: meeting.eventId,
           ...eventBody(meeting),
           ...(meeting.online ? meetRequest(meeting) : {}),
         },
@@ -190,11 +191,11 @@ export const createGoogleCalendar = (config: {
   };
 
   // An event already gone is as good as deleted.
-  const remove: CalendarClient["remove"] = async (account, calendarEventId) => {
+  const remove: CalendarClient["remove"] = async (account, eventId) => {
     const token = await tokenFor(account);
     const response = await call(token, {
       method: "DELETE",
-      path: `/${calendarEventId}`,
+      path: `/${eventId}`,
     });
 
     if (response.ok || response.status === 404 || response.status === 410) {

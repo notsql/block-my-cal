@@ -20,6 +20,8 @@ export const eventFixture = (
   bulkDeadline: null,
   autoReassign: false,
   status: "draft",
+  video: "google_meet",
+  videoUrl: null,
   calendarAccountId: null,
   calendarBrokenAt: null,
   calendarEmail: null,

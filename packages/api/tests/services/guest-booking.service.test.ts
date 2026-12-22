@@ -2,7 +2,6 @@ import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
-import { meeting } from "@bmc/db/schema/meeting";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hashToken } from "../../src/lib/token";
@@ -18,6 +17,7 @@ import { sendMeetings } from "../../src/services/meeting-status.service";
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
+  insertCalendarEvent,
   insertEvent,
   insertGuest,
   insertMeeting,
@@ -440,7 +440,6 @@ describe("guest booking service", () => {
         format: "online",
         roomName: null,
         meetUrl: null,
-        teamsUrl: null,
         onOrganiserCalendar: false,
       });
     });
@@ -448,17 +447,19 @@ describe("guest booking service", () => {
     it("gives the Meet link once the meeting is on the organiser's calendar", async () => {
       await setUp();
       const guest = await insertGuest(db, { eventId, status: "accepted" });
-      await insertMeeting(db, {
+      const sent = await insertMeeting(db, {
         eventId,
         startsAt: "2027-01-11T01:00:00Z",
         endsAt: "2027-01-11T01:30:00Z",
         status: "sent",
         hosts: [host],
         guestIds: [guest.id],
-      });
-      await db.update(meeting).set({
-        calendarEventId: "abc123",
         meetUrl: "https://meet.google.com/abc-defg-hij",
+      });
+      await insertCalendarEvent(db, {
+        meetingId: sent.id,
+        kind: "google-calendar",
+        eventId: "abc123",
       });
 
       expect((await getBooking(db, guest.id)).meeting).toMatchObject({
@@ -470,6 +471,30 @@ describe("guest booking service", () => {
     it("gives the Teams link once the meeting is on the organiser's Outlook", async () => {
       await setUp();
       const guest = await insertGuest(db, { eventId, status: "accepted" });
+      const sent = await insertMeeting(db, {
+        eventId,
+        startsAt: "2027-01-11T01:00:00Z",
+        endsAt: "2027-01-11T01:30:00Z",
+        status: "sent",
+        hosts: [host],
+        guestIds: [guest.id],
+        meetUrl: "https://teams.microsoft.com/l/meetup-join/abc",
+      });
+      await insertCalendarEvent(db, {
+        meetingId: sent.id,
+        kind: "outlook-calendar",
+        eventId: "AAMk-1",
+      });
+
+      expect((await getBooking(db, guest.id)).meeting).toMatchObject({
+        meetUrl: "https://teams.microsoft.com/l/meetup-join/abc",
+        onOrganiserCalendar: true,
+      });
+    });
+
+    it("gives the organiser's own link with no calendar linked", async () => {
+      await setUp();
+      const guest = await insertGuest(db, { eventId, status: "accepted" });
       await insertMeeting(db, {
         eventId,
         startsAt: "2027-01-11T01:00:00Z",
@@ -478,15 +503,13 @@ describe("guest booking service", () => {
         hosts: [host],
         guestIds: [guest.id],
       });
-      await db.update(meeting).set({
-        outlookEventId: "AAMk-1",
-        teamsUrl: "https://teams.microsoft.com/l/meetup-join/abc",
-      });
+      await db
+        .update(event)
+        .set({ video: "custom", videoUrl: "https://zoom.us/j/123" });
 
       expect((await getBooking(db, guest.id)).meeting).toMatchObject({
-        meetUrl: null,
-        teamsUrl: "https://teams.microsoft.com/l/meetup-join/abc",
-        onOrganiserCalendar: true,
+        meetUrl: "https://zoom.us/j/123",
+        onOrganiserCalendar: false,
       });
     });
   });

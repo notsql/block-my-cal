@@ -7,6 +7,7 @@ import {
   withEventRules,
 } from "@bmc/models/event";
 import type { MemberRole } from "@bmc/models/event-member";
+import { eventVideoSchema } from "@bmc/models/video";
 import { z } from "zod";
 
 import {
@@ -33,6 +34,7 @@ import { getDashboard } from "../services/event-dashboard.service";
 import { updateEventWithRepairs } from "../services/meeting-repair.service";
 import { deleteEventAndMeetings } from "../services/meeting-status.service";
 import { linkEventSheet } from "../services/sheet.service";
+import { updateEventVideo } from "../services/video.service";
 
 const updateInput = withEventRules(
   z.object({ eventId: idSchema("evt"), ...eventSettingsShape })
@@ -77,6 +79,19 @@ export const eventController = {
           now: new Date(),
         })
     ),
+  // Where online meetings happen, apart from the settings above: it belongs with the
+  // connected calendars, which some kinds of call need.
+  updateVideo: organiserProcedure
+    .use(syncsEventSheet)
+    .input(eventIdInput.and(eventVideoSchema))
+    .handler(async ({ context, input }) => {
+      await updateEventVideo(context.db, {
+        eventId: context.member.eventId,
+        now: new Date(),
+        video: input.video,
+        videoUrl: input.videoUrl,
+      });
+    }),
   open: eventProcedure
     .input(eventIdInput)
     .handler(

@@ -20,6 +20,12 @@ export const GOOGLE_CALENDAR_SCOPE =
 // Lets the job runner create a sheet, or write to one the organiser picked, and nothing else in their Drive.
 export const GOOGLE_SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
-// Lets the job runner create, change and cancel meetings on the organiser's Outlook calendar,
-// Teams link included.
+// Lets the job runner make a Meet call, and see only the calls it made.
+export const GOOGLE_MEET_SCOPE =
+  "https://www.googleapis.com/auth/meetings.space.created";
+
+// Lets the job runner make a Teams call. Work and school accounts only.
+export const MICROSOFT_TEAMS_SCOPE = "OnlineMeetings.ReadWrite";
+
+// Lets the job runner create, change and cancel meetings on the organiser's Outlook calendar.
 export const OUTLOOK_CALENDAR_SCOPE = "Calendars.ReadWrite";

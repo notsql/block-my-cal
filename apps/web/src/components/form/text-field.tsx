@@ -15,7 +15,7 @@ interface TextFieldProps {
   action?: ReactNode;
   autoComplete?: string;
   description?: string;
-  inputMode?: "email";
+  inputMode?: "email" | "url";
   label: string;
   type?: "email" | "password" | "text";
 }

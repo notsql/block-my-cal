@@ -28,17 +28,20 @@ export const findAccountOwner = async (
     columns: { userId: true },
   });
 
-// Microsoft often leaves the email out, but its sign-in name is the address.
-const idTokenClaims = z.union([
-  z.object({ email: z.string() }).transform(({ email }) => email),
-  z
-    .object({ preferred_username: z.string() })
-    .transform(({ preferred_username }) => preferred_username),
-]);
+// The tenant Microsoft puts every personal account in.
+const PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
+
+const idTokenClaims = z.object({
+  email: z.string().optional(),
+  // Microsoft often leaves the email out, but its sign-in name is the address.
+  preferred_username: z.string().optional(),
+  tid: z.string().optional(),
+});
+type IdTokenClaims = z.infer<typeof idTokenClaims>;
 
 // The ID token Google or Microsoft sent when the service was linked; it came straight from
 // their token endpoint, so its claims need no signature check here.
-const emailFromIdToken = (idToken: string): string | null => {
+const claimsOf = (idToken: string): IdTokenClaims | null => {
   const [, payload] = idToken.split(".");
 
   if (!payload) {
@@ -56,6 +59,24 @@ const emailFromIdToken = (idToken: string): string | null => {
   }
 };
 
+const findClaims = async (
+  db: Database,
+  accountId: string
+): Promise<IdTokenClaims | null> => {
+  const found = await db.query.account.findFirst({
+    where: { id: accountId },
+    columns: { idToken: true },
+  });
+
+  return found?.idToken ? claimsOf(found.idToken) : null;
+};
+
+export const isPersonalMicrosoft = async (
+  db: Database,
+  accountId: string
+): Promise<boolean> =>
+  (await findClaims(db, accountId))?.tid === PERSONAL_TENANT;
+
 // The address a linked service runs through, which may differ from the organiser's sign-in
 // email. Named for Google, its first provider; it reads Microsoft's too.
 export const findGoogleEmail = async (
@@ -66,14 +87,7 @@ export const findGoogleEmail = async (
     return null;
   }
 
-  const found = await db.query.account.findFirst({
-    where: { id: accountId },
-    columns: { idToken: true },
-  });
+  const claims = await findClaims(db, accountId);
 
-  if (!found?.idToken) {
-    return null;
-  }
-
-  return emailFromIdToken(found.idToken);
+  return claims?.email ?? claims?.preferred_username ?? null;
 };

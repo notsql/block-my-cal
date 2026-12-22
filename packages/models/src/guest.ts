@@ -51,14 +51,12 @@ export interface Booking {
   meeting: {
     endsAt: Date;
     format: MeetingFormat;
-    // The Google Meet link, once the meeting is on the organiser's Google Calendar.
+    // Where to join: the call made for the meeting, or the organiser's own link.
     meetUrl: string | null;
     // Google or Outlook has already invited the guest, so adding it themselves would double it.
     onOrganiserCalendar: boolean;
     roomName: string | null;
     startsAt: Date;
-    // The Teams link, once the meeting is on the organiser's Outlook calendar.
-    teamsUrl: string | null;
   } | null;
   name: string;
   publicSlug: string;

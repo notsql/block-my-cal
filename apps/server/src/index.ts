@@ -10,6 +10,10 @@ import { runCalendarJobs } from "@bmc/api/services/calendar.service";
 import { runEmailJobs } from "@bmc/api/services/job.service";
 import { runOutlookJobs } from "@bmc/api/services/outlook.service";
 import { runSheetJobs } from "@bmc/api/services/sheet.service";
+import {
+  createVideoCallClients,
+  runVideoJobs,
+} from "@bmc/api/services/video-call.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
 import type { Database } from "@bmc/db";
@@ -76,6 +80,9 @@ const calendarFor = (auth: Auth) =>
 const outlookFor = (auth: Auth) =>
   createOutlookCalendar({ getAccessToken: accessTokenFor(auth) });
 
+const videoFor = (auth: Auth) =>
+  createVideoCallClients({ getAccessToken: accessTokenFor(auth) });
+
 const sheetsFor = (auth: Auth) =>
   createGoogleSheets({ getAccessToken: accessTokenFor(auth) });
 
@@ -87,9 +94,12 @@ const afterResponse = async (
 ): Promise<void> => {
   try {
     await runEmailJobs(db, sendEmail);
+    // Before the calendars, which wait for the link, and Google's before Outlook's, as it can
+    // make a Meet link of its own.
+    await runVideoJobs(db, videoFor(auth));
     await runCalendarJobs(db, calendarFor(auth));
     await runOutlookJobs(db, outlookFor(auth));
-    // After the calendars, so a Meet or Teams link just made reaches the sheet in the same pass.
+    // After them all, so a link just made reaches the sheet in the same pass.
     await runSheetJobs(db, sheetsFor(auth));
   } finally {
     await db.$client.end();

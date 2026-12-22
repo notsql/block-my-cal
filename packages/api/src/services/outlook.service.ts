@@ -3,7 +3,7 @@ import type { Event } from "@bmc/db/schema/event";
 import { ConnectorKind } from "@bmc/models/connector";
 import { JobKind } from "@bmc/models/job";
 import type { MeetingView } from "@bmc/models/meeting";
-import { MeetingFormat, MeetingStatus } from "@bmc/models/meeting";
+import { MeetingStatus } from "@bmc/models/meeting";
 import { z } from "zod";
 
 import type { CalendarAccount } from "../lib/google-calendar";
@@ -11,51 +11,53 @@ import type { OutlookClient, OutlookMeeting } from "../lib/outlook-calendar";
 import { OutlookAccessError } from "../lib/outlook-calendar";
 import { findAccountOwner } from "./account.service";
 import {
-  enqueueConnectionSync,
+  calendarsOf,
+  enqueueCalendarSync,
   findOutlookConnection,
-  hasWorkingCalendar,
   linkConnection,
+  listConnectionLinks,
   setAccountBroken,
 } from "./connection.service";
 import { findEvent } from "./event.service";
 import { findOrganiserEmail } from "./event-member.service";
 import { claimJobs, failJob, finishJob, MAX_ATTEMPTS } from "./job.service";
 import {
-  findOutlookEventId,
+  findMeetingLinks,
   listMeetings,
-  setOutlookEvent,
+  setCalendarEvent,
+  setMeetingLinks,
 } from "./meeting.service";
 import { enqueueConfirmations } from "./meeting-status.service";
 import { enqueueSheetSync } from "./sheet.service";
+import type { CalendarPlan } from "./video.service";
+import { planCalendar } from "./video.service";
 
-// Sent meetings on the organiser's Outlook calendar with a Teams link, kept in step through
-// the job queue beside Google Calendar's, so an event can be on both.
+// Sent meetings on the organiser's Outlook calendar, kept in step through the job queue beside
+// Google Calendar's, so an event can be on both.
 
-const syncPayload = z.object({ eventId: z.string(), meetingId: z.string() });
+const syncPayload = z.object({
+  alone: z.boolean().default(false),
+  eventId: z.string(),
+  meetingId: z.string(),
+});
 const removalPayload = z.object({
   accountId: z.string(),
-  outlookEventId: z.string(),
+  eventId: z.string(),
 });
 
 const toOutlookMeeting = (
   event: Event,
   found: MeetingView,
-  outlookEventId: string | null
+  request: { eventId: string | null; plan: CalendarPlan }
 ): OutlookMeeting => ({
-  outlookEventId,
+  eventId: request.eventId,
   transactionId: found.id,
   summary: `${event.name}: ${found.guests.map(({ name }) => name).join(", ")}`,
   description: "Arranged with notcal.",
   startsAt: found.startsAt,
   endsAt: found.endsAt,
-  location: found.room?.name ?? null,
-  online: found.format === MeetingFormat.Online,
-  attendees: [
-    ...new Set([
-      ...found.hosts.map(({ email }) => email),
-      ...found.guests.map(({ email }) => email),
-    ]),
-  ],
+  location: request.plan.place,
+  attendees: request.plan.attendees,
 });
 
 // Runs the work as the account's owner. Microsoft refusing access marks every event on that
@@ -90,19 +92,20 @@ const asAccount = async (
 };
 
 // Microsoft refusing a meeting that never reached the calendar would leave its accepted
-// guests unconfirmed, so they and the panel are emailed instead, unless Google still invites
-// them. Only the refusal that breaks the link emails; retries while it stays broken do not.
+// guests unconfirmed, so they and the panel are emailed instead, unless Google does the
+// inviting. Only the refusal that breaks the link emails; retries while it stays broken do not.
 const confirmByEmail = async (
   db: Database,
   event: Event,
   found: MeetingView
 ): Promise<void> => {
-  const [replyTo, invited] = await Promise.all([
+  const [replyTo, links] = await Promise.all([
     findOrganiserEmail(db, event.id),
-    hasWorkingCalendar(db, event.id, ConnectorKind.OutlookCalendar),
+    listConnectionLinks(db, event.id),
   ]);
+  const [inviting] = calendarsOf(links);
 
-  if (!replyTo || invited) {
+  if (!replyTo || inviting?.kind !== ConnectorKind.OutlookCalendar) {
     return;
   }
 
@@ -124,8 +127,9 @@ const confirmByEmail = async (
 const syncMeeting = async (
   db: Database,
   outlook: OutlookClient,
-  { eventId, meetingId }: z.infer<typeof syncPayload>
+  request: z.infer<typeof syncPayload>
 ): Promise<void> => {
+  const { eventId, meetingId } = request;
   const [found, linked] = await Promise.all([
     findEvent(db, eventId),
     findOutlookConnection(db, eventId),
@@ -137,10 +141,12 @@ const syncMeeting = async (
 
   const { accountId } = linked;
 
-  const [[current], onOutlook] = await Promise.all([
+  const [[current], links, connections] = await Promise.all([
     listMeetings(db, eventId, { meetingIds: [meetingId] }),
-    findOutlookEventId(db, meetingId),
+    findMeetingLinks(db, meetingId),
+    listConnectionLinks(db, eventId),
   ]);
+  const onOutlook = links.calendarEvents[ConnectorKind.OutlookCalendar] ?? null;
 
   if (current?.status !== MeetingStatus.Sent) {
     if (onOutlook === null) {
@@ -149,10 +155,14 @@ const syncMeeting = async (
 
     await asAccount(db, accountId, async (account) => {
       await outlook.remove(account, onOutlook);
-      await setOutlookEvent(db, meetingId, {
-        outlookEventId: null,
-        teamsUrl: null,
-      });
+      await Promise.all([
+        setCalendarEvent(db, {
+          eventId: null,
+          kind: ConnectorKind.OutlookCalendar,
+          meetingId,
+        }),
+        setMeetingLinks(db, meetingId, { meetUrl: null, videoProvider: null }),
+      ]);
     });
     await enqueueSheetSync(db, eventId);
     return;
@@ -164,14 +174,31 @@ const syncMeeting = async (
     return;
   }
 
+  const plan = planCalendar(ConnectorKind.OutlookCalendar, {
+    alone: request.alone,
+    connections,
+    event: found,
+    found: current,
+    links,
+  });
+
+  // Making the call, or giving up on it, queues this again.
+  if (plan.waits) {
+    return;
+  }
+
   try {
     await asAccount(db, accountId, async (account) => {
-      const made = await outlook.upsert(
+      const { eventId: made } = await outlook.upsert(
         account,
-        toOutlookMeeting(found, current, onOutlook)
+        toOutlookMeeting(found, current, { eventId: onOutlook, plan })
       );
 
-      await setOutlookEvent(db, meetingId, made);
+      await setCalendarEvent(db, {
+        eventId: made,
+        kind: ConnectorKind.OutlookCalendar,
+        meetingId,
+      });
     });
   } catch (error) {
     if (
@@ -184,9 +211,6 @@ const syncMeeting = async (
 
     throw error;
   }
-
-  // The sheet shows the Teams link, which Outlook only gives now.
-  await enqueueSheetSync(db, eventId);
 };
 
 const runJob = async (
@@ -203,7 +227,7 @@ const runJob = async (
       await syncMeeting(db, outlook, sync.data);
     } else if (kind === JobKind.OutlookCancel && removal.success) {
       await asAccount(db, removal.data.accountId, (account) =>
-        outlook.remove(account, removal.data.outlookEventId)
+        outlook.remove(account, removal.data.eventId)
       );
     } else {
       await failJob(db, {
@@ -256,8 +280,10 @@ export const linkEventOutlook = async (
       endsAfter: request.now,
     });
 
-    await enqueueConnectionSync(tx, ConnectorKind.OutlookCalendar, {
-      eventId: request.eventId,
-      meetingIds: meetings.map(({ id }) => id),
-    });
+    await enqueueCalendarSync(
+      tx,
+      request.eventId,
+      meetings.map(({ id }) => id),
+      [ConnectorKind.OutlookCalendar]
+    );
   });

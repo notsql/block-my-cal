@@ -11,7 +11,9 @@ import { count, eq, inArray, sql } from "drizzle-orm";
 import { guestInvitationEmail } from "../emails/guest-invitation";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
+import { joinUrlOf } from "../lib/join-url";
 import { hashToken, newToken } from "../lib/token";
+import { calendarLinksQuery } from "./connection.service";
 import type { BookableEvent } from "./event.service";
 import {
   bookableColumns,
@@ -141,12 +143,17 @@ const readBooking = async (
               startsAt: true,
               endsAt: true,
               format: true,
-              calendarEventId: true,
               meetUrl: true,
-              outlookEventId: true,
-              teamsUrl: true,
             },
-            with: { room: { columns: { name: true } } },
+            with: {
+              calendarEvents: { columns: { kind: true } },
+              // Apart from the event above, which is public: its own link is not.
+              event: {
+                columns: { video: true, videoUrl: true },
+                with: { connections: calendarLinksQuery },
+              },
+              room: { columns: { name: true } },
+            },
           },
         },
       },
@@ -154,6 +161,22 @@ const readBooking = async (
   });
 
 type FoundBooking = NonNullable<Awaited<ReturnType<typeof readBooking>>>;
+
+type SentMeeting = NonNullable<
+  FoundBooking["meetingGuests"][number]["meeting"]
+>;
+
+// Only the calendar linked first invites people, so being on the other is not enough. Once
+// all are unlinked, the invite already sent still stands.
+const isInvited = ({ calendarEvents, event }: SentMeeting): boolean => {
+  const inviting = event.connections[0]?.kind;
+
+  if (inviting === undefined) {
+    return calendarEvents.length > 0;
+  }
+
+  return calendarEvents.some(({ kind }) => kind === inviting);
+};
 
 const toBooking = (found: FoundBooking): Booking => {
   const sent = found.meetingGuests[0]?.meeting;
@@ -172,10 +195,8 @@ const toBooking = (found: FoundBooking): Booking => {
           endsAt: sent.endsAt,
           format: sent.format,
           roomName: sent.room?.name ?? null,
-          meetUrl: sent.meetUrl,
-          teamsUrl: sent.teamsUrl,
-          onOrganiserCalendar:
-            sent.calendarEventId !== null || sent.outlookEventId !== null,
+          meetUrl: joinUrlOf(sent.event, sent),
+          onOrganiserCalendar: isInvited(sent),
         }
       : null,
   };

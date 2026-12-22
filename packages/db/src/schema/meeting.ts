@@ -11,7 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { user } from "./auth";
-import { event } from "./event";
+import { event, videoProvider } from "./event";
 import { room } from "./room";
 
 export const meetingFormat = pgEnum("meeting_format", MeetingFormat);
@@ -31,12 +31,12 @@ export const meeting = pgTable(
     needsAttention: boolean("needs_attention").default(false).notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     sentBy: foreignId("sent_by", () => user.id, "set null"),
+    // Superseded by meeting_calendar_event; kept until the server that reads it is replaced.
     calendarEventId: text("calendar_event_id"),
+    // The call made for this meeting, and the connected service that made it; null when Google
+    // Calendar did, along with its event.
     meetUrl: text("meet_url"),
-    // The event Outlook made for the meeting, and its Teams link; beside Google's, since an
-    // event can be on both calendars.
-    outlookEventId: text("outlook_event_id"),
-    teamsUrl: text("teams_url"),
+    videoProvider: videoProvider("video_provider"),
     ...timestamps,
   },
   (table) => [

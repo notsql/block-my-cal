@@ -13,11 +13,13 @@ import { meetingSentEmail } from "../emails/meeting-sent";
 import type { MeetingTime } from "../emails/meeting-time";
 import { slotReleasedEmail } from "../emails/slot-released";
 import { moduleError } from "../lib/errors";
+import { joinUrlOf } from "../lib/join-url";
 import {
+  calendarsOf,
   enqueueCalendarSync,
   findCalendarConnection,
   findOutlookConnection,
-  hasWorkingCalendar,
+  listConnectionLinks,
 } from "./connection.service";
 import {
   deleteEvent,
@@ -41,8 +43,10 @@ import {
   enqueueCalendarRemoval,
   enqueueEmails,
   enqueueOutlookRemoval,
+  enqueueVideoJobs,
 } from "./job.service";
 import {
+  findMeetingLinks,
   leaveMeeting,
   listMeetings,
   listOutlookEventIds,
@@ -50,6 +54,7 @@ import {
   setAccepted,
   setMeetingStatus,
 } from "./meeting.service";
+import { isCallPending } from "./video.service";
 
 // Moving meetings through draft, sent and cancelled, and guests' answers to them.
 const MODULE = "meeting";
@@ -306,6 +311,8 @@ export const enqueueConfirmations = async (
   confirmed: { event: Event; found: MeetingView; replyTo: string; to: string[] }
 ): Promise<void> => {
   const { event, found } = confirmed;
+  const { meetUrl } = await findMeetingLinks(db, found.id);
+  const joinUrl = joinUrlOf(event, { format: found.format, meetUrl });
 
   await enqueueEmails(
     db,
@@ -315,13 +322,14 @@ export const enqueueConfirmations = async (
         replyTo: confirmed.replyTo,
         eventName: event.name,
         time: timeOf(found, event),
+        joinUrl,
       })
     )
   );
 };
 
-// A working linked calendar confirms by its invite; otherwise, or while every linked calendar
-// refuses its link, the guest and panel are emailed.
+// The calendar that invites people confirms by doing so; without one, or while it refuses its
+// link, the guest and panel are emailed, once the call they join is made.
 const confirmAccepted = async (
   db: Database,
   accepted: {
@@ -333,12 +341,25 @@ const confirmAccepted = async (
 ): Promise<void> => {
   const { event, found } = accepted;
 
-  const [, invited] = await Promise.all([
-    enqueueCalendarSync(db, event.id, [found.id]),
-    hasWorkingCalendar(db, event.id),
-  ]);
+  const to = [accepted.guestEmail, ...found.hosts.map(({ email }) => email)];
 
-  if (invited) {
+  const [, links, { meetUrl }] = await Promise.all([
+    enqueueCalendarSync(db, event.id, [found.id]),
+    listConnectionLinks(db, event.id),
+    findMeetingLinks(db, found.id),
+  ]);
+  const [inviting] = calendarsOf(links);
+
+  if (inviting && inviting.brokenAt === null) {
+    return;
+  }
+
+  if (isCallPending(event, { format: found.format, meetUrl }, links)) {
+    await enqueueVideoJobs(db, {
+      confirm: to,
+      eventId: event.id,
+      meetingIds: [found.id],
+    });
     return;
   }
 
@@ -346,7 +367,7 @@ const confirmAccepted = async (
     event,
     found,
     replyTo: accepted.replyTo,
-    to: [accepted.guestEmail, ...found.hosts.map(({ email }) => email)],
+    to,
   });
 };
 

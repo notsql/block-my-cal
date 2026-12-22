@@ -4,6 +4,7 @@ export const JobKind = {
   CalendarCancel: "calendar.cancel",
   OutlookUpsert: "outlook.upsert",
   OutlookCancel: "outlook.cancel",
+  VideoCreate: "video.create",
   SheetSync: "sheet.sync",
 } as const;
 export type JobKind = (typeof JobKind)[keyof typeof JobKind];

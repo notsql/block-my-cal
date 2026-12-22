@@ -16,6 +16,7 @@ import { useFieldContext } from "./form-context";
 
 export interface Choice<Value extends string> {
   description?: string;
+  disabled?: boolean;
   label: string;
   value: Value;
 }
@@ -56,8 +57,12 @@ export const ChoiceField = <Value extends string>({
 
           return (
             <FieldLabel htmlFor={id} key={choice.value}>
-              <Field orientation="horizontal">
-                <RadioGroupItem id={id} value={choice.value} />
+              <Field data-disabled={choice.disabled} orientation="horizontal">
+                <RadioGroupItem
+                  disabled={choice.disabled}
+                  id={id}
+                  value={choice.value}
+                />
                 <FieldContent>
                   <FieldTitle>{choice.label}</FieldTitle>
                   {choice.description === undefined ? null : (

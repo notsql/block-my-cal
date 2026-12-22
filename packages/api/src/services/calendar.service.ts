@@ -3,7 +3,7 @@ import type { Event } from "@bmc/db/schema/event";
 import { ConnectorKind } from "@bmc/models/connector";
 import { JobKind } from "@bmc/models/job";
 import type { MeetingView } from "@bmc/models/meeting";
-import { MeetingFormat, MeetingStatus } from "@bmc/models/meeting";
+import { MeetingStatus } from "@bmc/models/meeting";
 import { z } from "zod";
 
 import type {
@@ -17,26 +17,35 @@ import {
 } from "../lib/google-calendar";
 import { findAccountOwner } from "./account.service";
 import {
-  enqueueConnectionSync,
+  calendarsOf,
+  enqueueCalendarSync,
   findCalendarConnection,
-  hasWorkingCalendar,
   linkConnection,
+  listConnectionLinks,
+  releaseCalendars,
   setAccountBroken,
 } from "./connection.service";
 import { findEvent } from "./event.service";
 import { findOrganiserEmail } from "./event-member.service";
 import { claimJobs, failJob, finishJob, MAX_ATTEMPTS } from "./job.service";
 import {
-  findCalendarEventId,
+  findMeetingLinks,
   listMeetings,
   setCalendarEvent,
+  setMeetingLinks,
 } from "./meeting.service";
 import { enqueueConfirmations } from "./meeting-status.service";
 import { enqueueSheetSync } from "./sheet.service";
+import type { CalendarPlan } from "./video.service";
+import { planCalendar } from "./video.service";
 
 // Sent meetings on the organiser's Google Calendar, kept in step through the job queue.
 
-const syncPayload = z.object({ eventId: z.string(), meetingId: z.string() });
+const syncPayload = z.object({
+  alone: z.boolean().default(false),
+  eventId: z.string(),
+  meetingId: z.string(),
+});
 const removalPayload = z.object({
   accountId: z.string(),
   meetingId: z.string(),
@@ -45,23 +54,18 @@ const removalPayload = z.object({
 const toCalendarMeeting = (
   event: Event,
   found: MeetingView,
-  calendarEventId: string
+  request: { eventId: string; plan: CalendarPlan }
 ): CalendarMeeting => ({
-  calendarEventId,
+  eventId: request.eventId,
   conferenceRequestId: found.id,
   summary: `${event.name}: ${found.guests.map(({ name }) => name).join(", ")}`,
   description: "Arranged with notcal.",
   startsAt: found.startsAt,
   endsAt: found.endsAt,
   timeZone: event.timeZone,
-  location: found.room?.name ?? null,
-  online: found.format === MeetingFormat.Online,
-  attendees: [
-    ...new Set([
-      ...found.hosts.map(({ email }) => email),
-      ...found.guests.map(({ email }) => email),
-    ]),
-  ],
+  location: request.plan.place,
+  online: request.plan.makesCall,
+  attendees: request.plan.attendees,
 });
 
 // Runs the work as the account's owner. Google refusing access marks every event on that
@@ -96,19 +100,20 @@ const asAccount = async (
 };
 
 // Google refusing a meeting that never reached the calendar would leave its accepted guests
-// unconfirmed, so they and the panel are emailed instead, unless Outlook still invites them.
+// unconfirmed, so they and the panel are emailed instead, unless Outlook does the inviting.
 // Only the refusal that breaks the link emails; retries while it stays broken do not.
 const confirmByEmail = async (
   db: Database,
   event: Event,
   found: MeetingView
 ): Promise<void> => {
-  const [replyTo, invited] = await Promise.all([
+  const [replyTo, links] = await Promise.all([
     findOrganiserEmail(db, event.id),
-    hasWorkingCalendar(db, event.id, ConnectorKind.GoogleCalendar),
+    listConnectionLinks(db, event.id),
   ]);
+  const [inviting] = calendarsOf(links);
 
-  if (!replyTo || invited) {
+  if (!replyTo || inviting?.kind !== ConnectorKind.GoogleCalendar) {
     return;
   }
 
@@ -130,8 +135,9 @@ const confirmByEmail = async (
 const syncMeeting = async (
   db: Database,
   calendar: CalendarClient,
-  { eventId, meetingId }: z.infer<typeof syncPayload>
+  request: z.infer<typeof syncPayload>
 ): Promise<void> => {
+  const { eventId, meetingId } = request;
   const [found, linked] = await Promise.all([
     findEvent(db, eventId),
     findCalendarConnection(db, eventId),
@@ -143,10 +149,12 @@ const syncMeeting = async (
 
   const { accountId } = linked;
 
-  const [[current], onCalendar] = await Promise.all([
+  const [[current], links, connections] = await Promise.all([
     listMeetings(db, eventId, { meetingIds: [meetingId] }),
-    findCalendarEventId(db, meetingId),
+    findMeetingLinks(db, meetingId),
+    listConnectionLinks(db, eventId),
   ]);
+  const onCalendar = links.calendarEvents[ConnectorKind.GoogleCalendar] ?? null;
 
   if (current?.status !== MeetingStatus.Sent) {
     if (onCalendar === null) {
@@ -155,10 +163,14 @@ const syncMeeting = async (
 
     await asAccount(db, accountId, async (account) => {
       await calendar.remove(account, onCalendar);
-      await setCalendarEvent(db, meetingId, {
-        calendarEventId: null,
-        meetUrl: null,
-      });
+      await Promise.all([
+        setCalendarEvent(db, {
+          eventId: null,
+          kind: ConnectorKind.GoogleCalendar,
+          meetingId,
+        }),
+        setMeetingLinks(db, meetingId, { meetUrl: null, videoProvider: null }),
+      ]);
     });
     await enqueueSheetSync(db, eventId);
     return;
@@ -170,16 +182,40 @@ const syncMeeting = async (
     return;
   }
 
-  const calendarEventId = onCalendar ?? calendarEventIdFor(meetingId);
+  const onGoogle = onCalendar ?? calendarEventIdFor(meetingId);
+  const plan = planCalendar(ConnectorKind.GoogleCalendar, {
+    alone: request.alone,
+    connections,
+    event: found,
+    found: current,
+    links,
+  });
+
+  // Making the call, or giving up on it, queues this again.
+  if (plan.waits) {
+    return;
+  }
+
+  let callChanged = false;
 
   try {
     await asAccount(db, accountId, async (account) => {
-      const { meetUrl } = await calendar.upsert(
+      const made = await calendar.upsert(
         account,
-        toCalendarMeeting(found, current, calendarEventId)
+        toCalendarMeeting(found, current, { eventId: onGoogle, plan })
       );
+      await setCalendarEvent(db, {
+        eventId: onGoogle,
+        kind: ConnectorKind.GoogleCalendar,
+        meetingId,
+      });
 
-      await setCalendarEvent(db, meetingId, { calendarEventId, meetUrl });
+      if (!plan.makesCall) {
+        return;
+      }
+
+      callChanged = made.meetUrl !== links.meetUrl;
+      await setMeetingLinks(db, meetingId, { meetUrl: made.meetUrl });
     });
   } catch (error) {
     if (
@@ -193,7 +229,16 @@ const syncMeeting = async (
     throw error;
   }
 
-  // The sheet shows the Meet link, which Google only gives now.
+  // The other calendar shows the Meet link this one just made.
+  if (callChanged) {
+    await releaseCalendars(db, {
+      eventId,
+      kinds: [ConnectorKind.OutlookCalendar],
+      meetingId,
+    });
+  }
+
+  // The sheet shows the join link, which Google only gives now.
   await enqueueSheetSync(db, eventId);
 };
 
@@ -264,8 +309,10 @@ export const linkEventCalendar = async (
       endsAfter: request.now,
     });
 
-    await enqueueConnectionSync(tx, ConnectorKind.GoogleCalendar, {
-      eventId: request.eventId,
-      meetingIds: meetings.map(({ id }) => id),
-    });
+    await enqueueCalendarSync(
+      tx,
+      request.eventId,
+      meetings.map(({ id }) => id),
+      [ConnectorKind.GoogleCalendar]
+    );
   });

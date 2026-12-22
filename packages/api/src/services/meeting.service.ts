@@ -1,11 +1,13 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
-import type { NewMeeting } from "@bmc/db/schema/meeting";
+import type { Meeting, NewMeeting } from "@bmc/db/schema/meeting";
 import { meeting } from "@bmc/db/schema/meeting";
+import { meetingCalendarEvent } from "@bmc/db/schema/meeting-calendar-event";
 import { meetingGuest } from "@bmc/db/schema/meeting-guest";
 import type { NewMeetingHost } from "@bmc/db/schema/meeting-host";
 import { meetingHost } from "@bmc/db/schema/meeting-host";
 import { meetingTeam } from "@bmc/db/schema/meeting-team";
+import { ConnectorKind } from "@bmc/models/connector";
 import { MemberStatus } from "@bmc/models/event-member";
 import type { MeetingView } from "@bmc/models/meeting";
 import { MeetingStatus } from "@bmc/models/meeting";
@@ -14,6 +16,7 @@ import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import type { MeetingTime } from "../emails/meeting-time";
+import type { CalendarKind } from "./connection.service";
 import { enqueueCalendarSync } from "./connection.service";
 import { enqueueEmails } from "./job.service";
 
@@ -414,64 +417,90 @@ export const leaveMeeting = async (
   return notice;
 };
 
-// The Meet links the calendar sync gave the event's meetings, by meeting ID.
+// The calls made for the event's meetings, by meeting ID.
 export const listMeetUrls = async (
   db: Database,
   eventId: string
-): Promise<Map<string, string>> => {
+): Promise<Map<string, string | null>> => {
   const linked = await db.query.meeting.findMany({
     where: { eventId, meetUrl: { isNotNull: true } },
     columns: { id: true, meetUrl: true },
   });
 
-  return new Map(linked.map(({ id, meetUrl }) => [id, meetUrl ?? ""]));
+  return new Map(linked.map(({ id, meetUrl }) => [id, meetUrl]));
 };
 
-// The Google event this meeting was put on, or null while it is on no calendar.
-export const findCalendarEventId = async (
+// The event each calendar holds for a meeting, none for a calendar it is not on, and the
+// call made for it.
+export interface MeetingLinks
+  extends Pick<Meeting, "meetUrl" | "videoProvider"> {
+  calendarEvents: Partial<Record<ConnectorKind, string>>;
+}
+
+const NO_LINKS: MeetingLinks = {
+  calendarEvents: {},
+  meetUrl: null,
+  videoProvider: null,
+};
+
+export const findMeetingLinks = async (
   db: Database,
   meetingId: string
-): Promise<string | null> => {
+): Promise<MeetingLinks> => {
   const found = await db.query.meeting.findFirst({
     where: { id: meetingId },
-    columns: { calendarEventId: true },
+    columns: { meetUrl: true, videoProvider: true },
+    with: { calendarEvents: { columns: { kind: true, eventId: true } } },
   });
 
-  return found?.calendarEventId ?? null;
+  if (!found) {
+    return NO_LINKS;
+  }
+
+  const { calendarEvents, ...call } = found;
+
+  return {
+    ...call,
+    calendarEvents: Object.fromEntries(
+      calendarEvents.map(({ kind, eventId }) => [kind, eventId])
+    ),
+  };
 };
 
-export const setCalendarEvent = async (
+export const setMeetingLinks = async (
   db: Database,
   meetingId: string,
-  linked: { calendarEventId: string | null; meetUrl: string | null }
+  links: Partial<Pick<MeetingLinks, "meetUrl" | "videoProvider">>
 ): Promise<void> => {
-  await db.update(meeting).set(linked).where(eq(meeting.id, meetingId));
+  await db.update(meeting).set(links).where(eq(meeting.id, meetingId));
 };
 
-// The Teams links the Outlook sync gave the event's meetings, by meeting ID.
-export const listTeamsUrls = async (
+// Records the event a calendar holds for the meeting, or, given null, that it holds none.
+export const setCalendarEvent = async (
   db: Database,
-  eventId: string
-): Promise<Map<string, string>> => {
-  const linked = await db.query.meeting.findMany({
-    where: { eventId, teamsUrl: { isNotNull: true } },
-    columns: { id: true, teamsUrl: true },
-  });
+  request: { eventId: string | null; kind: CalendarKind; meetingId: string }
+): Promise<void> => {
+  const { eventId, kind, meetingId } = request;
 
-  return new Map(linked.map(({ id, teamsUrl }) => [id, teamsUrl ?? ""]));
-};
+  if (eventId === null) {
+    await db
+      .delete(meetingCalendarEvent)
+      .where(
+        and(
+          eq(meetingCalendarEvent.meetingId, meetingId),
+          eq(meetingCalendarEvent.kind, kind)
+        )
+      );
+    return;
+  }
 
-// The Outlook event this meeting was put on, or null while it is on no Outlook calendar.
-export const findOutlookEventId = async (
-  db: Database,
-  meetingId: string
-): Promise<string | null> => {
-  const found = await db.query.meeting.findFirst({
-    where: { id: meetingId },
-    columns: { outlookEventId: true },
-  });
-
-  return found?.outlookEventId ?? null;
+  await db
+    .insert(meetingCalendarEvent)
+    .values({ meetingId, kind, eventId })
+    .onConflictDoUpdate({
+      target: [meetingCalendarEvent.meetingId, meetingCalendarEvent.kind],
+      set: { eventId },
+    });
 };
 
 // The Outlook events of the event's meetings still to come, to take off before deleting it.
@@ -480,27 +509,17 @@ export const listOutlookEventIds = async (
   eventId: string,
   endsAfter: Date
 ): Promise<string[]> => {
+  const kind = ConnectorKind.OutlookCalendar;
   const linked = await db.query.meeting.findMany({
-    where: {
-      eventId,
-      outlookEventId: { isNotNull: true },
-      endsAt: { gt: endsAfter },
-    },
-    columns: { outlookEventId: true },
+    where: { eventId, endsAt: { gt: endsAfter }, calendarEvents: { kind } },
+    columns: {},
+    with: { calendarEvents: { where: { kind }, columns: { eventId: true } } },
     orderBy: { startsAt: "asc" },
   });
 
-  return linked.flatMap(({ outlookEventId }) =>
-    outlookEventId === null ? [] : [outlookEventId]
+  return linked.flatMap(({ calendarEvents }) =>
+    calendarEvents.map((found) => found.eventId)
   );
-};
-
-export const setOutlookEvent = async (
-  db: Database,
-  meetingId: string,
-  linked: { outlookEventId: string | null; teamsUrl: string | null }
-): Promise<void> => {
-  await db.update(meeting).set(linked).where(eq(meeting.id, meetingId));
 };
 
 export const updateMeeting = async (

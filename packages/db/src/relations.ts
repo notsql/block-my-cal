@@ -10,6 +10,7 @@ import { guestSlotChoice } from "./schema/guest-slot-choice";
 import { guestTeam } from "./schema/guest-team";
 import { job } from "./schema/job";
 import { meeting } from "./schema/meeting";
+import { meetingCalendarEvent } from "./schema/meeting-calendar-event";
 import { meetingGuest } from "./schema/meeting-guest";
 import { meetingHost } from "./schema/meeting-host";
 import { meetingTeam } from "./schema/meeting-team";
@@ -31,6 +32,7 @@ const schema = {
   guestTeam,
   job,
   meeting,
+  meetingCalendarEvent,
   meetingGuest,
   meetingHost,
   meetingTeam,
@@ -205,6 +207,17 @@ export const relations = defineRelations(schema, (r) => ({
     meetingGuests: r.many.meetingGuest({
       from: r.meeting.id,
       to: r.meetingGuest.meetingId,
+    }),
+    calendarEvents: r.many.meetingCalendarEvent({
+      from: r.meeting.id,
+      to: r.meetingCalendarEvent.meetingId,
+    }),
+  },
+  meetingCalendarEvent: {
+    meeting: r.one.meeting({
+      from: r.meetingCalendarEvent.meetingId,
+      to: r.meeting.id,
+      optional: false,
     }),
   },
   meetingTeam: {

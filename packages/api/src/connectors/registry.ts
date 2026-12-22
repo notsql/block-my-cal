@@ -5,6 +5,7 @@ import { ConnectorKind } from "@bmc/models/connector";
 import { linkEventCalendar } from "../services/calendar.service";
 import { linkEventOutlook } from "../services/outlook.service";
 import { linkEventSheet } from "../services/sheet.service";
+import { linkEventVideo } from "../services/video.service";
 
 // What each connector does on the server, beside what it is in @bmc/models/connector.
 // Unlinking is the same for every kind, so only linking is here.
@@ -39,5 +40,23 @@ export const connectorServices = {
   [ConnectorKind.OutlookCalendar]: {
     link: async (db, { eventId, now, userId }) =>
       await linkEventOutlook(db, { eventId, now, userId }),
+  },
+  [ConnectorKind.GoogleMeet]: {
+    link: async (db, { eventId, now, userId }) =>
+      await linkEventVideo(db, {
+        eventId,
+        kind: ConnectorKind.GoogleMeet,
+        now,
+        userId,
+      }),
+  },
+  [ConnectorKind.MicrosoftTeams]: {
+    link: async (db, { eventId, now, userId }) =>
+      await linkEventVideo(db, {
+        eventId,
+        kind: ConnectorKind.MicrosoftTeams,
+        now,
+        userId,
+      }),
   },
 } satisfies Record<ConnectorKind, ConnectorService>;

@@ -14,7 +14,7 @@ const EVENTS_URL =
   "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
 const meeting = (values: Partial<CalendarMeeting> = {}): CalendarMeeting => ({
-  calendarEventId: "abc123",
+  eventId: "abc123",
   conferenceRequestId: "mtg_01",
   summary: "Committee interviews: Gina",
   description: "Arranged with notcal.",
@@ -133,6 +133,14 @@ describe("createGoogleCalendar", () => {
     const created = requestOf(fetch, 1);
     expect(created.body.location).toBe("Room A");
     expect(created.body.conferenceData).toBeUndefined();
+  });
+
+  it("clears a place the meeting no longer has", async () => {
+    const { calendar, fetch } = calendarWith(json(200, {}));
+
+    await calendar.upsert(ACCOUNT, meeting({ online: false }));
+
+    expect(requestOf(fetch, 0).body.location).toBe("");
   });
 
   it("adds a Meet link to an online event that has none", async () => {

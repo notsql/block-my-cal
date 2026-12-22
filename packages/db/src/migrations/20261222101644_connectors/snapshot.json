@@ -1,0 +1,370 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d40fcfb6-4e5c-497f-83a4-73a7dcf959d3",
+  "prevIds": [
+    "4dd2714e-98af-42fb-acb3-9e4c0c2fd508"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "video_provider"
+      ],
+      "writes": [
+        "s|enum|public.video_provider",
+        "n|enum|public.video_provider",
+        "e|enum|public.video_provider",
+        "n|type|public.video_provider"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "job_kind"
+      ],
+      "writes": [
+        "s|enum|public.job_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "connector_kind"
+      ],
+      "writes": [
+        "s|enum|public.connector_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_calendar_event"
+      ],
+      "writes": [
+        "s|tbl|public.meeting_calendar_event",
+        "n|tbl|public.meeting_calendar_event",
+        "e|tbl|public.meeting_calendar_event",
+        "n|rel|public.meeting_calendar_event",
+        "n|type|public.meeting_calendar_event",
+        "n|rel|public.meeting_calendar_event_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.connector_kind"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "video"
+      ],
+      "writes": [
+        "s|col|public.event.video",
+        "n|col|public.event.video",
+        "e|col|public.event.video"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|enum|public.video_provider"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "video_url"
+      ],
+      "writes": [
+        "s|col|public.event.video_url",
+        "n|col|public.event.video_url",
+        "e|col|public.event.video_url"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting",
+        "video_provider"
+      ],
+      "writes": [
+        "s|col|public.meeting.video_provider",
+        "n|col|public.meeting.video_provider",
+        "e|col|public.meeting.video_provider"
+      ],
+      "reads": [
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|enum|public.video_provider"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_calendar_event"
+      ],
+      "writes": [
+        "s|fk|public.meeting_calendar_event.meeting_calendar_event_meeting_id_meeting_id_fkey",
+        "n|fk|public.meeting_calendar_event.meeting_calendar_event_meeting_id_meeting_id_fkey",
+        "e|fk|public.meeting_calendar_event.meeting_calendar_event_meeting_id_meeting_id_fkey",
+        "n|con|public.meeting_calendar_event.meeting_calendar_event_meeting_id_meeting_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_calendar_event",
+        "n|sch|public",
+        "n|tbl|public.meeting",
+        "n|sch|public",
+        "n|col|public.meeting_calendar_event.meeting_id",
+        "n|col|public.meeting.id",
+        "e|uniqueness|public.meeting.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "meeting_calendar_event",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "video_provider",
+        "values": [
+          "google_meet",
+          "microsoft_teams",
+          "custom",
+          "none"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "video",
+        "type": "video_provider",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'none'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "video_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_calendar_event",
+        "name": "meeting_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_calendar_event",
+        "name": "kind",
+        "type": "connector_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_calendar_event",
+        "name": "event_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_calendar_event",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_calendar_event",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting",
+        "name": "video_provider",
+        "type": "video_provider",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_calendar_event",
+        "name": "meeting_calendar_event_meeting_id_meeting_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "meeting_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "meeting",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_calendar_event",
+        "name": "meeting_calendar_event_pkey",
+        "columns": [
+          "meeting_id",
+          "kind"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"job_kind\"]",
+      "set": {
+        "values": [
+          "email.send",
+          "calendar.upsert",
+          "calendar.cancel",
+          "outlook.upsert",
+          "outlook.cancel",
+          "video.create",
+          "sheet.sync"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"connector_kind\"]",
+      "set": {
+        "values": [
+          "google-calendar",
+          "google-sheets",
+          "outlook-calendar",
+          "google-meet",
+          "microsoft-teams"
+        ]
+      }
+    }
+  ]
+}

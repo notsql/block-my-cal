@@ -26,6 +26,7 @@ vi.mock("@/lib/auth-client", () => ({
 
 vi.mock("@/utils/orpc", () => ({
   orpc: {
+    connection: { list: { key: () => ["connection", "list"] } },
     event: {
       unlinkCalendar: {
         mutationOptions: (options: object) => ({

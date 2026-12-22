@@ -19,6 +19,12 @@ vi.mock("@/utils/orpc", () => ({
           mutationFn: vi.fn(),
         }),
       },
+      updateVideo: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: vi.fn(),
+        }),
+      },
       unlinkSheet: {
         mutationOptions: (options: object) => ({
           ...options,

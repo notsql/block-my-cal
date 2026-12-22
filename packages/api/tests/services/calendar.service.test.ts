@@ -38,6 +38,7 @@ import {
 import type { TestUser } from "../helpers/db";
 import {
   addToTeams,
+  calendarEventOf,
   createTestDb,
   createUser,
   insertAccount,
@@ -165,7 +166,10 @@ describe("calendar service", () => {
 
   beforeEach(async () => {
     db = await createTestDb();
-    setUp = await setUpBookableEvent(db, { name: "Committee interviews" });
+    setUp = await setUpBookableEvent(db, {
+      name: "Committee interviews",
+      video: "google_meet",
+    });
     ({ alice, eventId } = setUp);
     accountId = (
       await insertAccount(db, {
@@ -204,7 +208,7 @@ describe("calendar service", () => {
     expect(calendar.upsert).toHaveBeenCalledExactlyOnceWith(
       { id: accountId, userId: alice.id },
       expect.objectContaining({
-        calendarEventId: calendarEventIdFor(meetingId),
+        eventId: calendarEventIdFor(meetingId),
         conferenceRequestId: meetingId,
         summary: "Committee interviews: Gina",
         startsAt: slot("01:00"),
@@ -213,10 +217,10 @@ describe("calendar service", () => {
         attendees: [alice.email, "gina@example.com"],
       })
     );
-    expect(await meetingRow(meetingId)).toMatchObject({
-      calendarEventId: calendarEventIdFor(meetingId),
-      meetUrl: MEET_URL,
-    });
+    expect(await calendarEventOf(db, meetingId, "google-calendar")).toBe(
+      calendarEventIdFor(meetingId)
+    );
+    expect((await meetingRow(meetingId))?.meetUrl).toBe(MEET_URL);
     expect((await calendarJobs()).map(({ status }) => status)).toEqual([
       "done",
     ]);
@@ -308,10 +312,8 @@ describe("calendar service", () => {
       { id: accountId, userId: alice.id },
       calendarEventIdFor(meetingId)
     );
-    expect(await meetingRow(meetingId)).toMatchObject({
-      calendarEventId: null,
-      meetUrl: null,
-    });
+    expect(await calendarEventOf(db, meetingId, "google-calendar")).toBeNull();
+    expect((await meetingRow(meetingId))?.meetUrl).toBeNull();
   });
 
   it("removes the meeting once its only guest leaves", async () => {
@@ -396,7 +398,7 @@ describe("calendar service", () => {
     expect(calendar.upsert).toHaveBeenCalledExactlyOnceWith(
       { id: accountId, userId: alice.id },
       expect.objectContaining({
-        calendarEventId: calendarEventIdFor(meetingId),
+        eventId: calendarEventIdFor(meetingId),
       })
     );
   });

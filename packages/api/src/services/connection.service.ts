@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { event } from "@bmc/db/schema/event";
 import type { EventConnection } from "@bmc/db/schema/event-connection";
 import { eventConnection } from "@bmc/db/schema/event-connection";
 import type {
@@ -9,13 +10,18 @@ import type {
 } from "@bmc/models/connector";
 import { ConnectorKind, connectors } from "@bmc/models/connector";
 import { JobKind } from "@bmc/models/job";
+import { VideoProvider } from "@bmc/models/video";
 import type { SQL } from "drizzle-orm";
-import { and, eq, exists, isNotNull } from "drizzle-orm";
+import { and, eq, exists, isNotNull, not, or } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import { findGoogleEmail, findLinkedAccount } from "./account.service";
 import { eventNotFound, findEventName } from "./event.service";
-import { enqueueCalendarJobs } from "./job.service";
+import {
+  enqueueCalendarJobs,
+  enqueueVideoJobs,
+  hasWaitingSync,
+} from "./job.service";
 
 // The services each event hands its meetings to, one row per kind. What each kind is lives
 // in the registry in @bmc/models/connector; what it does lives in its own service.
@@ -96,36 +102,46 @@ export const findOutlookConnection = async (
   };
 };
 
-// The calendars that put meetings in front of everyone on them, each by its own invite.
-const CALENDAR_KINDS = [
+export type CalendarKind =
+  | typeof ConnectorKind.GoogleCalendar
+  | typeof ConnectorKind.OutlookCalendar;
+const CALENDAR_KINDS: CalendarKind[] = [
   ConnectorKind.GoogleCalendar,
   ConnectorKind.OutlookCalendar,
-] as const;
-type CalendarKind = (typeof CALENDAR_KINDS)[number];
+];
 
 const UPSERT_JOBS = {
   [ConnectorKind.GoogleCalendar]: JobKind.CalendarUpsert,
   [ConnectorKind.OutlookCalendar]: JobKind.OutlookUpsert,
 } as const satisfies Record<CalendarKind, JobKind>;
 
-// True while a linked calendar other than `except` still accepts its link, so its invite
-// confirms the meeting and no email is needed.
-export const hasWorkingCalendar = async (
+export type ConnectionLink = Pick<
+  EventConnection,
+  "accountId" | "brokenAt" | "kind"
+>;
+
+// The event's calendars, for a relational query's `where` and `orderBy`: the one linked first
+// leads, and it alone invites people. Relinking keeps its place, so invites never move.
+export const calendarLinksQuery = {
+  where: { kind: { in: CALENDAR_KINDS } },
+  columns: { brokenAt: true, kind: true },
+  orderBy: { createdAt: "asc", id: "asc" },
+} as const;
+
+// Everything the event has linked, first linked first.
+export const listConnectionLinks = async (
   db: Database,
-  eventId: string,
-  except?: CalendarKind
-): Promise<boolean> => {
-  const working = await db.query.eventConnection.findFirst({
-    where: {
-      eventId,
-      kind: { in: CALENDAR_KINDS.filter((kind) => kind !== except) },
-      brokenAt: { isNull: true },
-    },
-    columns: { id: true },
+  eventId: string
+): Promise<ConnectionLink[]> =>
+  await db.query.eventConnection.findMany({
+    where: { eventId },
+    columns: { accountId: true, brokenAt: true, kind: true },
+    orderBy: calendarLinksQuery.orderBy,
   });
 
-  return working !== undefined;
-};
+// The first of these is the one that invites people.
+export const calendarsOf = (links: ConnectionLink[]): ConnectionLink[] =>
+  links.filter(({ kind }) => CALENDAR_KINDS.some((one) => one === kind));
 
 const toView = (
   found: EventConnection,
@@ -134,14 +150,6 @@ const toView = (
   const shared = { accountEmail, brokenAt: found.brokenAt };
 
   if (found.kind === ConnectorKind.GoogleSheets) {
-    return {
-      ...shared,
-      kind: found.kind,
-      settings: connectors[found.kind].settings.parse(found.settings),
-    };
-  }
-
-  if (found.kind === ConnectorKind.OutlookCalendar) {
     return {
       ...shared,
       kind: found.kind,
@@ -331,36 +339,84 @@ export const hasConnection = (
       )
   );
 
-// Keeps one kind of linked calendar in step with these meetings; a no-op while the event has
-// none. The check and the insert are one statement, so a caller pays no extra round trip.
-export const enqueueConnectionSync = async (
-  db: Database,
-  kind: CalendarKind,
-  request: { eventId: string; meetingIds: string[] }
-): Promise<void> => {
-  const { eventId, meetingIds } = request;
+// True while the service that makes the event's kind of call is linked.
+const hasVideoConnection = (db: Database, eventId: string): SQL =>
+  exists(
+    db
+      .select({ id: eventConnection.id })
+      .from(eventConnection)
+      .innerJoin(event, eq(event.id, eventConnection.eventId))
+      .where(
+        and(
+          eq(eventConnection.eventId, eventId),
+          or(
+            and(
+              eq(eventConnection.kind, ConnectorKind.GoogleMeet),
+              eq(event.video, VideoProvider.GoogleMeet)
+            ),
+            and(
+              eq(eventConnection.kind, ConnectorKind.MicrosoftTeams),
+              eq(event.video, VideoProvider.MicrosoftTeams)
+            )
+          )
+        )
+      )
+  );
 
+// Lets every linked calendar go ahead once the meeting's call is made or given up on. One
+// already waiting its turn finds the link, or the service broken; it cannot tell that the
+// service has run out of tries, so `force` queues it regardless.
+export const releaseCalendars = async (
+  db: Database,
+  request: {
+    eventId: string;
+    force?: boolean;
+    kinds?: CalendarKind[];
+    meetingId: string;
+  }
+): Promise<void> => {
+  const { eventId, force = false, kinds = CALENDAR_KINDS, meetingId } = request;
+
+  await Promise.all(
+    kinds.map((kind) => {
+      const linked = hasConnection(db, eventId, kind);
+      const waiting = hasWaitingSync(db, UPSERT_JOBS[kind], meetingId);
+
+      return enqueueCalendarJobs(db, UPSERT_JOBS[kind], {
+        alone: true,
+        eventId,
+        meetingIds: [meetingId],
+        when: force ? linked : (and(linked, not(waiting)) ?? linked),
+      });
+    })
+  );
+};
+
+// Keeps the event's linked calendars in step with these meetings, or only those of `kinds`,
+// and has any call they lack made. Each has its own jobs, so one refusing access holds up none
+// of the others, and each check and insert are one statement, so none costs a round trip.
+export const enqueueCalendarSync = async (
+  db: Database,
+  eventId: string,
+  meetingIds: string[],
+  kinds: CalendarKind[] = CALENDAR_KINDS
+): Promise<void> => {
   if (meetingIds.length === 0) {
     return;
   }
 
-  await enqueueCalendarJobs(db, UPSERT_JOBS[kind], {
-    eventId,
-    meetingIds,
-    when: hasConnection(db, eventId, kind),
-  });
-};
-
-// Keeps every linked calendar in step with these meetings, each by its own jobs so one
-// refusing access holds up none of the others.
-export const enqueueCalendarSync = async (
-  db: Database,
-  eventId: string,
-  meetingIds: string[]
-): Promise<void> => {
-  await Promise.all(
-    CALENDAR_KINDS.map((kind) =>
-      enqueueConnectionSync(db, kind, { eventId, meetingIds })
-    )
-  );
+  await Promise.all([
+    enqueueVideoJobs(db, {
+      eventId,
+      meetingIds,
+      when: hasVideoConnection(db, eventId),
+    }),
+    ...kinds.map((kind) =>
+      enqueueCalendarJobs(db, UPSERT_JOBS[kind], {
+        eventId,
+        meetingIds,
+        when: hasConnection(db, eventId, kind),
+      })
+    ),
+  ]);
 };

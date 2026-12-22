@@ -3,7 +3,9 @@ import { z } from "zod";
 import {
   AuthProvider,
   GOOGLE_CALENDAR_SCOPE,
+  GOOGLE_MEET_SCOPE,
   GOOGLE_SHEETS_SCOPE,
+  MICROSOFT_TEAMS_SCOPE,
   OUTLOOK_CALENDAR_SCOPE,
 } from "./auth";
 
@@ -13,10 +15,13 @@ export const ConnectorKind = {
   GoogleCalendar: "google-calendar",
   GoogleSheets: "google-sheets",
   OutlookCalendar: "outlook-calendar",
+  GoogleMeet: "google-meet",
+  MicrosoftTeams: "microsoft-teams",
 } as const;
 export type ConnectorKind = (typeof ConnectorKind)[keyof typeof ConnectorKind];
 
 const calendarSettings = z.object({});
+const videoSettings = z.object({});
 
 const sheetsSettings = z.object({
   // Null until the first sync creates the sheet, when the organiser did not pick one.
@@ -57,6 +62,18 @@ export const connectors = {
     settings: calendarSettings,
     title: "Outlook Calendar",
   },
+  [ConnectorKind.GoogleMeet]: {
+    provider: AuthProvider.Google,
+    scope: GOOGLE_MEET_SCOPE,
+    settings: videoSettings,
+    title: "Google Meet",
+  },
+  [ConnectorKind.MicrosoftTeams]: {
+    provider: AuthProvider.Microsoft,
+    scope: MICROSOFT_TEAMS_SCOPE,
+    settings: videoSettings,
+    title: "Microsoft Teams",
+  },
 } as const satisfies Record<ConnectorKind, ConnectorDefinition>;
 
 export type ConnectorSettings = {
@@ -81,6 +98,8 @@ export const connectorKindSchema = z.enum(ConnectorKind);
 export const linkConnectionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(ConnectorKind.GoogleCalendar) }),
   z.object({ kind: z.literal(ConnectorKind.OutlookCalendar) }),
+  z.object({ kind: z.literal(ConnectorKind.GoogleMeet) }),
+  z.object({ kind: z.literal(ConnectorKind.MicrosoftTeams) }),
   z.object({
     kind: z.literal(ConnectorKind.GoogleSheets),
     spreadsheetId: z.string().min(1).optional(),

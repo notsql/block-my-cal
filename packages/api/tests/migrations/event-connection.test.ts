@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import { relations } from "@bmc/db/relations";
 import { event } from "@bmc/db/schema/event";
 import { PGlite } from "@electric-sql/pglite";
@@ -11,7 +12,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createUser, insertAccount, insertEvent } from "../helpers/db";
+import { createUser, insertAccount } from "../helpers/db";
 
 const MIGRATIONS_FOLDER = "../db/src/migrations";
 const FIRST_NEW = "event_connection";
@@ -34,6 +35,16 @@ const migrationsBefore = async (): Promise<string> => {
   return folder;
 };
 
+// Written as SQL, since the schema has gained columns these migrations do not know of.
+const insertOldEvent = async (db: Database): Promise<{ id: string }> => {
+  const id = newId("evt");
+  await db.execute(sql`
+    insert into event (id, name, public_slug, slot_minutes, mode, format, access, time_zone, starts_on)
+    values (${id}, 'Interviews', ${id}, 30, 'immediate', 'online', 'open', 'Asia/Singapore', '2027-01-11')`);
+
+  return { id };
+};
+
 describe("event_connection migrations", () => {
   let pglite: ReturnType<typeof drizzle<typeof relations>>;
   let db: Database;
@@ -52,9 +63,9 @@ describe("event_connection migrations", () => {
       user: alice,
     });
     const brokenAt = new Date("2027-01-10T00:00:00Z");
-    const both = await insertEvent(db);
-    const neither = await insertEvent(db);
-    const created = await insertEvent(db);
+    const both = await insertOldEvent(db);
+    const neither = await insertOldEvent(db);
+    const created = await insertOldEvent(db);
     // The columns are gone from the schema, so the old-style links are written as SQL.
     await db.execute(sql`
       update event set

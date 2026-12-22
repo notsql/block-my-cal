@@ -32,8 +32,7 @@ const HEADER = [
   "Guest emails",
   "Room",
   "Format",
-  "Meet link",
-  "Teams link",
+  "Join link",
 ];
 
 const fakeSheets = () => ({
@@ -186,7 +185,6 @@ describe("sheet service", () => {
             "gina@example.com",
             "",
             "Online",
-            "",
             "",
           ],
         ]

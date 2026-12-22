@@ -8,17 +8,16 @@ import {
 
 const ACCOUNT = { id: "acc_01", userId: "usr_01" };
 const EVENTS_URL = "https://graph.microsoft.com/v1.0/me/events";
-const TEAMS_URL = "https://teams.microsoft.com/l/meetup-join/abc";
+const JOIN_URL = "https://teams.microsoft.com/l/meetup-join/abc";
 
 const meeting = (values: Partial<OutlookMeeting> = {}): OutlookMeeting => ({
-  outlookEventId: null,
+  eventId: null,
   transactionId: "mtg_01",
   summary: "Committee interviews: Gina",
   description: "Arranged with notcal.",
   startsAt: new Date("2027-01-11T01:00:00Z"),
   endsAt: new Date("2027-01-11T01:30:00Z"),
   location: null,
-  online: true,
   attendees: ["alice@example.com", "gina@example.com"],
   ...values,
 });
@@ -54,15 +53,19 @@ const requestOf = (fetch: ReturnType<typeof vi.fn>, call: number) => {
 };
 
 describe("createOutlookCalendar", () => {
-  it("creates the event with a Teams link, inviting everyone on it", async () => {
+  it("creates the event where everyone joins, inviting them", async () => {
     const { outlook, fetch, getAccessToken } = outlookWith(
-      json(201, { id: "AAMk-1", onlineMeeting: { joinUrl: TEAMS_URL } })
+      json(201, { id: "AAMk-1" })
     );
 
-    const result = await outlook.upsert(ACCOUNT, meeting());
+    const result = await outlook.upsert(
+      ACCOUNT,
+      meeting({ location: JOIN_URL })
+    );
 
-    expect(result).toEqual({ outlookEventId: "AAMk-1", teamsUrl: TEAMS_URL });
+    expect(result).toEqual({ eventId: "AAMk-1" });
     expect(getAccessToken).toHaveBeenCalledWith(ACCOUNT);
+    expect(fetch).toHaveBeenCalledOnce();
     const sent = requestOf(fetch, 0);
     expect(sent.method).toBe("POST");
     expect(sent.url).toBe(EVENTS_URL);
@@ -72,73 +75,47 @@ describe("createOutlookCalendar", () => {
       body: { contentType: "text", content: "Arranged with notcal." },
       start: { dateTime: "2027-01-11T01:00:00.000", timeZone: "UTC" },
       end: { dateTime: "2027-01-11T01:30:00.000", timeZone: "UTC" },
+      location: { displayName: JOIN_URL },
       attendees: [
         { emailAddress: { address: "alice@example.com" }, type: "required" },
         { emailAddress: { address: "gina@example.com" }, type: "required" },
       ],
-      isOnlineMeeting: true,
-      onlineMeetingProvider: "teamsForBusiness",
       transactionId: "mtg_01",
     });
   });
 
-  it("updates an event already on the calendar in place", async () => {
-    const { outlook, fetch } = outlookWith(
-      json(200, { id: "AAMk-1", onlineMeeting: { joinUrl: TEAMS_URL } })
-    );
+  it("updates an event in place, clearing a place it no longer has", async () => {
+    const { outlook, fetch } = outlookWith(json(200, { id: "AAMk-1" }));
 
     const result = await outlook.upsert(
       ACCOUNT,
-      meeting({ outlookEventId: "AAMk-1" })
+      meeting({ eventId: "AAMk-1" })
     );
 
-    expect(result).toEqual({ outlookEventId: "AAMk-1", teamsUrl: TEAMS_URL });
+    expect(result).toEqual({ eventId: "AAMk-1" });
     const sent = requestOf(fetch, 0);
     expect(sent.method).toBe("PATCH");
     expect(sent.url).toBe(`${EVENTS_URL}/AAMk-1`);
+    expect(sent.body.location).toEqual({ displayName: "" });
     expect(sent.body.transactionId).toBeUndefined();
   });
 
   it("makes the event again when it was deleted from the calendar", async () => {
     const { outlook, fetch } = outlookWith(
       json(404),
-      json(201, { id: "AAMk-2", onlineMeeting: { joinUrl: TEAMS_URL } })
+      json(201, { id: "AAMk-2" })
     );
 
     const result = await outlook.upsert(
       ACCOUNT,
-      meeting({ outlookEventId: "AAMk-1" })
+      meeting({ eventId: "AAMk-1" })
     );
 
-    expect(result.outlookEventId).toBe("AAMk-2");
+    expect(result.eventId).toBe("AAMk-2");
     expect(requestOf(fetch, 1)).toMatchObject({
       method: "POST",
       url: EVENTS_URL,
     });
-  });
-
-  it("puts an in-person meeting in its room, without a Teams link", async () => {
-    const { outlook, fetch } = outlookWith(
-      json(201, { id: "AAMk-1", onlineMeeting: null })
-    );
-
-    const result = await outlook.upsert(
-      ACCOUNT,
-      meeting({ online: false, location: "Room A" })
-    );
-
-    expect(result.teamsUrl).toBeNull();
-    const sent = requestOf(fetch, 0);
-    expect(sent.body.location).toEqual({ displayName: "Room A" });
-    expect(sent.body.isOnlineMeeting).toBeUndefined();
-  });
-
-  it("gives no Teams link when the account cannot make one", async () => {
-    const { outlook } = outlookWith(json(201, { id: "AAMk-1" }));
-
-    const result = await outlook.upsert(ACCOUNT, meeting());
-
-    expect(result).toEqual({ outlookEventId: "AAMk-1", teamsUrl: null });
   });
 
   it.each([200, 204, 404, 410])(

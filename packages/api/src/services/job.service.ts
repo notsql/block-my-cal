@@ -3,7 +3,7 @@ import { newId } from "@bmc/db/lib/id";
 import { job } from "@bmc/db/schema/job";
 import { JobKind, JobStatus } from "@bmc/models/job";
 import type { AnyColumn, SQL } from "drizzle-orm";
-import { and, eq, inArray, lte, notExists, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, lte, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Email, EmailSender } from "../emails/email";
@@ -70,18 +70,28 @@ const insertJobsWhen = async (
   );
 };
 
-// The runner reads what the meetings are now. Queued only while `when` holds.
+// The runner reads what the meetings are now. Queued only while `when` holds. `alone` means
+// not waiting for the meeting's call to be made.
 export const enqueueCalendarJobs = async (
   db: Database,
   kind: typeof JobKind.CalendarUpsert | typeof JobKind.OutlookUpsert,
-  request: { eventId: string; meetingIds: string[]; when: SQL }
+  request: {
+    alone?: true;
+    eventId: string;
+    meetingIds: string[];
+    when: SQL;
+  }
 ): Promise<void> => {
-  const { eventId, meetingIds, when } = request;
+  const { alone, eventId, meetingIds, when } = request;
 
   await insertJobsWhen(
     db,
     kind,
-    [...new Set(meetingIds)].map((meetingId) => ({ eventId, meetingId })),
+    [...new Set(meetingIds)].map((meetingId) => ({
+      eventId,
+      meetingId,
+      alone,
+    })),
     when
   );
 };
@@ -104,20 +114,64 @@ export const enqueueCalendarRemoval = async (
   );
 };
 
+// Makes the meetings' calls where they have none. `confirm` is who to email once that is done,
+// when no calendar will invite them.
+export const enqueueVideoJobs = async (
+  db: Database,
+  request: {
+    confirm?: string[];
+    eventId: string;
+    meetingIds: string[];
+    when?: SQL;
+  }
+): Promise<void> => {
+  const { confirm, eventId, meetingIds, when } = request;
+
+  await insertJobsWhen(
+    db,
+    JobKind.VideoCreate,
+    [...new Set(meetingIds)].map((meetingId) => ({
+      eventId,
+      meetingId,
+      confirm,
+    })),
+    when
+  );
+};
+
+// True while a sync of this meeting waits its turn; it will read what the meeting is by then.
+export const hasWaitingSync = (
+  db: Database,
+  kind: JobKind,
+  meetingId: string
+): SQL =>
+  exists(
+    db
+      .select({ id: job.id })
+      .from(job)
+      .where(
+        and(
+          eq(job.kind, kind),
+          eq(job.status, JobStatus.Pending),
+          sql`${job.payload} ->> 'meetingId' = ${meetingId}`
+        )
+      )
+  );
+
 // Outlook picked the events' IDs, so the jobs carry them; the meetings will be gone.
 export const enqueueOutlookRemoval = async (
   db: Database,
   accountId: string | null,
-  outlookEventIds: string[]
+  eventIds: string[]
 ): Promise<void> => {
-  if (accountId === null || outlookEventIds.length === 0) {
+  if (accountId === null || eventIds.length === 0) {
     return;
   }
 
   await db.insert(job).values(
-    outlookEventIds.map((outlookEventId) => ({
+    eventIds.map((eventId) => ({
       kind: JobKind.OutlookCancel,
-      payload: { accountId, outlookEventId },
+      payload: { accountId, eventId },
     }))
   );
 };

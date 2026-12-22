@@ -4,6 +4,7 @@ import {
   EventMode,
   EventStatus,
 } from "@bmc/models/event";
+import { VideoProvider } from "@bmc/models/video";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -21,6 +22,7 @@ export const eventMode = pgEnum("event_mode", EventMode);
 export const eventFormat = pgEnum("event_format", EventFormat);
 export const eventAccess = pgEnum("event_access", EventAccess);
 export const eventStatus = pgEnum("event_status", EventStatus);
+export const videoProvider = pgEnum("video_provider", VideoProvider);
 
 export const event = pgTable(
   "event",
@@ -42,6 +44,9 @@ export const event = pgTable(
     startsOn: date("starts_on").notNull(),
     endsOn: date("ends_on"),
     bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
+    video: videoProvider("video").default(VideoProvider.None).notNull(),
+    // The organiser's own link, for custom video only.
+    videoUrl: text("video_url"),
     autoReassign: boolean("auto_reassign").default(false).notNull(),
     status: eventStatus("status").default(EventStatus.Draft).notNull(),
     ...timestamps,

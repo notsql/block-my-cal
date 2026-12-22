@@ -27,6 +27,7 @@ import {
 } from "../../src/services/outlook.service";
 import type { TestUser } from "../helpers/db";
 import {
+  calendarEventOf,
   createTestDb,
   createUser,
   insertAccount,
@@ -44,19 +45,19 @@ import {
 } from "../helpers/guest";
 
 const OUTLOOK_SCOPE = "Calendars.ReadWrite";
-const TEAMS_URL = "https://teams.microsoft.com/l/meetup-join/abc";
+const MEET_URL = "https://meet.google.com/abc-defg-hij";
 const CONFIRMED = "Meeting confirmed for Committee interviews";
 
 const fakeOutlook = () => ({
   upsert: vi.fn<OutlookClient["upsert"]>(() =>
-    Promise.resolve({ outlookEventId: "AAMk-1", teamsUrl: TEAMS_URL })
+    Promise.resolve({ eventId: "AAMk-1" })
   ),
   remove: vi.fn<OutlookClient["remove"]>(() => Promise.resolve()),
 });
 
 const fakeGoogle = () => ({
   upsert: vi.fn<CalendarClient["upsert"]>(() =>
-    Promise.resolve({ meetUrl: "https://meet.google.com/abc-defg-hij" })
+    Promise.resolve({ meetUrl: MEET_URL })
   ),
   remove: vi.fn<CalendarClient["remove"]>(() => Promise.resolve()),
 });
@@ -122,7 +123,10 @@ describe("outlook service", () => {
 
   beforeEach(async () => {
     db = await createTestDb();
-    setUp = await setUpBookableEvent(db, { name: "Committee interviews" });
+    setUp = await setUpBookableEvent(db, {
+      name: "Committee interviews",
+      video: "google_meet",
+    });
     ({ alice, eventId } = setUp);
     accountId = (
       await insertAccount(db, {
@@ -147,7 +151,7 @@ describe("outlook service", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("puts an accepted meeting on Outlook with a Teams link and its panel and guests", async () => {
+  it("puts an accepted meeting on Outlook with its panel and guests, making no call", async () => {
     await link();
     const { meetingId } = await acceptedMeeting();
 
@@ -156,7 +160,7 @@ describe("outlook service", () => {
     expect(outlook.upsert).toHaveBeenCalledExactlyOnceWith(
       { id: accountId, userId: alice.id },
       expect.objectContaining({
-        outlookEventId: null,
+        eventId: null,
         transactionId: meetingId,
         summary: "Committee interviews: Gina",
         startsAt: slot("01:00"),
@@ -164,10 +168,10 @@ describe("outlook service", () => {
         attendees: [alice.email, "gina@example.com"],
       })
     );
-    expect(await meetingRow(meetingId)).toMatchObject({
-      outlookEventId: "AAMk-1",
-      teamsUrl: TEAMS_URL,
-    });
+    expect(await calendarEventOf(db, meetingId, "outlook-calendar")).toBe(
+      "AAMk-1"
+    );
+    expect((await meetingRow(meetingId))?.meetUrl).toBeNull();
     expect((await outlookJobs()).map(({ status }) => status)).toEqual(["done"]);
   });
 
@@ -197,7 +201,7 @@ describe("outlook service", () => {
 
     expect(outlook.upsert).toHaveBeenCalledTimes(2);
     expect(outlook.upsert.mock.calls[1]?.[1]).toMatchObject({
-      outlookEventId: "AAMk-1",
+      eventId: "AAMk-1",
       attendees: ["gina@example.com"],
     });
   });
@@ -214,10 +218,8 @@ describe("outlook service", () => {
       { id: accountId, userId: alice.id },
       "AAMk-1"
     );
-    expect(await meetingRow(meetingId)).toMatchObject({
-      outlookEventId: null,
-      teamsUrl: null,
-    });
+    expect(await calendarEventOf(db, meetingId, "outlook-calendar")).toBeNull();
+    expect((await meetingRow(meetingId))?.meetUrl).toBeNull();
   });
 
   it("removes a deleted event's meetings from Outlook", async () => {
@@ -288,6 +290,12 @@ describe("outlook service", () => {
     let google: ReturnType<typeof fakeGoogle>;
     let googleAccountId: string;
 
+    // As the server drains them.
+    const runBoth = async () => {
+      await runCalendarJobs(db, google);
+      await runOutlookJobs(db, outlook);
+    };
+
     beforeEach(async () => {
       googleAccountId = (
         await insertAccount(db, {
@@ -301,38 +309,52 @@ describe("outlook service", () => {
       await link();
     });
 
-    it("puts each meeting on both calendars, keeping both links", async () => {
+    it("shows the Meet link Google Calendar makes on Outlook too", async () => {
       const { meetingId } = await acceptedMeeting();
 
-      await runCalendarJobs(db, google);
-      await runOutlookJobs(db, outlook);
+      await runBoth();
 
       expect(google.upsert).toHaveBeenCalledOnce();
+      expect(google.upsert.mock.calls[0]?.[1].online).toBe(true);
       expect(outlook.upsert).toHaveBeenCalledOnce();
+      expect(outlook.upsert.mock.calls[0]?.[1]).toMatchObject({
+        location: MEET_URL,
+      });
       expect(await meetingRow(meetingId)).toMatchObject({
-        meetUrl: "https://meet.google.com/abc-defg-hij",
-        teamsUrl: TEAMS_URL,
+        meetUrl: MEET_URL,
       });
     });
 
-    it("sends no confirmation email while the other calendar still invites", async () => {
+    it("invites everyone from the calendar linked first only", async () => {
+      await acceptedMeeting();
+
+      await runBoth();
+
+      expect(google.upsert.mock.calls[0]?.[1].attendees).toEqual([
+        alice.email,
+        "gina@example.com",
+      ]);
+      expect(outlook.upsert.mock.calls[0]?.[1].attendees).toEqual([]);
+    });
+
+    it("sends no confirmation email when only the copy fails", async () => {
       await acceptedMeeting();
       outlook.upsert.mockRejectedValue(
         new OutlookAccessError("Microsoft refused access with 401")
       );
 
-      await runOutlookJobs(db, outlook);
+      await runBoth();
 
       expect(await confirmations()).toEqual([]);
     });
 
-    it("keeps Outlook working while Google refuses access", async () => {
+    it("emails the confirmation while the calendar that invites is broken", async () => {
       await setAccountBroken(db, "google-calendar", googleAccountId, NOW);
       const { guest } = await sentMeeting();
 
       await acceptMeeting(db, { guestId: guest.id, now: NOW });
 
-      expect(await confirmations()).toEqual([]);
+      expect(await confirmations()).toEqual(["gina@example.com", alice.email]);
     });
   });
 });

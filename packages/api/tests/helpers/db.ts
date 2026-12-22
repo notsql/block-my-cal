@@ -12,6 +12,7 @@ import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
 import type { Meeting, NewMeeting } from "@bmc/db/schema/meeting";
 import { meeting } from "@bmc/db/schema/meeting";
+import { meetingCalendarEvent } from "@bmc/db/schema/meeting-calendar-event";
 import { meetingGuest } from "@bmc/db/schema/meeting-guest";
 import { meetingHost } from "@bmc/db/schema/meeting-host";
 import { meetingTeam } from "@bmc/db/schema/meeting-team";
@@ -20,6 +21,7 @@ import type { Room } from "@bmc/db/schema/room";
 import { room } from "@bmc/db/schema/room";
 import type { Team } from "@bmc/db/schema/team";
 import { team } from "@bmc/db/schema/team";
+import type { ConnectorKind } from "@bmc/models/connector";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -269,6 +271,27 @@ export const insertGuest = async (
   }
 
   return row;
+};
+
+// The event a meeting has on one calendar, or null while it is not on it.
+export const calendarEventOf = async (
+  db: Database,
+  meetingId: string,
+  kind: ConnectorKind
+): Promise<string | null> => {
+  const found = await db.query.meetingCalendarEvent.findFirst({
+    where: { meetingId, kind },
+    columns: { eventId: true },
+  });
+
+  return found?.eventId ?? null;
+};
+
+export const insertCalendarEvent = async (
+  db: Database,
+  values: { eventId: string; kind: ConnectorKind; meetingId: string }
+): Promise<void> => {
+  await db.insert(meetingCalendarEvent).values(values);
 };
 
 export const insertMeeting = async (

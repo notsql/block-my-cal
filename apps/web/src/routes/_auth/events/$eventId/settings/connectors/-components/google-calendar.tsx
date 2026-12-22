@@ -19,7 +19,7 @@ const COULD_NOT_DISCONNECT =
   "We couldn't disconnect Google Calendar. Check your connection and try again.";
 
 const NOT_LINKED =
-  "Put sent meetings on your Google Calendar with a Meet link, and invite everyone on them.";
+  "Put sent meetings on your Google Calendar and invite everyone on them.";
 
 // Names the account, since another organiser may have linked theirs.
 const describe = (event: EventDetail): string => {
@@ -34,10 +34,10 @@ const describe = (event: EventDetail): string => {
   }
 
   if (event.calendarEmail === null) {
-    return "Connected. Sent meetings go on the linked Google Calendar with a Meet link, and everyone on them is invited.";
+    return "Connected. Sent meetings go on the linked Google Calendar.";
   }
 
-  return `Connected to ${event.calendarEmail}. Sent meetings go on that calendar with a Meet link, and everyone on them is invited.`;
+  return `Connected to ${event.calendarEmail}. Sent meetings go on that calendar.`;
 };
 
 // Opens Google Calendar signed in as the linked account, which may not be the browser's first.
@@ -82,9 +82,12 @@ export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
   const unlink = useMutation(
     orpc.event.unlinkCalendar.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: orpc.event.get.key(),
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: orpc.event.get.key() }),
+          queryClient.invalidateQueries({
+            queryKey: orpc.connection.list.key(),
+          }),
+        ]);
         toast.success("Google Calendar disconnected");
       },
       onError: (error) => {

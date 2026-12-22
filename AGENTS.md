@@ -253,6 +253,24 @@ Better Auth's CLI generates for a plugin you are adding; don't reshape it.
 Then tell the human to add the value to the matching Infisical folder in both
 `dev` and `prd`. You never add values yourself.
 
+### Naming external services
+
+The product is **notcal**, but resources in outside services are named
+`bmc-<purpose>-<env>`, where `<env>` is `dev` or `prd`:
+
+| Resource                                        | Name              |
+| ----------------------------------------------- | ----------------- |
+| Cloudflare Worker                               | `bmc-<app>-<env>` |
+| Google OAuth client                             | `bmc-oauth-<env>` |
+| Microsoft Entra app registration, client secret | `bmc-oauth-<env>` |
+| Resend API key                                  | `bmc-email-<env>` |
+
+- Create one per environment; never share a client or key between `dev` and
+  `prd`.
+- Existing exceptions, not to be renamed: Postgres roles
+  (`bmc_<env>_<purpose>`, see "Database roles") and the Neon, Infisical and
+  Google Cloud projects (`block-my-cal`).
+
 ### Adding a shared UI component
 
 ```bash

@@ -14,6 +14,7 @@ import {
   ItemTitle,
 } from "@bmc/ui/components/item";
 import { Spinner } from "@bmc/ui/components/spinner";
+import { cn } from "@bmc/ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import { CheckIcon, EllipsisIcon, TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -71,6 +72,7 @@ const StateBadge = ({
 export const ConnectorRow = ({
   actions,
   description,
+  disabled = false,
   icon: Icon,
   menu,
   pendingLabel = "Setting up",
@@ -79,6 +81,8 @@ export const ConnectorRow = ({
 }: {
   actions: ReactNode;
   description: string;
+  // Greys the row out; its options menu still works.
+  disabled?: boolean;
   icon: LucideIcon;
   menu?: ReactNode;
   pendingLabel?: string;
@@ -90,10 +94,15 @@ export const ConnectorRow = ({
     render={<li />}
     variant="outline"
   >
-    <ItemMedia className="bg-muted hidden size-9 rounded-md border md:flex">
+    <ItemMedia
+      className={cn(
+        "bg-muted hidden size-9 rounded-md border md:flex",
+        disabled && "opacity-50"
+      )}
+    >
       <Icon aria-hidden="true" className="size-4" />
     </ItemMedia>
-    <ItemContent className="min-w-0">
+    <ItemContent className={cn("min-w-0", disabled && "opacity-50")}>
       <ItemTitle className="flex-wrap">
         <h3 className="font-semibold tracking-tight">{title}</h3>
         <StateBadge pendingLabel={pendingLabel} state={state} />

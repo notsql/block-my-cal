@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import type { SheetAccount, SheetsClient } from "../lib/google-sheets";
 import { SheetAccessError } from "../lib/google-sheets";
+import { joinUrlOf } from "../lib/join-url";
 import { findAccountOwner } from "./account.service";
 import type { Connection } from "./connection.service";
 import {
@@ -26,7 +27,7 @@ import {
   finishJob,
   MAX_ATTEMPTS,
 } from "./job.service";
-import { listMeetings, listMeetUrls, listTeamsUrls } from "./meeting.service";
+import { listMeetings, listMeetUrls } from "./meeting.service";
 import { listTeams } from "./team.service";
 
 // The event's meetings on a Google Sheet, rewritten whole after each change. One way only:
@@ -45,8 +46,7 @@ const HEADER = [
   "Guest emails",
   "Room",
   "Format",
-  "Meet link",
-  "Teams link",
+  "Join link",
 ];
 
 const STATUS_LABELS: Record<MeetingStatus, string> = {
@@ -80,9 +80,9 @@ const toRow = (
   found: MeetingView,
   context: {
     format: ReturnType<typeof formattersFor>;
-    meetUrls: Map<string, string>;
+    event: Event;
+    meetUrls: Map<string, string | null>;
     teamNames: Map<string, string>;
-    teamsUrls: Map<string, string>;
   }
 ): string[] => [
   context.format.day.format(found.startsAt),
@@ -96,22 +96,23 @@ const toRow = (
   found.guests.map(({ email }) => email).join(", "),
   found.room?.name ?? "",
   FORMAT_LABELS[found.format],
-  context.meetUrls.get(found.id) ?? "",
-  context.teamsUrls.get(found.id) ?? "",
+  joinUrlOf(context.event, {
+    format: found.format,
+    meetUrl: context.meetUrls.get(found.id) ?? null,
+  }) ?? "",
 ];
 
 const rowsFor = async (db: Database, found: Event): Promise<string[][]> => {
-  const [meetings, teams, meetUrls, teamsUrls] = await Promise.all([
+  const [meetings, teams, meetUrls] = await Promise.all([
     listMeetings(db, found.id),
     listTeams(db, found.id),
     listMeetUrls(db, found.id),
-    listTeamsUrls(db, found.id),
   ]);
   const context = {
+    event: found,
     format: formattersFor(found.timeZone),
     meetUrls,
     teamNames: new Map(teams.map(({ id, name }) => [id, name])),
-    teamsUrls,
   };
 
   return [HEADER, ...meetings.map((one) => toRow(one, context))];

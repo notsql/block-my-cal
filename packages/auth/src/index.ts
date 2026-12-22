@@ -2,13 +2,11 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import * as schema from "@bmc/db/schema/auth";
-import {
-  AUTH_ID_PREFIXES,
-  AuthProvider,
-  OUTLOOK_CALENDAR_SCOPE,
-} from "@bmc/models/auth";
+import { AUTH_ID_PREFIXES, AuthProvider } from "@bmc/models/auth";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
+
+import { microsoftRefresh } from "./microsoft";
 
 // Names go into invitation emails, so they cannot carry a long message.
 const MAX_NAME_LENGTH = 100;
@@ -44,8 +42,8 @@ export const createAuth = (env: AuthConfig, database: Database) =>
     }),
     trustedOrigins: [env.CORS_ORIGIN],
     emailAndPassword: { enabled: true },
-    // Organisers link Google and Microsoft only to put meetings on their calendars; nobody signs
-    // in with either.
+    // Organisers link Google and Microsoft only for their calendars and calls; nobody signs in
+    // with either.
     socialProviders: {
       [AuthProvider.Google]: {
         clientId: env.GOOGLE_CLIENT_ID,
@@ -63,8 +61,10 @@ export const createAuth = (env: AuthConfig, database: Database) =>
         clientSecret: env.MICROSOFT_CLIENT_SECRET,
         // Work, school and personal accounts alike.
         tenantId: "common",
-        // Here rather than at linking, so a refreshed token keeps calendar access too.
-        scope: [OUTLOOK_CALENDAR_SCOPE],
+        refreshAccessToken: microsoftRefresh({
+          clientId: env.MICROSOFT_CLIENT_ID,
+          clientSecret: env.MICROSOFT_CLIENT_SECRET,
+        }),
         prompt: "select_account",
         disableProfilePhoto: true,
         disableSignUp: true,
@@ -78,7 +78,13 @@ export const createAuth = (env: AuthConfig, database: Database) =>
     account: {
       encryptOAuthTokens: true,
       // The calendar can belong to a different address from the one the organiser signs in with.
-      accountLinking: { allowDifferentEmails: true },
+      accountLinking: {
+        allowDifferentEmails: true,
+        // Microsoft does not say whether an address is verified, so linking refuses it otherwise.
+        trustedProviders: [AuthProvider.Microsoft],
+        // Only a signed-in organiser can link; a matching address alone must never let anyone in.
+        disableImplicitLinking: true,
+      },
     },
     // Every RPC request reads the session; a signed cookie spares the database most of them.
     // A revoked session can stay usable until the cookie expires.
