@@ -1,9 +1,10 @@
 import type { Database } from "@bmc/db";
 import { job } from "@bmc/db/schema/job";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Email, EmailSender } from "../../src/emails/email";
-import { runEmailJobs } from "../../src/services/job.service";
+import { hasDueJobs, runEmailJobs } from "../../src/services/job.service";
 import { createTestDb } from "../helpers/db";
 
 const email = (to: string): Email => ({
@@ -192,5 +193,44 @@ describe("runEmailJobs", () => {
       where: { status: "pending" },
     });
     expect(left).toHaveLength(2);
+  });
+});
+
+describe("hasDueJobs", () => {
+  let db: Database;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  it("is false while the queue is empty", async () => {
+    expect(await hasDueJobs(db)).toBe(false);
+  });
+
+  it("is true for a job queued just now, of any kind", async () => {
+    await insertJob(db, { kind: "sheet.sync", payload: {} });
+
+    expect(await hasDueJobs(db)).toBe(true);
+  });
+
+  it("is false for jobs finished, given up on, or waiting to retry", async () => {
+    await insertJob(db, { status: "done" });
+    await insertJob(db, { status: "failed" });
+    await insertJob(db, { runAfter: new Date(Date.now() + MINUTE_MS) });
+
+    expect(await hasDueJobs(db)).toBe(false);
+  });
+
+  it("counts a running job only once it is old enough to have died", async () => {
+    const running = await insertJob(db, { status: "running" });
+
+    expect(await hasDueJobs(db)).toBe(false);
+
+    await db
+      .update(job)
+      .set({ updatedAt: new Date(Date.now() - 11 * MINUTE_MS) })
+      .where(eq(job.id, running.id));
+
+    expect(await hasDueJobs(db)).toBe(true);
   });
 });

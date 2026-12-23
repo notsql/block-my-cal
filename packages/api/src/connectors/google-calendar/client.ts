@@ -1,14 +1,11 @@
 import { z } from "zod";
 
+import type { ClientConfig, LinkedAccount } from "../shared/access";
+import { AccessError, accessTokenFor } from "../shared/access";
+
 // Plain calls to Google Calendar's REST API: the googleapis SDK is built for Node, not Workers.
 const EVENTS_URL =
   "https://www.googleapis.com/calendar/v3/calendars/primary/events";
-
-// A linked Better Auth account; its owner is needed to refresh the token.
-export interface CalendarAccount {
-  id: string;
-  userId: string;
-}
 
 // A meeting as it should look on the organiser's calendar.
 export interface CalendarMeeting {
@@ -26,15 +23,15 @@ export interface CalendarMeeting {
 }
 
 export interface CalendarClient {
-  remove: (account: CalendarAccount, eventId: string) => Promise<void>;
+  remove: (account: LinkedAccount, eventId: string) => Promise<void>;
   upsert: (
-    account: CalendarAccount,
+    account: LinkedAccount,
     meeting: CalendarMeeting
   ) => Promise<{ meetUrl: string | null }>;
 }
 
 // Google no longer accepts the account's access: it was revoked or has expired.
-export class CalendarAccessError extends Error {
+export class CalendarAccessError extends AccessError {
   constructor(message: string, options?: ErrorOptions) {
     super(`[calendar] ${message}`, options);
     this.name = "CalendarAccessError";
@@ -99,22 +96,8 @@ const eventBody = (meeting: CalendarMeeting) => ({
   attendees: meeting.attendees.map((email) => ({ email })),
 });
 
-export const createGoogleCalendar = (config: {
-  fetch?: typeof globalThis.fetch;
-  getAccessToken: (account: CalendarAccount) => Promise<string>;
-}): CalendarClient => {
+export const createGoogleCalendar = (config: ClientConfig): CalendarClient => {
   const fetch = config.fetch ?? globalThis.fetch;
-
-  const tokenFor = async (account: CalendarAccount): Promise<string> => {
-    try {
-      return await config.getAccessToken(account);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new CalendarAccessError(`Could not refresh access: ${reason}`, {
-        cause: error,
-      });
-    }
-  };
 
   // Every change is sent to the attendees, so they hear of it from Google.
   const call = async (
@@ -153,7 +136,7 @@ export const createGoogleCalendar = (config: {
 
   // Patching keeps the Meet link of an event that has one; a 404 means it is not there yet.
   const upsert: CalendarClient["upsert"] = async (account, meeting) => {
-    const token = await tokenFor(account);
+    const token = await accessTokenFor(config, account, CalendarAccessError);
     const path = `/${meeting.eventId}`;
     const patched = await call(token, {
       method: "PATCH",
@@ -192,7 +175,7 @@ export const createGoogleCalendar = (config: {
 
   // An event already gone is as good as deleted.
   const remove: CalendarClient["remove"] = async (account, eventId) => {
-    const token = await tokenFor(account);
+    const token = await accessTokenFor(config, account, CalendarAccessError);
     const response = await call(token, {
       method: "DELETE",
       path: `/${eventId}`,

@@ -9,19 +9,25 @@ import type { EventVideo } from "@bmc/models/video";
 import { VideoProvider } from "@bmc/models/video";
 import { eq } from "drizzle-orm";
 
-import { moduleError } from "../lib/errors";
-import { joinUrlOf } from "../lib/join-url";
-import { findLinkedAccount, isPersonalMicrosoft } from "./account.service";
-import type { CalendarKind, ConnectionLink } from "./connection.service";
+import { moduleError } from "../../lib/errors";
+import { joinUrlOf } from "../../lib/join-url";
+import {
+  findLinkedAccount,
+  isPersonalMicrosoft,
+} from "../../services/account.service";
+import type {
+  CalendarKind,
+  ConnectionLink,
+} from "../../services/connection.service";
 import {
   calendarsOf,
   enqueueCalendarSync,
   linkConnection,
   listConnectionLinks,
-} from "./connection.service";
-import { getEvent, lockEvent } from "./event.service";
-import type { MeetingLinks } from "./meeting.service";
-import { listMeetings } from "./meeting.service";
+} from "../../services/connection.service";
+import { getEvent, lockEvent } from "../../services/event.service";
+import type { MeetingLinks } from "../../services/meeting.service";
+import { listMeetings } from "../../services/meeting.service";
 
 // Where an event's online meetings happen. Google Meet and Microsoft Teams are connected on
 // their own, apart from the calendars, which only say where meetings appear.

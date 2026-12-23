@@ -2,23 +2,25 @@ import type { Database } from "@bmc/db";
 import { job } from "@bmc/db/schema/job";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SheetsClient } from "../../src/lib/google-sheets";
-import { SheetAccessError } from "../../src/lib/google-sheets";
+import type { SheetsClient } from "../../../src/connectors/google-sheets/client";
+import { SheetAccessError } from "../../../src/connectors/google-sheets/client";
 import {
   findSheetsConnection,
-  setConnectionBroken,
   setSheetsSettings,
-  unlinkConnection,
-} from "../../src/services/connection.service";
+} from "../../../src/connectors/google-sheets/connection";
 import {
-  enqueueSheetSync,
   linkEventSheet,
   runSheetJobs,
-} from "../../src/services/sheet.service";
-import type { TestUser } from "../helpers/db";
-import { createTestDb, createUser, insertAccount } from "../helpers/db";
-import type { BookableEvent } from "../helpers/guest";
-import { setUpBookableEvent, slot, submitAs } from "../helpers/guest";
+} from "../../../src/connectors/google-sheets/service";
+import {
+  enqueueSheetSync,
+  setConnectionBroken,
+  unlinkConnection,
+} from "../../../src/services/connection.service";
+import type { TestUser } from "../../helpers/db";
+import { createTestDb, createUser, insertAccount } from "../../helpers/db";
+import type { BookableEvent } from "../../helpers/guest";
+import { setUpBookableEvent, slot, submitAs } from "../../helpers/guest";
 
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const HEADER = [

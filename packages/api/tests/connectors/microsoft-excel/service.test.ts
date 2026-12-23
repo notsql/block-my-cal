@@ -2,29 +2,27 @@ import type { Database } from "@bmc/db";
 import { job } from "@bmc/db/schema/job";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ExcelClient } from "../../src/lib/microsoft-excel";
-import { WorkbookAccessError } from "../../src/lib/microsoft-excel";
-import {
-  findExcelConnection,
-  unlinkConnection,
-} from "../../src/services/connection.service";
+import { linkEventSheet } from "../../../src/connectors/google-sheets/service";
+import type { ExcelClient } from "../../../src/connectors/microsoft-excel/client";
+import { WorkbookAccessError } from "../../../src/connectors/microsoft-excel/client";
+import { findExcelConnection } from "../../../src/connectors/microsoft-excel/connection";
 import {
   linkEventWorkbook,
   runExcelJobs,
-} from "../../src/services/excel.service";
+} from "../../../src/connectors/microsoft-excel/service";
 import {
   enqueueSheetSync,
-  linkEventSheet,
-} from "../../src/services/sheet.service";
-import type { TestUser } from "../helpers/db";
+  unlinkConnection,
+} from "../../../src/services/connection.service";
+import type { TestUser } from "../../helpers/db";
 import {
   createTestDb,
   createUser,
   idTokenWith,
   insertAccount,
-} from "../helpers/db";
-import type { BookableEvent } from "../helpers/guest";
-import { setUpBookableEvent, slot, submitAs } from "../helpers/guest";
+} from "../../helpers/db";
+import type { BookableEvent } from "../../helpers/guest";
+import { setUpBookableEvent, slot, submitAs } from "../../helpers/guest";
 
 const PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 const BOOK_URL = "https://contoso.test/created-1";

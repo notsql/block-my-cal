@@ -179,6 +179,13 @@ changes, expand now and contract in a later PR.
   table (and its join tables); when it needs another table's data it calls
   that table's service (`listTeams` from `team.service`) rather than
   querying it. Ultracite forbids import cycles, so keep these calls one-way.
+- `src/connectors/<connector>/` - everything only that connector does:
+  `client.ts` (the outside API), `service.ts` (linking and jobs; a service like
+  any other) and, if it keeps settings, `connection.ts` (its typed link).
+  Google Meet and Microsoft Teams share `video/`. Token refresh, access errors
+  and what the calendars have in common live in `shared/`; the `event_connection`
+  and `job` tables stay with their services in `src/services`.
+  `src/connectors/registry.ts` maps each kind to its service.
 - Request and response types (`TeamView`, `Booking`) live in
   `packages/models/src/<module>.ts`, not in the service.
 
@@ -385,6 +392,7 @@ before finishing. What follows is what tooling cannot check.
 | Add or change an API procedure       | `packages/api/src/controllers/`, `services/`, `router.ts`  |
 | Change auth context / procedures     | `packages/api/src/context.ts`, `packages/api/src/index.ts` |
 | Configure Better Auth                | `packages/auth/src/index.ts`                               |
+| Add or change a connector            | `packages/api/src/connectors/<connector>/`, `registry.ts`  |
 | Change the DB schema                 | `packages/db/src/schema/`                                  |
 | Change CORS or server middleware     | `apps/server/src/index.ts`                                 |
 | Change a Worker's bindings or routes | `apps/<app>/wrangler.jsonc`, then `pnpm cf-typegen`        |

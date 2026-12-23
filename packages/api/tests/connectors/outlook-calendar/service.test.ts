@@ -2,38 +2,38 @@ import type { Database } from "@bmc/db";
 import { job } from "@bmc/db/schema/job";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CalendarClient } from "../../src/lib/google-calendar";
-import type { OutlookClient } from "../../src/lib/outlook-calendar";
-import { OutlookAccessError } from "../../src/lib/outlook-calendar";
+import type { CalendarClient } from "../../../src/connectors/google-calendar/client";
 import {
   linkEventCalendar,
   runCalendarJobs,
-} from "../../src/services/calendar.service";
+} from "../../../src/connectors/google-calendar/service";
+import type { OutlookClient } from "../../../src/connectors/outlook-calendar/client";
+import { OutlookAccessError } from "../../../src/connectors/outlook-calendar/client";
 import {
-  findOutlookConnection,
+  linkEventOutlook,
+  runOutlookJobs,
+} from "../../../src/connectors/outlook-calendar/service";
+import {
+  findConnectionRow,
   setAccountBroken,
   unlinkConnection,
-} from "../../src/services/connection.service";
-import { clearHost } from "../../src/services/meeting-edit.service";
+} from "../../../src/services/connection.service";
+import { clearHost } from "../../../src/services/meeting-edit.service";
 import {
   acceptMeeting,
   cancelMeeting,
   deleteEventAndMeetings,
   sendMeetings,
-} from "../../src/services/meeting-status.service";
-import {
-  linkEventOutlook,
-  runOutlookJobs,
-} from "../../src/services/outlook.service";
-import type { TestUser } from "../helpers/db";
+} from "../../../src/services/meeting-status.service";
+import type { TestUser } from "../../helpers/db";
 import {
   calendarEventOf,
   createTestDb,
   createUser,
   insertAccount,
   WEB_URL,
-} from "../helpers/db";
-import type { BookableEvent } from "../helpers/guest";
+} from "../../helpers/db";
+import type { BookableEvent } from "../../helpers/guest";
 import {
   emailsSent,
   lastEmailedGuest,
@@ -42,7 +42,7 @@ import {
   setUpBookableEvent,
   slot,
   submitAs,
-} from "../helpers/guest";
+} from "../../helpers/guest";
 
 const OUTLOOK_SCOPE = "Calendars.ReadWrite";
 const MEET_URL = "https://meet.google.com/abc-defg-hij";
@@ -261,9 +261,9 @@ describe("outlook service", () => {
     await db.update(job).set({ runAfter: new Date(0) });
     await runOutlookJobs(db, outlook);
 
-    expect((await findOutlookConnection(db, eventId))?.brokenAt).toBeInstanceOf(
-      Date
-    );
+    expect(
+      (await findConnectionRow(db, eventId, "outlook-calendar"))?.brokenAt
+    ).toBeInstanceOf(Date);
     expect(await confirmations()).toEqual(["gina@example.com", alice.email]);
   });
 
@@ -274,7 +274,9 @@ describe("outlook service", () => {
 
     await runOutlookJobs(db, outlook);
 
-    expect((await findOutlookConnection(db, eventId))?.brokenAt).toBeNull();
+    expect(
+      (await findConnectionRow(db, eventId, "outlook-calendar"))?.brokenAt
+    ).toBeNull();
   });
 
   it("linking puts the meetings already accepted on Outlook", async () => {
@@ -356,5 +358,19 @@ describe("outlook service", () => {
 
       expect(await confirmations()).toEqual(["gina@example.com", alice.email]);
     });
+  });
+
+  it("reads the event's connections once per sync", async () => {
+    await link();
+    await acceptedMeeting();
+    const reads = [
+      vi.spyOn(db.query.eventConnection, "findFirst"),
+      vi.spyOn(db.query.eventConnection, "findMany"),
+    ];
+
+    await runOutlookJobs(db, outlook);
+
+    expect(outlook.upsert).toHaveBeenCalledOnce();
+    expect(reads.flatMap((read) => read.mock.calls)).toHaveLength(1);
   });
 });

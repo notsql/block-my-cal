@@ -1,10 +1,12 @@
 import type { Database } from "@bmc/db";
 import type { Event } from "@bmc/db/schema/event";
+import { ConnectorKind } from "@bmc/models/connector";
 import type { Booking } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import type { MeetingView } from "@bmc/models/meeting";
 import { MeetingStatus } from "@bmc/models/meeting";
 
+import { isCallPending } from "../connectors/video/video.service";
 import type { Email } from "../emails/email";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { meetingConfirmedEmail } from "../emails/meeting-confirmed";
@@ -17,8 +19,6 @@ import { joinUrlOf } from "../lib/join-url";
 import {
   calendarsOf,
   enqueueCalendarSync,
-  findCalendarConnection,
-  findOutlookConnection,
   listConnectionLinks,
 } from "./connection.service";
 import {
@@ -54,7 +54,6 @@ import {
   setAccepted,
   setMeetingStatus,
 } from "./meeting.service";
-import { isCallPending } from "./video.service";
 
 // Moving meetings through draft, sent and cancelled, and guests' answers to them.
 const MODULE = "meeting";
@@ -442,16 +441,17 @@ export const deleteEventAndMeetings = async (
   request: { eventId: string; now: Date; replyTo: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    const [event, meetings, calendar, outlook, onOutlook] = await Promise.all([
+    const [event, meetings, connections, onOutlook] = await Promise.all([
       findLockedEvent(tx, request.eventId),
       listMeetings(tx, request.eventId, {
         status: MeetingStatus.Sent,
         endsAfter: request.now,
       }),
-      findCalendarConnection(tx, request.eventId),
-      findOutlookConnection(tx, request.eventId),
+      listConnectionLinks(tx, request.eventId),
       listOutlookEventIds(tx, request.eventId, request.now),
     ]);
+    const accountOf = (kind: ConnectorKind): string | null =>
+      connections.find((link) => link.kind === kind)?.accountId ?? null;
     const told = meetings.flatMap((found) =>
       [...found.guests, ...found.hosts].map(({ email }) =>
         meetingCancelledEmail({
@@ -467,10 +467,14 @@ export const deleteEventAndMeetings = async (
       enqueueEmails(tx, told),
       enqueueCalendarRemoval(
         tx,
-        calendar?.accountId ?? null,
+        accountOf(ConnectorKind.GoogleCalendar),
         meetings.map(({ id }) => id)
       ),
-      enqueueOutlookRemoval(tx, outlook?.accountId ?? null, onOutlook),
+      enqueueOutlookRemoval(
+        tx,
+        accountOf(ConnectorKind.OutlookCalendar),
+        onOutlook
+      ),
       deleteEvent(tx, request.eventId),
     ]);
   });

@@ -1,4 +1,5 @@
-import type { CalendarAccount } from "./google-calendar";
+import type { ClientConfig, LinkedAccount } from "../shared/access";
+import { AccessError, accessTokenFor } from "../shared/access";
 
 // What Google Meet and Microsoft Teams have in common: a call made on its own, on no calendar.
 
@@ -10,16 +11,11 @@ export interface VideoCall {
 
 export interface VideoCallClient {
   // Gives the link everyone joins by.
-  create: (account: CalendarAccount, call: VideoCall) => Promise<string>;
-}
-
-export interface VideoCallConfig {
-  fetch?: typeof globalThis.fetch;
-  getAccessToken: (account: CalendarAccount) => Promise<string>;
+  create: (account: LinkedAccount, call: VideoCall) => Promise<string>;
 }
 
 // The service no longer accepts the account's access: it was revoked, expired or never allowed.
-export class VideoAccessError extends Error {
+export class VideoAccessError extends AccessError {
   constructor(message: string, options?: ErrorOptions) {
     super(`[video] ${message}`, options);
     this.name = "VideoAccessError";
@@ -28,19 +24,12 @@ export class VideoAccessError extends Error {
 
 // Both throttle with 429, so a 403 is always a refusal.
 export const postCall = async (
-  config: VideoCallConfig,
-  account: CalendarAccount,
+  config: ClientConfig,
+  account: LinkedAccount,
   request: { body: object; url: string }
 ): Promise<unknown> => {
   const fetch = config.fetch ?? globalThis.fetch;
-  const token = await config
-    .getAccessToken(account)
-    .catch((error: unknown): never => {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new VideoAccessError(`Could not refresh access: ${reason}`, {
-        cause: error,
-      });
-    });
+  const token = await accessTokenFor(config, account, VideoAccessError);
   const response = await fetch(request.url, {
     method: "POST",
     headers: {

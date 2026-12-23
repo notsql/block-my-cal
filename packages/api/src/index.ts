@@ -6,13 +6,13 @@ import type { Context } from "./context";
 import { moduleError } from "./lib/errors";
 import { idSchema } from "./lib/id";
 import { enforceLimit } from "./lib/rate-limit";
+import { enqueueSheetSync } from "./services/connection.service";
 import { eventNotFound } from "./services/event.service";
 import { findActiveMember } from "./services/event-member.service";
 import {
   findGuestIdentityByToken,
   invalidGuestLink,
 } from "./services/guest.service";
-import { enqueueSheetSync } from "./services/sheet.service";
 
 export const o = os.$context<Context>();
 

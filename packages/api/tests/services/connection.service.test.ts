@@ -5,14 +5,16 @@ import { connectors } from "@bmc/models/connector";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  enqueueCalendarSync,
-  findCalendarConnection,
   findSheetsConnection,
+  setSheetsSettings,
+} from "../../src/connectors/google-sheets/connection";
+import {
+  enqueueCalendarSync,
+  findConnectionRow,
   linkConnection,
   listConnections,
   setAccountBroken,
   setConnectionBroken,
-  setSheetsSettings,
   unlinkConnection,
 } from "../../src/services/connection.service";
 import type { TestUser } from "../helpers/db";
@@ -89,7 +91,9 @@ describe("connection service", () => {
         settings: {},
       });
 
-      expect(await findCalendarConnection(db, eventId)).toMatchObject({
+      expect(
+        await findConnectionRow(db, eventId, "google-calendar")
+      ).toMatchObject({
         accountId: google.id,
         brokenAt: null,
       });
@@ -220,7 +224,9 @@ describe("connection service", () => {
 
     await unlinkConnection(db, eventId, "google-calendar");
 
-    expect(await findCalendarConnection(db, eventId)).toBeUndefined();
+    expect(
+      await findConnectionRow(db, eventId, "google-calendar")
+    ).toBeUndefined();
     expect(await findSheetsConnection(db, eventId)).toBeDefined();
   });
 
@@ -242,21 +248,24 @@ describe("connection service", () => {
       userId: alice.id,
       settings: { spreadsheetId: null, tabId: null },
     });
-    const accountId = (await findCalendarConnection(db, eventId))?.accountId;
+    const accountId = (await findConnectionRow(db, eventId, "google-calendar"))
+      ?.accountId;
 
     await setAccountBroken(db, "google-calendar", accountId ?? "", BROKEN_AT);
 
-    expect((await findCalendarConnection(db, eventId))?.brokenAt).toEqual(
-      BROKEN_AT
-    );
-    expect((await findCalendarConnection(db, other.id))?.brokenAt).toEqual(
-      BROKEN_AT
-    );
+    expect(
+      (await findConnectionRow(db, eventId, "google-calendar"))?.brokenAt
+    ).toEqual(BROKEN_AT);
+    expect(
+      (await findConnectionRow(db, other.id, "google-calendar"))?.brokenAt
+    ).toEqual(BROKEN_AT);
     expect((await findSheetsConnection(db, eventId))?.brokenAt).toBeNull();
 
     await setAccountBroken(db, "google-calendar", accountId ?? "", null);
 
-    expect((await findCalendarConnection(db, other.id))?.brokenAt).toBeNull();
+    expect(
+      (await findConnectionRow(db, other.id, "google-calendar"))?.brokenAt
+    ).toBeNull();
   });
 
   it("keeps where the sheet was written", async () => {

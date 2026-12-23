@@ -78,8 +78,8 @@ export const isPersonalMicrosoft = async (
   (await findClaims(db, accountId))?.tid === PERSONAL_TENANT;
 
 // The address a linked service runs through, which may differ from the organiser's sign-in
-// email. Named for Google, its first provider; it reads Microsoft's too.
-export const findGoogleEmail = async (
+// email.
+export const findAccountEmail = async (
   db: Database,
   accountId: string | null
 ): Promise<string | null> => {

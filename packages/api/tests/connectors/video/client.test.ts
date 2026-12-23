@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createGoogleMeet } from "../../src/lib/google-meet";
-import { createMicrosoftTeams } from "../../src/lib/microsoft-teams";
-import { VideoAccessError } from "../../src/lib/video-call";
+import { VideoAccessError } from "../../../src/connectors/video/client";
+import { createGoogleMeet } from "../../../src/connectors/video/google-meet";
+import { createMicrosoftTeams } from "../../../src/connectors/video/microsoft-teams";
 
 const ACCOUNT = { id: "acc_01", userId: "usr_01" };
 const MEET_URL = "https://meet.google.com/abc-mnop-xyz";

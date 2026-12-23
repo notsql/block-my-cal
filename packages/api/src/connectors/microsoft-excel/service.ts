@@ -1,31 +1,36 @@
 import type { Database } from "@bmc/db";
 import type { ExcelSettings } from "@bmc/models/connector";
-import { ConnectorKind } from "@bmc/models/connector";
+import { ConnectorKind, connectors } from "@bmc/models/connector";
 import { JobKind } from "@bmc/models/job";
 import { z } from "zod";
 
-import type { ExcelAccount, ExcelClient } from "../lib/microsoft-excel";
-import { WorkbookAccessError } from "../lib/microsoft-excel";
-import { findAccountOwner } from "./account.service";
-import type { Connection } from "./connection.service";
+import { moduleError } from "../../lib/errors";
 import {
-  findExcelConnection,
+  findAccountEmail,
+  findAccountOwner,
+  findLinkedAccount,
+} from "../../services/account.service";
+import type { Connection } from "../../services/connection.service";
+import {
   linkConnection,
   setConnectionBroken,
-  setExcelSettings,
-} from "./connection.service";
-import { findEvent } from "./event.service";
+} from "../../services/connection.service";
+import { findEvent } from "../../services/event.service";
 import {
-  claimJobs,
   enqueueSheetJob,
-  failJob,
-  finishJob,
-  MAX_ATTEMPTS,
-} from "./job.service";
-import { meetingRows } from "./meeting-rows.service";
+  jobHandler,
+  runJobsInOrder,
+} from "../../services/job.service";
+import { meetingRows } from "../../services/meeting-rows.service";
+import type { LinkedAccount } from "../shared/access";
+import type { ExcelClient } from "./client";
+import { WorkbookAccessError } from "./client";
+import { findExcelConnection, setExcelSettings } from "./connection";
 
 // The event's meetings in an Excel workbook, rewritten whole after each change, as on a Google
 // Sheet. Changes queue through enqueueSheetSync, which serves both.
+
+const MODULE = "connection";
 
 const syncPayload = z.object({ eventId: z.string() });
 
@@ -40,7 +45,7 @@ const NO_WORKBOOK: ExcelSettings = {
 const workbookFor = async (
   db: Database,
   excel: ExcelClient,
-  account: ExcelAccount,
+  account: LinkedAccount,
   linked: Connection<ExcelSettings> & { eventName: string }
 ): Promise<{
   webUrl: string;
@@ -66,7 +71,7 @@ const workbookFor = async (
 const tabFor = async (
   db: Database,
   excel: ExcelClient,
-  account: ExcelAccount,
+  account: LinkedAccount,
   linked: Connection<ExcelSettings> & { eventName: string }
 ): Promise<{ workbookId: string; worksheetId: string }> => {
   const workbook = await workbookFor(db, excel, account, linked);
@@ -130,44 +135,15 @@ const syncWorkbook = async (
   }
 };
 
-const runJob = async (
-  db: Database,
-  excel: ExcelClient,
-  claimed: { attempts: number; id: string; payload: unknown }
-): Promise<void> => {
-  const { attempts, id, payload } = claimed;
-  const sync = syncPayload.safeParse(payload);
-
-  if (!sync.success) {
-    await failJob(db, {
-      id,
-      attempts: MAX_ATTEMPTS,
-      error: new Error(`[excel] Job ${id} has no valid payload`),
-    });
-    return;
-  }
-
-  try {
-    await syncWorkbook(db, excel, sync.data);
-  } catch (error) {
-    await failJob(db, { id, attempts, error });
-    return;
-  }
-
-  await finishJob(db, id);
-};
-
 export const runExcelJobs = async (
   db: Database,
   excel: ExcelClient
-): Promise<void> => {
-  const claimed = await claimJobs(db, [JobKind.ExcelSync], new Date());
-
-  for (const one of claimed) {
-    // biome-ignore lint/performance/noAwaitInLoops: two syncs of one workbook must not overlap.
-    await runJob(db, excel, one);
-  }
-};
+): Promise<void> =>
+  await runJobsInOrder(db, [
+    jobHandler(JobKind.ExcelSync, syncPayload, (sync) =>
+      syncWorkbook(db, excel, sync)
+    ),
+  ]);
 
 // Meetings go in a workbook in the OneDrive of the organiser who links it: the one they
 // picked, or, with none, one the first sync creates. Linking the same workbook again keeps its
@@ -188,4 +164,23 @@ export const linkEventWorkbook = async (
     settings: sameWorkbook ? current.settings : { ...NO_WORKBOOK, workbookId },
   });
   await enqueueSheetJob(db, JobKind.ExcelSync, request.eventId);
+};
+
+// The address of the login a picked workbook would be linked through.
+export const findPickerLogin = async (
+  db: Database,
+  userId: string
+): Promise<string | null> => {
+  const definition = connectors[ConnectorKind.MicrosoftExcel];
+  const account = await findLinkedAccount(db, userId, definition);
+
+  if (!account) {
+    throw moduleError(
+      MODULE,
+      "BAD_REQUEST",
+      `Connect ${definition.title} first`
+    );
+  }
+
+  return await findAccountEmail(db, account.id);
 };

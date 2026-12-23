@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createGoogleSheets,
   SheetAccessError,
-} from "../../src/lib/google-sheets";
+} from "../../../src/connectors/google-sheets/client";
 
 const ACCOUNT = { id: "acc_01", userId: "usr_01" };
 const SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets";

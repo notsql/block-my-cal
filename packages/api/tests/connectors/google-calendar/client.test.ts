@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { CalendarMeeting } from "../../src/lib/google-calendar";
+import type { CalendarMeeting } from "../../../src/connectors/google-calendar/client";
 import {
   CalendarAccessError,
   calendarEventIdFor,
   createGoogleCalendar,
-} from "../../src/lib/google-calendar";
+} from "../../../src/connectors/google-calendar/client";
 
 // Google accepts the base32hex alphabet, lowercase, 5 to 1024 characters.
 const GOOGLE_EVENT_ID = /^[a-v0-9]{5,1024}$/u;

@@ -7,35 +7,35 @@ import { meeting } from "@bmc/db/schema/meeting";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CalendarClient } from "../../src/lib/google-calendar";
+import type { CalendarClient } from "../../../src/connectors/google-calendar/client";
 import {
   CalendarAccessError,
   calendarEventIdFor,
-} from "../../src/lib/google-calendar";
+} from "../../../src/connectors/google-calendar/client";
 import {
   linkEventCalendar,
   runCalendarJobs,
-} from "../../src/services/calendar.service";
+} from "../../../src/connectors/google-calendar/service";
 import {
-  findCalendarConnection,
+  findConnectionRow,
   setAccountBroken,
   unlinkConnection,
-} from "../../src/services/connection.service";
-import { cancelBooking } from "../../src/services/guest-booking.service";
+} from "../../../src/services/connection.service";
+import { cancelBooking } from "../../../src/services/guest-booking.service";
 import {
   clearHost,
   moveMeeting,
   reassignMeeting,
   swapHost,
-} from "../../src/services/meeting-edit.service";
-import { removeMemberWithRepairs } from "../../src/services/meeting-repair.service";
+} from "../../../src/services/meeting-edit.service";
+import { removeMemberWithRepairs } from "../../../src/services/meeting-repair.service";
 import {
   acceptMeeting,
   cancelMeeting,
   deleteEventAndMeetings,
   sendMeetings,
-} from "../../src/services/meeting-status.service";
-import type { TestUser } from "../helpers/db";
+} from "../../../src/services/meeting-status.service";
+import type { TestUser } from "../../helpers/db";
 import {
   addToTeams,
   calendarEventOf,
@@ -45,8 +45,8 @@ import {
   insertBlock,
   insertMember,
   WEB_URL,
-} from "../helpers/db";
-import type { BookableEvent } from "../helpers/guest";
+} from "../../helpers/db";
+import type { BookableEvent } from "../../helpers/guest";
 import {
   DAY,
   emailsSent,
@@ -56,7 +56,7 @@ import {
   setUpBookableEvent,
   slot,
   submitAs,
-} from "../helpers/guest";
+} from "../../helpers/guest";
 
 const MEET_URL = "https://meet.google.com/abc-defg-hij";
 const CONFIRMED = "Meeting confirmed for Committee interviews";
@@ -82,7 +82,8 @@ describe("calendar service", () => {
       orderBy: { createdAt: "asc" },
     });
 
-  const calendarRow = async () => await findCalendarConnection(db, eventId);
+  const calendarRow = async () =>
+    await findConnectionRow(db, eventId, "google-calendar");
 
   const meetingRow = async (meetingId: string) =>
     await db.query.meeting.findFirst({ where: { id: meetingId } });
@@ -516,5 +517,29 @@ describe("calendar service", () => {
     await runCalendarJobs(db, calendar);
 
     expect(await confirmations()).toEqual([]);
+  });
+
+  it("reads the event's connections once per sync", async () => {
+    await link();
+    await acceptedMeeting();
+    const reads = [
+      vi.spyOn(db.query.eventConnection, "findFirst"),
+      vi.spyOn(db.query.eventConnection, "findMany"),
+    ];
+
+    await runCalendarJobs(db, calendar);
+
+    expect(calendar.upsert).toHaveBeenCalledOnce();
+    expect(reads.flatMap((read) => read.mock.calls)).toHaveLength(1);
+  });
+
+  it("gives up on a job whose payload it cannot read", async () => {
+    await db.insert(job).values({ kind: "calendar.upsert", payload: {} });
+
+    await runCalendarJobs(db, calendar);
+
+    expect(await calendarJobs()).toMatchObject([
+      { status: "failed", lastError: expect.stringContaining("payload") },
+    ]);
   });
 });

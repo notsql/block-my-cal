@@ -7,6 +7,7 @@ import { guestChoicesEmail } from "../emails/guest-choices";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
 import { newToken } from "../lib/token";
+import { enqueueSheetSync } from "./connection.service";
 import type { BookableEvent } from "./event.service";
 import { lockEvent } from "./event.service";
 import { findOrganiserEmail } from "./event-member.service";
@@ -25,7 +26,6 @@ import type { Choices } from "./guest-slot.service";
 import { findPublicEvent, placeChoices } from "./guest-slot.service";
 import { enqueueEmail } from "./job.service";
 import { leaveMeeting } from "./meeting.service";
-import { enqueueSheetSync } from "./sheet.service";
 
 // A guest's own booking, reached through the open booking link or their emailed link.
 const MODULE = "guestBooking";

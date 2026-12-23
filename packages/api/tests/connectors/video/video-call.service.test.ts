@@ -3,28 +3,28 @@ import { job } from "@bmc/db/schema/job";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CalendarClient } from "../../src/lib/google-calendar";
-import type { OutlookClient } from "../../src/lib/outlook-calendar";
-import type { VideoCallClient } from "../../src/lib/video-call";
-import { VideoAccessError } from "../../src/lib/video-call";
+import type { CalendarClient } from "../../../src/connectors/google-calendar/client";
 import {
   linkEventCalendar,
   runCalendarJobs,
-} from "../../src/services/calendar.service";
-import { MAX_ATTEMPTS } from "../../src/services/job.service";
-import {
-  acceptMeeting,
-  sendMeetings,
-} from "../../src/services/meeting-status.service";
+} from "../../../src/connectors/google-calendar/service";
+import type { OutlookClient } from "../../../src/connectors/outlook-calendar/client";
 import {
   linkEventOutlook,
   runOutlookJobs,
-} from "../../src/services/outlook.service";
-import type { VideoKind } from "../../src/services/video.service";
-import { linkEventVideo } from "../../src/services/video.service";
-import { runVideoJobs } from "../../src/services/video-call.service";
-import { createTestDb, insertAccount, WEB_URL } from "../helpers/db";
-import type { BookableEvent } from "../helpers/guest";
+} from "../../../src/connectors/outlook-calendar/service";
+import type { VideoCallClient } from "../../../src/connectors/video/client";
+import { VideoAccessError } from "../../../src/connectors/video/client";
+import type { VideoKind } from "../../../src/connectors/video/video.service";
+import { linkEventVideo } from "../../../src/connectors/video/video.service";
+import { runVideoJobs } from "../../../src/connectors/video/video-call.service";
+import { MAX_ATTEMPTS } from "../../../src/services/job.service";
+import {
+  acceptMeeting,
+  sendMeetings,
+} from "../../../src/services/meeting-status.service";
+import { createTestDb, insertAccount, WEB_URL } from "../../helpers/db";
+import type { BookableEvent } from "../../helpers/guest";
 import {
   emailsSent,
   lastEmailedGuest,
@@ -33,7 +33,7 @@ import {
   setUpBookableEvent,
   slot,
   submitAs,
-} from "../helpers/guest";
+} from "../../helpers/guest";
 
 const MEET_URL = "https://meet.google.com/abc-mnop-xyz";
 const TEAMS_URL = "https://teams.microsoft.com/l/meetup-join/abc";

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { OutlookMeeting } from "../../src/lib/outlook-calendar";
+import type { OutlookMeeting } from "../../../src/connectors/outlook-calendar/client";
 import {
   createOutlookCalendar,
   OutlookAccessError,
-} from "../../src/lib/outlook-calendar";
+} from "../../../src/connectors/outlook-calendar/client";
 
 const ACCOUNT = { id: "acc_01", userId: "usr_01" };
 const EVENTS_URL = "https://graph.microsoft.com/v1.0/me/events";

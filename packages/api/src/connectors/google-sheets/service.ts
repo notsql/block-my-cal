@@ -4,60 +4,34 @@ import { ConnectorKind } from "@bmc/models/connector";
 import { JobKind } from "@bmc/models/job";
 import { z } from "zod";
 
-import type { SheetAccount, SheetsClient } from "../lib/google-sheets";
-import { SheetAccessError } from "../lib/google-sheets";
-import { findAccountOwner } from "./account.service";
-import type { Connection } from "./connection.service";
+import { findAccountOwner } from "../../services/account.service";
+import type { Connection } from "../../services/connection.service";
 import {
-  findSheetsConnection,
-  hasConnection,
   linkConnection,
   setConnectionBroken,
-  setSheetsSettings,
-} from "./connection.service";
-import { findEvent } from "./event.service";
+} from "../../services/connection.service";
+import { findEvent } from "../../services/event.service";
 import {
-  claimJobs,
   enqueueSheetJob,
-  failJob,
-  finishJob,
-  MAX_ATTEMPTS,
-} from "./job.service";
-import { meetingRows } from "./meeting-rows.service";
+  jobHandler,
+  runJobsInOrder,
+} from "../../services/job.service";
+import { meetingRows } from "../../services/meeting-rows.service";
+import type { LinkedAccount } from "../shared/access";
+import type { SheetsClient } from "./client";
+import { SheetAccessError } from "./client";
+import { findSheetsConnection, setSheetsSettings } from "./connection";
 
 // The event's meetings on a Google Sheet, rewritten whole after each change. One way only:
 // edits made on the sheet are overwritten by the next sync.
 
 const syncPayload = z.object({ eventId: z.string() });
 
-// Called after each change to the event's meetings; a no-op while it has neither a sheet nor
-// an Excel workbook. For each, one statement checks the link, checks for a sync already
-// waiting, and queues.
-export const enqueueSheetSync = async (
-  db: Database,
-  eventId: string
-): Promise<void> => {
-  await Promise.all([
-    enqueueSheetJob(
-      db,
-      JobKind.SheetSync,
-      eventId,
-      hasConnection(db, eventId, ConnectorKind.GoogleSheets)
-    ),
-    enqueueSheetJob(
-      db,
-      JobKind.ExcelSync,
-      eventId,
-      hasConnection(db, eventId, ConnectorKind.MicrosoftExcel)
-    ),
-  ]);
-};
-
 // The sheet to write to, made on the first sync when the organiser picked none.
 const tabFor = async (
   db: Database,
   sheets: SheetsClient,
-  account: SheetAccount,
+  account: LinkedAccount,
   linked: Connection<SheetsSettings> & { eventName: string }
 ): Promise<{ spreadsheetId: string; tabId: number }> => {
   const { spreadsheetId, tabId: known } = linked.settings;
@@ -121,44 +95,15 @@ const syncSheet = async (
   }
 };
 
-const runJob = async (
-  db: Database,
-  sheets: SheetsClient,
-  claimed: { attempts: number; id: string; payload: unknown }
-): Promise<void> => {
-  const { attempts, id, payload } = claimed;
-  const sync = syncPayload.safeParse(payload);
-
-  if (!sync.success) {
-    await failJob(db, {
-      id,
-      attempts: MAX_ATTEMPTS,
-      error: new Error(`[sheets] Job ${id} has no valid payload`),
-    });
-    return;
-  }
-
-  try {
-    await syncSheet(db, sheets, sync.data);
-  } catch (error) {
-    await failJob(db, { id, attempts, error });
-    return;
-  }
-
-  await finishJob(db, id);
-};
-
 export const runSheetJobs = async (
   db: Database,
   sheets: SheetsClient
-): Promise<void> => {
-  const claimed = await claimJobs(db, [JobKind.SheetSync], new Date());
-
-  for (const one of claimed) {
-    // biome-ignore lint/performance/noAwaitInLoops: two syncs of one sheet must not overlap.
-    await runJob(db, sheets, one);
-  }
-};
+): Promise<void> =>
+  await runJobsInOrder(db, [
+    jobHandler(JobKind.SheetSync, syncPayload, (sync) =>
+      syncSheet(db, sheets, sync)
+    ),
+  ]);
 
 // Meetings go on a sheet in the Drive of the organiser who links it: the one they picked, or,
 // with none, one the first sync creates. Linking the same sheet again keeps its tab. Linking

@@ -6,27 +6,32 @@ import type { MeetingView } from "@bmc/models/meeting";
 import { MeetingFormat, MeetingStatus } from "@bmc/models/meeting";
 import { z } from "zod";
 
-import { createGoogleMeet } from "../lib/google-meet";
-import { createMicrosoftTeams } from "../lib/microsoft-teams";
-import type { VideoCallClient, VideoCallConfig } from "../lib/video-call";
-import { VideoAccessError } from "../lib/video-call";
-import { findAccountOwner } from "./account.service";
-import type { ConnectionLink } from "./connection.service";
+import type { ConnectionLink } from "../../services/connection.service";
 import {
+  enqueueSheetSync,
   listConnectionLinks,
   releaseCalendars,
-  setAccountBroken,
-} from "./connection.service";
-import { findEvent } from "./event.service";
-import { findOrganiserEmail } from "./event-member.service";
-import { claimJobs, failJob, finishJob, MAX_ATTEMPTS } from "./job.service";
+} from "../../services/connection.service";
+import { findEvent } from "../../services/event.service";
+import { findOrganiserEmail } from "../../services/event-member.service";
+import {
+  claimJobs,
+  failJob,
+  finishJob,
+  MAX_ATTEMPTS,
+} from "../../services/job.service";
 import {
   findMeetingLinks,
   listMeetings,
   setMeetingLinks,
-} from "./meeting.service";
-import { enqueueConfirmations } from "./meeting-status.service";
-import { enqueueSheetSync } from "./sheet.service";
+} from "../../services/meeting.service";
+import { enqueueConfirmations } from "../../services/meeting-status.service";
+import type { ClientConfig } from "../shared/access";
+import { runAsAccount } from "../shared/run-as-account";
+import type { VideoCallClient } from "./client";
+import { VideoAccessError } from "./client";
+import { createGoogleMeet } from "./google-meet";
+import { createMicrosoftTeams } from "./microsoft-teams";
 import type { VideoKind } from "./video.service";
 import { videoKindFor } from "./video.service";
 
@@ -44,7 +49,7 @@ type Payload = z.infer<typeof payloadSchema>;
 type VideoCallClients = Record<VideoKind, VideoCallClient>;
 
 export const createVideoCallClients = (
-  config: VideoCallConfig
+  config: ClientConfig
 ): VideoCallClients => ({
   [ConnectorKind.GoogleMeet]: createGoogleMeet(config),
   [ConnectorKind.MicrosoftTeams]: createMicrosoftTeams(config),
@@ -61,36 +66,18 @@ const makeCall = async (
   }
 ): Promise<boolean> => {
   const { accountId, event, found, kind } = wanted;
-  const owner = await findAccountOwner(db, accountId);
 
-  if (!owner) {
-    return false;
-  }
-
-  try {
-    const meetUrl = await client.create(
-      { id: accountId, userId: owner.userId },
-      {
-        subject: `${event.name}: ${found.guests.map(({ name }) => name).join(", ")}`,
-        startsAt: found.startsAt,
-        endsAt: found.endsAt,
-      }
-    );
+  return await runAsAccount(db, { accountId, kind }, async (account) => {
+    const meetUrl = await client.create(account, {
+      subject: `${event.name}: ${found.guests.map(({ name }) => name).join(", ")}`,
+      startsAt: found.startsAt,
+      endsAt: found.endsAt,
+    });
     await setMeetingLinks(db, found.id, {
       meetUrl,
       videoProvider: event.video,
     });
-  } catch (error) {
-    if (error instanceof VideoAccessError) {
-      await setAccountBroken(db, kind, accountId, new Date());
-    }
-
-    throw error;
-  }
-
-  await setAccountBroken(db, kind, accountId, null);
-
-  return true;
+  });
 };
 
 interface CallState {

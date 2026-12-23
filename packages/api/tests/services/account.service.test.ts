@@ -1,7 +1,7 @@
 import type { Database } from "@bmc/db";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { findGoogleEmail } from "../../src/services/account.service";
+import { findAccountEmail } from "../../src/services/account.service";
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
@@ -12,7 +12,7 @@ import {
 
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
-describe("findGoogleEmail", () => {
+describe("findAccountEmail", () => {
   let db: Database;
   let alice: TestUser;
 
@@ -29,7 +29,7 @@ describe("findGoogleEmail", () => {
       idToken: idTokenWith({ email: "alice.work@gmail.com" }),
     });
 
-    expect(await findGoogleEmail(db, google.id)).toBe("alice.work@gmail.com");
+    expect(await findAccountEmail(db, google.id)).toBe("alice.work@gmail.com");
   });
 
   it("falls back to the sign-in name when Microsoft leaves the email out", async () => {
@@ -40,11 +40,11 @@ describe("findGoogleEmail", () => {
       idToken: idTokenWith({ preferred_username: "alice@contoso.com" }),
     });
 
-    expect(await findGoogleEmail(db, microsoft.id)).toBe("alice@contoso.com");
+    expect(await findAccountEmail(db, microsoft.id)).toBe("alice@contoso.com");
   });
 
   it("is null when no calendar is linked", async () => {
-    expect(await findGoogleEmail(db, null)).toBeNull();
+    expect(await findAccountEmail(db, null)).toBeNull();
   });
 
   it.each([
@@ -59,6 +59,6 @@ describe("findGoogleEmail", () => {
       idToken,
     });
 
-    expect(await findGoogleEmail(db, google.id)).toBeNull();
+    expect(await findAccountEmail(db, google.id)).toBeNull();
   });
 });

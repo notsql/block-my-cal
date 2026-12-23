@@ -204,6 +204,34 @@ export const enqueueSheetJob = async (
   await insertJobsWhen(db, kind, [{ eventId }], and(notExists(waiting), when));
 };
 
+const staleBefore = (now: Date): Date =>
+  new Date(now.getTime() - STALE_RUNNING_MS);
+
+const isDue = (t: { runAfter: AnyColumn }): SQL => lte(t.runAfter, sql`now()`);
+
+// One look at the whole queue, so a request that finds it empty skips a claim per kind. A
+// pending job is due by the database's clock, which queued it, so a job from this very request
+// is never missed.
+export const hasDueJobs = async (db: Database): Promise<boolean> => {
+  const due = await db.query.job.findFirst({
+    where: {
+      OR: [
+        {
+          status: JobStatus.Pending,
+          RAW: isDue,
+        },
+        {
+          status: JobStatus.Running,
+          updatedAt: { lte: staleBefore(new Date()) },
+        },
+      ],
+    },
+    columns: { id: true },
+  });
+
+  return due !== undefined;
+};
+
 // One statement claims the batch, and SKIP LOCKED keeps two requests from claiming the same
 // job. The attempt is counted here, so a run that dies mid-send still uses one up.
 export const claimJobs = async (db: Database, kinds: JobKind[], now: Date) => {
@@ -217,7 +245,7 @@ export const claimJobs = async (db: Database, kinds: JobKind[], now: Date) => {
           and(eq(job.status, JobStatus.Pending), lte(job.runAfter, now)),
           and(
             eq(job.status, JobStatus.Running),
-            lte(job.updatedAt, new Date(now.getTime() - STALE_RUNNING_MS))
+            lte(job.updatedAt, staleBefore(now))
           )
         )
       )
@@ -276,25 +304,53 @@ export const failJob = async (
     .where(eq(job.id, failed.id));
 };
 
-const deliver = async (
-  db: Database,
-  send: EmailSender,
-  claimed: { attempts: number; id: string; payload: unknown }
-): Promise<void> => {
-  const { attempts, id, payload } = claimed;
-  const parsed = emailSchema.safeParse(payload);
+interface ClaimedJob {
+  attempts: number;
+  id: string;
+  kind: JobKind;
+  payload: unknown;
+}
 
-  if (!parsed.success) {
+export interface JobHandler {
+  kind: JobKind;
+  // The work this payload asks for, or null when it is not what the kind needs.
+  prepare: (payload: unknown, id: string) => (() => Promise<void>) | null;
+}
+
+export const jobHandler = <T>(
+  kind: JobKind,
+  schema: z.ZodType<T>,
+  work: (payload: T, id: string) => Promise<void>
+): JobHandler => ({
+  kind,
+  prepare: (payload, id) => {
+    const parsed = schema.safeParse(payload);
+
+    return parsed.success ? () => work(parsed.data, id) : null;
+  },
+});
+
+// A payload that cannot be read never will be, so that job is given up on at once.
+const runJob = async (
+  db: Database,
+  handlers: JobHandler[],
+  { attempts, id, kind, payload }: ClaimedJob
+): Promise<void> => {
+  const work = handlers
+    .find((handler) => handler.kind === kind)
+    ?.prepare(payload, id);
+
+  if (!work) {
     await failJob(db, {
       id,
       attempts: MAX_ATTEMPTS,
-      error: new Error(`[job] Job ${id} has no valid email`),
+      error: new Error(`[job] Job ${id} (${kind}) has no valid payload`),
     });
     return;
   }
 
   try {
-    await send(parsed.data, id);
+    await work();
   } catch (error) {
     await failJob(db, { id, attempts, error });
     return;
@@ -303,12 +359,31 @@ const deliver = async (
   await finishJob(db, id);
 };
 
+// Runs one batch of these kinds one at a time, in the order queued: two changes to one
+// meeting, sheet or workbook must reach the service in order and never overlap.
+export const runJobsInOrder = async (
+  db: Database,
+  handlers: JobHandler[]
+): Promise<void> => {
+  const claimed = await claimJobs(
+    db,
+    handlers.map(({ kind }) => kind),
+    new Date()
+  );
+
+  for (const one of claimed) {
+    // biome-ignore lint/performance/noAwaitInLoops: each job must finish before the next.
+    await runJob(db, handlers, one);
+  }
+};
+
 // Sends one batch of due emails together, started in the order they were queued.
 export const runEmailJobs = async (
   db: Database,
   send: EmailSender
 ): Promise<void> => {
+  const handlers = [jobHandler(JobKind.EmailSend, emailSchema, send)];
   const claimed = await claimJobs(db, [JobKind.EmailSend], new Date());
 
-  await Promise.all(claimed.map((one) => deliver(db, send, one)));
+  await Promise.all(claimed.map((one) => runJob(db, handlers, one)));
 };

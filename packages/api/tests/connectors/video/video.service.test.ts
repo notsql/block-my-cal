@@ -5,24 +5,24 @@ import type { VideoProvider } from "@bmc/models/video";
 import { eventVideoSchema } from "@bmc/models/video";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { linkEventCalendar } from "../../src/services/calendar.service";
-import {
-  acceptMeeting,
-  sendMeetings,
-} from "../../src/services/meeting-status.service";
-import { linkEventOutlook } from "../../src/services/outlook.service";
-import type { VideoKind } from "../../src/services/video.service";
+import { linkEventCalendar } from "../../../src/connectors/google-calendar/service";
+import { linkEventOutlook } from "../../../src/connectors/outlook-calendar/service";
+import type { VideoKind } from "../../../src/connectors/video/video.service";
 import {
   linkEventVideo,
   updateEventVideo,
-} from "../../src/services/video.service";
+} from "../../../src/connectors/video/video.service";
+import {
+  acceptMeeting,
+  sendMeetings,
+} from "../../../src/services/meeting-status.service";
 import {
   createTestDb,
   idTokenWith,
   insertAccount,
   WEB_URL,
-} from "../helpers/db";
-import type { BookableEvent } from "../helpers/guest";
+} from "../../helpers/db";
+import type { BookableEvent } from "../../helpers/guest";
 import {
   emailsSent,
   lastEmailedGuest,
@@ -31,7 +31,7 @@ import {
   setUpBookableEvent,
   slot,
   submitAs,
-} from "../helpers/guest";
+} from "../../helpers/guest";
 
 const ZOOM_URL = "https://zoom.us/j/123";
 

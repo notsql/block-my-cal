@@ -10,6 +10,9 @@ import type { MemberRole } from "@bmc/models/event-member";
 import { eventVideoSchema } from "@bmc/models/video";
 import { z } from "zod";
 
+import { linkEventCalendar } from "../connectors/google-calendar/service";
+import { linkEventSheet } from "../connectors/google-sheets/service";
+import { updateEventVideo } from "../connectors/video/video.service";
 import {
   eventProcedure,
   organiserProcedure,
@@ -18,7 +21,6 @@ import {
   syncsEventSheet,
 } from "../index";
 import { idSchema } from "../lib/id";
-import { linkEventCalendar } from "../services/calendar.service";
 import {
   legacyConnectorFields,
   unlinkConnection,
@@ -33,8 +35,6 @@ import {
 import { getDashboard } from "../services/event-dashboard.service";
 import { updateEventWithRepairs } from "../services/meeting-repair.service";
 import { deleteEventAndMeetings } from "../services/meeting-status.service";
-import { linkEventSheet } from "../services/sheet.service";
-import { updateEventVideo } from "../services/video.service";
 
 const updateInput = withEventRules(
   z.object({ eventId: idSchema("evt"), ...eventSettingsShape })

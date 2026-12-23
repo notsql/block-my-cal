@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createMicrosoftExcel,
   WorkbookAccessError,
-} from "../../src/lib/microsoft-excel";
+} from "../../../src/connectors/microsoft-excel/client";
 
 const ACCOUNT = { id: "acc_01", userId: "usr_01" };
 const DRIVE_PATH = "/v1.0/me/drive";

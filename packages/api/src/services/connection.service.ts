@@ -2,13 +2,7 @@ import type { Database } from "@bmc/db";
 import { event } from "@bmc/db/schema/event";
 import type { EventConnection } from "@bmc/db/schema/event-connection";
 import { eventConnection } from "@bmc/db/schema/event-connection";
-import type {
-  CalendarSettings,
-  ConnectionView,
-  ConnectorSettings,
-  ExcelSettings,
-  SheetsSettings,
-} from "@bmc/models/connector";
+import type { ConnectionView, ConnectorSettings } from "@bmc/models/connector";
 import { ConnectorKind, connectors } from "@bmc/models/connector";
 import { JobKind } from "@bmc/models/job";
 import { VideoProvider } from "@bmc/models/video";
@@ -16,10 +10,11 @@ import type { SQL } from "drizzle-orm";
 import { and, eq, exists, isNotNull, not, or } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
-import { findGoogleEmail, findLinkedAccount } from "./account.service";
+import { findAccountEmail, findLinkedAccount } from "./account.service";
 import { eventNotFound, findEventName } from "./event.service";
 import {
   enqueueCalendarJobs,
+  enqueueSheetJob,
   enqueueVideoJobs,
   hasWaitingSync,
 } from "./job.service";
@@ -42,84 +37,12 @@ type LinkRequest = {
   };
 }[ConnectorKind];
 
-const findRow = async (
+export const findConnectionRow = async (
   db: Database,
   eventId: string,
   kind: ConnectorKind
 ): Promise<EventConnection | undefined> =>
   await db.query.eventConnection.findFirst({ where: { eventId, kind } });
-
-export const findCalendarConnection = async (
-  db: Database,
-  eventId: string
-): Promise<Connection<CalendarSettings> | undefined> => {
-  const found = await findRow(db, eventId, ConnectorKind.GoogleCalendar);
-
-  if (!found) {
-    return;
-  }
-
-  return {
-    ...found,
-    settings: connectors[ConnectorKind.GoogleCalendar].settings.parse(
-      found.settings
-    ),
-  };
-};
-
-export const findSheetsConnection = async (
-  db: Database,
-  eventId: string
-): Promise<Connection<SheetsSettings> | undefined> => {
-  const found = await findRow(db, eventId, ConnectorKind.GoogleSheets);
-
-  if (!found) {
-    return;
-  }
-
-  return {
-    ...found,
-    settings: connectors[ConnectorKind.GoogleSheets].settings.parse(
-      found.settings
-    ),
-  };
-};
-
-export const findExcelConnection = async (
-  db: Database,
-  eventId: string
-): Promise<Connection<ExcelSettings> | undefined> => {
-  const found = await findRow(db, eventId, ConnectorKind.MicrosoftExcel);
-
-  if (!found) {
-    return;
-  }
-
-  return {
-    ...found,
-    settings: connectors[ConnectorKind.MicrosoftExcel].settings.parse(
-      found.settings
-    ),
-  };
-};
-
-export const findOutlookConnection = async (
-  db: Database,
-  eventId: string
-): Promise<Connection<CalendarSettings> | undefined> => {
-  const found = await findRow(db, eventId, ConnectorKind.OutlookCalendar);
-
-  if (!found) {
-    return;
-  }
-
-  return {
-    ...found,
-    settings: connectors[ConnectorKind.OutlookCalendar].settings.parse(
-      found.settings
-    ),
-  };
-};
 
 export type CalendarKind =
   | typeof ConnectorKind.GoogleCalendar
@@ -201,7 +124,7 @@ const listWithEmails = async (
     orderBy: { kind: "asc" },
   });
   const emails = await Promise.all(
-    rows.map(({ accountId }) => findGoogleEmail(db, accountId))
+    rows.map(({ accountId }) => findAccountEmail(db, accountId))
   );
 
   return rows.map((found, index) => ({
@@ -245,25 +168,6 @@ export const legacyConnectorFields = async (db: Database, eventId: string) => {
     sheetTabId: sheetSettings?.tabId ?? null,
     sheetEmail: sheets?.accountEmail ?? null,
   };
-};
-
-// The address of the login a picked workbook would be linked through.
-export const findPickerLogin = async (
-  db: Database,
-  userId: string
-): Promise<string | null> => {
-  const definition = connectors[ConnectorKind.MicrosoftExcel];
-  const account = await findLinkedAccount(db, userId, definition);
-
-  if (!account) {
-    throw moduleError(
-      MODULE,
-      "BAD_REQUEST",
-      `Connect ${definition.title} first`
-    );
-  }
-
-  return await findGoogleEmail(db, account.id);
 };
 
 // Runs through the caller's own login, which must have granted the connector's scope.
@@ -353,32 +257,14 @@ export const setConnectionBroken = async (
     .where(eq(eventConnection.id, connectionId));
 };
 
-// Where the sync put the meetings: the sheet it created, or its tab in a picked one.
-export const setSheetsSettings = async (
+export const setConnectionSettings = async (
   db: Database,
   connectionId: string,
-  settings: SheetsSettings
+  settings: ConnectorSettings[ConnectorKind]
 ): Promise<void> => {
   await db
     .update(eventConnection)
-    .set({
-      settings: connectors[ConnectorKind.GoogleSheets].settings.parse(settings),
-    })
-    .where(eq(eventConnection.id, connectionId));
-};
-
-// As for a sheet: the workbook the sync created, or its tab in a picked one.
-export const setExcelSettings = async (
-  db: Database,
-  connectionId: string,
-  settings: ExcelSettings
-): Promise<void> => {
-  await db
-    .update(eventConnection)
-    .set({
-      settings:
-        connectors[ConnectorKind.MicrosoftExcel].settings.parse(settings),
-    })
+    .set({ settings })
     .where(eq(eventConnection.id, connectionId));
 };
 
@@ -478,6 +364,29 @@ export const enqueueCalendarSync = async (
         meetingIds,
         when: hasConnection(db, eventId, kind),
       })
+    ),
+  ]);
+};
+
+// Called after each change to the event's meetings; a no-op while it has neither a sheet nor
+// an Excel workbook. For each, one statement checks the link, checks for a sync already
+// waiting, and queues.
+export const enqueueSheetSync = async (
+  db: Database,
+  eventId: string
+): Promise<void> => {
+  await Promise.all([
+    enqueueSheetJob(
+      db,
+      JobKind.SheetSync,
+      eventId,
+      hasConnection(db, eventId, ConnectorKind.GoogleSheets)
+    ),
+    enqueueSheetJob(
+      db,
+      JobKind.ExcelSync,
+      eventId,
+      hasConnection(db, eventId, ConnectorKind.MicrosoftExcel)
     ),
   ]);
 };

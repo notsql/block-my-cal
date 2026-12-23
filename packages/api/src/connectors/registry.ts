@@ -2,11 +2,11 @@ import type { Database } from "@bmc/db";
 import type { LinkConnection } from "@bmc/models/connector";
 import { ConnectorKind } from "@bmc/models/connector";
 
-import { linkEventCalendar } from "../services/calendar.service";
-import { linkEventWorkbook } from "../services/excel.service";
-import { linkEventOutlook } from "../services/outlook.service";
-import { linkEventSheet } from "../services/sheet.service";
-import { linkEventVideo } from "../services/video.service";
+import { linkEventCalendar } from "./google-calendar/service";
+import { linkEventSheet } from "./google-sheets/service";
+import { linkEventWorkbook } from "./microsoft-excel/service";
+import { linkEventOutlook } from "./outlook-calendar/service";
+import { linkEventVideo } from "./video/video.service";
 
 // What each connector does on the server, beside what it is in @bmc/models/connector.
 // Unlinking is the same for every kind, so only linking is here.

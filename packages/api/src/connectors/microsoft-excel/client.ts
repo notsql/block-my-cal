@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import type { ClientConfig, LinkedAccount } from "../shared/access";
+import { AccessError, accessTokenFor } from "../shared/access";
+
 import { BLANK_WORKBOOK_TAB, blankWorkbook } from "./blank-workbook";
 
 // Plain calls to Microsoft Graph, as with Outlook. Microsoft documents its workbook calls for
@@ -9,28 +12,22 @@ const XLSX_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_NAME_LENGTH = 100;
 
-// A linked Better Auth account; its owner is needed to refresh the token.
-export interface ExcelAccount {
-  id: string;
-  userId: string;
-}
-
 export interface ExcelClient {
   // The new workbook's tab is known only by its name; ensureTab finds its ID.
   create: (
-    account: ExcelAccount,
+    account: LinkedAccount,
     title: string
   ) => Promise<{ webUrl: string; workbookId: string; worksheetId: string }>;
   // The tab meetings are written to: the one given if it is still there, else a new one.
   ensureTab: (
-    account: ExcelAccount,
+    account: LinkedAccount,
     workbookId: string,
     worksheetId: string | null
   ) => Promise<string>;
   // Where the workbook opens in a browser.
-  findUrl: (account: ExcelAccount, workbookId: string) => Promise<string>;
+  findUrl: (account: LinkedAccount, workbookId: string) => Promise<string>;
   write: (
-    account: ExcelAccount,
+    account: LinkedAccount,
     workbookId: string,
     worksheetId: string,
     rows: string[][]
@@ -38,7 +35,7 @@ export interface ExcelClient {
 }
 
 // Microsoft no longer lets bmc reach the workbook: access was revoked, or the file is gone.
-export class WorkbookAccessError extends Error {
+export class WorkbookAccessError extends AccessError {
   constructor(message: string, options?: ErrorOptions) {
     super(`[excel] ${message}`, options);
     this.name = "WorkbookAccessError";
@@ -100,26 +97,12 @@ const lastColumn = (rows: string[][]): string =>
 const workbookPath = (workbookId: string): string =>
   `/items/${encodeURIComponent(workbookId)}/workbook/worksheets`;
 
-export const createMicrosoftExcel = (config: {
-  fetch?: typeof globalThis.fetch;
-  getAccessToken: (account: ExcelAccount) => Promise<string>;
-}): ExcelClient => {
+export const createMicrosoftExcel = (config: ClientConfig): ExcelClient => {
   const fetch = config.fetch ?? globalThis.fetch;
-
-  const tokenFor = async (account: ExcelAccount): Promise<string> => {
-    try {
-      return await config.getAccessToken(account);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new WorkbookAccessError(`Could not refresh access: ${reason}`, {
-        cause: error,
-      });
-    }
-  };
 
   // A workbook someone has locked answers 409 or 423, which a later try can get past.
   const call = async (
-    account: ExcelAccount,
+    account: LinkedAccount,
     request: {
       body?: string | Uint8Array<ArrayBuffer>;
       contentType?: string;
@@ -127,7 +110,7 @@ export const createMicrosoftExcel = (config: {
       path: string;
     }
   ): Promise<Response> => {
-    const token = await tokenFor(account);
+    const token = await accessTokenFor(config, account, WorkbookAccessError);
     const response = await fetch(`${DRIVE_URL}${request.path}`, {
       method: request.method,
       headers: {

@@ -1,28 +1,25 @@
 import { z } from "zod";
 
+import type { ClientConfig, LinkedAccount } from "../shared/access";
+import { AccessError, accessTokenFor } from "../shared/access";
+
 // Plain calls to the Sheets REST API, as with the calendar: the googleapis SDK is built for Node.
 const SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets";
 const TAB_TITLE = "Meetings";
 
-// A linked Better Auth account; its owner is needed to refresh the token.
-export interface SheetAccount {
-  id: string;
-  userId: string;
-}
-
 export interface SheetsClient {
   create: (
-    account: SheetAccount,
+    account: LinkedAccount,
     title: string
   ) => Promise<{ spreadsheetId: string; tabId: number }>;
   // The tab meetings are written to: the one given if it is still there, else a new one.
   ensureTab: (
-    account: SheetAccount,
+    account: LinkedAccount,
     spreadsheetId: string,
     tabId: number | null
   ) => Promise<number>;
   write: (
-    account: SheetAccount,
+    account: LinkedAccount,
     spreadsheetId: string,
     tabId: number,
     rows: string[][]
@@ -31,7 +28,7 @@ export interface SheetsClient {
 
 // Google no longer lets bmc reach the sheet: access was revoked, or the sheet is gone. With
 // the drive.file scope a sheet bmc may not open answers 404, the same as a deleted one.
-export class SheetAccessError extends Error {
+export class SheetAccessError extends AccessError {
   constructor(message: string, options?: ErrorOptions) {
     super(`[sheets] ${message}`, options);
     this.name = "SheetAccessError";
@@ -84,28 +81,14 @@ const toRow = (values: string[]) => ({
   values: values.map((value) => ({ userEnteredValue: { stringValue: value } })),
 });
 
-export const createGoogleSheets = (config: {
-  fetch?: typeof globalThis.fetch;
-  getAccessToken: (account: SheetAccount) => Promise<string>;
-}): SheetsClient => {
+export const createGoogleSheets = (config: ClientConfig): SheetsClient => {
   const fetch = config.fetch ?? globalThis.fetch;
 
-  const tokenFor = async (account: SheetAccount): Promise<string> => {
-    try {
-      return await config.getAccessToken(account);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new SheetAccessError(`Could not refresh access: ${reason}`, {
-        cause: error,
-      });
-    }
-  };
-
   const call = async (
-    account: SheetAccount,
+    account: LinkedAccount,
     request: { body?: object; method: string; url: URL | string }
   ): Promise<unknown> => {
-    const token = await tokenFor(account);
+    const token = await accessTokenFor(config, account, SheetAccessError);
     const response = await fetch(request.url.toString(), {
       method: request.method,
       headers: {
@@ -129,7 +112,7 @@ export const createGoogleSheets = (config: {
   };
 
   const batchUpdate = async (
-    account: SheetAccount,
+    account: LinkedAccount,
     spreadsheetId: string,
     requests: object[]
   ): Promise<unknown> =>

@@ -1,21 +1,21 @@
 import { env } from "cloudflare:workers";
-import { csrfProtection } from "@bmc/api/lib/csrf";
-import { logUnexpectedError } from "@bmc/api/lib/errors";
-import { createGoogleCalendar } from "@bmc/api/lib/google-calendar";
-import { createGoogleSheets } from "@bmc/api/lib/google-sheets";
-import { createMicrosoftExcel } from "@bmc/api/lib/microsoft-excel";
-import { createOutlookCalendar } from "@bmc/api/lib/outlook-calendar";
-import { createResendSender } from "@bmc/api/lib/resend";
-import { appRouter } from "@bmc/api/router";
-import { runCalendarJobs } from "@bmc/api/services/calendar.service";
-import { runExcelJobs } from "@bmc/api/services/excel.service";
-import { runEmailJobs } from "@bmc/api/services/job.service";
-import { runOutlookJobs } from "@bmc/api/services/outlook.service";
-import { runSheetJobs } from "@bmc/api/services/sheet.service";
+import { createGoogleCalendar } from "@bmc/api/connectors/google-calendar/client";
+import { runCalendarJobs } from "@bmc/api/connectors/google-calendar/service";
+import { createGoogleSheets } from "@bmc/api/connectors/google-sheets/client";
+import { runSheetJobs } from "@bmc/api/connectors/google-sheets/service";
+import { createMicrosoftExcel } from "@bmc/api/connectors/microsoft-excel/client";
+import { runExcelJobs } from "@bmc/api/connectors/microsoft-excel/service";
+import { createOutlookCalendar } from "@bmc/api/connectors/outlook-calendar/client";
+import { runOutlookJobs } from "@bmc/api/connectors/outlook-calendar/service";
 import {
   createVideoCallClients,
   runVideoJobs,
-} from "@bmc/api/services/video-call.service";
+} from "@bmc/api/connectors/video/video-call.service";
+import { csrfProtection } from "@bmc/api/lib/csrf";
+import { logUnexpectedError } from "@bmc/api/lib/errors";
+import { createResendSender } from "@bmc/api/lib/resend";
+import { appRouter } from "@bmc/api/router";
+import { hasDueJobs, runEmailJobs } from "@bmc/api/services/job.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
 import type { Database } from "@bmc/db";
@@ -98,6 +98,10 @@ const afterResponse = async (
   auth: Auth
 ): Promise<void> => {
   try {
+    if (!(await hasDueJobs(db))) {
+      return;
+    }
+
     await runEmailJobs(db, sendEmail);
     // Before the calendars, which wait for the link, and Google's before Outlook's, as it can
     // make a Meet link of its own.

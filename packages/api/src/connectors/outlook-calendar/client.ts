@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import type { CalendarAccount } from "./google-calendar";
+import type { ClientConfig, LinkedAccount } from "../shared/access";
+import { AccessError, accessTokenFor } from "../shared/access";
 
 // Plain calls to Microsoft Graph, as with Google: its SDK would add little for three requests.
 const EVENTS_URL = "https://graph.microsoft.com/v1.0/me/events";
@@ -20,15 +21,15 @@ export interface OutlookMeeting {
 }
 
 export interface OutlookClient {
-  remove: (account: CalendarAccount, eventId: string) => Promise<void>;
+  remove: (account: LinkedAccount, eventId: string) => Promise<void>;
   upsert: (
-    account: CalendarAccount,
+    account: LinkedAccount,
     meeting: OutlookMeeting
   ) => Promise<{ eventId: string }>;
 }
 
 // Microsoft no longer accepts the account's access: it was revoked or has expired.
-export class OutlookAccessError extends Error {
+export class OutlookAccessError extends AccessError {
   constructor(message: string, options?: ErrorOptions) {
     super(`[outlook] ${message}`, options);
     this.name = "OutlookAccessError";
@@ -55,22 +56,8 @@ const eventBody = (meeting: OutlookMeeting) => ({
   })),
 });
 
-export const createOutlookCalendar = (config: {
-  fetch?: typeof globalThis.fetch;
-  getAccessToken: (account: CalendarAccount) => Promise<string>;
-}): OutlookClient => {
+export const createOutlookCalendar = (config: ClientConfig): OutlookClient => {
   const fetch = config.fetch ?? globalThis.fetch;
-
-  const tokenFor = async (account: CalendarAccount): Promise<string> => {
-    try {
-      return await config.getAccessToken(account);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new OutlookAccessError(`Could not refresh access: ${reason}`, {
-        cause: error,
-      });
-    }
-  };
 
   // Graph throttles with 429, so a 403 is always a refusal. Outlook itself tells the
   // attendees of every change.
@@ -119,7 +106,7 @@ export const createOutlookCalendar = (config: {
 
   // A 404 means someone deleted it from the calendar, so it is made again.
   const upsert: OutlookClient["upsert"] = async (account, meeting) => {
-    const token = await tokenFor(account);
+    const token = await accessTokenFor(config, account, OutlookAccessError);
 
     if (meeting.eventId === null) {
       return await create(token, meeting);
@@ -140,7 +127,7 @@ export const createOutlookCalendar = (config: {
 
   // An event already gone is as good as deleted. Deleting it tells the attendees.
   const remove: OutlookClient["remove"] = async (account, eventId) => {
-    const token = await tokenFor(account);
+    const token = await accessTokenFor(config, account, OutlookAccessError);
     const response = await call(token, {
       method: "DELETE",
       path: `/${eventId}`,

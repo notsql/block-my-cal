@@ -4,11 +4,11 @@ import {
 } from "@bmc/models/connector";
 import { z } from "zod";
 
+import { findPickerLogin } from "../connectors/microsoft-excel/service";
 import { connectorServices } from "../connectors/registry";
 import { organiserProcedure } from "../index";
 import { idSchema } from "../lib/id";
 import {
-  findPickerLogin,
   listConnections,
   unlinkConnection,
 } from "../services/connection.service";
