@@ -1,5 +1,60 @@
 {
+  "permissions": {
+    "deny": [
+      "Bash(git stash *)",
+      "Bash(git -C * stash *)",
+      "Bash(git push *)",
+      "Bash(git -C * push *)",
+      "Bash(pnpm deploy *)",
+      "Bash(pnpm run deploy *)",
+      "Bash(pnpm -F * deploy *)",
+      "Bash(pnpm --filter * deploy *)",
+      "Bash(wrangler deploy *)",
+      "Bash(* wrangler deploy *)",
+      "Bash(wrangler secret *)",
+      "Bash(* wrangler secret *)",
+      "Bash(pnpm db:push *)",
+      "Bash(pnpm * db:push *)",
+      "Bash(* drizzle-kit push *)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git -C * commit *)",
+      "Bash(pnpm db:migrate *)",
+      "Bash(pnpm * db:migrate *)",
+      "Bash(* drizzle-kit migrate *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm -F * add *)",
+      "Bash(pnpm --filter * add *)",
+      "Bash(pnpm install *)",
+      "Bash(pnpm i *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)"
+    ]
+  },
   "hooks": {
+    "SubagentStart": [
+      {
+        "matcher": "test-writer|implementer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/tdd-guard.sh"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/tdd-guard.sh"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "hooks": [
@@ -9,6 +64,17 @@
           }
         ],
         "matcher": "Write|Edit"
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "test-writer|implementer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/tdd-guard.sh"
+          }
+        ]
       }
     ]
   }
