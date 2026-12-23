@@ -9,7 +9,7 @@ const PrivacyPage = () => (
     sections={PRIVACY_SECTIONS}
     summary="What notcal collects, why, who sees it, and how to have it corrected or deleted."
     title="Privacy policy"
-    updated="21/12/2026"
+    updated="23/12/2026"
   />
 );
 

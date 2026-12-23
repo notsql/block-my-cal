@@ -1,0 +1,71 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "48100f49-1662-47c7-bf37-a30fcf703f4e",
+  "prevIds": [
+    "d40fcfb6-4e5c-497f-83a4-73a7dcf959d3"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "job_kind"
+      ],
+      "writes": [
+        "s|enum|public.job_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "connector_kind"
+      ],
+      "writes": [
+        "s|enum|public.connector_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"job_kind\"]",
+      "set": {
+        "values": [
+          "email.send",
+          "calendar.upsert",
+          "calendar.cancel",
+          "outlook.upsert",
+          "outlook.cancel",
+          "video.create",
+          "sheet.sync",
+          "excel.sync"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"connector_kind\"]",
+      "set": {
+        "values": [
+          "google-calendar",
+          "google-sheets",
+          "outlook-calendar",
+          "google-meet",
+          "microsoft-teams",
+          "microsoft-excel"
+        ]
+      }
+    }
+  ]
+}

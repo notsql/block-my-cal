@@ -8,6 +8,8 @@ import { renderWithRouter } from "../../render-with-router";
 
 const PrivacyPage = Route.options.component as ComponentType;
 const UPDATED = /Last updated \d{2}\/\d{2}\/\d{4}/u;
+const ALL_FILES = /covers every file in your OneDrive/u;
+const PICKER_ACCESS = /OneDrive\.ReadOnly/u;
 const LIMITED_USE = /Limited Use requirements/u;
 
 describe("Privacy policy", () => {
@@ -23,6 +25,14 @@ describe("Privacy policy", () => {
 
     await screen.findByRole("heading", { name: "Google user data" });
     screen.getByText(LIMITED_USE);
+  });
+
+  it("says how far Microsoft's file access reaches", async () => {
+    renderWithRouter(<PrivacyPage />);
+
+    await screen.findByRole("heading", { name: "Microsoft user data" });
+    screen.getByText(ALL_FILES);
+    screen.getByText(PICKER_ACCESS);
   });
 
   it("lists every section in its contents", async () => {

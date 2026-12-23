@@ -1,7 +1,9 @@
 import type { EventDetail } from "../../../-components/event-detail";
 import { SettingsBack } from "../../-components/settings-back";
+import { WorkbookDialog } from "../excel/-components/workbook-dialog";
 import { GoogleCalendar } from "./google-calendar";
 import { GoogleSheets } from "./google-sheets";
+import { MicrosoftExcel } from "./microsoft-excel";
 import { OutlookCalendar } from "./outlook-calendar";
 import { VideoCalls } from "./video-calls";
 
@@ -28,8 +30,10 @@ export const ConnectorsSection = ({ event }: { event: EventDetail }) => (
         <GoogleCalendar event={event} />
         <OutlookCalendar event={event} />
         <GoogleSheets event={event} />
+        <MicrosoftExcel event={event} />
       </ul>
     </section>
     <VideoCalls event={event} />
+    <WorkbookDialog eventId={event.id} />
   </div>
 );

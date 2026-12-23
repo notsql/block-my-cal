@@ -99,6 +99,71 @@ describe("connection procedures", () => {
     expect(await jobKinds()).toEqual(["sheet.sync"]);
   });
 
+  it("tells an organiser's browser how to open Microsoft's picker", async () => {
+    await expect(
+      call(appRouter.connection.microsoftPicker, { eventId }, asAlice())
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await insertAccount(db, {
+      providerId: "microsoft",
+      scope: "Files.ReadWrite",
+      user: alice,
+      idToken: idTokenWith({ preferred_username: "alice@contoso.com" }),
+    });
+
+    expect(
+      await call(appRouter.connection.microsoftPicker, { eventId }, asAlice())
+    ).toEqual({
+      clientId: "microsoft-client",
+      loginHint: "alice@contoso.com",
+    });
+  });
+
+  it("keeps the picker from hosts", async () => {
+    const bob = await createUser(db, "bob");
+    await insertMember(db, {
+      eventId,
+      user: bob,
+      role: "host",
+      status: "active",
+    });
+
+    await expect(
+      call(
+        appRouter.connection.microsoftPicker,
+        { eventId },
+        { context: contextFor(db, bob) }
+      )
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("links a workbook the organiser picked", async () => {
+    await insertAccount(db, {
+      providerId: "microsoft",
+      scope: "Files.ReadWrite",
+      user: alice,
+      idToken: idTokenWith({ preferred_username: "alice@contoso.com" }),
+    });
+
+    await call(
+      appRouter.connection.link,
+      { eventId, kind: "microsoft-excel", workbookId: "picked-1" },
+      asAlice()
+    );
+
+    expect(
+      await call(appRouter.connection.list, { eventId }, asAlice())
+    ).toEqual([
+      {
+        accountEmail: "alice@contoso.com",
+        brokenAt: null,
+        kind: "microsoft-excel",
+        settings: { workbookId: "picked-1", worksheetId: null, webUrl: null },
+      },
+    ]);
+    expect(await jobKinds()).toEqual(["excel.sync"]);
+  });
+
   it("refuses a kind it does not know", async () => {
     await expect(
       call(

@@ -42,6 +42,12 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           granted. See “Google user data” below.
         </li>
         <li>
+          <strong>Microsoft connections:</strong> if you connect Outlook
+          Calendar, Microsoft Teams or Microsoft Excel, the access tokens
+          Microsoft issues and the permissions you granted. See “Microsoft user
+          data” below.
+        </li>
+        <li>
           <strong>Technical data:</strong> your IP address and browser details,
           kept with your sign-in session and used to limit abuse.
         </li>
@@ -64,8 +70,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             to send invitations, booking confirmations and changes by email;
           </li>
           <li>
-            to put sent meetings on a connected Google Calendar and keep a
-            connected Google Sheet up to date;
+            to put sent meetings on a connected Google or Outlook calendar, make
+            their video calls, and keep a connected Google Sheet or Excel
+            workbook up to date;
           </li>
           <li>to prevent abuse, such as password guessing and spam.</li>
         </LegalList>
@@ -151,6 +158,69 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "microsoft-user-data",
+    heading: "Microsoft user data",
+    body: (
+      <>
+        <p>
+          Connecting Microsoft is optional and only organisers can do it. Each
+          feature asks for its own access:
+        </p>
+        <LegalList>
+          <li>
+            <strong>Outlook Calendar</strong> (Calendars.ReadWrite): to create,
+            update and remove the meetings you send, with their hosts and guests
+            as attendees. We do not read or change your other events.
+          </li>
+          <li>
+            <strong>Microsoft Teams</strong> (OnlineMeetings.ReadWrite): to make
+            the video calls for your meetings.
+          </li>
+          <li>
+            <strong>Microsoft Excel</strong> (Files.ReadWrite): to write an
+            event’s guests and meetings to the one workbook you pick or create
+            through notcal. Microsoft has no narrower permission for this, so
+            the access you grant covers every file in your OneDrive. We use it
+            only to check and write to the workbook you chose.
+          </li>
+          <li>
+            <strong>Choosing an existing workbook</strong> (OneDrive.ReadOnly
+            for personal accounts, MyFiles.Read for work and school ones): to
+            show Microsoft’s own file picker. The files it lists go straight
+            from Microsoft to your browser; our servers never receive them.
+          </li>
+        </LegalList>
+        <p>
+          We store the tokens Microsoft gives us only to make these changes, and
+          never store the one the file picker uses. We do not use Microsoft user
+          data for advertising or to train AI models.
+        </p>
+        <p>
+          You can remove notcal’s access at any time from your Microsoft
+          account: under{" "}
+          <a
+            className={proseLink}
+            href="https://account.live.com/consent/Manage"
+            rel="noopener"
+            target="_blank"
+          >
+            apps and services
+          </a>{" "}
+          for a personal account, or{" "}
+          <a
+            className={proseLink}
+            href="https://myapps.microsoft.com"
+            rel="noopener"
+            target="_blank"
+          >
+            My Apps
+          </a>{" "}
+          for a work or school one.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "who-we-share-it-with",
     heading: "Who we share it with",
     body: (
@@ -163,7 +233,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           <li>Cloudflare, which hosts the app and protects it from abuse;</li>
           <li>Neon, which hosts our database;</li>
           <li>Resend, which delivers our emails;</li>
-          <li>Google, only for the features you choose to connect.</li>
+          <li>
+            Google and Microsoft, only for the features you choose to connect.
+          </li>
         </LegalList>
         <p>
           We may also disclose data where the law requires it, or to protect the

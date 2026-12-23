@@ -139,6 +139,7 @@ export const contextFor = (
   db,
   session: testUser ? sessionFor(testUser) : null,
   webUrl: WEB_URL,
+  microsoftClientId: "microsoft-client",
   clientIp: "203.0.113.7",
   submitLimits: { byIp: allowAll, byEmail: allowAll },
   slotLimits: { byIp: allowAll },

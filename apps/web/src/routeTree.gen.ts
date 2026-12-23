@@ -19,6 +19,7 @@ import { Route as AuthEventsEventIdRouteRouteImport } from './routes/_auth/event
 import { Route as BookSlugIndexRouteImport } from './routes/book/$slug/index'
 import { Route as GTokenIndexRouteImport } from './routes/g/$token/index'
 import { Route as InviteTokenIndexRouteImport } from './routes/invite/$token/index'
+import { Route as AuthConnectOnedriveIndexRouteImport } from './routes/_auth/connect/onedrive/index'
 import { Route as AuthEventsEventIdIndexRouteImport } from './routes/_auth/events/$eventId/index'
 import { Route as AuthEventsEventIdSettingsRouteRouteImport } from './routes/_auth/events/$eventId/settings/route'
 import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/new/index'
@@ -29,6 +30,7 @@ import { Route as AuthEventsEventIdSettingsGeneralIndexRouteImport } from './rou
 import { Route as AuthEventsEventIdSettingsRoomsIndexRouteImport } from './routes/_auth/events/$eventId/settings/rooms/index'
 import { Route as AuthEventsEventIdSettingsTeamsIndexRouteImport } from './routes/_auth/events/$eventId/settings/teams/index'
 import { Route as AuthEventsEventIdSettingsConnectorsCalendarIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/calendar/index'
+import { Route as AuthEventsEventIdSettingsConnectorsExcelIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/excel/index'
 import { Route as AuthEventsEventIdSettingsConnectorsMeetIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/meet/index'
 import { Route as AuthEventsEventIdSettingsConnectorsOutlookIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/outlook/index'
 import { Route as AuthEventsEventIdSettingsConnectorsSheetIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/sheet/index'
@@ -84,6 +86,12 @@ const InviteTokenIndexRoute = InviteTokenIndexRouteImport.update({
   path: '/invite/$token/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthConnectOnedriveIndexRoute =
+  AuthConnectOnedriveIndexRouteImport.update({
+    id: '/connect/onedrive/',
+    path: '/connect/onedrive/',
+    getParentRoute: () => AuthRouteRoute,
+  } as any)
 const AuthEventsEventIdIndexRoute = AuthEventsEventIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -142,6 +150,12 @@ const AuthEventsEventIdSettingsConnectorsCalendarIndexRoute =
     path: '/connectors/calendar/',
     getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
   } as any)
+const AuthEventsEventIdSettingsConnectorsExcelIndexRoute =
+  AuthEventsEventIdSettingsConnectorsExcelIndexRouteImport.update({
+    id: '/connectors/excel/',
+    path: '/connectors/excel/',
+    getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
+  } as any)
 const AuthEventsEventIdSettingsConnectorsMeetIndexRoute =
   AuthEventsEventIdSettingsConnectorsMeetIndexRouteImport.update({
     id: '/connectors/meet/',
@@ -184,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/g/$token/': typeof GTokenIndexRoute
   '/invite/$token/': typeof InviteTokenIndexRoute
   '/events/$eventId/settings': typeof AuthEventsEventIdSettingsRouteRouteWithChildren
+  '/connect/onedrive/': typeof AuthConnectOnedriveIndexRoute
   '/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/events/new/': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
@@ -193,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/events/$eventId/settings/connectors/calendar/': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  '/events/$eventId/settings/connectors/excel/': typeof AuthEventsEventIdSettingsConnectorsExcelIndexRoute
   '/events/$eventId/settings/connectors/meet/': typeof AuthEventsEventIdSettingsConnectorsMeetIndexRoute
   '/events/$eventId/settings/connectors/outlook/': typeof AuthEventsEventIdSettingsConnectorsOutlookIndexRoute
   '/events/$eventId/settings/connectors/sheet/': typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
@@ -208,6 +224,7 @@ export interface FileRoutesByTo {
   '/book/$slug': typeof BookSlugIndexRoute
   '/g/$token': typeof GTokenIndexRoute
   '/invite/$token': typeof InviteTokenIndexRoute
+  '/connect/onedrive': typeof AuthConnectOnedriveIndexRoute
   '/events/$eventId': typeof AuthEventsEventIdIndexRoute
   '/events/new': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability': typeof AuthEventsEventIdAvailabilityIndexRoute
@@ -217,6 +234,7 @@ export interface FileRoutesByTo {
   '/events/$eventId/settings/rooms': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/events/$eventId/settings/teams': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/events/$eventId/settings/connectors/calendar': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  '/events/$eventId/settings/connectors/excel': typeof AuthEventsEventIdSettingsConnectorsExcelIndexRoute
   '/events/$eventId/settings/connectors/meet': typeof AuthEventsEventIdSettingsConnectorsMeetIndexRoute
   '/events/$eventId/settings/connectors/outlook': typeof AuthEventsEventIdSettingsConnectorsOutlookIndexRoute
   '/events/$eventId/settings/connectors/sheet': typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
@@ -236,6 +254,7 @@ export interface FileRoutesById {
   '/g/$token/': typeof GTokenIndexRoute
   '/invite/$token/': typeof InviteTokenIndexRoute
   '/_auth/events/$eventId/settings': typeof AuthEventsEventIdSettingsRouteRouteWithChildren
+  '/_auth/connect/onedrive/': typeof AuthConnectOnedriveIndexRoute
   '/_auth/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/_auth/events/new/': typeof AuthEventsNewIndexRoute
   '/_auth/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
@@ -245,6 +264,7 @@ export interface FileRoutesById {
   '/_auth/events/$eventId/settings/rooms/': typeof AuthEventsEventIdSettingsRoomsIndexRoute
   '/_auth/events/$eventId/settings/teams/': typeof AuthEventsEventIdSettingsTeamsIndexRoute
   '/_auth/events/$eventId/settings/connectors/calendar/': typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  '/_auth/events/$eventId/settings/connectors/excel/': typeof AuthEventsEventIdSettingsConnectorsExcelIndexRoute
   '/_auth/events/$eventId/settings/connectors/meet/': typeof AuthEventsEventIdSettingsConnectorsMeetIndexRoute
   '/_auth/events/$eventId/settings/connectors/outlook/': typeof AuthEventsEventIdSettingsConnectorsOutlookIndexRoute
   '/_auth/events/$eventId/settings/connectors/sheet/': typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
@@ -264,6 +284,7 @@ export interface FileRouteTypes {
     | '/g/$token/'
     | '/invite/$token/'
     | '/events/$eventId/settings'
+    | '/connect/onedrive/'
     | '/events/$eventId/'
     | '/events/new/'
     | '/events/$eventId/availability/'
@@ -273,6 +294,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/settings/rooms/'
     | '/events/$eventId/settings/teams/'
     | '/events/$eventId/settings/connectors/calendar/'
+    | '/events/$eventId/settings/connectors/excel/'
     | '/events/$eventId/settings/connectors/meet/'
     | '/events/$eventId/settings/connectors/outlook/'
     | '/events/$eventId/settings/connectors/sheet/'
@@ -288,6 +310,7 @@ export interface FileRouteTypes {
     | '/book/$slug'
     | '/g/$token'
     | '/invite/$token'
+    | '/connect/onedrive'
     | '/events/$eventId'
     | '/events/new'
     | '/events/$eventId/availability'
@@ -297,6 +320,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/settings/rooms'
     | '/events/$eventId/settings/teams'
     | '/events/$eventId/settings/connectors/calendar'
+    | '/events/$eventId/settings/connectors/excel'
     | '/events/$eventId/settings/connectors/meet'
     | '/events/$eventId/settings/connectors/outlook'
     | '/events/$eventId/settings/connectors/sheet'
@@ -315,6 +339,7 @@ export interface FileRouteTypes {
     | '/g/$token/'
     | '/invite/$token/'
     | '/_auth/events/$eventId/settings'
+    | '/_auth/connect/onedrive/'
     | '/_auth/events/$eventId/'
     | '/_auth/events/new/'
     | '/_auth/events/$eventId/availability/'
@@ -324,6 +349,7 @@ export interface FileRouteTypes {
     | '/_auth/events/$eventId/settings/rooms/'
     | '/_auth/events/$eventId/settings/teams/'
     | '/_auth/events/$eventId/settings/connectors/calendar/'
+    | '/_auth/events/$eventId/settings/connectors/excel/'
     | '/_auth/events/$eventId/settings/connectors/meet/'
     | '/_auth/events/$eventId/settings/connectors/outlook/'
     | '/_auth/events/$eventId/settings/connectors/sheet/'
@@ -414,6 +440,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteTokenIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_auth/connect/onedrive/': {
+      id: '/_auth/connect/onedrive/'
+      path: '/connect/onedrive'
+      fullPath: '/connect/onedrive/'
+      preLoaderRoute: typeof AuthConnectOnedriveIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/events/$eventId/': {
       id: '/_auth/events/$eventId/'
       path: '/'
@@ -484,6 +517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRouteImport
       parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
     }
+    '/_auth/events/$eventId/settings/connectors/excel/': {
+      id: '/_auth/events/$eventId/settings/connectors/excel/'
+      path: '/connectors/excel'
+      fullPath: '/events/$eventId/settings/connectors/excel/'
+      preLoaderRoute: typeof AuthEventsEventIdSettingsConnectorsExcelIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
+    }
     '/_auth/events/$eventId/settings/connectors/meet/': {
       id: '/_auth/events/$eventId/settings/connectors/meet/'
       path: '/connectors/meet'
@@ -529,6 +569,7 @@ interface AuthEventsEventIdSettingsRouteRouteChildren {
   AuthEventsEventIdSettingsRoomsIndexRoute: typeof AuthEventsEventIdSettingsRoomsIndexRoute
   AuthEventsEventIdSettingsTeamsIndexRoute: typeof AuthEventsEventIdSettingsTeamsIndexRoute
   AuthEventsEventIdSettingsConnectorsCalendarIndexRoute: typeof AuthEventsEventIdSettingsConnectorsCalendarIndexRoute
+  AuthEventsEventIdSettingsConnectorsExcelIndexRoute: typeof AuthEventsEventIdSettingsConnectorsExcelIndexRoute
   AuthEventsEventIdSettingsConnectorsMeetIndexRoute: typeof AuthEventsEventIdSettingsConnectorsMeetIndexRoute
   AuthEventsEventIdSettingsConnectorsOutlookIndexRoute: typeof AuthEventsEventIdSettingsConnectorsOutlookIndexRoute
   AuthEventsEventIdSettingsConnectorsSheetIndexRoute: typeof AuthEventsEventIdSettingsConnectorsSheetIndexRoute
@@ -549,6 +590,8 @@ const AuthEventsEventIdSettingsRouteRouteChildren: AuthEventsEventIdSettingsRout
       AuthEventsEventIdSettingsTeamsIndexRoute,
     AuthEventsEventIdSettingsConnectorsCalendarIndexRoute:
       AuthEventsEventIdSettingsConnectorsCalendarIndexRoute,
+    AuthEventsEventIdSettingsConnectorsExcelIndexRoute:
+      AuthEventsEventIdSettingsConnectorsExcelIndexRoute,
     AuthEventsEventIdSettingsConnectorsMeetIndexRoute:
       AuthEventsEventIdSettingsConnectorsMeetIndexRoute,
     AuthEventsEventIdSettingsConnectorsOutlookIndexRoute:
@@ -589,12 +632,14 @@ const AuthEventsEventIdRouteRouteWithChildren =
 interface AuthRouteRouteChildren {
   AuthEventsEventIdRouteRoute: typeof AuthEventsEventIdRouteRouteWithChildren
   AuthEventsIndexRoute: typeof AuthEventsIndexRoute
+  AuthConnectOnedriveIndexRoute: typeof AuthConnectOnedriveIndexRoute
   AuthEventsNewIndexRoute: typeof AuthEventsNewIndexRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthEventsEventIdRouteRoute: AuthEventsEventIdRouteRouteWithChildren,
   AuthEventsIndexRoute: AuthEventsIndexRoute,
+  AuthConnectOnedriveIndexRoute: AuthConnectOnedriveIndexRoute,
   AuthEventsNewIndexRoute: AuthEventsNewIndexRoute,
 }
 

@@ -3,7 +3,8 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "object-src 'none'",
-  "form-action 'self'",
+  // Microsoft's file picker is opened by posting a form to it.
+  "form-action 'self' https://onedrive.live.com https://*.sharepoint.com",
 ].join("; ");
 
 const SECURITY_HEADERS: Record<string, string> = {

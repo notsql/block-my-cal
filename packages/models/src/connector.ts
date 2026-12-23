@@ -5,6 +5,7 @@ import {
   GOOGLE_CALENDAR_SCOPE,
   GOOGLE_MEET_SCOPE,
   GOOGLE_SHEETS_SCOPE,
+  MICROSOFT_EXCEL_SCOPE,
   MICROSOFT_TEAMS_SCOPE,
   OUTLOOK_CALENDAR_SCOPE,
 } from "./auth";
@@ -17,6 +18,7 @@ export const ConnectorKind = {
   OutlookCalendar: "outlook-calendar",
   GoogleMeet: "google-meet",
   MicrosoftTeams: "microsoft-teams",
+  MicrosoftExcel: "microsoft-excel",
 } as const;
 export type ConnectorKind = (typeof ConnectorKind)[keyof typeof ConnectorKind];
 
@@ -30,8 +32,18 @@ const sheetsSettings = z.object({
   tabId: z.number().int().nullable(),
 });
 
+const excelSettings = z.object({
+  // Null until the first sync creates the workbook, when the organiser did not pick one.
+  workbookId: z.string().nullable(),
+  // The tab meetings are written to; an ID, so renaming the tab does not lose it.
+  worksheetId: z.string().nullable(),
+  // Where the workbook opens in a browser. Microsoft gives it on the first sync.
+  webUrl: z.string().nullable(),
+});
+
 export type CalendarSettings = z.infer<typeof calendarSettings>;
 export type SheetsSettings = z.infer<typeof sheetsSettings>;
+export type ExcelSettings = z.infer<typeof excelSettings>;
 
 interface ConnectorDefinition {
   // The login the connector runs through.
@@ -74,6 +86,12 @@ export const connectors = {
     settings: videoSettings,
     title: "Microsoft Teams",
   },
+  [ConnectorKind.MicrosoftExcel]: {
+    provider: AuthProvider.Microsoft,
+    scope: MICROSOFT_EXCEL_SCOPE,
+    settings: excelSettings,
+    title: "Microsoft Excel",
+  },
 } as const satisfies Record<ConnectorKind, ConnectorDefinition>;
 
 export type ConnectorSettings = {
@@ -94,7 +112,8 @@ export type ConnectionView = {
 
 export const connectorKindSchema = z.enum(ConnectorKind);
 
-// What linking needs beyond the kind. With no spreadsheet ID, the first sync creates a sheet.
+// What linking needs beyond the kind. With no spreadsheet or workbook ID, the first sync
+// creates one.
 export const linkConnectionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(ConnectorKind.GoogleCalendar) }),
   z.object({ kind: z.literal(ConnectorKind.OutlookCalendar) }),
@@ -103,6 +122,10 @@ export const linkConnectionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal(ConnectorKind.GoogleSheets),
     spreadsheetId: z.string().min(1).optional(),
+  }),
+  z.object({
+    kind: z.literal(ConnectorKind.MicrosoftExcel),
+    workbookId: z.string().min(1).optional(),
   }),
 ]);
 export type LinkConnection = z.infer<typeof linkConnectionSchema>;

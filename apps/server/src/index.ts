@@ -3,10 +3,12 @@ import { csrfProtection } from "@bmc/api/lib/csrf";
 import { logUnexpectedError } from "@bmc/api/lib/errors";
 import { createGoogleCalendar } from "@bmc/api/lib/google-calendar";
 import { createGoogleSheets } from "@bmc/api/lib/google-sheets";
+import { createMicrosoftExcel } from "@bmc/api/lib/microsoft-excel";
 import { createOutlookCalendar } from "@bmc/api/lib/outlook-calendar";
 import { createResendSender } from "@bmc/api/lib/resend";
 import { appRouter } from "@bmc/api/router";
 import { runCalendarJobs } from "@bmc/api/services/calendar.service";
+import { runExcelJobs } from "@bmc/api/services/excel.service";
 import { runEmailJobs } from "@bmc/api/services/job.service";
 import { runOutlookJobs } from "@bmc/api/services/outlook.service";
 import { runSheetJobs } from "@bmc/api/services/sheet.service";
@@ -86,6 +88,9 @@ const videoFor = (auth: Auth) =>
 const sheetsFor = (auth: Auth) =>
   createGoogleSheets({ getAccessToken: accessTokenFor(auth) });
 
+const excelFor = (auth: Auth) =>
+  createMicrosoftExcel({ getAccessToken: accessTokenFor(auth) });
+
 // Sends a batch of queued emails, calendar and sheet changes, then closes the client. There is no
 // cron: each request after the response drains the queue a little, retries included.
 const afterResponse = async (
@@ -99,8 +104,9 @@ const afterResponse = async (
     await runVideoJobs(db, videoFor(auth));
     await runCalendarJobs(db, calendarFor(auth));
     await runOutlookJobs(db, outlookFor(auth));
-    // After them all, so a link just made reaches the sheet in the same pass.
+    // After them all, so a link just made reaches the sheet and workbook in the same pass.
     await runSheetJobs(db, sheetsFor(auth));
+    await runExcelJobs(db, excelFor(auth));
   } finally {
     await db.$client.end();
   }
@@ -149,6 +155,7 @@ app.use("/*", async (c, next) => {
     db: c.var.db,
     session,
     webUrl: env.CORS_ORIGIN,
+    microsoftClientId: env.MICROSOFT_CLIENT_ID,
     clientIp: c.req.header("cf-connecting-ip") ?? null,
     submitLimits: {
       byIp: env.SUBMIT_IP_LIMITER,

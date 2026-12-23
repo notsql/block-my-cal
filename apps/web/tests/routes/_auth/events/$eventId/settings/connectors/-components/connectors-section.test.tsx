@@ -71,4 +71,10 @@ describe("ConnectorsSection", () => {
     await screen.findByRole("button", { name: "Create new sheet" });
     screen.getByRole("button", { name: "Choose existing sheet" });
   });
+
+  it("offers Microsoft Excel beside Google Sheets", async () => {
+    renderWithRouter(<ConnectorsSection event={eventFixture()} />);
+
+    await screen.findByRole("button", { name: "Create new workbook" });
+  });
 });

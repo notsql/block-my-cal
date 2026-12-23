@@ -12,6 +12,8 @@ export interface Context {
   db: Database;
   // Limit on the procedures that email an address the caller typed in, per signed-in user.
   inviteLimits: { byUser: RateLimiter };
+  // The Microsoft app organisers grant access to; public, unlike its secret.
+  microsoftClientId: string;
   session: Session | null;
   // Limit on listing a public event's free times, the most expensive unauthenticated read.
   slotLimits: { byIp: RateLimiter };

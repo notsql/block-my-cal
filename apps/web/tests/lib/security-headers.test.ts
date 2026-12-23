@@ -26,6 +26,17 @@ describe("setSecurityHeaders", () => {
     );
   });
 
+  // Microsoft's file picker is opened by posting a form to it.
+  it("lets forms go only to this site and Microsoft's file picker", () => {
+    const headers = new Headers();
+
+    setSecurityHeaders(headers);
+
+    expect(headers.get("content-security-policy")).toContain(
+      "form-action 'self' https://onedrive.live.com https://*.sharepoint.com"
+    );
+  });
+
   it("stops content sniffing and pins HTTPS", () => {
     const headers = new Headers();
 

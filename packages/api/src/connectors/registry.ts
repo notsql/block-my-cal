@@ -3,6 +3,7 @@ import type { LinkConnection } from "@bmc/models/connector";
 import { ConnectorKind } from "@bmc/models/connector";
 
 import { linkEventCalendar } from "../services/calendar.service";
+import { linkEventWorkbook } from "../services/excel.service";
 import { linkEventOutlook } from "../services/outlook.service";
 import { linkEventSheet } from "../services/sheet.service";
 import { linkEventVideo } from "../services/video.service";
@@ -57,6 +58,17 @@ export const connectorServices = {
         kind: ConnectorKind.MicrosoftTeams,
         now,
         userId,
+      }),
+  },
+  [ConnectorKind.MicrosoftExcel]: {
+    link: async (db, { eventId, input, userId }) =>
+      await linkEventWorkbook(db, {
+        eventId,
+        userId,
+        workbookId:
+          input.kind === ConnectorKind.MicrosoftExcel
+            ? input.workbookId
+            : undefined,
       }),
   },
 } satisfies Record<ConnectorKind, ConnectorService>;

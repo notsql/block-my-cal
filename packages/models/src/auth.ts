@@ -29,3 +29,7 @@ export const MICROSOFT_TEAMS_SCOPE = "OnlineMeetings.ReadWrite";
 
 // Lets the job runner create, change and cancel meetings on the organiser's Outlook calendar.
 export const OUTLOOK_CALENDAR_SCOPE = "Calendars.ReadWrite";
+
+// Lets the job runner create a workbook, or write to one the organiser picked. Microsoft has
+// no scope for chosen files alone, so this one covers everything in their OneDrive.
+export const MICROSOFT_EXCEL_SCOPE = "Files.ReadWrite";

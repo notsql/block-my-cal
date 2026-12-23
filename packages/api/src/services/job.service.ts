@@ -181,11 +181,12 @@ const payloadEventIs =
   (t: { payload: AnyColumn }): SQL =>
     sql`${t.payload} ->> 'eventId' = ${eventId}`;
 
-// Each sync rewrites the whole sheet, so one waiting per event is enough. A sync already
-// running does not count: it may have read the meetings before this change. Queued only
-// while `when` holds, in the same statement as the check for one waiting.
+// Each sync rewrites the whole sheet or workbook tab, so one waiting per event and kind is
+// enough. A sync already running does not count: it may have read the meetings before this
+// change. Queued only while `when` holds, in the same statement as the check for one waiting.
 export const enqueueSheetJob = async (
   db: Database,
+  kind: typeof JobKind.ExcelSync | typeof JobKind.SheetSync,
   eventId: string,
   when?: SQL
 ): Promise<void> => {
@@ -194,18 +195,13 @@ export const enqueueSheetJob = async (
     .from(job)
     .where(
       and(
-        eq(job.kind, JobKind.SheetSync),
+        eq(job.kind, kind),
         eq(job.status, JobStatus.Pending),
         payloadEventIs(eventId)(job)
       )
     );
 
-  await insertJobsWhen(
-    db,
-    JobKind.SheetSync,
-    [{ eventId }],
-    and(notExists(waiting), when)
-  );
+  await insertJobsWhen(db, kind, [{ eventId }], and(notExists(waiting), when));
 };
 
 // One statement claims the batch, and SKIP LOCKED keeps two requests from claiming the same

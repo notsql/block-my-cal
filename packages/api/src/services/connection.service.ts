@@ -6,6 +6,7 @@ import type {
   CalendarSettings,
   ConnectionView,
   ConnectorSettings,
+  ExcelSettings,
   SheetsSettings,
 } from "@bmc/models/connector";
 import { ConnectorKind, connectors } from "@bmc/models/connector";
@@ -84,6 +85,24 @@ export const findSheetsConnection = async (
   };
 };
 
+export const findExcelConnection = async (
+  db: Database,
+  eventId: string
+): Promise<Connection<ExcelSettings> | undefined> => {
+  const found = await findRow(db, eventId, ConnectorKind.MicrosoftExcel);
+
+  if (!found) {
+    return;
+  }
+
+  return {
+    ...found,
+    settings: connectors[ConnectorKind.MicrosoftExcel].settings.parse(
+      found.settings
+    ),
+  };
+};
+
 export const findOutlookConnection = async (
   db: Database,
   eventId: string
@@ -157,6 +176,14 @@ const toView = (
     };
   }
 
+  if (found.kind === ConnectorKind.MicrosoftExcel) {
+    return {
+      ...shared,
+      kind: found.kind,
+      settings: connectors[found.kind].settings.parse(found.settings),
+    };
+  }
+
   return {
     ...shared,
     kind: found.kind,
@@ -218,6 +245,25 @@ export const legacyConnectorFields = async (db: Database, eventId: string) => {
     sheetTabId: sheetSettings?.tabId ?? null,
     sheetEmail: sheets?.accountEmail ?? null,
   };
+};
+
+// The address of the login a picked workbook would be linked through.
+export const findPickerLogin = async (
+  db: Database,
+  userId: string
+): Promise<string | null> => {
+  const definition = connectors[ConnectorKind.MicrosoftExcel];
+  const account = await findLinkedAccount(db, userId, definition);
+
+  if (!account) {
+    throw moduleError(
+      MODULE,
+      "BAD_REQUEST",
+      `Connect ${definition.title} first`
+    );
+  }
+
+  return await findGoogleEmail(db, account.id);
 };
 
 // Runs through the caller's own login, which must have granted the connector's scope.
@@ -317,6 +363,21 @@ export const setSheetsSettings = async (
     .update(eventConnection)
     .set({
       settings: connectors[ConnectorKind.GoogleSheets].settings.parse(settings),
+    })
+    .where(eq(eventConnection.id, connectionId));
+};
+
+// As for a sheet: the workbook the sync created, or its tab in a picked one.
+export const setExcelSettings = async (
+  db: Database,
+  connectionId: string,
+  settings: ExcelSettings
+): Promise<void> => {
+  await db
+    .update(eventConnection)
+    .set({
+      settings:
+        connectors[ConnectorKind.MicrosoftExcel].settings.parse(settings),
     })
     .where(eq(eventConnection.id, connectionId));
 };
