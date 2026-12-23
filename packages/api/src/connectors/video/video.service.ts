@@ -35,8 +35,7 @@ import { listMeetings } from "../../services/meeting.service";
 const MODULE = "video";
 
 export type VideoKind =
-  | typeof ConnectorKind.GoogleMeet
-  | typeof ConnectorKind.MicrosoftTeams;
+  typeof ConnectorKind.GoogleMeet | typeof ConnectorKind.MicrosoftTeams;
 
 const VIDEO_OF = {
   [ConnectorKind.GoogleMeet]: VideoProvider.GoogleMeet,

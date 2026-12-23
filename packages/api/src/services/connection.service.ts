@@ -45,8 +45,7 @@ export const findConnectionRow = async (
   await db.query.eventConnection.findFirst({ where: { eventId, kind } });
 
 export type CalendarKind =
-  | typeof ConnectorKind.GoogleCalendar
-  | typeof ConnectorKind.OutlookCalendar;
+  typeof ConnectorKind.GoogleCalendar | typeof ConnectorKind.OutlookCalendar;
 const CALENDAR_KINDS: CalendarKind[] = [
   ConnectorKind.GoogleCalendar,
   ConnectorKind.OutlookCalendar,

@@ -6,6 +6,7 @@
     "build": "vite build",
     "check-types": "tsc --noEmit",
     "deploy": "infisical run --env=prod --path=/apps/web --command \"vite build && wrangler deploy\"",
+    "deploy:ci": "wrangler deploy",
     "dev": "infisical run --env=dev --path=/apps/web -- vite dev",
     "preview": "vite preview",
     "test": "vitest run"

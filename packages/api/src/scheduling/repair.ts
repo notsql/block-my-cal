@@ -158,9 +158,7 @@ export const repairMeetings = (
 // What changed: a member's availability or teams, a room's availability, or the hosts
 // each team needs.
 export type RepairCause =
-  | { memberId: string }
-  | { roomId: string }
-  | { teamsShort: true };
+  { memberId: string } | { roomId: string } | { teamsShort: true };
 
 const HOST_PROBLEMS: MeetingIssue["kind"][] = [
   MeetingIssueKind.HostInactive,
