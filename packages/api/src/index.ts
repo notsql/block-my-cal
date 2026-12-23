@@ -59,9 +59,12 @@ export const eventProcedure = protectedProcedure.use(
   }
 );
 
+const organisersOnly = () =>
+  moduleError("event", "FORBIDDEN", "Only organisers can do this");
+
 export const organiserProcedure = eventProcedure.use(({ context, next }) => {
   if (context.member.role !== MemberRole.Organiser) {
-    throw moduleError("event", "FORBIDDEN", "Only organisers can do this");
+    throw organisersOnly();
   }
 
   return next();
@@ -77,6 +80,21 @@ export const inviteProcedure = eventProcedure.use(async ({ context, next }) => {
 
   return next();
 });
+
+// For procedures whose input gives someone a role: only an organiser can make an organiser.
+// Used after the input is declared, so the role is already validated.
+export const guardsOrganiserRole = os
+  .$context<Context & { member: { role: MemberRole } }>()
+  .middleware(({ context, next }, input: { role: MemberRole }) => {
+    if (
+      input.role === MemberRole.Organiser &&
+      context.member.role !== MemberRole.Organiser
+    ) {
+      throw organisersOnly();
+    }
+
+    return next();
+  });
 
 const guestInput = z.object({ token: z.string().min(1) });
 

@@ -1,3 +1,4 @@
+import { MemberRole } from "@bmc/models/event-member";
 import { Button } from "@bmc/ui/components/button";
 import {
   Dialog,
@@ -15,7 +16,7 @@ import { UserPlusIcon } from "lucide-react";
 import { WithTooltip } from "@/components/with-tooltip";
 import { orpc } from "@/utils/orpc";
 
-import { canRemoveMember } from "../member-access";
+import { canRemoveMember, isOrganiser } from "../member-access";
 import { InviteForm } from "./invite-form";
 import { MemberRow } from "./member-row";
 
@@ -31,6 +32,7 @@ export const CollaboratorsDialog = ({
   const members = useQuery(
     orpc.eventMember.list.queryOptions({ input: { eventId } })
   );
+  const youOrganise = isOrganiser(members.data, userId);
 
   return (
     <Dialog>
@@ -51,7 +53,7 @@ export const CollaboratorsDialog = ({
             they are free and sit on the teams you pick for them.
           </DialogDescription>
         </DialogHeader>
-        <InviteForm eventId={eventId} />
+        <InviteForm canInviteOrganisers={youOrganise} eventId={eventId} />
         <Separator />
         {teams.data === undefined || members.data === undefined ? (
           <Skeleton className="h-32 w-full" />
@@ -59,8 +61,12 @@ export const CollaboratorsDialog = ({
           <ul className="-mx-4 max-h-80 divide-y overflow-y-auto">
             {members.data.map((member) => (
               <MemberRow
+                canChangeRole={youOrganise}
                 canDemote={canRemoveMember(members.data, member)}
-                canRemove={canRemoveMember(members.data, member)}
+                canRemove={
+                  (youOrganise || member.role === MemberRole.Host) &&
+                  canRemoveMember(members.data, member)
+                }
                 isYou={member.userId === userId}
                 key={member.id}
                 member={member}

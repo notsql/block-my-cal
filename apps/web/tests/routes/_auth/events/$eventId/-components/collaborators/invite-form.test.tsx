@@ -18,7 +18,7 @@ describe("InviteForm", () => {
   beforeEach(resetCalls);
 
   it("invites a host by default", async () => {
-    renderWithRouter(<InviteForm eventId={EVENT_ID} />);
+    renderWithRouter(<InviteForm canInviteOrganisers eventId={EVENT_ID} />);
 
     fireEvent.change(await screen.findByLabelText("Email addresses"), {
       target: { value: "ada@example.com" },
@@ -36,7 +36,7 @@ describe("InviteForm", () => {
   });
 
   it("can invite another organiser", async () => {
-    renderWithRouter(<InviteForm eventId={EVENT_ID} />);
+    renderWithRouter(<InviteForm canInviteOrganisers eventId={EVENT_ID} />);
 
     fireEvent.change(await screen.findByLabelText("Email addresses"), {
       target: { value: "grace@example.com" },
@@ -52,8 +52,30 @@ describe("InviteForm", () => {
     });
   });
 
+  it("offers no role to someone who cannot invite organisers", async () => {
+    renderWithRouter(
+      <InviteForm canInviteOrganisers={false} eventId={EVENT_ID} />
+    );
+
+    fireEvent.change(await screen.findByLabelText("Email addresses"), {
+      target: { value: "ada@example.com" },
+    });
+    expect(screen.queryByRole("combobox", { name: "Role" })).toBeNull();
+    expect(screen.queryByText("Role")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send invites" }));
+
+    await waitFor(() => {
+      expect(calls.invite).toHaveBeenCalled();
+    });
+    expect(calls.invite.mock.calls[0]?.[0]).toEqual({
+      eventId: EVENT_ID,
+      email: "ada@example.com",
+      role: "host",
+    });
+  });
+
   it("asks for a real email address", async () => {
-    renderWithRouter(<InviteForm eventId={EVENT_ID} />);
+    renderWithRouter(<InviteForm canInviteOrganisers eventId={EVENT_ID} />);
 
     fireEvent.change(await screen.findByLabelText("Email addresses"), {
       target: { value: "ada" },
@@ -65,7 +87,7 @@ describe("InviteForm", () => {
   });
 
   it("invites everyone in a pasted list", async () => {
-    renderWithRouter(<InviteForm eventId={EVENT_ID} />);
+    renderWithRouter(<InviteForm canInviteOrganisers eventId={EVENT_ID} />);
 
     fireEvent.change(await screen.findByLabelText("Email addresses"), {
       target: {
@@ -93,7 +115,7 @@ describe("InviteForm", () => {
           )
         : Promise.resolve({})
     );
-    renderWithRouter(<InviteForm eventId={EVENT_ID} />);
+    renderWithRouter(<InviteForm canInviteOrganisers eventId={EVENT_ID} />);
 
     const field = await screen.findByLabelText("Email addresses");
     fireEvent.change(field, {

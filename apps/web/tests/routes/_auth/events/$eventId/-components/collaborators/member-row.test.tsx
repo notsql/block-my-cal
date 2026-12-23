@@ -46,11 +46,17 @@ const member: Member = {
 
 const renderRow = (
   overrides: Partial<Member> = {},
-  { canDemote = true, canRemove = true, isYou = false } = {}
+  {
+    canChangeRole = true,
+    canDemote = true,
+    canRemove = true,
+    isYou = false,
+  } = {}
 ) =>
   renderWithRouter(
     <ul>
       <MemberRow
+        canChangeRole={canChangeRole}
         canDemote={canDemote}
         canRemove={canRemove}
         isYou={isYou}
@@ -86,6 +92,20 @@ describe("MemberRow", () => {
       role: "organiser",
     });
   });
+
+  it.each([
+    ["host", "Host"],
+    ["organiser", "Organiser"],
+  ] as const)(
+    "shows a role of %s as text when it cannot be changed",
+    async (role, label) => {
+      renderRow({ role, status: "active" }, { canChangeRole: false });
+
+      await screen.findByText("ada@example.com");
+      expect(screen.queryByRole("combobox")).toBeNull();
+      screen.getByText(label);
+    }
+  );
 
   it("does not offer to make the last organiser a host", async () => {
     renderRow({ role: "organiser", status: "active" }, { canDemote: false });
@@ -254,6 +274,7 @@ describe("MemberRow", () => {
     renderWithRouter(
       <ul>
         <MemberRow
+          canChangeRole
           canDemote
           canRemove
           isYou={false}
@@ -293,6 +314,7 @@ describe("MemberRow", () => {
     renderWithRouter(
       <ul>
         <MemberRow
+          canChangeRole
           canDemote
           canRemove
           isYou={false}
@@ -318,6 +340,7 @@ describe("MemberRow", () => {
     renderWithRouter(
       <ul>
         <MemberRow
+          canChangeRole
           canDemote
           canRemove
           isYou={false}

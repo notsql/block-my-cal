@@ -105,6 +105,7 @@ describe("meeting repair service", () => {
       await autoReassign();
 
       await removeMemberWithRepairs(db, {
+        callerRole: "organiser",
         eventId,
         memberId: bobHost.id,
         ...repairing,
@@ -119,6 +120,7 @@ describe("meeting repair service", () => {
 
     it("takes the host off and flags the meeting when auto-reassign is off", async () => {
       await removeMemberWithRepairs(db, {
+        callerRole: "organiser",
         eventId,
         memberId: bobHost.id,
         ...repairing,
@@ -130,6 +132,7 @@ describe("meeting repair service", () => {
 
     it("leaves meetings that have started", async () => {
       await removeMemberWithRepairs(db, {
+        callerRole: "organiser",
         eventId,
         memberId: bobHost.id,
         replyTo: alice.email,

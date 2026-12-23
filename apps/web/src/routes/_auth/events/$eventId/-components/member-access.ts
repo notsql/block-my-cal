@@ -15,3 +15,11 @@ export const canRemoveMember = (members: Member[], member: Member): boolean => {
     (other) => other.id !== member.id && isActiveOrganiser(other)
   );
 };
+
+// False until the member list has loaded, when the role is not yet known.
+export const isOrganiser = (
+  members: Member[] | undefined,
+  userId: string
+): boolean =>
+  members?.find((member) => member.userId === userId)?.role ===
+  MemberRole.Organiser;

@@ -27,6 +27,8 @@ import {
 
 const INVITE_LINK = /\/invite\/(?<token>[A-Za-z0-9_-]{43})/u;
 
+const ORGANISERS_ONLY = /Only organisers can do this$/u;
+
 const tokenFromJob = (payload: unknown): string => {
   const text = JSON.stringify(payload);
   const match = INVITE_LINK.exec(text);
@@ -454,7 +456,11 @@ describe("event member service", () => {
         allTeams: false,
       });
 
-      await removeMember(db, { eventId, memberId: invited.id });
+      await removeMember(db, {
+        callerRole: "organiser",
+        eventId,
+        memberId: invited.id,
+      });
 
       const row = await db.query.eventMember.findFirst({
         where: { id: invited.id },
@@ -468,11 +474,46 @@ describe("event member service", () => {
       const [organiser] = await listMembers(db, eventId);
 
       await expect(
-        removeMember(db, { eventId, memberId: organiser?.id ?? "" })
+        removeMember(db, {
+          callerRole: "organiser",
+          eventId,
+          memberId: organiser?.id ?? "",
+        })
       ).rejects.toMatchObject({
         code: "CONFLICT",
         message: "[eventMember] An event needs at least one organiser",
       });
+    });
+
+    it("forbids a host to remove an organiser while another is active", async () => {
+      const second = await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "organiser",
+        status: "active",
+      });
+
+      await expect(
+        removeMember(db, { callerRole: "host", eventId, memberId: second.id })
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        message: expect.stringMatching(ORGANISERS_ONLY),
+      });
+
+      const row = await db.query.eventMember.findFirst({
+        where: { id: second.id },
+      });
+
+      expect(row).toEqual(second);
+    });
+
+    it("needs the caller's role, checked by the types", () => {
+      // Never called: check-types fails here if the role can be left out.
+      const withoutCallerRole = async () =>
+        // @ts-expect-error: callerRole is required
+        await removeMember(db, { eventId, memberId: newId("mbr") });
+
+      expect(withoutCallerRole).toBeTypeOf("function");
     });
 
     it("removes an organiser while another is active", async () => {
@@ -483,7 +524,11 @@ describe("event member service", () => {
         status: "active",
       });
 
-      await removeMember(db, { eventId, memberId: second.id });
+      await removeMember(db, {
+        callerRole: "organiser",
+        eventId,
+        memberId: second.id,
+      });
 
       const members = await listMembers(db, eventId);
 
@@ -492,7 +537,11 @@ describe("event member service", () => {
 
     it("hides an unknown member", async () => {
       await expect(
-        removeMember(db, { eventId, memberId: newId("mbr") })
+        removeMember(db, {
+          callerRole: "organiser",
+          eventId,
+          memberId: newId("mbr"),
+        })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });

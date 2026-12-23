@@ -516,9 +516,11 @@ export const setMemberTeams = async (
   });
 };
 
+// The caller's role is required, so no caller can skip the check that stops a host removing
+// an organiser.
 export const removeMember = async (
   db: Database,
-  removal: { eventId: string; memberId: string }
+  removal: { callerRole: MemberRole; eventId: string; memberId: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
     // The lock stops two removals from each leaving the other as the last organiser. The reads
@@ -531,6 +533,14 @@ export const removeMember = async (
 
     if (!member) {
       throw memberNotFound();
+    }
+
+    // Judged on the row read behind the lock, so a promotion made meanwhile counts.
+    if (
+      removal.callerRole === MemberRole.Host &&
+      member.role === MemberRole.Organiser
+    ) {
+      throw moduleError(MODULE, "FORBIDDEN", "Only organisers can do this");
     }
 
     const lastOrganiser =

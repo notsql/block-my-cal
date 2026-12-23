@@ -4,7 +4,9 @@ import { z } from "zod";
 
 import {
   eventProcedure,
+  guardsOrganiserRole,
   inviteProcedure,
+  organiserProcedure,
   protectedProcedure,
   syncsEventSheet,
 } from "../index";
@@ -43,6 +45,7 @@ export const eventMemberController = {
         role: z.enum(MemberRole),
       })
     )
+    .use(guardsOrganiserRole)
     .handler(
       async ({ context, input }) =>
         await inviteMember(context.db, {
@@ -71,7 +74,7 @@ export const eventMemberController = {
           user: context.session.user,
         })
     ),
-  setRole: eventProcedure
+  setRole: organiserProcedure
     .input(memberInput.extend({ role: z.enum(MemberRole) }))
     .handler(
       async ({ context, input }) =>
@@ -105,6 +108,7 @@ export const eventMemberController = {
     .input(memberInput)
     .handler(async ({ context, input }) => {
       await removeMemberWithRepairs(context.db, {
+        callerRole: context.member.role,
         eventId: context.member.eventId,
         memberId: input.memberId,
         replyTo: context.member.email,

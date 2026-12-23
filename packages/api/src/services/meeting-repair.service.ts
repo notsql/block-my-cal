@@ -2,7 +2,7 @@ import type { Database } from "@bmc/db";
 import type { Event } from "@bmc/db/schema/event";
 import type { BlockView, Owner } from "@bmc/models/availability-block";
 import type { EventSettings } from "@bmc/models/event";
-import type { MemberView } from "@bmc/models/event-member";
+import type { MemberRole, MemberView } from "@bmc/models/event-member";
 import { MeetingStatus } from "@bmc/models/meeting";
 
 import type { Email } from "../emails/email";
@@ -184,7 +184,11 @@ const repairCause = async (
 // A removed host comes off their meetings still to come, which are then refilled or flagged.
 export const removeMemberWithRepairs = async (
   db: Database,
-  request: Repairing & { eventId: string; memberId: string }
+  request: Repairing & {
+    callerRole: MemberRole;
+    eventId: string;
+    memberId: string;
+  }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
     const [, found] = await Promise.all([

@@ -38,9 +38,12 @@ const defaultValues: z.infer<typeof inviteSchema> = {
 
 // One invite per address, so one refusal never blocks the rest.
 export const InviteForm = ({
+  canInviteOrganisers,
   eventId,
   onSent,
 }: {
+  // False for a host, whose invites always go out as a host.
+  canInviteOrganisers: boolean;
   eventId: string;
   onSent?: () => void;
 }) => {
@@ -51,13 +54,14 @@ export const InviteForm = ({
     defaultValues,
     validators: { onSubmit: inviteSchema },
     onSubmit: async ({ value, formApi }) => {
+      const role = canInviteOrganisers ? value.role : MemberRole.Host;
       const emails = parseEmailList(value.emails);
       const results = await Promise.allSettled(
         emails.map((address) =>
           orpc.eventMember.invite.call({
             eventId,
             email: address,
-            role: value.role,
+            role,
           })
         )
       );
@@ -110,9 +114,11 @@ export const InviteForm = ({
             )}
           </form.AppField>
         </div>
-        <div className="w-36 shrink-0">
-          <form.AppField name="role">{() => <RoleSelect />}</form.AppField>
-        </div>
+        {canInviteOrganisers ? (
+          <div className="w-36 shrink-0">
+            <form.AppField name="role">{() => <RoleSelect />}</form.AppField>
+          </div>
+        ) : null}
       </div>
       {failures.length === 0 ? null : (
         <Alert variant="destructive">

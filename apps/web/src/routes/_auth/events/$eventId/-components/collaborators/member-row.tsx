@@ -6,14 +6,18 @@ import { MemberRoleSelect } from "./member-role-select";
 import { MemberTeamsMenu } from "./member-teams-menu";
 import { RemoveMemberButton } from "./remove-member-button";
 import { ResendInviteButton } from "./resend-invite-button";
+import { ROLE_LABELS } from "./role-labels";
 
 export const MemberRow = ({
+  canChangeRole,
   canDemote,
   canRemove,
   isYou,
   member,
   teams,
 }: {
+  // False for a host, who sees roles as text.
+  canChangeRole: boolean;
   // False for the last active organiser, who cannot become a host.
   canDemote: boolean;
   canRemove: boolean;
@@ -38,7 +42,11 @@ export const MemberRow = ({
       </div>
       <div className="flex items-center gap-1">
         {invited ? <ResendInviteButton member={member} /> : null}
-        <MemberRoleSelect canDemote={canDemote} member={member} />
+        {canChangeRole ? (
+          <MemberRoleSelect canDemote={canDemote} member={member} />
+        ) : (
+          <Badge variant="outline">{ROLE_LABELS[member.role]}</Badge>
+        )}
         <MemberTeamsMenu member={member} teams={teams} />
         {canRemove ? (
           <RemoveMemberButton isYou={isYou} member={member} />
