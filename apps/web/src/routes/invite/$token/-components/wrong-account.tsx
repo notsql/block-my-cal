@@ -1,8 +1,10 @@
 import { Button } from "@bmc/ui/components/button";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { MessageCard } from "@/components/message-card";
 import { authClient } from "@/lib/auth-client";
 import { AuthMode } from "@/lib/auth-mode";
+import { forgetSession } from "@/lib/session";
 import { EventsLink } from "./events-link";
 
 export const WrongAccount = ({
@@ -13,11 +15,13 @@ export const WrongAccount = ({
   token: string;
 }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const switchAccount = () => {
     authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
+          forgetSession(queryClient);
           navigate({
             to: "/login",
             search: { mode: AuthMode.SignIn, redirect: `/invite/${token}` },

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { csrfProtection } from "@bmc/api/lib/csrf";
 import { logUnexpectedError } from "@bmc/api/lib/errors";
+import { trackQueuedJobs } from "@bmc/api/lib/queued-jobs";
 import { appRouter } from "@bmc/api/router";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
@@ -36,6 +37,8 @@ app.use(
     allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization", "x-csrf-token"],
     credentials: true,
+    // Two hours, the longest Chrome allows, so most calls skip the preflight request.
+    maxAge: 7200,
   })
 );
 
@@ -68,8 +71,15 @@ app.use("/*", async (c, next) => {
   c.set("db", db);
   const auth = createAuth(env, db);
   c.set("auth", auth);
-  await next();
-  c.executionCtx.waitUntil(runJobsAfterResponse(db, auth));
+
+  const { queued } = await trackQueuedJobs(next);
+
+  if (queued) {
+    c.executionCtx.waitUntil(runJobsAfterResponse(db, auth));
+    return;
+  }
+
+  c.executionCtx.waitUntil(db.$client.end());
 });
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => c.var.auth.handler(c.req.raw));

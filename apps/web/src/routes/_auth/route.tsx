@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-router";
 
 import { AppHeader } from "@/components/app-header";
-import { authClient } from "@/lib/auth-client";
+import { currentSession } from "@/lib/session";
 
 const AuthLayout = () => {
   // An event page brings its own bar, named after the event.
@@ -26,8 +26,8 @@ const AuthLayout = () => {
 export const Route = createFileRoute("/_auth")({
   ssr: false,
   component: AuthLayout,
-  beforeLoad: async () => {
-    const session = await authClient.getSession();
+  beforeLoad: async ({ context }) => {
+    const session = await currentSession(context.queryClient);
 
     if (!session.data) {
       throw redirect({ to: "/login" });

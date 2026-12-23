@@ -9,12 +9,15 @@ import {
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
 import { Skeleton } from "@bmc/ui/components/skeleton";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { authClient } from "@/lib/auth-client";
+import { forgetSession } from "@/lib/session";
 
 const UserMenu = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: session, isPending } = authClient.useSession();
 
   if (isPending || !session) {
@@ -25,6 +28,7 @@ const UserMenu = () => {
     authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
+          forgetSession(queryClient);
           navigate({ to: "/" });
         },
       },

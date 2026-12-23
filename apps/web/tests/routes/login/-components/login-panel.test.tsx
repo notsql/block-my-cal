@@ -2,12 +2,19 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
+import { currentSession } from "@/lib/session";
 import { LoginPanel } from "@/routes/login/-components/login-panel";
+import { createQueryClient } from "@/utils/query-client";
 
 import { renderWithRouter } from "../../../render-with-router";
+import {
+  signedInAs,
+  watchSessionAtNavigation,
+} from "../../../session-at-navigation";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
+    getSession: vi.fn(),
     signIn: { email: vi.fn() },
     signUp: { email: vi.fn() },
   },
@@ -114,6 +121,74 @@ describe("LoginPanel", () => {
       expect(router.state.location.pathname).toBe("/invite/tok_abc");
     });
   });
+
+  it.each([
+    {
+      name: "signing in",
+      mode: "signin",
+      call: "signIn",
+      button: "Sign in",
+      redirect: undefined,
+      lands: "/events",
+    },
+    {
+      name: "signing in with a return path",
+      mode: "signin",
+      call: "signIn",
+      button: "Sign in",
+      redirect: "/invite/tok_abc",
+      lands: "/invite/tok_abc",
+    },
+    {
+      name: "signing up",
+      mode: "signup",
+      call: "signUp",
+      button: "Create account",
+      redirect: undefined,
+      lands: "/events",
+    },
+  ] as const)(
+    "never shows the previous person's session after $name",
+    async ({ mode, call, button, redirect, lands }) => {
+      vi.mocked(authClient.getSession)
+        .mockReset()
+        .mockResolvedValueOnce(signedInAs("ada@example.com"))
+        .mockResolvedValue(signedInAs("grace@example.com"));
+      vi.mocked(authClient[call].email).mockImplementationOnce((async (
+        _body: unknown,
+        options?: { onSuccess?: (context: never) => unknown }
+      ) => {
+        await options?.onSuccess?.({} as never);
+        return { data: {}, error: null };
+      }) as never);
+      const queryClient = createQueryClient();
+      await currentSession(queryClient);
+
+      const { router } = renderWithRouter(
+        <LoginPanel mode={mode} redirect={redirect} />,
+        "/login",
+        queryClient
+      );
+      const email = await screen.findByLabelText("Email");
+      const sessionAtNavigation = watchSessionAtNavigation(router, queryClient);
+
+      if (mode === "signup") {
+        fireEvent.change(screen.getByLabelText("Name"), {
+          target: { value: "Grace" },
+        });
+      }
+      fireEvent.change(email, { target: { value: "grace@example.com" } });
+      fireEvent.change(screen.getByLabelText("Password"), {
+        target: { value: "correct-horse" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: button }));
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(lands);
+      });
+      expect(await sessionAtNavigation()).toBe("grace@example.com");
+    }
+  );
 
   it("keeps the return path when switching to sign-up", async () => {
     renderWithRouter(<LoginPanel mode="signin" redirect="/invite/tok_abc" />);

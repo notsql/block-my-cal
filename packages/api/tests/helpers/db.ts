@@ -35,11 +35,19 @@ export const WEB_URL = "https://bmc.test";
 // Vitest runs from packages/api, so this resolves to the real migrations in packages/db.
 const MIGRATIONS_FOLDER = "../db/src/migrations";
 
-export const createTestDb = async (): Promise<Database> => {
-  const db = drizzle({ client: new PGlite(), relations });
+// The client too, for a test that watches the statements sent.
+export const createTestDbWithClient = async (): Promise<{
+  client: PGlite;
+  db: Database;
+}> => {
+  const client = new PGlite();
+  const db = drizzle({ client, relations });
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-  return db;
+  return { client, db };
 };
+
+export const createTestDb = async (): Promise<Database> =>
+  (await createTestDbWithClient()).db;
 
 export interface TestUser {
   email: string;

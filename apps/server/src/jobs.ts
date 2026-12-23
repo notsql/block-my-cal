@@ -41,8 +41,8 @@ const clientsFor = (auth: Auth): JobClients => {
   };
 };
 
-// Runs what the request queued, and any retries now due, then closes the client. The cron
-// below picks up whatever is left.
+// For a request that queued a job: runs it, and any others now due, then closes the client. The
+// cron below picks up whatever is left.
 export const runJobsAfterResponse = async (
   db: Awaited<ReturnType<typeof createDb>>,
   auth: Auth

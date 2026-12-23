@@ -10,8 +10,8 @@ export default defineConfig({
       enabled: true,
     },
     domains: ["api.cal.notdns.me"],
-    // Retries failed jobs when nobody is using the API. Running more often would keep the Neon
-    // database from sleeping.
+    // Retries failed jobs and finishes any a request left behind. Running more often would keep
+    // the Neon database from sleeping.
     triggers: [
       triggers.scheduled({
         schedule: "*/15 * * * *",

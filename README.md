@@ -49,6 +49,8 @@ The server's Worker config declares these keys with `bindings.secret()`, so `cf 
 | `pnpm cf-typegen`                          | regenerate Worker types from `cloudflare.config.ts`   |
 | `pnpm deploy`                              | deploy all three Workers                              |
 
+Emails, calendar events, video links and sheet updates are queued and run right after the request that queued them. A cron retries failures every 15 minutes. It does not run in dev; trigger it with `curl http://localhost:3000/cdn-cgi/local/scheduled`.
+
 Run one test file: `pnpm -F web exec vitest run tests/path/to.test.tsx`.
 
 ## Deployment

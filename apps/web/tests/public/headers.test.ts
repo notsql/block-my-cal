@@ -40,15 +40,30 @@ const readRules = (): HeaderRule[] => {
   return rules;
 };
 
-const readHeaders = (): Headers => new Headers(readRules()[0]?.headers);
+const headersFor = (pattern: string): [name: string, value: string][] =>
+  readRules()
+    .filter((rule) => rule.pattern === pattern)
+    .flatMap((rule) => rule.headers);
+
+const readHeaders = (): Headers => new Headers(headersFor("/*"));
 
 describe("_headers", () => {
-  it("covers every static file with a single rule", () => {
-    expect(readRules().map((rule) => rule.pattern)).toEqual(["/*"]);
+  it("has one rule for every static file and one for the built files", () => {
+    const patterns = readRules().map((rule) => rule.pattern);
+
+    expect(patterns.toSorted()).toEqual(["/*", "/assets/*"]);
+  });
+
+  // Built files carry a content hash in their name. Cloudflare applies every matching rule,
+  // so this one adds caching only and leaves the security headers to the other.
+  it("lets browsers keep built files for a year without rechecking", () => {
+    expect(headersFor("/assets/*")).toEqual([
+      ["Cache-Control", "public, max-age=31536000, immutable"],
+    ]);
   });
 
   it("carries exactly the site's security headers", () => {
-    const sent = readRules().flatMap((rule) => rule.headers);
+    const sent = headersFor("/*");
 
     expect(sent).toHaveLength(6);
     expect(Object.fromEntries(sent)).toEqual({

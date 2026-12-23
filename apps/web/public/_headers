@@ -15,3 +15,8 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Built files have a content hash in their name, so a changed file always has a new address.
+# Every matching rule applies, so the security headers above are not repeated here.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

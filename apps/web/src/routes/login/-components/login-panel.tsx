@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@bmc/ui/components/card";
 import { FieldGroup } from "@bmc/ui/components/field";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 import { useState } from "react";
@@ -16,6 +17,7 @@ import { z } from "zod";
 import { useAppForm } from "@/components/form/use-app-form";
 import { authClient } from "@/lib/auth-client";
 import { AuthMode } from "@/lib/auth-mode";
+import { forgetSession } from "@/lib/session";
 
 const MIN_PASSWORD = 8;
 const UNREACHABLE =
@@ -67,6 +69,7 @@ export const LoginPanel = ({
   redirect?: string;
 }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   const copy = COPY[mode];
   const isSignUp = mode === AuthMode.SignUp;
@@ -78,6 +81,8 @@ export const LoginPanel = ({
       setFormError(null);
       const callbacks = {
         onSuccess: () => {
+          forgetSession(queryClient);
+
           if (redirect === undefined) {
             navigate({ to: "/events" });
             return;

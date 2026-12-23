@@ -1,5 +1,6 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
+import type { NewJob } from "@bmc/db/schema/job";
 import { job } from "@bmc/db/schema/job";
 import { JobKind, JobStatus } from "@bmc/models/job";
 import type { AnyColumn, SQL } from "drizzle-orm";
@@ -18,6 +19,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import type { Email, EmailSender } from "../emails/email";
+import { markJobsQueued } from "../lib/queued-jobs";
 
 // Sent together, so the batch stays within Resend's default limit of 5 requests a second.
 const BATCH_SIZE = 5;
@@ -34,12 +36,20 @@ const emailSchema = z.object({
   html: z.string(),
 });
 
+// Every insert into the queue goes through here or insertJobsWhen, so that trackQueuedJobs
+// hears of it. Never called with no rows.
+const insertJobs = async (db: Database, rows: NewJob[]): Promise<void> => {
+  await db.insert(job).values(rows);
+
+  markJobsQueued();
+};
+
 // Called inside the transaction that needs the email, so the change and its email commit together.
 export const enqueueEmail = async (
   db: Database,
   email: Email
 ): Promise<void> => {
-  await db.insert(job).values({ kind: JobKind.EmailSend, payload: email });
+  await insertJobs(db, [{ kind: JobKind.EmailSend, payload: email }]);
 };
 
 // One insert, so the emails queue in the order given.
@@ -51,9 +61,10 @@ export const enqueueEmails = async (
     return;
   }
 
-  await db
-    .insert(job)
-    .values(emails.map((payload) => ({ kind: JobKind.EmailSend, payload })));
+  await insertJobs(
+    db,
+    emails.map((payload) => ({ kind: JobKind.EmailSend, payload }))
+  );
 };
 
 // Queues the rows only while `when` holds, checked in the same statement, so a caller's
@@ -67,18 +78,25 @@ const insertJobsWhen = async (
 ): Promise<void> => {
   const rows = payloads.map((payload) => ({ id: newId("job"), payload }));
 
-  await db.insert(job).select(
-    db
-      .select({
-        id: sql<string>`queued.id`.as("id"),
-        kind: sql<JobKind>`${kind}::job_kind`.as("kind"),
-        payload: sql<unknown>`queued.payload`.as("payload"),
-      })
-      .from(
-        sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as queued(id text, payload jsonb)`
-      )
-      .where(when)
-  );
+  const added = await db
+    .insert(job)
+    .select(
+      db
+        .select({
+          id: sql<string>`queued.id`.as("id"),
+          kind: sql<JobKind>`${kind}::job_kind`.as("kind"),
+          payload: sql<unknown>`queued.payload`.as("payload"),
+        })
+        .from(
+          sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as queued(id text, payload jsonb)`
+        )
+        .where(when)
+    )
+    .returning({ id: job.id });
+
+  if (added.length > 0) {
+    markJobsQueued();
+  }
 };
 
 // The runner reads what the meetings are now. Queued only while `when` holds. `alone` means
@@ -117,7 +135,8 @@ export const enqueueCalendarRemoval = async (
     return;
   }
 
-  await db.insert(job).values(
+  await insertJobs(
+    db,
     meetingIds.map((meetingId) => ({
       kind: JobKind.CalendarCancel,
       payload: { accountId, meetingId },
@@ -179,7 +198,8 @@ export const enqueueOutlookRemoval = async (
     return;
   }
 
-  await db.insert(job).values(
+  await insertJobs(
+    db,
     eventIds.map((eventId) => ({
       kind: JobKind.OutlookCancel,
       payload: { accountId, eventId },

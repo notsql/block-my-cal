@@ -3,10 +3,15 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
+import { currentSession } from "@/lib/session";
 import { InvitePanel } from "@/routes/invite/$token/-components/invite-panel";
 import { createQueryClient } from "@/utils/query-client";
 
 import { renderWithRouter } from "../../../../render-with-router";
+import {
+  signedInAs,
+  watchSessionAtNavigation,
+} from "../../../../session-at-navigation";
 
 const { accept, toastError } = vi.hoisted(() => ({
   accept: vi.fn(),
@@ -29,7 +34,7 @@ vi.mock("@/utils/orpc", () => ({
 }));
 
 vi.mock("@/lib/auth-client", () => ({
-  authClient: { signOut: vi.fn() },
+  authClient: { getSession: vi.fn(), signOut: vi.fn() },
 }));
 
 const TOKEN = "tok_abc";
@@ -38,6 +43,7 @@ const BACK_HERE = "redirect=%2Finvite%2Ftok_abc";
 beforeEach(() => {
   accept.mockReset();
   toastError.mockReset();
+  vi.mocked(authClient.getSession).mockReset();
   vi.mocked(authClient.signOut).mockReset();
 });
 
@@ -85,6 +91,64 @@ describe("InvitePanel", () => {
     );
 
     expect(authClient.signOut).toHaveBeenCalledOnce();
+  });
+
+  const switchAccount = async () => {
+    accept.mockRejectedValue(
+      new ORPCError("FORBIDDEN", {
+        message: "This invitation is for another email address",
+      })
+    );
+    vi.mocked(authClient.getSession)
+      .mockResolvedValueOnce(signedInAs("ada@example.com"))
+      .mockResolvedValue({ data: null, error: null } as never);
+    const queryClient = createQueryClient();
+    await currentSession(queryClient);
+
+    const { router } = renderWithRouter(
+      <InvitePanel signedInAs="ada@example.com" token={TOKEN} />,
+      `/invite/${TOKEN}`,
+      queryClient
+    );
+    const button = await screen.findByRole("button", {
+      name: "Sign in with another account",
+    });
+    const sessionAtNavigation = watchSessionAtNavigation(router, queryClient);
+
+    fireEvent.click(button);
+
+    return { queryClient, router, sessionAtNavigation };
+  };
+
+  it("forgets the session before leaving to sign in with another account", async () => {
+    vi.mocked(authClient.signOut).mockImplementation(async (options) => {
+      await options?.fetchOptions?.onSuccess?.({} as never);
+      return { data: { success: true }, error: null } as never;
+    });
+
+    const { router, sessionAtNavigation } = await switchAccount();
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
+    expect(await sessionAtNavigation()).toBeUndefined();
+  });
+
+  it("stays put and keeps the session when signing out fails", async () => {
+    const error = { status: 500, statusText: "Internal Server Error" };
+    vi.mocked(authClient.signOut).mockImplementation(async (options) => {
+      await options?.fetchOptions?.onError?.({ error } as never);
+      return { data: null, error } as never;
+    });
+
+    const { queryClient, router } = await switchAccount();
+    await vi.mocked(authClient.signOut).mock.results[0]?.value;
+
+    expect(authClient.signOut).toHaveBeenCalledOnce();
+    expect(await currentSession(queryClient)).toEqual(
+      signedInAs("ada@example.com")
+    );
+    expect(router.state.location.pathname).toBe(`/invite/${TOKEN}`);
   });
 
   it("says when the invitation no longer works", async () => {
