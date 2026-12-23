@@ -2,11 +2,14 @@ import type { EmailParts } from "./components/email-layout";
 import { EmailLayout } from "./components/email-layout";
 import { describeMeetingTime } from "./meeting-time";
 
-export interface Email {
+export interface EmailContent {
   html: string;
-  replyTo: string;
   subject: string;
   text: string;
+}
+
+export interface Email extends EmailContent {
+  replyTo: string;
   to: string;
 }
 
@@ -49,11 +52,7 @@ const composeHtml = (parts: EmailParts): string => {
   return `<!DOCTYPE html>${html}`;
 };
 
-export const composeEmail = (
-  parts: EmailParts & { replyTo: string; to: string }
-): Email => ({
-  to: parts.to,
-  replyTo: parts.replyTo,
+export const composeEmail = (parts: EmailParts): EmailContent => ({
   subject: parts.subject,
   text: composeText(parts),
   html: composeHtml(parts),

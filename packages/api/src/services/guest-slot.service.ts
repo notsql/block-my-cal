@@ -226,7 +226,7 @@ export const placeChoices = async (
 // with a new link to choose again.
 export const scheduleWaitingGuests = async (
   db: Database,
-  request: { eventId: string; now: Date; replyTo: string; webUrl: string }
+  request: { eventId: string; now: Date; replyToId: string; webUrl: string }
 ): Promise<ScheduleResult> =>
   await db.transaction(async (tx) => {
     const from = request.now.getTime();
@@ -303,14 +303,11 @@ export const scheduleWaitingGuests = async (
       storeGuestTokens(tx, issued),
       enqueueEmails(
         tx,
-        newlyUnplaced.map((guest) =>
-          noSlotFoundEmail({
-            to: guest.email,
-            replyTo: request.replyTo,
-            eventName: found.name,
-            link: linkFor(guest.id),
-          })
-        )
+        newlyUnplaced.map(({ id }) => ({
+          ...noSlotFoundEmail({ eventName: found.name, link: linkFor(id) }),
+          guestId: id,
+          replyToId: request.replyToId,
+        }))
       ),
     ]);
 

@@ -162,16 +162,18 @@ describe("Google Sheets procedures", () => {
 
       expect(first).toBeDefined();
 
+      const token = await lastEmailedToken(db);
+
       // As if the first sync had run, so the cancel queues a second.
-      await db.update(job).set({ status: "done" });
+      await db.delete(job);
 
       await call(
         appRouter.guestBooking.cancel,
-        { token: await lastEmailedToken(db) },
+        { token },
         { context: contextFor(db, null) }
       );
 
-      expect(await sheetJobs()).toHaveLength(2);
+      expect(await sheetJobs()).toHaveLength(1);
     });
   });
 });

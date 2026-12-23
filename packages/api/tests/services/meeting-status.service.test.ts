@@ -4,8 +4,10 @@ import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import { meeting } from "@bmc/db/schema/meeting";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { EmailSender } from "../../src/emails/email";
+import { runEmailJobs } from "../../src/services/email-job.service";
 import { findGuest, findGuestByToken } from "../../src/services/guest.service";
 import {
   acceptMeeting,
@@ -22,6 +24,7 @@ import {
   WEB_URL,
 } from "../helpers/db";
 import {
+  emailRecipients,
   emailsSent,
   lastEmailedGuest,
   lastEmailedToken,
@@ -72,7 +75,7 @@ describe("meeting status service", () => {
     await sendMeetings(db, {
       eventId,
       meetingIds,
-      sender: { userId: alice.id, email: alice.email },
+      sender: { userId: alice.id, memberId: host.id },
       now: NOW,
       webUrl: WEB_URL,
     });
@@ -82,6 +85,9 @@ describe("meeting status service", () => {
 
   const emailsAfter = async (count: number) =>
     (await emailsSent(db)).slice(count);
+
+  const recipientsAfter = async (count: number) =>
+    (await emailRecipients(db)).slice(count);
 
   beforeEach(async () => {
     db = await createTestDb();
@@ -114,6 +120,10 @@ describe("meeting status service", () => {
           to: alice.email,
           subject: "You have been scheduled for Committee interviews",
         },
+      ]);
+      expect(await recipientsAfter(before)).toEqual([
+        { guestId: guest.id, replyToId: host.id },
+        { memberId: host.id, replyToId: host.id },
       ]);
     });
 
@@ -183,7 +193,7 @@ describe("meeting status service", () => {
       const cancelled = await cancelMeeting(db, {
         eventId,
         meetingId,
-        replyTo: alice.email,
+        replyToId: host.id,
       });
 
       expect(cancelled.status).toBe("cancelled");
@@ -192,13 +202,17 @@ describe("meeting status service", () => {
         "gina@example.com",
         alice.email,
       ]);
+      expect(await recipientsAfter(before)).toEqual([
+        { guestId: guest.id, replyToId: host.id },
+        { memberId: host.id, replyToId: host.id },
+      ]);
     });
 
     it("cancels a draft, telling only the guest", async () => {
       const { guest, meetingId } = await draftFor();
       const before = (await emailsSent(db)).length;
 
-      await cancelMeeting(db, { eventId, meetingId, replyTo: alice.email });
+      await cancelMeeting(db, { eventId, meetingId, replyToId: host.id });
 
       expect(await statusOf(guest.id)).toBe("cancelled");
       expect((await emailsAfter(before)).map(({ to }) => to)).toEqual([
@@ -208,10 +222,10 @@ describe("meeting status service", () => {
 
     it("refuses a meeting already cancelled", async () => {
       const { meetingId } = await draftFor();
-      await cancelMeeting(db, { eventId, meetingId, replyTo: alice.email });
+      await cancelMeeting(db, { eventId, meetingId, replyToId: host.id });
 
       await expect(
-        cancelMeeting(db, { eventId, meetingId, replyTo: alice.email })
+        cancelMeeting(db, { eventId, meetingId, replyToId: host.id })
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
   });
@@ -226,7 +240,7 @@ describe("meeting status service", () => {
         eventId,
         meetingId,
         guestId: guest.id,
-        replyTo: alice.email,
+        replyToId: host.id,
         webUrl: WEB_URL,
       });
 
@@ -244,6 +258,10 @@ describe("meeting status service", () => {
           subject: "Choose a new time for Committee interviews",
         },
       ]);
+      expect(await recipientsAfter(before)).toEqual([
+        { memberId: host.id, replyToId: host.id },
+        { guestId: guest.id, replyToId: host.id },
+      ]);
     });
 
     it("cancels the sent meeting it leaves empty", async () => {
@@ -254,7 +272,7 @@ describe("meeting status service", () => {
         eventId,
         meetingId,
         guestId: guest.id,
-        replyTo: alice.email,
+        replyToId: host.id,
         webUrl: WEB_URL,
       });
 
@@ -268,7 +286,7 @@ describe("meeting status service", () => {
         eventId,
         meetingId,
         guestId: guest.id,
-        replyTo: alice.email,
+        replyToId: host.id,
         webUrl: WEB_URL,
       });
 
@@ -284,7 +302,7 @@ describe("meeting status service", () => {
         eventId,
         meetingId,
         guestId: guest.id,
-        replyTo: alice.email,
+        replyToId: host.id,
         webUrl: WEB_URL,
       });
 
@@ -308,7 +326,7 @@ describe("meeting status service", () => {
           eventId,
           meetingId: stranger.id,
           guestId: guest.id,
-          replyTo: alice.email,
+          replyToId: host.id,
           webUrl: WEB_URL,
         })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -335,6 +353,10 @@ describe("meeting status service", () => {
           to: alice.email,
           subject: "Meeting confirmed for Committee interviews",
         },
+      ]);
+      expect(await recipientsAfter(before)).toEqual([
+        { guestId: guest.id, replyToId: host.id },
+        { memberId: host.id, replyToId: host.id },
       ]);
     });
 
@@ -379,8 +401,43 @@ describe("meeting status service", () => {
           subject: "Meeting cancelled for Committee interviews",
         }))
       );
+      expect(await recipientsAfter(before)).toEqual(
+        ["gina@example.com", alice.email].map((to) => ({
+          to,
+          replyTo: alice.email,
+        }))
+      );
       expect(await db.query.event.findMany()).toEqual([]);
       expect(await db.query.guest.findMany()).toEqual([]);
+    });
+
+    it("delivers the cancellations, and none of the event's emails still waiting", async () => {
+      const { meetingId } = await draftFor();
+      await send([meetingId]);
+      await deleteEventAndMeetings(db, {
+        eventId,
+        replyTo: alice.email,
+        now: NOW,
+      });
+      const deliver = vi.fn<EmailSender>(() => Promise.resolve());
+
+      // One email from booking, two from sending and two now.
+      expect(await runEmailJobs(db, deliver)).toBe(5);
+
+      expect(
+        deliver.mock.calls.map(([{ to, replyTo, subject }]) => ({
+          to,
+          replyTo,
+          subject,
+        }))
+      ).toEqual(
+        ["gina@example.com", alice.email].map((to) => ({
+          to,
+          replyTo: alice.email,
+          subject: "Meeting cancelled for Committee interviews",
+        }))
+      );
+      expect(await db.query.job.findMany()).toEqual([]);
     });
 
     it("says nothing about drafts or meetings that have ended", async () => {

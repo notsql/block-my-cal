@@ -201,7 +201,7 @@ describe("sheet service", () => {
         spreadsheetId: "created-1",
         tabId: 0,
       });
-      expect(await sheetJobs()).toMatchObject([{ status: "done" }]);
+      expect(await sheetJobs()).toEqual([]);
     });
 
     it("adds its own tab to a sheet the organiser picked", async () => {
@@ -231,7 +231,7 @@ describe("sheet service", () => {
       await runSheetJobs(db, sheets);
 
       expect(sheets.write).not.toHaveBeenCalled();
-      expect(await sheetJobs()).toMatchObject([{ status: "done" }]);
+      expect(await sheetJobs()).toEqual([]);
     });
 
     it("marks the sheet broken while Google refuses it, and clears the mark once it works", async () => {
@@ -277,7 +277,7 @@ describe("sheet service", () => {
 
       expect(await runSheetJobs(db, sheets)).toBe(1);
       expect(await findJob(db, held.id)).toEqual(held);
-      expect(await findJob(db, other.id)).toMatchObject({ status: "done" });
+      expect(await findJob(db, other.id)).toBeUndefined();
     });
 
     it("does not wait for the event's workbook", async () => {

@@ -1,16 +1,12 @@
-import type { Email } from "./email";
+import type { EmailContent } from "./email";
 import { composeEmail } from "./email";
 import type { MeetingTime } from "./meeting-time";
 
 export const meetingCancelledEmail = (cancelled: {
   eventName: string;
-  replyTo: string;
   time: MeetingTime;
-  to: string;
-}): Email =>
+}): EmailContent =>
   composeEmail({
-    to: cancelled.to,
-    replyTo: cancelled.replyTo,
     subject: `Meeting cancelled for ${cancelled.eventName}`,
     meeting: cancelled.time,
     meetingCancelled: true,

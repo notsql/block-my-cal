@@ -1,13 +1,16 @@
 import type { Database } from "@bmc/db";
 import type { NewJob } from "@bmc/db/schema/job";
 import { job } from "@bmc/db/schema/job";
+import { JobKind } from "@bmc/models/job";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import type { Email, EmailSender } from "../../src/emails/email";
 import {
+  deleteOldFailedJobs,
+  failJob,
+  finishJob,
   hasDueJobs,
-  runEmailJobs,
+  MAX_ATTEMPTS,
   runJobsInOrder,
 } from "../../src/services/job.service";
 import {
@@ -16,325 +19,185 @@ import {
   insertJob as insertAnyJob,
 } from "../helpers/db";
 
-const email = (to: string): Email => ({
-  to,
-  replyTo: "organiser@example.com",
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+const KINDS = Object.values(JobKind);
+
+const CONTENT = {
   subject: "Your interview",
   text: "Hello",
   html: "<p>Hello</p>",
-});
+};
 
-const MINUTE_MS = 60_000;
-
-const sent = (): Promise<void> => Promise.resolve();
+const ADDRESSES = { to: "a@example.com", replyTo: "organiser@example.com" };
 
 const insertJob = async (db: Database, values: Partial<NewJob> = {}) =>
   await insertAnyJob(db, {
     kind: "email.send",
-    payload: email("a@example.com"),
+    payload: { ...CONTENT, ...ADDRESSES },
     ...values,
   });
 
-describe("runEmailJobs", () => {
+describe("finishJob", () => {
   let db: Database;
 
   beforeEach(async () => {
     db = await createTestDb();
   });
 
-  it("sends a due email with its job ID and marks the job done", async () => {
-    const queued = await insertJob(db, { payload: email("guest@example.com") });
-    const send = vi.fn<EmailSender>(sent);
+  it.each(KINDS)("deletes a finished %s job, and no other", async (kind) => {
+    const finished = await insertJob(db, { kind, status: "running" });
+    const other = await insertJob(db, { kind, status: "running" });
 
-    await runEmailJobs(db, send);
+    await finishJob(db, finished.id);
 
-    expect(send).toHaveBeenCalledExactlyOnceWith(
-      email("guest@example.com"),
-      queued.id
-    );
-    expect(await findJob(db, queued.id)).toMatchObject({
-      status: "done",
-      attempts: 1,
-      lastError: null,
-    });
+    expect(await db.query.job.findMany()).toEqual([other]);
   });
 
-  it("sends emails in the order they were queued", async () => {
-    const first = await insertJob(db, { payload: email("first@example.com") });
-    const second = await insertJob(db, {
-      payload: email("second@example.com"),
-    });
-    const send = vi.fn<EmailSender>(sent);
+  it("does nothing when another run has finished the job already", async () => {
+    const queued = await insertJob(db, { status: "running" });
 
-    await runEmailJobs(db, send);
+    await finishJob(db, queued.id);
+    await finishJob(db, queued.id);
 
-    expect(send.mock.calls.map(([, id]) => id)).toEqual([first.id, second.id]);
-  });
-
-  it("leaves jobs that are not due, not pending or not emails alone", async () => {
-    const later = await insertJob(db, {
-      runAfter: new Date(Date.now() + MINUTE_MS),
-    });
-    const done = await insertJob(db, { status: "done" });
-    const failed = await insertJob(db, { status: "failed" });
-    const calendar = await insertJob(db, {
-      kind: "calendar.upsert",
-      payload: {},
-    });
-    const send = vi.fn<EmailSender>(sent);
-
-    await runEmailJobs(db, send);
-
-    expect(send).not.toHaveBeenCalled();
-    expect(await findJob(db, later.id)).toMatchObject({ status: "pending" });
-    expect(await findJob(db, done.id)).toMatchObject({ status: "done" });
-    expect(await findJob(db, failed.id)).toMatchObject({ status: "failed" });
-    expect(await findJob(db, calendar.id)).toMatchObject({
-      status: "pending",
-    });
-  });
-
-  it("schedules a failed send for a later retry and still sends the rest", async () => {
-    const failing = await insertJob(db, { payload: email("bad@example.com") });
-    const fine = await insertJob(db, { payload: email("good@example.com") });
-    const send = vi.fn<EmailSender>((sentEmail) => {
-      if (sentEmail.to === "bad@example.com") {
-        return Promise.reject(new Error("[resend] 500: Internal error"));
-      }
-
-      return Promise.resolve();
-    });
-
-    const before = Date.now();
-    await runEmailJobs(db, send);
-
-    const retried = await findJob(db, failing.id);
-    expect(retried).toMatchObject({
-      status: "pending",
-      attempts: 1,
-      lastError: "[resend] 500: Internal error",
-    });
-    expect(retried?.runAfter.getTime()).toBeGreaterThan(before);
-    expect(await findJob(db, fine.id)).toMatchObject({ status: "done" });
-  });
-
-  it("marks a job failed once it runs out of attempts", async () => {
-    const queued = await insertJob(db, { attempts: 4 });
-    const send = vi.fn<EmailSender>(() =>
-      Promise.reject(new Error("[resend] 422: Invalid `to` field"))
-    );
-
-    await runEmailJobs(db, send);
-
-    expect(await findJob(db, queued.id)).toMatchObject({
-      status: "failed",
-      attempts: 5,
-      lastError: "[resend] 422: Invalid `to` field",
-    });
-  });
-
-  it("marks a job failed when its payload is not an email", async () => {
-    const queued = await insertJob(db, { payload: { to: 1 } });
-    const send = vi.fn<EmailSender>(sent);
-
-    await runEmailJobs(db, send);
-
-    expect(send).not.toHaveBeenCalled();
-    expect(await findJob(db, queued.id)).toMatchObject({ status: "failed" });
-  });
-
-  it("picks up a job left running by a run that died", async () => {
-    const stuck = await insertJob(db, {
-      status: "running",
-      attempts: 1,
-      updatedAt: new Date(Date.now() - 15 * MINUTE_MS),
-    });
-    const running = await insertJob(db, { status: "running", attempts: 1 });
-    const send = vi.fn<EmailSender>(sent);
-
-    await runEmailJobs(db, send);
-
-    expect(send).toHaveBeenCalledOnce();
-    expect(await findJob(db, stuck.id)).toMatchObject({
-      status: "done",
-      attempts: 2,
-    });
-    expect(await findJob(db, running.id)).toMatchObject({
-      status: "running",
-    });
-  });
-
-  it("does not send the same job twice across runs", async () => {
-    await insertJob(db);
-    const send = vi.fn<EmailSender>(sent);
-
-    await runEmailJobs(db, send);
-    await runEmailJobs(db, send);
-
-    expect(send).toHaveBeenCalledOnce();
-  });
-
-  it("sends at most one batch per run", async () => {
-    await db.insert(job).values(
-      Array.from({ length: 7 }, () => ({
-        kind: "email.send" as const,
-        payload: email("a@example.com"),
-      }))
-    );
-    const send = vi.fn<EmailSender>(sent);
-
-    await runEmailJobs(db, send);
-
-    expect(send).toHaveBeenCalledTimes(5);
-    const left = await db.query.job.findMany({
-      where: { status: "pending" },
-    });
-    expect(left).toHaveLength(2);
-  });
-
-  it("tells how many jobs it claimed, at most one batch, and 0 when none are due", async () => {
-    await db.insert(job).values(
-      Array.from({ length: 7 }, () => ({
-        kind: "email.send" as const,
-        payload: email("a@example.com"),
-      }))
-    );
-
-    expect(await runEmailJobs(db, sent)).toBe(5);
-    expect(await runEmailJobs(db, sent)).toBe(2);
-    expect(await runEmailJobs(db, sent)).toBe(0);
-  });
-
-  it("counts the emails that failed among those it claimed", async () => {
-    await insertJob(db);
-    await insertJob(db, { payload: { to: 1 } });
-    await insertJob(db);
-    const send = vi
-      .fn<EmailSender>(sent)
-      .mockRejectedValueOnce(new Error("[resend] 500: Internal error"));
-
-    expect(await runEmailJobs(db, send)).toBe(3);
-  });
-
-  it("never holds an email back for another being sent", async () => {
-    await insertJob(db, { status: "running", attempts: 1 });
-    const queued = await insertJob(db);
-
-    expect(await runEmailJobs(db, sent)).toBe(1);
-    expect(await findJob(db, queued.id)).toMatchObject({ status: "done" });
+    expect(await db.query.job.findMany()).toEqual([]);
   });
 });
 
-describe("what a job keeps of its payload", () => {
+describe("failJob", () => {
   let db: Database;
 
-  const refuse = (): Promise<void> =>
-    Promise.reject(new Error("[resend] 500: Internal error"));
-
-  const WITHOUT_BODY = {
-    to: "a@example.com",
-    replyTo: "organiser@example.com",
-    subject: "Your interview",
-  };
+  const error = new Error("[resend] 500: Internal error");
 
   beforeEach(async () => {
     db = await createTestDb();
   });
 
-  it("drops the body of an email once it is sent", async () => {
-    const queued = await insertJob(db);
-
-    await runEmailJobs(db, sent);
-
-    const done = await findJob(db, queued.id);
-    expect(done).toMatchObject({
-      status: "done",
-      attempts: 1,
-      lastError: null,
-    });
-    expect(done?.payload).toEqual(WITHOUT_BODY);
-  });
-
-  it("drops the body of an email whose attempts are used up", async () => {
-    const queued = await insertJob(db, { attempts: 4 });
-
-    await runEmailJobs(db, refuse);
-
-    const failed = await findJob(db, queued.id);
-    expect(failed).toMatchObject({
-      status: "failed",
-      attempts: 5,
-      lastError: "[resend] 500: Internal error",
-    });
-    expect(failed?.payload).toEqual(WITHOUT_BODY);
-  });
-
-  it("drops the body of an email that cannot be read, keeping what else is there", async () => {
-    const { to, text, html } = email("a@example.com");
-    const queued = await insertJob(db, { payload: { to, text, html } });
-
-    await runEmailJobs(db, sent);
-
-    const failed = await findJob(db, queued.id);
-    expect(failed).toMatchObject({
-      status: "failed",
-      attempts: 1,
-      lastError: expect.stringContaining("payload"),
-    });
-    expect(failed?.payload).toEqual({ to });
-  });
-
-  it.each([{ payload: ["text"] }, { payload: "text" }, { payload: 1 }])(
-    "gives up on an email whose payload is $payload and sends the rest",
-    async ({ payload }) => {
-      const unreadable = await insertJob(db, { payload });
-      const fine = await insertJob(db);
-
-      await runEmailJobs(db, sent);
-
-      expect(await findJob(db, unreadable.id)).toMatchObject({
-        status: "failed",
-        lastError: expect.stringContaining("payload"),
+  it.each(KINDS)(
+    "keeps a %s job that will be retried, with its whole payload",
+    async (kind) => {
+      const queued = await insertJob(db, {
+        kind,
+        status: "running",
+        attempts: 1,
       });
-      expect(await findJob(db, fine.id)).toMatchObject({ status: "done" });
+      const before = Date.now();
+
+      await failJob(db, { id: queued.id, attempts: 1, error });
+
+      const waiting = await findJob(db, queued.id);
+      expect(waiting).toMatchObject({
+        status: "pending",
+        lastError: error.message,
+      });
+      expect(waiting?.payload).toEqual(queued.payload);
+      expect(waiting?.runAfter.getTime()).toBeGreaterThan(before);
     }
   );
 
-  it("keeps the whole email until a retry has sent it", async () => {
+  it.each([
+    { of: "a guest", who: { guestId: "gst_1", replyToId: "mbr_1" } },
+    { of: "a member", who: { memberId: "mbr_2", replyToId: "mbr_1" } },
+  ])(
+    "leaves the IDs and subject of an email to $of that is given up on",
+    async ({ who }) => {
+      const queued = await insertJob(db, { payload: { ...CONTENT, ...who } });
+
+      await failJob(db, { id: queued.id, attempts: MAX_ATTEMPTS, error });
+
+      const failed = await findJob(db, queued.id);
+      expect(failed).toMatchObject({
+        status: "failed",
+        lastError: error.message,
+      });
+      expect(failed?.payload).toEqual({ ...who, subject: CONTENT.subject });
+    }
+  );
+
+  it("leaves no address on an email that is given up on", async () => {
     const queued = await insertJob(db);
-    const send = vi.fn<EmailSender>(sent).mockImplementationOnce(refuse);
 
-    await runEmailJobs(db, send);
+    await failJob(db, { id: queued.id, attempts: MAX_ATTEMPTS, error });
 
-    const waiting = await findJob(db, queued.id);
-    expect(waiting).toMatchObject({ status: "pending", attempts: 1 });
-    expect(waiting?.payload).toEqual(email("a@example.com"));
+    const failed = await findJob(db, queued.id);
+    expect(failed).toMatchObject({
+      status: "failed",
+      lastError: error.message,
+    });
+    expect(failed?.payload).toEqual({ subject: CONTENT.subject });
+  });
 
-    await db
-      .update(job)
-      .set({ runAfter: new Date(Date.now() - MINUTE_MS) })
-      .where(eq(job.id, queued.id));
-    await runEmailJobs(db, send);
+  it.each(KINDS.filter((kind) => kind !== "email.send"))(
+    "keeps the whole payload of a %s job that is given up on",
+    async (kind) => {
+      const queued = await insertJob(db, { kind });
 
-    expect(send).toHaveBeenLastCalledWith(email("a@example.com"), queued.id);
-    const done = await findJob(db, queued.id);
-    expect(done).toMatchObject({ status: "done", attempts: 2 });
-    expect(done?.payload).toEqual(WITHOUT_BODY);
+      await failJob(db, { id: queued.id, attempts: MAX_ATTEMPTS, error });
+
+      const failed = await findJob(db, queued.id);
+      expect(failed).toMatchObject({
+        status: "failed",
+        lastError: error.message,
+      });
+      expect(failed?.payload).toEqual(queued.payload);
+    }
+  );
+
+  it.each([
+    { when: "with tries left", attempts: 1 },
+    { when: "out of tries", attempts: MAX_ATTEMPTS },
+  ])(
+    "brings nothing back when another run has finished the job, $when",
+    async ({ attempts }) => {
+      const queued = await insertJob(db, { status: "running", attempts });
+      await finishJob(db, queued.id);
+
+      await failJob(db, { id: queued.id, attempts, error });
+
+      expect(await db.query.job.findMany()).toEqual([]);
+    }
+  );
+});
+
+describe("runJobsInOrder", () => {
+  let db: Database;
+
+  const payload = { eventId: "evt_1", text: "Notes", html: "<p>Notes</p>" };
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  it("deletes a job once its work is done", async () => {
+    await insertJob(db, { kind: "sheet.sync", payload });
+    let worked = 0;
+
+    const claimed = await runJobsInOrder(db, [
+      {
+        kind: "sheet.sync",
+        prepare: () => () => {
+          worked += 1;
+          return Promise.resolve();
+        },
+      },
+    ]);
+
+    expect(claimed).toBe(1);
+    expect(worked).toBe(1);
+    expect(await db.query.job.findMany()).toEqual([]);
   });
 
   it.each([
-    { when: "finishes", status: "done", attempts: 0, work: sent },
     {
       when: "runs out of attempts",
-      status: "failed",
       attempts: 4,
-      work: refuse,
+      work: () => Promise.reject(new Error("Google answered 500")),
     },
-    { when: "cannot be read", status: "failed", attempts: 0, work: null },
+    { when: "cannot be read", attempts: 0, work: null },
   ])(
     "leaves a job of another kind whole when it $when",
-    async ({ status, attempts, work }) => {
-      const payload = { eventId: "evt_1", text: "Notes", html: "<p>Notes</p>" };
+    async ({ attempts, work }) => {
       const queued = await insertJob(db, {
         kind: "sheet.sync",
         payload,
@@ -343,9 +206,82 @@ describe("what a job keeps of its payload", () => {
 
       await runJobsInOrder(db, [{ kind: "sheet.sync", prepare: () => work }]);
 
-      const finished = await findJob(db, queued.id);
-      expect(finished?.status).toBe(status);
-      expect(finished?.payload).toEqual(payload);
+      const failed = await findJob(db, queued.id);
+      expect(failed?.status).toBe("failed");
+      expect(failed?.payload).toEqual(payload);
+    }
+  );
+
+  it("brings nothing back when another run finishes the job before this one fails it", async () => {
+    const queued = await insertJob(db, { kind: "sheet.sync", payload });
+
+    await runJobsInOrder(db, [
+      {
+        kind: "sheet.sync",
+        prepare: () => async () => {
+          await finishJob(db, queued.id);
+          throw new Error("Google answered 500");
+        },
+      },
+    ]);
+
+    expect(await db.query.job.findMany()).toEqual([]);
+  });
+});
+
+describe("deleteOldFailedJobs", () => {
+  // Apart from the real time, so the age is judged by the time given.
+  const now = new Date("2030-06-30T12:00:00Z");
+
+  let db: Database;
+
+  const daysBefore = (days: number, extraMs = 0): Date =>
+    new Date(now.getTime() - days * DAY_MS - extraMs);
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  it.each(KINDS)(
+    "deletes a %s job that failed over 30 days ago",
+    async (kind) => {
+      await insertJob(db, {
+        kind,
+        status: "failed",
+        updatedAt: daysBefore(30, 1000),
+      });
+
+      await deleteOldFailedJobs(db, now);
+
+      expect(await db.query.job.findMany()).toEqual([]);
+    }
+  );
+
+  it("keeps jobs that failed within the last 30 days", async () => {
+    const recent = await insertJob(db, {
+      status: "failed",
+      createdAt: daysBefore(90),
+      updatedAt: daysBefore(29),
+    });
+    const onTheDot = await insertJob(db, {
+      status: "failed",
+      updatedAt: daysBefore(30),
+    });
+
+    await deleteOldFailedJobs(db, now);
+
+    expect(await findJob(db, recent.id)).toEqual(recent);
+    expect(await findJob(db, onTheDot.id)).toEqual(onTheDot);
+  });
+
+  it.each(["pending", "running", "done"] as const)(
+    "keeps a job that is %s, however old",
+    async (status) => {
+      const old = await insertJob(db, { status, updatedAt: daysBefore(90) });
+
+      await deleteOldFailedJobs(db, now);
+
+      expect(await findJob(db, old.id)).toEqual(old);
     }
   );
 });

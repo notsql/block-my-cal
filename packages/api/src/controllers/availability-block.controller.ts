@@ -39,7 +39,7 @@ export const availabilityBlockController = {
           eventId: context.member.eventId,
           owner: input.owner,
           blocks: input.blocks,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
           now: new Date(),
         })
     ),

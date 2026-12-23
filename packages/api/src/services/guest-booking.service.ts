@@ -10,7 +10,7 @@ import { newToken } from "../lib/token";
 import { enqueueSheetSync } from "./connection.service";
 import type { BookableEvent } from "./event.service";
 import { lockEvent } from "./event.service";
-import { findOrganiserEmail } from "./event-member.service";
+import { findOrganiserId } from "./event-member.service";
 import {
   findBooking,
   findBookingByToken,
@@ -41,19 +41,20 @@ const CHANGEABLE: GuestStatus[] = [
 const sendChoicesEmail = async (
   db: Database,
   found: BookableEvent,
-  to: string,
+  guestId: string,
   link: string
 ): Promise<void> => {
-  const replyTo = await findOrganiserEmail(db, found.id);
+  const replyToId = await findOrganiserId(db, found.id);
 
-  if (!replyTo) {
+  if (!replyToId) {
     throw new Error(`[${MODULE}] Event ${found.id} has no active organiser`);
   }
 
-  await enqueueEmail(
-    db,
-    guestChoicesEmail({ to, replyTo, eventName: found.name, link })
-  );
+  await enqueueEmail(db, {
+    ...guestChoicesEmail({ eventName: found.name, link }),
+    guestId,
+    replyToId,
+  });
 };
 
 export const getBooking = async (
@@ -126,12 +127,7 @@ export const submitBooking = async (
 
     // The booking read does not touch the email queue, so it is sent alongside.
     const [, booking] = await Promise.all([
-      sendChoicesEmail(
-        tx,
-        found,
-        request.email,
-        guestLink(request.webUrl, token)
-      ),
+      sendChoicesEmail(tx, found, created.id, guestLink(request.webUrl, token)),
       getBooking(tx, created.id),
     ]);
     // Not a guest procedure, which would queue it: a new guest has no link yet.
@@ -179,7 +175,7 @@ export const changeChoices = async (
       sendChoicesEmail(
         tx,
         current.event,
-        current.email,
+        request.guestId,
         guestLink(request.webUrl, request.token)
       ),
       getBooking(tx, request.guestId),
@@ -201,26 +197,27 @@ export const cancelBooking = async (
       throw guestNotFound();
     }
 
-    const [, replyTo] = await Promise.all([
+    const [, replyToId] = await Promise.all([
       lockEvent(tx, found.eventId),
-      findOrganiserEmail(tx, found.eventId),
+      findOrganiserId(tx, found.eventId),
     ]);
 
-    if (!replyTo) {
+    if (!replyToId) {
       throw new Error(
         `[${MODULE}] Event ${found.eventId} has no active organiser`
       );
     }
 
-    const left = await leaveMeeting(tx, guestId, replyTo);
+    const left = await leaveMeeting(tx, guestId, replyToId);
 
     // Single statements, run in this order on the one connection: the booking is read last.
     const [, , booking] = await Promise.all([
       left
-        ? enqueueEmail(
-            tx,
-            meetingCancelledEmail({ ...left, to: found.email, replyTo })
-          )
+        ? enqueueEmail(tx, {
+            ...meetingCancelledEmail(left),
+            guestId,
+            replyToId,
+          })
         : undefined,
       setGuestStatus(tx, guestId, GuestStatus.Cancelled),
       getBooking(tx, guestId),

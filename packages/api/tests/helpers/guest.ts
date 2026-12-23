@@ -76,15 +76,49 @@ export const submitAs = async (
     webUrl: WEB_URL,
   });
 
-export const emailsSent = async (db: Database) =>
+interface EmailPayload {
+  guestId?: string;
+  html: string;
+  memberId?: string;
+  replyTo?: string;
+  replyToId?: string;
+  subject: string;
+  text: string;
+  to?: string;
+}
+
+const emailPayloads = async (db: Database): Promise<EmailPayload[]> =>
   (
     await db.query.job.findMany({
       where: { kind: "email.send" },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "asc", id: "asc" },
     })
-  ).map(
-    ({ payload }) =>
-      payload as { replyTo: string; subject: string; text: string; to: string }
+  ).map(({ payload }) => payload as EmailPayload);
+
+// Every queued email with the addresses it would go to if it were sent now. An address is
+// undefined when the person it names is no longer in the database.
+export const emailsSent = async (db: Database) => {
+  const [payloads, guests, members] = await Promise.all([
+    emailPayloads(db),
+    db.query.guest.findMany({ columns: { id: true, email: true } }),
+    db.query.eventMember.findMany({ columns: { id: true, email: true } }),
+  ]);
+  const emailOf = new Map(
+    [...guests, ...members].map(({ id, email }) => [id, email])
+  );
+
+  return payloads.map((queued) => ({
+    subject: queued.subject,
+    text: queued.text,
+    to: queued.to ?? emailOf.get(queued.guestId ?? queued.memberId ?? ""),
+    replyTo: queued.replyTo ?? emailOf.get(queued.replyToId ?? ""),
+  }));
+};
+
+// How every queued email names its people, exactly as its job holds them.
+export const emailRecipients = async (db: Database) =>
+  (await emailPayloads(db)).map(
+    ({ subject: _subject, text: _text, html: _html, ...people }) => people
   );
 
 export const lastEmailedToken = async (db: Database): Promise<string> => {

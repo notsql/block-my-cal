@@ -10,6 +10,7 @@ import { hashToken } from "../../src/lib/token";
 import {
   acceptInvite,
   activateMember,
+  findOrganiserId,
   inviteMember,
   listMembers,
   removeMember,
@@ -27,6 +28,7 @@ import {
   WEB_URL,
 } from "../helpers/db";
 import { changeMemberAsLockIsTaken } from "../helpers/event-lock";
+import { emailRecipients, emailsSent } from "../helpers/guest";
 
 const INVITE_LINK = /\/invite\/(?<token>[A-Za-z0-9_-]{43})/u;
 
@@ -59,7 +61,7 @@ describe("event member service", () => {
       eventId,
       email: bob.email,
       role,
-      inviter: alice,
+      inviter: { name: alice.name },
       webUrl: WEB_URL,
     });
 
@@ -99,7 +101,7 @@ describe("event member service", () => {
         eventId,
         email: "Carol@Example.com",
         role: "host",
-        inviter: alice,
+        inviter: { name: alice.name },
         webUrl: WEB_URL,
       });
 
@@ -113,11 +115,16 @@ describe("event member service", () => {
 
       expect(jobs).toHaveLength(1);
       expect(jobs[0]).toMatchObject({ kind: "email.send", status: "pending" });
-      expect(jobs[0]?.payload).toMatchObject({
-        to: bob.email,
-        replyTo: alice.email,
+      expect(jobs[0]?.payload).toEqual({
+        memberId: invited.id,
+        replyToId: aliceId,
         subject: "You're invited to help run Committee interviews",
+        text: expect.stringContaining("alice has invited you"),
+        html: expect.any(String),
       });
+      expect(await emailsSent(db)).toMatchObject([
+        { to: bob.email, replyTo: alice.email },
+      ]);
 
       const token = tokenFromJob(jobs[0]?.payload);
       const row = await db.query.eventMember.findFirst({
@@ -165,9 +172,10 @@ describe("event member service", () => {
       const oldToken = tokenFromJob(first?.payload);
 
       await resendInvite(db, {
+        callerId: aliceId,
         eventId,
         memberId: invited.id,
-        inviter: alice,
+        inviter: { name: alice.name },
         webUrl: WEB_URL,
       });
 
@@ -177,6 +185,35 @@ describe("event member service", () => {
       await expect(
         acceptInvite(db, { token: oldToken, user: bob })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it("emails the invited member, with replies to whoever sent it again", async () => {
+      const invited = await inviteBob();
+      const carol = await createUser(db, "carol");
+      const carolMember = await insertMember(db, {
+        eventId,
+        user: carol,
+        role: "host",
+        status: "active",
+      });
+
+      await resendInvite(db, {
+        callerId: carolMember.id,
+        eventId,
+        memberId: invited.id,
+        inviter: { name: carol.name },
+        webUrl: WEB_URL,
+      });
+
+      expect((await emailRecipients(db)).at(-1)).toEqual({
+        memberId: invited.id,
+        replyToId: carolMember.id,
+      });
+      expect((await emailsSent(db)).at(-1)).toMatchObject({
+        to: bob.email,
+        replyTo: carol.email,
+        text: expect.stringContaining("carol has invited you"),
+      });
     });
 
     it("refuses a member who is not invited", async () => {
@@ -189,9 +226,10 @@ describe("event member service", () => {
 
       await expect(
         resendInvite(db, {
+          callerId: aliceId,
           eventId,
           memberId: active.id,
-          inviter: alice,
+          inviter: { name: alice.name },
           webUrl: WEB_URL,
         })
       ).rejects.toMatchObject({ code: "CONFLICT" });
@@ -208,9 +246,10 @@ describe("event member service", () => {
 
       await expect(
         resendInvite(db, {
+          callerId: aliceId,
           eventId,
           memberId: elsewhere.id,
-          inviter: alice,
+          inviter: { name: alice.name },
           webUrl: WEB_URL,
         })
       ).rejects.toMatchObject({
@@ -248,7 +287,7 @@ describe("event member service", () => {
         eventId,
         email: "BOB@example.com",
         role: "host",
-        inviter: alice,
+        inviter: { name: alice.name },
         webUrl: WEB_URL,
       });
       const [sent] = await db.query.job.findMany();
@@ -556,7 +595,7 @@ describe("event member service", () => {
             eventId,
             email: "carol@example.com",
             role: "organiser",
-            inviter: alice,
+            inviter: { name: alice.name },
             webUrl: WEB_URL,
           }),
       },
@@ -649,7 +688,7 @@ describe("event member service", () => {
             eventId,
             email: bob.email,
             role: "host",
-            inviter: alice,
+            inviter: { name: alice.name },
             webUrl: WEB_URL,
           }),
         async () =>
@@ -658,9 +697,17 @@ describe("event member service", () => {
         async () =>
           // @ts-expect-error: callerId is required
           await removeMember(db, { eventId, memberId: aliceId }),
+        async () =>
+          // @ts-expect-error: callerId is required
+          await resendInvite(db, {
+            eventId,
+            memberId: aliceId,
+            inviter: { name: alice.name },
+            webUrl: WEB_URL,
+          }),
       ];
 
-      expect(withoutCaller).toHaveLength(3);
+      expect(withoutCaller).toHaveLength(4);
     });
 
     describe.each(ACTIONS)("of $name", ({ act }) => {
@@ -712,7 +759,7 @@ describe("event member service", () => {
         eventId,
         email: "carol@example.com",
         role,
-        inviter: bob,
+        inviter: { name: bob.name },
         webUrl: WEB_URL,
       });
 
@@ -851,6 +898,45 @@ describe("event member service", () => {
       expect(promotion.status).toBe("fulfilled");
       expect(removal).toMatchObject({ status: "rejected", reason: FORBIDDEN });
       expect(row).toMatchObject({ role: "organiser", status: "active" });
+    });
+  });
+
+  describe("findOrganiserId", () => {
+    const setMember = async (
+      id: string,
+      values: Partial<Pick<EventMember, "role" | "status">>
+    ) => {
+      await db.update(eventMember).set(values).where(eq(eventMember.id, id));
+    };
+
+    it("finds the longest-serving active organiser", async () => {
+      const bobMember = await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "organiser",
+        status: "active",
+      });
+
+      expect(await findOrganiserId(db, eventId)).toBe(aliceId);
+
+      await setMember(aliceId, { role: "host" });
+
+      expect(await findOrganiserId(db, eventId)).toBe(bobMember.id);
+    });
+
+    it.each(["invited", "removed"] as const)(
+      "passes over an organiser who is %s",
+      async (status) => {
+        await setMember(aliceId, { status });
+
+        expect(await findOrganiserId(db, eventId)).toBeUndefined();
+      }
+    );
+
+    it("does not look at another event's organisers", async () => {
+      const other = await insertEvent(db);
+
+      expect(await findOrganiserId(db, other.id)).toBeUndefined();
     });
   });
 

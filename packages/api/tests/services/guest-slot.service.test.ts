@@ -1,6 +1,7 @@
 import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
+import type { EventMember } from "@bmc/db/schema/event-member";
 import { guest as guestTable } from "@bmc/db/schema/guest";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +20,7 @@ import {
   WEB_URL,
 } from "../helpers/db";
 import {
+  emailRecipients,
   emailsSent,
   lastEmailedGuest,
   meetingsOf,
@@ -33,11 +35,15 @@ describe("guest slot service", () => {
   let db: Database;
   let alice: TestUser;
   let eventId: string;
+  let host: EventMember;
   let slug: string;
   let techId: string;
 
   const setUp = async (values: Partial<NewEvent> = {}) => {
-    ({ alice, eventId, slug, techId } = await setUpBookableEvent(db, values));
+    ({ alice, eventId, slug, techId, host } = await setUpBookableEvent(
+      db,
+      values
+    ));
   };
 
   beforeEach(async () => {
@@ -161,7 +167,7 @@ describe("guest slot service", () => {
       await scheduleWaitingGuests(db, {
         eventId,
         now,
-        replyTo: alice.email,
+        replyToId: host.id,
         webUrl: WEB_URL,
       });
 
@@ -264,6 +270,9 @@ describe("guest slot service", () => {
         },
       ]);
       expect((await lastEmailedGuest(db)).id).toBe(hal.id);
+      expect((await emailRecipients(db)).slice(before)).toEqual([
+        { guestId: hal.id, replyToId: host.id },
+      ]);
     });
 
     it("sends no link once choices have closed", async () => {
@@ -278,6 +287,9 @@ describe("guest slot service", () => {
       expect(rest).toEqual([]);
       expect(email?.to).toBe("hal@example.com");
       expect(email?.text).not.toMatch(TOKEN_IN_LINK);
+      expect((await emailRecipients(db)).slice(before)).toEqual([
+        { guestId: hal.id, replyToId: host.id },
+      ]);
       expect(await statusOf(hal.id)).toBe("unassigned");
     });
 

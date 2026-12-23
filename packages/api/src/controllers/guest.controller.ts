@@ -26,7 +26,10 @@ export const guestController = {
           eventId: context.member.eventId,
           name: input.name,
           email: input.email,
-          inviter: context.session.user,
+          inviter: {
+            memberId: context.member.id,
+            name: context.session.user.name,
+          },
           webUrl: context.webUrl,
         })
     ),
@@ -37,7 +40,7 @@ export const guestController = {
       await removeGuest(context.db, {
         eventId: context.member.eventId,
         guestId: input.guestId,
-        replyTo: context.member.email,
+        replyTo: { email: context.member.email, id: context.member.id },
       });
     }),
 };

@@ -29,6 +29,7 @@ import {
 import { changeMemberAsLockIsTaken } from "../helpers/event-lock";
 import {
   DAY,
+  emailRecipients,
   emailsSent,
   meetingsOf,
   NOW,
@@ -41,7 +42,6 @@ const ORGANISERS_ONLY = /Only organisers can do this$/u;
 describe("meeting repair service", () => {
   let client: PGlite;
   let db: Database;
-  let alice: TestUser;
   let aliceId: string;
   let bob: TestUser;
   let bobHost: EventMember;
@@ -80,7 +80,13 @@ describe("meeting repair service", () => {
   const hostsOf = async (meetingId = booked.id) =>
     (await current(meetingId))?.meetingHosts.map(({ memberId }) => memberId);
 
-  const repairing = { replyTo: "alice@example.com", now: NOW };
+  // A getter, as Alice has her ID only once a test is set up.
+  const repairing = {
+    get replyToId() {
+      return aliceId;
+    },
+    now: NOW,
+  };
 
   const withdrawBob = async () =>
     await setBlocksWithRepairs(db, {
@@ -93,7 +99,7 @@ describe("meeting repair service", () => {
   beforeEach(async () => {
     ({ client, db } = await createTestDbWithClient());
     const setUp = await setUpBookableEvent(db);
-    ({ alice, eventId, techId } = setUp);
+    ({ eventId, techId } = setUp);
     aliceId = setUp.host.id;
     ({ person: bob, host: bobHost } = await addHost("bob"));
     ({ host: carolHost } = await addHost("carol"));
@@ -143,7 +149,7 @@ describe("meeting repair service", () => {
         callerId: aliceId,
         eventId,
         memberId: bobHost.id,
-        replyTo: alice.email,
+        replyToId: aliceId,
         now: slot("01:15"),
       });
 
@@ -291,6 +297,14 @@ describe("meeting repair service", () => {
       );
       expect(told.map(({ to }) => to)).toContain(gina.email);
       expect(told.map(({ to }) => to)).toContain(bob.email);
+
+      const [newHostId] = (await hostsOf()) ?? [];
+
+      expect((await emailRecipients(db)).slice(before)).toEqual([
+        { guestId: gina.id, replyToId: aliceId },
+        { memberId: newHostId, replyToId: aliceId },
+        { memberId: bobHost.id, replyToId: aliceId },
+      ]);
     });
   });
 

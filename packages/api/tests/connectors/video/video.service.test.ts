@@ -103,7 +103,7 @@ describe("video service", () => {
     await sendMeetings(db, {
       eventId: setUp.eventId,
       meetingIds: drafted.map(({ id }) => id),
-      sender: { userId: setUp.alice.id, email: setUp.alice.email },
+      sender: { userId: setUp.alice.id, memberId: setUp.host.id },
       now: NOW,
       webUrl: WEB_URL,
     });

@@ -332,7 +332,7 @@ export const setAccepted = async (
 export const leaveMeeting = async (
   db: Database,
   guestId: string,
-  replyTo: string
+  replyToId: string
 ): Promise<{ eventName: string; time: MeetingTime } | undefined> => {
   const [joined] = await Promise.all([
     db.query.meetingGuest.findFirst({
@@ -351,9 +351,8 @@ export const leaveMeeting = async (
             },
             room: { columns: { name: true } },
             meetingHosts: {
-              columns: {},
+              columns: { memberId: true },
               orderBy: { memberId: "asc" },
-              with: { member: { columns: { email: true } } },
             },
           },
         },
@@ -409,9 +408,11 @@ export const leaveMeeting = async (
 
   await enqueueEmails(
     db,
-    left.meetingHosts.map(({ member }) =>
-      meetingCancelledEmail({ ...notice, to: member.email, replyTo })
-    )
+    left.meetingHosts.map(({ memberId }) => ({
+      ...meetingCancelledEmail(notice),
+      memberId,
+      replyToId,
+    }))
   );
 
   return notice;

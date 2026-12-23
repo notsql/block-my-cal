@@ -39,6 +39,7 @@ import {
 } from "../helpers/db";
 import {
   DAY,
+  emailRecipients,
   emailsSent,
   lastEmailedGuest,
   meetingsOf,
@@ -78,7 +79,7 @@ describe("meeting edit service", () => {
     await sendMeetings(db, {
       eventId,
       meetingIds: [meetingId],
-      sender: { userId: alice.id, email: alice.email },
+      sender: { userId: alice.id, memberId: aliceHost.id },
       now: NOW,
       webUrl: WEB_URL,
     });
@@ -90,7 +91,7 @@ describe("meeting edit service", () => {
       meetingId,
       fromMemberId: aliceHost.id,
       toMemberId: bobHost.id,
-      replyTo: alice.email,
+      replyToId: aliceHost.id,
     });
 
   const clear = async (memberId = aliceHost.id) =>
@@ -98,7 +99,7 @@ describe("meeting edit service", () => {
       eventId,
       meetingId,
       memberId,
-      replyTo: alice.email,
+      replyToId: aliceHost.id,
     });
 
   const fill = async (toMemberId = bobHost.id) =>
@@ -106,7 +107,7 @@ describe("meeting edit service", () => {
       eventId,
       meetingId,
       toMemberId,
-      replyTo: alice.email,
+      replyToId: aliceHost.id,
     });
 
   const move = async (startsAt: Date, roomId: string | null = null) =>
@@ -115,12 +116,21 @@ describe("meeting edit service", () => {
       meetingId,
       startsAt,
       roomId,
-      replyTo: alice.email,
+      replyToId: aliceHost.id,
       webUrl: WEB_URL,
     });
 
   const emailsAfter = async (count: number) =>
     (await emailsSent(db)).slice(count);
+
+  const recipientsAfter = async (count: number) =>
+    (await emailRecipients(db)).slice(count);
+
+  // Gina, then these members, by ID and with replies to Alice.
+  const ginaAnd = (...members: EventMember[]) => [
+    { guestId: guest.id, replyToId: aliceHost.id },
+    ...members.map(({ id }) => ({ memberId: id, replyToId: aliceHost.id })),
+  ];
 
   beforeEach(async () => {
     db = await createTestDb();
@@ -201,6 +211,9 @@ describe("meeting edit service", () => {
           subject: "Meeting changed for Committee interviews",
         }))
       );
+      expect(await recipientsAfter(before)).toEqual(
+        ginaAnd(bobHost, aliceHost)
+      );
     });
 
     it("fills an empty seat, clearing the flag once every team is covered", async () => {
@@ -251,7 +264,7 @@ describe("meeting edit service", () => {
           meetingId,
           fromMemberId: bobHost.id,
           toMemberId: aliceHost.id,
-          replyTo: alice.email,
+          replyToId: aliceHost.id,
         })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
@@ -299,6 +312,7 @@ describe("meeting edit service", () => {
           subject: "Meeting changed for Committee interviews",
         }))
       );
+      expect(await recipientsAfter(before)).toEqual(ginaAnd(aliceHost));
     });
 
     it("refuses a host who is not on the meeting", async () => {
@@ -384,6 +398,9 @@ describe("meeting edit service", () => {
         bob.email,
         alice.email,
       ]);
+      expect(await recipientsAfter(before)).toEqual(
+        ginaAnd(bobHost, aliceHost)
+      );
     });
 
     it("swaps a room booked at the new time for one that is free", async () => {
@@ -449,6 +466,7 @@ describe("meeting edit service", () => {
         "gina@example.com",
         alice.email,
       ]);
+      expect(await recipientsAfter(before)).toEqual(ginaAnd(aliceHost));
     });
 
     it("refuses a room of another event", async () => {
@@ -557,7 +575,7 @@ describe("meeting edit service", () => {
       const edited = await reassignMeeting(db, {
         eventId,
         meetingId,
-        replyTo: alice.email,
+        replyToId: aliceHost.id,
       });
 
       expect(edited.meeting).toMatchObject({
@@ -573,7 +591,7 @@ describe("meeting edit service", () => {
         reassignMeeting(db, {
           eventId,
           meetingId,
-          replyTo: alice.email,
+          replyToId: aliceHost.id,
         })
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });

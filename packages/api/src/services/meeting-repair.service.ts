@@ -5,7 +5,6 @@ import type { EventSettings } from "@bmc/models/event";
 import type { MemberView } from "@bmc/models/event-member";
 import { MeetingStatus } from "@bmc/models/meeting";
 
-import type { Email } from "../emails/email";
 import type { TimeRange } from "../lib/time";
 import type { RepairCause } from "../scheduling/repair";
 import { affectedMeetings, repairMeetings } from "../scheduling/repair";
@@ -14,6 +13,7 @@ import { setBlocks } from "./availability-block.service";
 import { enqueueCalendarSync } from "./connection.service";
 import { eventNotFound, findEvent, updateEvent } from "./event.service";
 import { removeMember, setMemberTeams } from "./event-member.service";
+import type { QueuedEmail } from "./job.service";
 import { enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
@@ -37,7 +37,7 @@ import { loadSnapshot, lockForAssignment } from "./scheduling.service";
 
 interface Repairing {
   now: Date;
-  replyTo: string;
+  replyToId: string;
 }
 
 const orNotFound = (found: Event | undefined): Event => {
@@ -147,19 +147,21 @@ const repairAll = async (
   const after = new Map(
     updatedMeetings.map((updated) => [updated.id, updated])
   );
-  const emails = announced.flatMap(({ found, added, removed }): Email[] => {
-    const updated = after.get(found.id);
+  const emails = announced.flatMap(
+    ({ found, added, removed }): QueuedEmail[] => {
+      const updated = after.get(found.id);
 
-    if (!updated) {
-      return [];
+      if (!updated) {
+        return [];
+      }
+
+      return panelChangeEmails({ event, found, snapshot }, updated, {
+        added,
+        removed,
+        replyToId: request.replyToId,
+      });
     }
-
-    return panelChangeEmails({ event, found, snapshot }, updated, {
-      added,
-      removed,
-      replyTo: request.replyTo,
-    });
-  });
+  );
 
   await enqueueEmails(db, emails);
 };

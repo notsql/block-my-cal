@@ -75,7 +75,7 @@ export const eventController = {
         await updateEventWithRepairs(context.db, {
           eventId: context.member.eventId,
           settings,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
           now: new Date(),
         })
     ),

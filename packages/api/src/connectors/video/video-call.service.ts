@@ -13,12 +13,14 @@ import {
   releaseCalendars,
 } from "../../services/connection.service";
 import { findEvent } from "../../services/event.service";
-import { findOrganiserEmail } from "../../services/event-member.service";
+import { findOrganiserId } from "../../services/event-member.service";
+import type { Recipient } from "../../services/job.service";
 import {
   claimJobs,
   failJob,
   finishJob,
   MAX_ATTEMPTS,
+  recipientSchema,
 } from "../../services/job.service";
 import {
   findMeetingLinks,
@@ -40,7 +42,8 @@ import { videoKindFor } from "./video.service";
 
 const payloadSchema = z.object({
   // Who to email once the call is made or given up on, when no calendar invites them.
-  confirm: z.array(z.string()).default([]),
+  // Jobs queued before people were named by ID hold addresses.
+  confirm: z.array(z.union([recipientSchema, z.string()])).default([]),
   eventId: z.string(),
   meetingId: z.string(),
 });
@@ -117,19 +120,37 @@ const readState = async (
   };
 };
 
+// An address stands for whoever on the meeting has it, and for nobody once they are off it.
+const recipientsOf = (
+  { guests, hosts }: MeetingView,
+  confirmed: Payload["confirm"]
+): Recipient[] => {
+  const named = confirmed.filter((who) => typeof who !== "string");
+  const isAddressed = ({ email }: { email: string }) =>
+    confirmed.includes(email);
+
+  return [
+    ...named,
+    ...guests.filter(isAddressed).map(({ id }) => ({ guestId: id })),
+    ...hosts.filter(isAddressed).map(({ memberId }) => ({ memberId })),
+  ];
+};
+
 const confirm = async (
   db: Database,
   { event, found }: CallState,
-  to: string[]
+  confirmed: Payload["confirm"]
 ): Promise<void> => {
+  const to = recipientsOf(found, confirmed);
+
   if (to.length === 0) {
     return;
   }
 
-  const replyTo = await findOrganiserEmail(db, event.id);
+  const replyToId = await findOrganiserId(db, event.id);
 
-  if (replyTo) {
-    await enqueueConfirmations(db, { event, found, replyTo, to });
+  if (replyToId) {
+    await enqueueConfirmations(db, { event, found, replyToId, to });
   }
 };
 

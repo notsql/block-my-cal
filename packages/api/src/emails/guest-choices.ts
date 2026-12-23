@@ -1,15 +1,11 @@
-import type { Email } from "./email";
+import type { EmailContent } from "./email";
 import { composeEmail } from "./email";
 
 export const guestChoicesEmail = (choices: {
   eventName: string;
   link: string;
-  replyTo: string;
-  to: string;
-}): Email =>
+}): EmailContent =>
   composeEmail({
-    to: choices.to,
-    replyTo: choices.replyTo,
     subject: `Your choices for ${choices.eventName}`,
     paragraphs: [
       `We have your choices for ${choices.eventName}. You will get another email once your meeting is confirmed.`,

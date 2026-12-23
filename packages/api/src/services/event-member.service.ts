@@ -20,7 +20,6 @@ import { countEventTeams } from "./team.service";
 const MODULE = "eventMember";
 
 interface Inviter {
-  email: string;
   name: string;
 }
 
@@ -267,8 +266,8 @@ export const markMemberRemoved = async (
   await db.delete(memberTeam).where(eq(memberTeam.memberId, memberId));
 };
 
-// The longest-serving active organiser's email, as the reply-to for guest emails.
-export const findOrganiserEmail = async (
+// The longest-serving active organiser, whom replies to guest emails go to.
+export const findOrganiserId = async (
   db: Database,
   eventId: string
 ): Promise<string | undefined> => {
@@ -278,11 +277,28 @@ export const findOrganiserEmail = async (
       role: MemberRole.Organiser,
       status: MemberStatus.Active,
     },
-    columns: { email: true },
+    columns: { id: true },
     orderBy: { createdAt: "asc" },
   });
 
-  return organiser?.email;
+  return organiser?.id;
+};
+
+// Members' addresses by ID, whatever their status; one no longer in the database has none.
+export const listMemberEmails = async (
+  db: Database,
+  memberIds: string[]
+): Promise<Map<string, string>> => {
+  if (memberIds.length === 0) {
+    return new Map();
+  }
+
+  const members = await db.query.eventMember.findMany({
+    where: { id: { in: memberIds } },
+    columns: { id: true, email: true },
+  });
+
+  return new Map(members.map(({ id, email }) => [id, email]));
 };
 
 // Members who are not removed, with their teams and availability, for the engine.
@@ -369,9 +385,10 @@ const findMember = async (
 const sendInvitation = async (
   db: Database,
   invite: {
-    email: string;
+    callerId: string;
     eventId: string;
     inviter: Inviter;
+    memberId: string;
     role: MemberRole;
     token: string;
     webUrl: string;
@@ -383,17 +400,16 @@ const sendInvitation = async (
     throw moduleError(MODULE, "NOT_FOUND", "Event not found");
   }
 
-  await enqueueEmail(
-    db,
-    memberInvitationEmail({
-      to: invite.email,
-      replyTo: invite.inviter.email,
+  await enqueueEmail(db, {
+    ...memberInvitationEmail({
       inviterName: invite.inviter.name,
       eventName: found.name,
       role: invite.role,
       link: `${invite.webUrl}/invite/${invite.token}`,
-    })
-  );
+    }),
+    memberId: invite.memberId,
+    replyToId: invite.callerId,
+  });
 };
 
 export const inviteMember = async (
@@ -443,7 +459,7 @@ export const inviteMember = async (
       );
     }
 
-    await sendInvitation(tx, { ...invite, email, token });
+    await sendInvitation(tx, { ...invite, memberId: row.id, token });
 
     return toView(row, []);
   });
@@ -452,6 +468,7 @@ export const inviteMember = async (
 export const resendInvite = async (
   db: Database,
   resend: {
+    callerId: string;
     eventId: string;
     inviter: Inviter;
     memberId: string;
@@ -479,7 +496,6 @@ export const resendInvite = async (
     const [, teamIds] = await Promise.all([
       sendInvitation(tx, {
         ...resend,
-        email: row.email,
         role: row.role,
         token,
       }),

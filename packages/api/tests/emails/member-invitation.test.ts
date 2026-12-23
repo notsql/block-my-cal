@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import { memberInvitationEmail } from "../../src/emails/member-invitation";
 
 const invitation = {
-  to: "host@example.com",
-  replyTo: "organiser@example.com",
   inviterName: "Alice",
   eventName: "Committee interviews",
   role: "host",
@@ -12,11 +10,9 @@ const invitation = {
 } as const;
 
 describe("memberInvitationEmail", () => {
-  it("addresses the invitee with the inviter as Reply-To", () => {
+  it("names the event in the subject", () => {
     const email = memberInvitationEmail(invitation);
 
-    expect(email.to).toBe("host@example.com");
-    expect(email.replyTo).toBe("organiser@example.com");
     expect(email.subject).toBe(
       "You're invited to help run Committee interviews"
     );

@@ -25,6 +25,7 @@ import {
   WEB_URL,
 } from "../helpers/db";
 import {
+  emailRecipients,
   emailsSent,
   lastEmailedGuest,
   lastEmailedToken,
@@ -129,6 +130,9 @@ describe("guest booking service", () => {
         to: "gina@example.com",
         replyTo: alice.email,
       });
+      expect(await emailRecipients(db)).toEqual([
+        { guestId: guest.id, replyToId: host.id },
+      ]);
     });
 
     it("refuses when someone else has taken every time chosen", async () => {
@@ -272,6 +276,10 @@ describe("guest booking service", () => {
       });
       expect(meetings.map(({ startsAt }) => startsAt)).toEqual([slot("02:30")]);
       expect(await emails()).toHaveLength(2);
+      expect((await emailRecipients(db)).at(-1)).toEqual({
+        guestId: guest.id,
+        replyToId: host.id,
+      });
     });
 
     it("lets an invited guest make their first choices", async () => {
@@ -280,7 +288,7 @@ describe("guest booking service", () => {
         eventId,
         name: "Gina",
         email: "gina@example.com",
-        inviter: alice,
+        inviter: { memberId: host.id, name: alice.name },
         webUrl: WEB_URL,
       });
 
@@ -367,7 +375,7 @@ describe("guest booking service", () => {
       await sendMeetings(db, {
         eventId,
         meetingIds: [drafted?.id ?? ""],
-        sender: { userId: alice.id, email: alice.email },
+        sender: { userId: alice.id, memberId: host.id },
         now: NOW,
         webUrl: WEB_URL,
       });
@@ -380,6 +388,10 @@ describe("guest booking service", () => {
       expect((await emails()).slice(before).map(({ to }) => to)).toEqual([
         alice.email,
         "gina@example.com",
+      ]);
+      expect((await emailRecipients(db)).slice(before)).toEqual([
+        { memberId: host.id, replyToId: host.id },
+        { guestId: guest.id, replyToId: host.id },
       ]);
     });
   });

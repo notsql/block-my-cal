@@ -1,4 +1,4 @@
-import type { Email } from "./email";
+import type { EmailContent } from "./email";
 import { composeEmail } from "./email";
 
 // `link` is null once the event has stopped taking choices: the guest can only wait for the
@@ -6,16 +6,12 @@ import { composeEmail } from "./email";
 export const noSlotFoundEmail = (unplaced: {
   eventName: string;
   link: string | null;
-  replyTo: string;
-  to: string;
-}): Email => {
+}): EmailContent => {
   const subject = `No time found for ${unplaced.eventName}`;
   const missed = `None of the times you chose for ${unplaced.eventName} could be booked.`;
 
   if (unplaced.link === null) {
     return composeEmail({
-      to: unplaced.to,
-      replyTo: unplaced.replyTo,
       subject,
       paragraphs: [
         missed,
@@ -25,8 +21,6 @@ export const noSlotFoundEmail = (unplaced: {
   }
 
   return composeEmail({
-    to: unplaced.to,
-    replyTo: unplaced.replyTo,
     subject,
     paragraphs: [
       missed,

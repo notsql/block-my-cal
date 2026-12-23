@@ -51,7 +51,7 @@ export const meetingEditController = {
           meetingId: input.meetingId,
           fromMemberId: input.fromMemberId,
           toMemberId: input.toMemberId,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
         })
     ),
   clearHost: eventProcedure
@@ -63,7 +63,7 @@ export const meetingEditController = {
           eventId: context.member.eventId,
           meetingId: input.meetingId,
           memberId: input.memberId,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
         })
     ),
   move: eventProcedure
@@ -81,7 +81,7 @@ export const meetingEditController = {
           meetingId: input.meetingId,
           startsAt: input.startsAt,
           roomId: input.roomId,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
           webUrl: context.webUrl,
         })
     ),
@@ -93,7 +93,7 @@ export const meetingEditController = {
         await reassignMeeting(context.db, {
           eventId: context.member.eventId,
           meetingId: input.meetingId,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
         })
     ),
 };

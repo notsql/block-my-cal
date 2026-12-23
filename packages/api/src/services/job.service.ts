@@ -10,6 +10,7 @@ import {
   exists,
   gt,
   inArray,
+  lt,
   lte,
   notExists,
   or,
@@ -18,7 +19,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
-import type { Email, EmailSender } from "../emails/email";
+import type { EmailContent } from "../emails/email";
 import { markJobsQueued } from "../lib/queued-jobs";
 
 // Sent together, so the batch stays within Resend's default limit of 5 requests a second.
@@ -27,14 +28,20 @@ export const MAX_ATTEMPTS = 5;
 // A job still running after this long belongs to a Worker that died mid-send.
 const STALE_RUNNING_MS = 10 * 60_000;
 const RETRY_BASE_MS = 60_000;
+const KEEP_FAILED_MS = 30 * 24 * 60 * 60_000;
 
-const emailSchema = z.object({
-  to: z.string(),
-  replyTo: z.string(),
-  subject: z.string(),
-  text: z.string(),
-  html: z.string(),
-});
+// Strict, so naming both a guest and a member matches neither.
+export const recipientSchema = z.union([
+  z.strictObject({ guestId: z.string() }),
+  z.strictObject({ memberId: z.string() }),
+]);
+export type Recipient = z.infer<typeof recipientSchema>;
+
+// People are named by ID, and their addresses looked up when the email is sent, so nobody
+// removed by then is emailed. Addresses are only for people whose rows go with the change.
+// `replyToId` is an event member's.
+export type QueuedEmail = EmailContent &
+  ((Recipient & { replyToId: string }) | { replyTo: string; to: string });
 
 // Every insert into the queue goes through here or insertJobsWhen, so that trackQueuedJobs
 // hears of it. Never called with no rows.
@@ -47,7 +54,7 @@ const insertJobs = async (db: Database, rows: NewJob[]): Promise<void> => {
 // Called inside the transaction that needs the email, so the change and its email commit together.
 export const enqueueEmail = async (
   db: Database,
-  email: Email
+  email: QueuedEmail
 ): Promise<void> => {
   await insertJobs(db, [{ kind: JobKind.EmailSend, payload: email }]);
 };
@@ -55,7 +62,7 @@ export const enqueueEmail = async (
 // One insert, so the emails queue in the order given.
 export const enqueueEmails = async (
   db: Database,
-  emails: Email[]
+  emails: QueuedEmail[]
 ): Promise<void> => {
   if (emails.length === 0) {
     return;
@@ -149,7 +156,7 @@ export const enqueueCalendarRemoval = async (
 export const enqueueVideoJobs = async (
   db: Database,
   request: {
-    confirm?: string[];
+    confirm?: Recipient[];
     eventId: string;
     meetingIds: string[];
     when?: SQL;
@@ -335,19 +342,16 @@ export const claimJobs = async (db: Database, kinds: JobKind[], now: Date) => {
   return claimed.toSorted((a, b) => a.id.localeCompare(b.id));
 };
 
-// An email's body holds links that work as credentials, so it goes once the email will not be
-// sent again. Only an object has keys to drop: Postgres refuses to drop them from a scalar.
+// An email's body holds links that work as credentials, so it goes once the email is given up
+// on, and any addresses with it. Only an object has keys to drop: Postgres refuses to drop them from a scalar.
 const payloadToKeep = sql`case
   when ${job.kind} = ${JobKind.EmailSend} and jsonb_typeof(${job.payload}) = 'object'
-  then ${job.payload} - 'text' - 'html'
+  then ${job.payload} - 'text' - 'html' - 'to' - 'replyTo'
   else ${job.payload}
 end`;
 
 export const finishJob = async (db: Database, id: string): Promise<void> => {
-  await db
-    .update(job)
-    .set({ status: JobStatus.Done, lastError: null, payload: payloadToKeep })
-    .where(eq(job.id, id));
+  await db.delete(job).where(eq(job.id, id));
 };
 
 // Waits 1, 2, 4 then 8 minutes between attempts, then gives up.
@@ -376,6 +380,21 @@ export const failJob = async (
       runAfter: new Date(Date.now() + delayMs),
     })
     .where(eq(job.id, failed.id));
+};
+
+// Failed jobs are kept a while so that someone can look into them.
+export const deleteOldFailedJobs = async (
+  db: Database,
+  now: Date
+): Promise<void> => {
+  await db
+    .delete(job)
+    .where(
+      and(
+        eq(job.status, JobStatus.Failed),
+        lt(job.updatedAt, new Date(now.getTime() - KEEP_FAILED_MS))
+      )
+    );
 };
 
 interface ClaimedJob {
@@ -450,20 +469,6 @@ export const runJobsInOrder = async (
     // biome-ignore lint/performance/noAwaitInLoops: each job must finish before the next.
     await runJob(db, handlers, one);
   }
-
-  return claimed.length;
-};
-
-// Sends one batch of due emails together, started in the order they were queued. Returns how
-// many it claimed, failed ones included.
-export const runEmailJobs = async (
-  db: Database,
-  send: EmailSender
-): Promise<number> => {
-  const handlers = [jobHandler(JobKind.EmailSend, emailSchema, send)];
-  const claimed = await claimJobs(db, [JobKind.EmailSend], new Date());
-
-  await Promise.all(claimed.map((one) => runJob(db, handlers, one)));
 
   return claimed.length;
 };

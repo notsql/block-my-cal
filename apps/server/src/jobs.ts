@@ -7,6 +7,7 @@ import { createMicrosoftExcel } from "@bmc/api/connectors/microsoft-excel/client
 import { createOutlookCalendar } from "@bmc/api/connectors/outlook-calendar/client";
 import { createVideoCallClients } from "@bmc/api/connectors/video/video-call.service";
 import { createResendSender } from "@bmc/api/lib/resend";
+import { deleteOldFailedJobs } from "@bmc/api/services/job.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
 import { createDb } from "@bmc/db";
@@ -62,6 +63,7 @@ export const scheduled = async (): Promise<void> => {
     const auth = createAuth(env, db);
 
     await drainJobs(db, clientsFor(auth), { maxMs: CRON_MAX_MS });
+    await deleteOldFailedJobs(db, new Date());
   } finally {
     await db.$client.end();
   }

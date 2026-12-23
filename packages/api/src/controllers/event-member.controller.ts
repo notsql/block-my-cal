@@ -55,16 +55,17 @@ export const eventMemberController = {
           eventId: context.member.eventId,
           email: input.email,
           role: input.role,
-          inviter: context.session.user,
+          inviter: { name: context.session.user.name },
           webUrl: context.webUrl,
         })
     ),
   resendInvite: inviteProcedure.input(memberInput).handler(
     async ({ context, input }) =>
       await resendInvite(context.db, {
+        callerId: context.member.id,
         eventId: context.member.eventId,
         memberId: input.memberId,
-        inviter: context.session.user,
+        inviter: { name: context.session.user.name },
         webUrl: context.webUrl,
       })
   ),
@@ -103,7 +104,7 @@ export const eventMemberController = {
           memberId: input.memberId,
           teamIds: input.teamIds,
           allTeams: input.allTeams,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
           now: new Date(),
         })
     ),
@@ -115,7 +116,7 @@ export const eventMemberController = {
         callerId: context.member.id,
         eventId: context.member.eventId,
         memberId: input.memberId,
-        replyTo: context.member.email,
+        replyToId: context.member.id,
         now: new Date(),
       });
     }),

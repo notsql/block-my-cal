@@ -160,7 +160,7 @@ describe("excel service", () => {
       });
       await link();
       await linkEventSheet(db, { eventId, userId: alice.id });
-      await db.update(job).set({ status: "done" });
+      await db.delete(job);
 
       await enqueueSheetSync(db, eventId);
       await enqueueSheetSync(db, eventId);
@@ -211,7 +211,7 @@ describe("excel service", () => {
         worksheetId: "{5}",
         webUrl: BOOK_URL,
       });
-      expect(await jobsOf("excel.sync")).toMatchObject([{ status: "done" }]);
+      expect(await jobsOf("excel.sync")).toEqual([]);
     });
 
     it("makes only one workbook when the first sync fails after creating it", async () => {
@@ -225,7 +225,7 @@ describe("excel service", () => {
       await runExcelJobs(db, excel);
 
       expect(excel.create).toHaveBeenCalledOnce();
-      expect(await jobsOf("excel.sync")).toMatchObject([{ status: "done" }]);
+      expect(await jobsOf("excel.sync")).toEqual([]);
     });
 
     it("adds its own tab to a workbook the organiser picked", async () => {
@@ -253,7 +253,7 @@ describe("excel service", () => {
       await runExcelJobs(db, excel);
 
       expect(excel.write).not.toHaveBeenCalled();
-      expect(await jobsOf("excel.sync")).toMatchObject([{ status: "done" }]);
+      expect(await jobsOf("excel.sync")).toEqual([]);
     });
 
     it("marks the workbook broken while Microsoft refuses it, and clears the mark once it works", async () => {

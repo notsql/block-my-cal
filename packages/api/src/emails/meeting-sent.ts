@@ -1,17 +1,13 @@
-import type { Email } from "./email";
+import type { EmailContent } from "./email";
 import { composeEmail } from "./email";
 import type { MeetingTime } from "./meeting-time";
 
 export const meetingSentEmail = (sent: {
   eventName: string;
   link: string;
-  replyTo: string;
   time: MeetingTime;
-  to: string;
-}): Email =>
+}): EmailContent =>
   composeEmail({
-    to: sent.to,
-    replyTo: sent.replyTo,
     subject: `Your meeting for ${sent.eventName}`,
     meeting: sent.time,
     paragraphs: [

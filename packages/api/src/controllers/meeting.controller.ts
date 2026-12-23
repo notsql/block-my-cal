@@ -37,7 +37,7 @@ export const meetingController = {
         await scheduleWaitingGuests(context.db, {
           eventId: context.member.eventId,
           now: new Date(),
-          replyTo: context.member.email,
+          replyToId: context.member.id,
           webUrl: context.webUrl,
         })
     ),
@@ -55,7 +55,7 @@ export const meetingController = {
           meetingIds: input.meetingIds,
           sender: {
             userId: context.session.user.id,
-            email: context.member.email,
+            memberId: context.member.id,
           },
           now: new Date(),
           webUrl: context.webUrl,
@@ -69,7 +69,7 @@ export const meetingController = {
         await cancelMeeting(context.db, {
           eventId: context.member.eventId,
           meetingId: input.meetingId,
-          replyTo: context.member.email,
+          replyToId: context.member.id,
         })
     ),
   release: eventProcedure
@@ -80,7 +80,7 @@ export const meetingController = {
         eventId: context.member.eventId,
         meetingId: input.meetingId,
         guestId: input.guestId,
-        replyTo: context.member.email,
+        replyToId: context.member.id,
         webUrl: context.webUrl,
       });
     }),

@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import { job } from "@bmc/db/schema/job";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -112,8 +113,7 @@ describe("drainJobs", () => {
     );
   };
 
-  const jobsIn = async (status: "done" | "pending") =>
-    await db.query.job.findMany({ where: { status } });
+  const jobsLeft = async () => await db.query.job.findMany();
 
   beforeEach(async () => {
     db = await createTestDb();
@@ -128,7 +128,7 @@ describe("drainJobs", () => {
     expect(clients.sendEmail.mock.calls.map(([{ to }]) => to)).toEqual(
       Array.from({ length: 12 }, (_, index) => `guest-${index}@example.com`)
     );
-    expect(await jobsIn("done")).toHaveLength(12);
+    expect(await jobsLeft()).toEqual([]);
   });
 
   it("calls no client and does not wait when nothing is due", async () => {
@@ -166,10 +166,11 @@ describe("drainJobs", () => {
     await drainJobs(db, clients, { maxMs: LONG_MS, paceMs: 0 });
 
     expect(clients.sendEmail).toHaveBeenCalledTimes(8);
-    expect(await findJob(db, fine.id)).toMatchObject({ status: "done" });
-    const retrying = await jobsIn("pending");
+    expect(await findJob(db, fine.id)).toBeUndefined();
+    const retrying = await jobsLeft();
     expect(retrying).toHaveLength(7);
-    for (const { attempts, lastError, runAfter } of retrying) {
+    for (const { attempts, lastError, runAfter, status } of retrying) {
+      expect(status).toBe("pending");
       expect(attempts).toBe(1);
       expect(lastError).toBe("[resend] 500: Internal error");
       expect(runAfter.getTime()).toBeGreaterThan(before);
@@ -182,7 +183,7 @@ describe("drainJobs", () => {
     await drainJobs(db, clients, { maxMs: 0, paceMs: FOREVER_MS });
 
     expect(clients.sendEmail).toHaveBeenCalledTimes(5);
-    expect(await jobsIn("pending")).toHaveLength(7);
+    expect(await jobsLeft()).toHaveLength(7);
   });
 
   it("starts no pass once its time is up", async () => {
@@ -192,7 +193,7 @@ describe("drainJobs", () => {
     await drainJobs(db, clients, { maxMs: 100, paceMs: 200 });
 
     expect(clients.sendEmail).toHaveBeenCalledTimes(5);
-    expect(await jobsIn("pending")).toHaveLength(7);
+    expect(await jobsLeft()).toHaveLength(7);
   });
 
   // Each batch is timed from before the call, which is never later than the first pass starts,
@@ -236,6 +237,7 @@ describe("drainJobs", () => {
 
   describe("for an event with an accepted meeting", () => {
     let setUp: BookableEvent;
+    let guestId: string;
     let meetingId: string;
     let googleAccountId: string;
     let microsoftAccountId: string;
@@ -284,11 +286,12 @@ describe("drainJobs", () => {
         throw new Error("No meeting was drafted");
       }
 
+      guestId = guest.id;
       meetingId = drafted.id;
       await sendMeetings(db, {
         eventId: setUp.eventId,
         meetingIds: [meetingId],
-        sender: { userId: setUp.alice.id, email: setUp.alice.email },
+        sender: { userId: setUp.alice.id, memberId: setUp.host.id },
         now: NOW,
         webUrl: WEB_URL,
       });
@@ -347,7 +350,33 @@ describe("drainJobs", () => {
       ]);
     });
 
-    it("sends the confirmation that making a call queues", async () => {
+    it.each<[string, () => unknown[]]>([
+      ["by ID", () => [{ guestId }]],
+      ["by address, as queued before IDs", () => ["gina@example.com"]],
+    ])(
+      "sends the confirmation that making a call queues, naming people %s",
+      async (_case, confirm) => {
+        await linkEventVideo(db, { ...request(), kind: "google-meet" });
+        await clearQueue();
+        await insertJob(db, {
+          kind: "video.create",
+          payload: { eventId: setUp.eventId, meetingId, confirm: confirm() },
+        });
+
+        await drainJobs(db, clients, { maxMs: LONG_MS, paceMs: 0 });
+
+        expect(clients.sendEmail).toHaveBeenCalledOnce();
+        expect(clients.sendEmail.mock.calls[0]?.[0]).toMatchObject({
+          to: "gina@example.com",
+          replyTo: setUp.alice.email,
+          subject: "Meeting confirmed for Committee interviews",
+          text: expect.stringContaining(MEET_URL),
+        });
+        expect(await jobsLeft()).toEqual([]);
+      }
+    );
+
+    it("confirms to nobody no longer in the database, leaving nothing behind", async () => {
       await linkEventVideo(db, { ...request(), kind: "google-meet" });
       await clearQueue();
       await insertJob(db, {
@@ -355,19 +384,16 @@ describe("drainJobs", () => {
         payload: {
           eventId: setUp.eventId,
           meetingId,
-          confirm: ["gina@example.com"],
+          confirm: [{ guestId: newId("gst") }, { memberId: setUp.host.id }],
         },
       });
 
       await drainJobs(db, clients, { maxMs: LONG_MS, paceMs: 0 });
 
-      expect(clients.sendEmail).toHaveBeenCalledOnce();
-      expect(clients.sendEmail.mock.calls[0]?.[0]).toMatchObject({
-        to: "gina@example.com",
-        subject: "Meeting confirmed for Committee interviews",
-        text: expect.stringContaining(MEET_URL),
-      });
-      expect(await jobsIn("pending")).toEqual([]);
+      expect(clients.sendEmail.mock.calls.map(([{ to }]) => to)).toEqual([
+        setUp.alice.email,
+      ]);
+      expect(await jobsLeft()).toEqual([]);
     });
 
     it("writes the sheet that a calendar sync queues", async () => {
@@ -383,7 +409,7 @@ describe("drainJobs", () => {
 
       expect(clients.calendar.upsert).toHaveBeenCalledOnce();
       expect(clients.sheets.write).toHaveBeenCalledOnce();
-      expect(await jobsIn("pending")).toEqual([]);
+      expect(await jobsLeft()).toEqual([]);
     });
 
     it("ends when only jobs held back by a running one are left", async () => {

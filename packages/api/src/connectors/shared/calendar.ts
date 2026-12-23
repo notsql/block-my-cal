@@ -15,7 +15,7 @@ import {
   listConnectionLinks,
 } from "../../services/connection.service";
 import { findEvent } from "../../services/event.service";
-import { findOrganiserEmail } from "../../services/event-member.service";
+import { findOrganiserId } from "../../services/event-member.service";
 import type { MeetingLinks } from "../../services/meeting.service";
 import { findMeetingLinks, listMeetings } from "../../services/meeting.service";
 import { enqueueConfirmations } from "../../services/meeting-status.service";
@@ -73,21 +73,21 @@ export const confirmByEmail = async (
     return;
   }
 
-  const replyTo = await findOrganiserEmail(db, event.id);
+  const replyToId = await findOrganiserId(db, event.id);
 
-  if (!replyTo) {
+  if (!replyToId) {
     return;
   }
 
   await enqueueConfirmations(db, {
     event,
     found,
-    replyTo,
+    replyToId,
     to: [
       ...found.guests
         .filter(({ acceptedAt }) => acceptedAt)
-        .map(({ email }) => email),
-      ...found.hosts.map(({ email }) => email),
+        .map(({ id }) => ({ guestId: id })),
+      ...found.hosts.map(({ memberId }) => ({ memberId })),
     ],
   });
 };

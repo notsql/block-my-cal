@@ -103,7 +103,7 @@ describe("outlook service", () => {
     await sendMeetings(db, {
       eventId,
       meetingIds: [drafted.id],
-      sender: { userId: alice.id, email: alice.email },
+      sender: { userId: alice.id, memberId: setUp.host.id },
       now: NOW,
       webUrl: WEB_URL,
     });
@@ -174,7 +174,7 @@ describe("outlook service", () => {
       "AAMk-1"
     );
     expect((await meetingRow(meetingId))?.meetUrl).toBeNull();
-    expect((await outlookJobs()).map(({ status }) => status)).toEqual(["done"]);
+    expect(await outlookJobs()).toEqual([]);
   });
 
   it("lets Outlook invite everyone instead of emailing a confirmation", async () => {
@@ -197,7 +197,7 @@ describe("outlook service", () => {
       eventId,
       meetingId,
       memberId: setUp.host.id,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
     });
     await runOutlookJobs(db, outlook);
 
@@ -213,7 +213,7 @@ describe("outlook service", () => {
     const { meetingId } = await acceptedMeeting();
     await runOutlookJobs(db, outlook);
 
-    await cancelMeeting(db, { eventId, meetingId, replyTo: alice.email });
+    await cancelMeeting(db, { eventId, meetingId, replyToId: setUp.host.id });
     await runOutlookJobs(db, outlook);
 
     expect(outlook.remove).toHaveBeenCalledExactlyOnceWith(

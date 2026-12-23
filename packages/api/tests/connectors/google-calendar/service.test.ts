@@ -51,6 +51,7 @@ import {
 import type { BookableEvent } from "../../helpers/guest";
 import {
   DAY,
+  emailRecipients,
   emailsSent,
   lastEmailedGuest,
   meetingsOf,
@@ -112,7 +113,7 @@ describe("calendar service", () => {
     await sendMeetings(db, {
       eventId,
       meetingIds: [drafted.id],
-      sender: { userId: alice.id, email: alice.email },
+      sender: { userId: alice.id, memberId: setUp.host.id },
       now: NOW,
       webUrl: WEB_URL,
     });
@@ -224,9 +225,7 @@ describe("calendar service", () => {
       calendarEventIdFor(meetingId)
     );
     expect((await meetingRow(meetingId))?.meetUrl).toBe(MEET_URL);
-    expect((await calendarJobs()).map(({ status }) => status)).toEqual([
-      "done",
-    ]);
+    expect(await calendarJobs()).toEqual([]);
   });
 
   it("lets Google invite everyone instead of emailing a confirmation", async () => {
@@ -253,7 +252,7 @@ describe("calendar service", () => {
       eventId,
       meetingId,
       memberId: setUp.host.id,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
     });
 
     await runCalendarJobs(db, calendar);
@@ -271,7 +270,7 @@ describe("calendar service", () => {
       eventId,
       meetingId,
       memberId: setUp.host.id,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
     });
     await runCalendarJobs(db, calendar);
 
@@ -291,7 +290,7 @@ describe("calendar service", () => {
       meetingId,
       startsAt: slot("02:00"),
       roomId: null,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
       webUrl: WEB_URL,
     });
     await runCalendarJobs(db, calendar);
@@ -308,7 +307,7 @@ describe("calendar service", () => {
     const { meetingId } = await acceptedMeeting();
     await runCalendarJobs(db, calendar);
 
-    await cancelMeeting(db, { eventId, meetingId, replyTo: alice.email });
+    await cancelMeeting(db, { eventId, meetingId, replyToId: setUp.host.id });
     await runCalendarJobs(db, calendar);
 
     expect(calendar.remove).toHaveBeenCalledExactlyOnceWith(
@@ -359,9 +358,7 @@ describe("calendar service", () => {
     await runCalendarJobs(db, calendar);
 
     expect(calendar.upsert).not.toHaveBeenCalled();
-    expect((await calendarJobs()).map(({ status }) => status)).toEqual([
-      "done",
-    ]);
+    expect(await calendarJobs()).toEqual([]);
   });
 
   it("marks the link broken when Google refuses access, and retries later", async () => {
@@ -425,7 +422,7 @@ describe("calendar service", () => {
       meetingId,
       fromMemberId: setUp.host.id,
       toMemberId: bobHost.id,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
     });
     await runCalendarJobs(db, calendar);
 
@@ -445,7 +442,7 @@ describe("calendar service", () => {
       .where(eq(availabilityBlock.memberId, setUp.host.id));
     await db.update(meeting).set({ needsAttention: true });
 
-    await reassignMeeting(db, { eventId, meetingId, replyTo: alice.email });
+    await reassignMeeting(db, { eventId, meetingId, replyToId: setUp.host.id });
     await runCalendarJobs(db, calendar);
 
     expect(calendar.upsert.mock.calls.at(-1)?.[1].attendees).toEqual([
@@ -463,7 +460,7 @@ describe("calendar service", () => {
       meetingId,
       fromMemberId: setUp.host.id,
       toMemberId: bobHost.id,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
     });
     await runCalendarJobs(db, calendar);
 
@@ -471,7 +468,7 @@ describe("calendar service", () => {
       callerId: setUp.host.id,
       eventId,
       memberId: bobHost.id,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
       now: NOW,
     });
     await runCalendarJobs(db, calendar);
@@ -494,7 +491,7 @@ describe("calendar service", () => {
 
   it("emails the confirmation once when Google refuses a meeting not yet on the calendar", async () => {
     await link();
-    await acceptedMeeting();
+    const { guest } = await acceptedMeeting();
     refuseAccess();
 
     await runCalendarJobs(db, calendar);
@@ -503,6 +500,10 @@ describe("calendar service", () => {
 
     expect(calendar.upsert).toHaveBeenCalledTimes(2);
     expect(await confirmations()).toEqual(["gina@example.com", alice.email]);
+    expect((await emailRecipients(db)).slice(-2)).toEqual([
+      { guestId: guest.id, replyToId: setUp.host.id },
+      { memberId: setUp.host.id, replyToId: setUp.host.id },
+    ]);
   });
 
   it("sends no confirmation when Google refuses an update to a meeting already on it", async () => {
@@ -515,7 +516,7 @@ describe("calendar service", () => {
       eventId,
       meetingId,
       memberId: setUp.host.id,
-      replyTo: alice.email,
+      replyToId: setUp.host.id,
     });
     await runCalendarJobs(db, calendar);
 
@@ -559,6 +560,16 @@ describe("calendar service", () => {
 
     const removed = () => calendar.remove.mock.calls.map(([, id]) => id);
 
+    // The attempts a job had used each time a removal ran: its row is gone afterwards.
+    const attemptsWhileRemoving = (id: string) => {
+      const attempts: (number | undefined)[] = [];
+      calendar.remove.mockImplementation(async () => {
+        attempts.push((await findJob(db, id))?.attempts);
+      });
+
+      return attempts;
+    };
+
     it("tells how many jobs it claimed, failed ones included", async () => {
       await insertJob(db, removalOf("mtg_1"));
       await insertJob(db, removalOf("mtg_2"));
@@ -585,17 +596,13 @@ describe("calendar service", () => {
       expect(calendar.remove).not.toHaveBeenCalled();
       expect(await findJob(db, held.id)).toEqual(held);
 
-      await db
-        .update(job)
-        .set({ status: "done" })
-        .where(eq(job.id, running.id));
+      await db.delete(job).where(eq(job.id, running.id));
+      const attempts = attemptsWhileRemoving(held.id);
 
       expect(await runCalendarJobs(db, calendar)).toBe(1);
       expect(removed()).toEqual([calendarEventIdFor("mtg_1")]);
-      expect(await findJob(db, held.id)).toMatchObject({
-        status: "done",
-        attempts: 3,
-      });
+      expect(attempts).toEqual([3]);
+      expect(await findJob(db, held.id)).toBeUndefined();
     });
 
     it("still claims another meeting of the same event", async () => {
@@ -605,7 +612,7 @@ describe("calendar service", () => {
 
       expect(await runCalendarJobs(db, calendar)).toBe(1);
       expect(await findJob(db, held.id)).toEqual(held);
-      expect(await findJob(db, other.id)).toMatchObject({ status: "done" });
+      expect(await findJob(db, other.id)).toBeUndefined();
     });
 
     it("fills the batch with other meetings when the first in the queue are held back", async () => {
@@ -628,16 +635,12 @@ describe("calendar service", () => {
         updatedAt: new Date(Date.now() - 11 * 60_000),
       });
       const waiting = await insertJob(db, removalOf("mtg_1"));
+      const attempts = attemptsWhileRemoving(waiting.id);
 
       expect(await runCalendarJobs(db, calendar)).toBe(2);
-      expect(await findJob(db, stale.id)).toMatchObject({
-        status: "done",
-        attempts: 2,
-      });
-      expect(await findJob(db, waiting.id)).toMatchObject({
-        status: "done",
-        attempts: 1,
-      });
+      expect(attempts).toEqual([1]);
+      expect(await findJob(db, stale.id)).toBeUndefined();
+      expect(await findJob(db, waiting.id)).toBeUndefined();
     });
 
     it("runs two due jobs for one meeting in the same batch, one after the other in queue order", async () => {

@@ -1,7 +1,8 @@
 import type { Database } from "@bmc/db";
 
 import type { EmailSender } from "../emails/email";
-import { hasDueJobs, runEmailJobs } from "../services/job.service";
+import { runEmailJobs } from "../services/email-job.service";
+import { hasDueJobs } from "../services/job.service";
 import type { CalendarClient } from "./google-calendar/client";
 import { runCalendarJobs } from "./google-calendar/service";
 import type { SheetsClient } from "./google-sheets/client";

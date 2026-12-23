@@ -3,8 +3,9 @@ import type { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Email } from "../../src/emails/email";
 import { trackQueuedJobs } from "../../src/lib/queued-jobs";
+import { runEmailJobs } from "../../src/services/email-job.service";
+import type { QueuedEmail } from "../../src/services/job.service";
 import {
   enqueueCalendarJobs,
   enqueueCalendarRemoval,
@@ -14,20 +15,35 @@ import {
   enqueueSheetJob,
   enqueueVideoJobs,
   hasDueJobs,
-  runEmailJobs,
 } from "../../src/services/job.service";
 import { createTestDbWithClient, insertJob } from "../helpers/db";
 
 const HOLDS = sql`true`;
 const DOES_NOT_HOLD = sql`false`;
 
-const email = (to: string): Email => ({
-  to,
-  replyTo: "organiser@example.com",
+const CONTENT = {
   subject: "Your interview",
   text: "Hello",
   html: "<p>Hello</p>",
+};
+
+const email = (to: string): QueuedEmail => ({
+  to,
+  replyTo: "organiser@example.com",
+  ...CONTENT,
 });
+
+const TO_GUEST: QueuedEmail = {
+  guestId: "gst_1",
+  replyToId: "mbr_1",
+  ...CONTENT,
+};
+
+const TO_MEMBER: QueuedEmail = {
+  memberId: "mbr_2",
+  replyToId: "mbr_1",
+  ...CONTENT,
+};
 
 interface Enqueue {
   enqueue: (db: Database) => Promise<void>;
@@ -42,11 +58,23 @@ const ADDS_ROWS: (Enqueue & { rows: { kind: string; payload: unknown }[] })[] =
       rows: [{ kind: "email.send", payload: email("a@example.com") }],
     },
     {
+      name: "a single email to a guest by ID",
+      enqueue: (db) => enqueueEmail(db, TO_GUEST),
+      rows: [{ kind: "email.send", payload: TO_GUEST }],
+    },
+    {
       name: "several emails",
       enqueue: (db) =>
-        enqueueEmails(db, [email("b@example.com"), email("a@example.com")]),
+        enqueueEmails(db, [
+          email("b@example.com"),
+          TO_MEMBER,
+          TO_GUEST,
+          email("a@example.com"),
+        ]),
       rows: [
         { kind: "email.send", payload: email("b@example.com") },
+        { kind: "email.send", payload: TO_MEMBER },
+        { kind: "email.send", payload: TO_GUEST },
         { kind: "email.send", payload: email("a@example.com") },
       ],
     },
@@ -103,7 +131,7 @@ const ADDS_ROWS: (Enqueue & { rows: { kind: string; payload: unknown }[] })[] =
       name: "video jobs",
       enqueue: (db) =>
         enqueueVideoJobs(db, {
-          confirm: ["gst_1"],
+          confirm: [{ guestId: "gst_1" }, { memberId: "mbr_1" }],
           eventId: "evt_1",
           meetingIds: ["mtg_2", "mtg_1"],
         }),
@@ -111,7 +139,7 @@ const ADDS_ROWS: (Enqueue & { rows: { kind: string; payload: unknown }[] })[] =
         {
           kind: "video.create",
           payload: {
-            confirm: ["gst_1"],
+            confirm: [{ guestId: "gst_1" }, { memberId: "mbr_1" }],
             eventId: "evt_1",
             meetingId: "mtg_2",
           },
@@ -119,7 +147,7 @@ const ADDS_ROWS: (Enqueue & { rows: { kind: string; payload: unknown }[] })[] =
         {
           kind: "video.create",
           payload: {
-            confirm: ["gst_1"],
+            confirm: [{ guestId: "gst_1" }, { memberId: "mbr_1" }],
             eventId: "evt_1",
             meetingId: "mtg_1",
           },

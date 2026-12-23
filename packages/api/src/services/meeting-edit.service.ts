@@ -14,7 +14,6 @@ import {
   MeetingStatus,
 } from "@bmc/models/meeting";
 
-import type { Email } from "../emails/email";
 import { meetingChangedEmail } from "../emails/meeting-changed";
 import type { MeetingTime } from "../emails/meeting-time";
 import { moduleError } from "../lib/errors";
@@ -31,6 +30,7 @@ import {
   rotateGuestTokens,
   setGuestsStatus,
 } from "./guest.service";
+import type { QueuedEmail, Recipient } from "./job.service";
 import { enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
@@ -61,7 +61,7 @@ export interface Editing {
 interface Request {
   eventId: string;
   meetingId: string;
-  replyTo: string;
+  replyToId: string;
 }
 
 const meetingNotFound = () =>
@@ -185,40 +185,22 @@ export const hostingsOf = (
 export const panelChangeEmails = (
   editing: Editing,
   updated: MeetingView,
-  change: { added: string[]; removed: string[]; replyTo: string }
-): Email[] => {
+  change: { added: string[]; removed: string[]; replyToId: string }
+): QueuedEmail[] => {
   const time = timeOf(editing.event, updated, updated.room?.name ?? null);
-  const emailOf = new Map(
-    [...editing.found.hosts, ...updated.hosts].map(({ memberId, email }) => [
-      memberId,
-      email,
-    ])
-  );
-  const told = [
-    ...updated.guests.map(({ email }) => ({
-      to: email,
-      note: NOTE_FOR_GUESTS,
-    })),
-    ...change.added.map((id) => ({ to: emailOf.get(id), note: NOTE_ADDED })),
-    ...change.removed.map((id) => ({
-      to: emailOf.get(id),
-      note: NOTE_REMOVED,
-    })),
-  ];
+  const emailTo = (who: Recipient, note: string): QueuedEmail => ({
+    ...meetingChangedEmail({ note, eventName: editing.event.name, time }),
+    ...who,
+    replyToId: change.replyToId,
+  });
 
-  return told.flatMap(({ to, note }) =>
-    to
-      ? [
-          meetingChangedEmail({
-            to,
-            note,
-            replyTo: change.replyTo,
-            eventName: editing.event.name,
-            time,
-          }),
-        ]
-      : []
-  );
+  return [
+    ...updated.guests.map(({ id }) =>
+      emailTo({ guestId: id }, NOTE_FOR_GUESTS)
+    ),
+    ...change.added.map((memberId) => emailTo({ memberId }, NOTE_ADDED)),
+    ...change.removed.map((memberId) => emailTo({ memberId }, NOTE_REMOVED)),
+  ];
 };
 
 const finishEdit = async (
@@ -325,7 +307,7 @@ export const swapHost = async (
         panelChangeEmails(editing, edited.meeting, {
           added: [request.toMemberId],
           removed,
-          replyTo: request.replyTo,
+          replyToId: request.replyToId,
         })
       );
     }
@@ -367,7 +349,7 @@ export const clearHost = async (
         panelChangeEmails(editing, edited.meeting, {
           added: [],
           removed: [request.memberId],
-          replyTo: request.replyTo,
+          replyToId: request.replyToId,
         })
       );
     }
@@ -499,33 +481,27 @@ export const moveMeeting = async (
       rotateGuestTokens(tx, guestIds),
     ]);
     const time = timeOf(event, moved, edited.meeting.room?.name ?? null);
-    const toGuests = found.guests.map((guest) =>
-      meetingChangedEmail({
-        to: guest.email,
-        replyTo: request.replyTo,
+    const toGuests = found.guests.map(({ id }) => ({
+      ...meetingChangedEmail({
         eventName: event.name,
         time,
         note: "The time or room has changed. Please accept the new details.",
-        link: guestLink(request.webUrl, tokens.get(guest.id) ?? ""),
-      })
-    );
+        link: guestLink(request.webUrl, tokens.get(id) ?? ""),
+      }),
+      guestId: id,
+      replyToId: request.replyToId,
+    }));
     const toHosts = [
-      ...edited.meeting.hosts.map(({ email, memberId }) => ({
-        to: email,
+      ...edited.meeting.hosts.map(({ memberId }) => ({
+        memberId,
         note: added.includes(memberId) ? NOTE_ADDED : NOTE_FOR_GUESTS,
       })),
-      ...found.hosts
-        .filter(({ memberId }) => removed.includes(memberId))
-        .map(({ email }) => ({ to: email, note: NOTE_REMOVED })),
-    ].map(({ to, note }) =>
-      meetingChangedEmail({
-        to,
-        note,
-        replyTo: request.replyTo,
-        eventName: event.name,
-        time,
-      })
-    );
+      ...removed.map((memberId) => ({ memberId, note: NOTE_REMOVED })),
+    ].map(({ memberId, note }) => ({
+      ...meetingChangedEmail({ note, eventName: event.name, time }),
+      memberId,
+      replyToId: request.replyToId,
+    }));
 
     await Promise.all([
       enqueueCalendarSync(tx, event.id, [found.id]),
@@ -578,7 +554,7 @@ export const reassignMeeting = async (
         panelChangeEmails(editing, edited.meeting, {
           added,
           removed,
-          replyTo: request.replyTo,
+          replyToId: request.replyToId,
         })
       );
     }

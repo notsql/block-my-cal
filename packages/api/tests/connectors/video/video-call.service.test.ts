@@ -27,11 +27,13 @@ import {
   createTestDb,
   findJob,
   insertAccount,
+  insertGuest,
   insertJob,
   WEB_URL,
 } from "../../helpers/db";
 import type { BookableEvent } from "../../helpers/guest";
 import {
+  emailRecipients,
   emailsSent,
   lastEmailedGuest,
   meetingsOf,
@@ -95,11 +97,13 @@ describe("video call service", () => {
     await sendMeetings(db, {
       eventId: setUp.eventId,
       meetingIds: drafted.map(({ id }) => id),
-      sender: { userId: setUp.alice.id, email: setUp.alice.email },
+      sender: { userId: setUp.alice.id, memberId: setUp.host.id },
       now: NOW,
       webUrl: WEB_URL,
     });
     await acceptMeeting(db, { guestId: guest.id, now: NOW });
+
+    return { guest, meetingId: drafted[0]?.id ?? "" };
   };
 
   const confirmations = async () =>
@@ -152,6 +156,95 @@ describe("video call service", () => {
       expect(outlookUpsert).not.toHaveBeenCalled();
     }
   );
+
+  it("queues who to confirm to by ID, then emails them by ID with replies to the organiser", async () => {
+    await linkVideo("google-meet");
+    const { guest, meetingId } = await acceptedMeeting();
+    const confirm = [{ guestId: guest.id }, { memberId: setUp.host.id }];
+    const queued = await db.query.job.findMany({
+      where: { kind: "video.create" },
+    });
+    // Accepting also queues a call with nobody to confirm to.
+    const confirming = queued
+      .map(({ payload }) => payload as { confirm?: unknown })
+      .filter((payload) => payload.confirm !== undefined);
+
+    expect(confirming).toEqual([
+      { eventId: setUp.eventId, meetingId, confirm },
+    ]);
+
+    await runVideo();
+
+    expect((await emailRecipients(db)).slice(-2)).toEqual(
+      confirm.map((who) => ({ ...who, replyToId: setUp.host.id }))
+    );
+  });
+
+  describe("for a job queued before people were named by ID", () => {
+    let guestId: string;
+
+    beforeEach(async () => {
+      await linkVideo("google-meet");
+      const accepted = await acceptedMeeting();
+      guestId = accepted.guest.id;
+      // On the event, but not on this meeting.
+      await insertGuest(db, {
+        eventId: setUp.eventId,
+        name: "Hal",
+        email: "hal@example.com",
+      });
+      await db.delete(job);
+      await insertJob(db, {
+        kind: "video.create",
+        payload: {
+          eventId: setUp.eventId,
+          meetingId: accepted.meetingId,
+          confirm: [
+            "gina@example.com",
+            "gone@example.com",
+            "hal@example.com",
+            setUp.alice.email,
+          ],
+        },
+      });
+    });
+
+    const expectConfirmedByEmail = async (text: string | null) => {
+      const sent = await confirmations();
+
+      expect(sent.map(({ to }) => to)).toEqual([
+        "gina@example.com",
+        setUp.alice.email,
+      ]);
+      expect(await emailRecipients(db)).toEqual([
+        { guestId, replyToId: setUp.host.id },
+        { memberId: setUp.host.id, replyToId: setUp.host.id },
+      ]);
+
+      if (text !== null) {
+        expect(sent[0]?.text).toContain(text);
+      }
+    };
+
+    it("makes the call and emails those still on the meeting", async () => {
+      await runVideo();
+
+      expect(meet).toHaveBeenCalledOnce();
+      expect(await meetUrl()).toBe(MEET_URL);
+      await expectConfirmedByEmail(MEET_URL);
+      expect(
+        await db.query.job.findMany({ where: { kind: "video.create" } })
+      ).toEqual([]);
+    });
+
+    it("emails those still on the meeting when access is refused", async () => {
+      meet.mockRejectedValue(refused);
+
+      await runVideo();
+
+      await expectConfirmedByEmail(null);
+    });
+  });
 
   it("makes each meeting's call once", async () => {
     await linkVideo("google-meet");
@@ -334,6 +427,6 @@ describe("video call service", () => {
 
     expect(await runVideo()).toBe(1);
     expect(await findJob(db, held.id)).toEqual(held);
-    expect(await findJob(db, other.id)).toMatchObject({ status: "done" });
+    expect(await findJob(db, other.id)).toBeUndefined();
   });
 });

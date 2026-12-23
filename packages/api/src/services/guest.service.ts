@@ -57,11 +57,28 @@ const findGuestByTokenHash = async (
 export const findGuest = async (
   db: Database,
   guestId: string
-): Promise<Pick<Guest, "email" | "eventId" | "id" | "status"> | undefined> =>
+): Promise<Pick<Guest, "eventId" | "id" | "status"> | undefined> =>
   await db.query.guest.findFirst({
     where: { id: guestId },
-    columns: { id: true, eventId: true, email: true, status: true },
+    columns: { id: true, eventId: true, status: true },
   });
+
+// Guests' addresses by ID; one no longer in the database has none.
+export const listGuestEmails = async (
+  db: Database,
+  guestIds: string[]
+): Promise<Map<string, string>> => {
+  if (guestIds.length === 0) {
+    return new Map();
+  }
+
+  const guests = await db.query.guest.findMany({
+    where: { id: { in: guestIds } },
+    columns: { id: true, email: true },
+  });
+
+  return new Map(guests.map(({ id, email }) => [id, email]));
+};
 
 export const findEventGuest = async (
   db: Database,
@@ -73,12 +90,10 @@ export const findEventGuest = async (
 export const findGuestWithEvent = async (
   db: Database,
   guestId: string
-): Promise<
-  { email: string; event: BookableEvent; status: GuestStatus } | undefined
-> =>
+): Promise<{ event: BookableEvent; status: GuestStatus } | undefined> =>
   await db.query.guest.findFirst({
     where: { id: guestId },
-    columns: { email: true, status: true },
+    columns: { status: true },
     with: { event: { columns: bookableColumns } },
   });
 
@@ -361,7 +376,6 @@ export const listWaitingGuests = async (
   eventId: string
 ): Promise<
   {
-    email: string;
     id: string;
     slotStarts: Date[];
     status: GuestStatus;
@@ -373,7 +387,7 @@ export const listWaitingGuests = async (
       eventId,
       status: { in: [GuestStatus.Submitted, GuestStatus.Unassigned] },
     },
-    columns: { id: true, email: true, status: true },
+    columns: { id: true, status: true },
     orderBy: { submittedAt: "asc", id: "asc" },
     with: {
       guestTeams: { columns: { teamId: true } },
@@ -381,9 +395,8 @@ export const listWaitingGuests = async (
     },
   });
 
-  return waiting.map(({ id, email, status, guestTeams, slotChoices }) => ({
+  return waiting.map(({ id, status, guestTeams, slotChoices }) => ({
     id,
-    email,
     status,
     teamIds: guestTeams.map(({ teamId }) => teamId),
     slotStarts: slotChoices.map(({ startsAt }) => startsAt),
@@ -490,7 +503,7 @@ export const inviteGuest = async (
   invite: {
     email: string;
     eventId: string;
-    inviter: { email: string; name: string };
+    inviter: { memberId: string; name: string };
     name: string;
     webUrl: string;
   }
@@ -519,26 +532,30 @@ export const inviteGuest = async (
       );
     }
 
-    await enqueueEmail(
-      tx,
-      guestInvitationEmail({
-        to: invite.email,
-        replyTo: invite.inviter.email,
+    await enqueueEmail(tx, {
+      ...guestInvitationEmail({
         inviterName: invite.inviter.name,
         eventName: found.name,
         link: guestLink(invite.webUrl, token),
-      })
-    );
+      }),
+      guestId: created.id,
+      replyToId: invite.inviter.memberId,
+    });
 
     return { ...created, teamIds: [], slotStarts: [], meetingId: null };
   });
 };
 
 // Deletes the guest and their choices; their personal data goes with them. A guest whose
-// meeting was sent is told it is cancelled.
+// meeting was sent is told it is cancelled, by address, as their row is gone by then.
 export const removeGuest = async (
   db: Database,
-  removal: { eventId: string; guestId: string; replyTo: string }
+  removal: {
+    eventId: string;
+    guestId: string;
+    // The member removing them.
+    replyTo: { email: string; id: string };
+  }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
     // The read is sent behind the lock on the same connection, so it runs once the lock is held.
@@ -551,18 +568,15 @@ export const removeGuest = async (
       throw guestNotFound();
     }
 
-    const left = await leaveMeeting(tx, found.id, removal.replyTo);
+    const left = await leaveMeeting(tx, found.id, removal.replyTo.id);
 
     await Promise.all([
       left
-        ? enqueueEmail(
-            tx,
-            meetingCancelledEmail({
-              ...left,
-              to: found.email,
-              replyTo: removal.replyTo,
-            })
-          )
+        ? enqueueEmail(tx, {
+            ...meetingCancelledEmail(left),
+            to: found.email,
+            replyTo: removal.replyTo.email,
+          })
         : undefined,
       deleteGuestRow(tx, found.id),
     ]);

@@ -1,7 +1,10 @@
 import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
-import { beforeEach, describe, expect, it } from "vitest";
+import type { EventMember } from "@bmc/db/schema/event-member";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { EmailSender } from "../../src/emails/email";
+import { runEmailJobs } from "../../src/services/email-job.service";
 import {
   findGuestByToken,
   inviteGuest,
@@ -13,6 +16,7 @@ import { sendMeetings } from "../../src/services/meeting-status.service";
 import type { TestUser } from "../helpers/db";
 import { createTestDb, insertEvent, insertGuest, WEB_URL } from "../helpers/db";
 import {
+  emailRecipients,
   emailsSent,
   lastEmailedGuest,
   meetingsOf,
@@ -26,11 +30,15 @@ describe("guest service", () => {
   let db: Database;
   let alice: TestUser;
   let eventId: string;
+  let host: EventMember;
   let slug: string;
   let techId: string;
 
   const setUp = async (values: Partial<NewEvent> = {}) => {
-    ({ alice, eventId, slug, techId } = await setUpBookableEvent(db, values));
+    ({ alice, eventId, slug, techId, host } = await setUpBookableEvent(
+      db,
+      values
+    ));
   };
 
   const submit = async (
@@ -55,7 +63,7 @@ describe("guest service", () => {
         eventId,
         name: "Gina",
         email: "gina@example.com",
-        inviter: alice,
+        inviter: { memberId: host.id, name: alice.name },
         webUrl: WEB_URL,
       });
 
@@ -68,6 +76,12 @@ describe("guest service", () => {
         slotStarts: [],
       });
       expect((await guestByToken()).id).toBe(invited.id);
+      expect(await emailsSent(db)).toMatchObject([
+        { to: "gina@example.com", replyTo: alice.email },
+      ]);
+      expect(await emailRecipients(db)).toEqual([
+        { guestId: invited.id, replyToId: host.id },
+      ]);
     });
 
     it("invites a guest to an open event too", async () => {
@@ -77,7 +91,7 @@ describe("guest service", () => {
         eventId,
         name: "Gina",
         email: "gina@example.com",
-        inviter: alice,
+        inviter: { memberId: host.id, name: alice.name },
         webUrl: WEB_URL,
       });
 
@@ -91,7 +105,7 @@ describe("guest service", () => {
         eventId,
         name: "Gina",
         email: "gina@example.com",
-        inviter: alice,
+        inviter: { memberId: host.id, name: alice.name },
         webUrl: WEB_URL,
       };
       await inviteGuest(db, invite);
@@ -133,7 +147,7 @@ describe("guest service", () => {
       await removeGuest(db, {
         eventId,
         guestId: guest.id,
-        replyTo: alice.email,
+        replyTo: { email: alice.email, id: host.id },
       });
 
       expect(await listGuests(db, eventId)).toEqual([]);
@@ -147,7 +161,7 @@ describe("guest service", () => {
       await sendMeetings(db, {
         eventId,
         meetingIds: [drafted?.id ?? ""],
-        sender: { userId: alice.id, email: alice.email },
+        sender: { userId: alice.id, memberId: host.id },
         now: NOW,
         webUrl: WEB_URL,
       });
@@ -156,7 +170,7 @@ describe("guest service", () => {
       await removeGuest(db, {
         eventId,
         guestId: guest.id,
-        replyTo: alice.email,
+        replyTo: { email: alice.email, id: host.id },
       });
 
       expect(await listGuests(db, eventId)).toEqual([]);
@@ -165,6 +179,57 @@ describe("guest service", () => {
         alice.email,
         "gina@example.com",
       ]);
+      expect((await emailRecipients(db)).slice(before)).toEqual([
+        { memberId: host.id, replyToId: host.id },
+        { to: "gina@example.com", replyTo: alice.email },
+      ]);
+    });
+
+    it("delivers the removed guest only their cancellation, not what was still waiting", async () => {
+      await submit("gina@example.com", [slot("01:00")]);
+      const guest = await guestByToken();
+      const [drafted] = await liveMeetings();
+      await sendMeetings(db, {
+        eventId,
+        meetingIds: [drafted?.id ?? ""],
+        sender: { userId: alice.id, memberId: host.id },
+        now: NOW,
+        webUrl: WEB_URL,
+      });
+      await removeGuest(db, {
+        eventId,
+        guestId: guest.id,
+        replyTo: { email: alice.email, id: host.id },
+      });
+      const deliver = vi.fn<EmailSender>(() => Promise.resolve());
+
+      // One email from booking, two from sending and two now.
+      expect(await runEmailJobs(db, deliver)).toBe(5);
+
+      expect(
+        deliver.mock.calls.map(([{ to, replyTo, subject }]) => ({
+          to,
+          replyTo,
+          subject,
+        }))
+      ).toEqual([
+        {
+          to: alice.email,
+          replyTo: alice.email,
+          subject: "You have been scheduled for Committee interviews",
+        },
+        {
+          to: alice.email,
+          replyTo: alice.email,
+          subject: "Meeting cancelled for Committee interviews",
+        },
+        {
+          to: "gina@example.com",
+          replyTo: alice.email,
+          subject: "Meeting cancelled for Committee interviews",
+        },
+      ]);
+      expect(await db.query.job.findMany()).toEqual([]);
     });
 
     it("cannot reach a guest of another event", async () => {
@@ -175,7 +240,7 @@ describe("guest service", () => {
         removeGuest(db, {
           eventId,
           guestId: stranger.id,
-          replyTo: alice.email,
+          replyTo: { email: alice.email, id: host.id },
         })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });

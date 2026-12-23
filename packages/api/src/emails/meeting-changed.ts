@@ -1,4 +1,4 @@
-import type { Email } from "./email";
+import type { EmailContent } from "./email";
 import { composeEmail } from "./email";
 import type { MeetingTime } from "./meeting-time";
 
@@ -7,13 +7,9 @@ export const meetingChangedEmail = (changed: {
   link?: string;
   // What changed for this recipient.
   note: string;
-  replyTo: string;
   time: MeetingTime;
-  to: string;
-}): Email =>
+}): EmailContent =>
   composeEmail({
-    to: changed.to,
-    replyTo: changed.replyTo,
     subject: `Meeting changed for ${changed.eventName}`,
     meeting: changed.time,
     paragraphs: [
