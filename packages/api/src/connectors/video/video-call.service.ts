@@ -46,7 +46,7 @@ const payloadSchema = z.object({
 });
 type Payload = z.infer<typeof payloadSchema>;
 
-type VideoCallClients = Record<VideoKind, VideoCallClient>;
+export type VideoCallClients = Record<VideoKind, VideoCallClient>;
 
 export const createVideoCallClients = (
   config: ClientConfig
@@ -204,11 +204,13 @@ const runJob = async (
 export const runVideoJobs = async (
   db: Database,
   clients: VideoCallClients
-): Promise<void> => {
+): Promise<number> => {
   const claimed = await claimJobs(db, [JobKind.VideoCreate], new Date());
 
   for (const one of claimed) {
     // biome-ignore lint/performance/noAwaitInLoops: two jobs for one meeting must not both make a call.
     await runJob(db, clients, one);
   }
+
+  return claimed.length;
 };

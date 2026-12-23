@@ -138,7 +138,7 @@ const syncWorkbook = async (
 export const runExcelJobs = async (
   db: Database,
   excel: ExcelClient
-): Promise<void> =>
+): Promise<number> =>
   await runJobsInOrder(db, [
     jobHandler(JobKind.ExcelSync, syncPayload, (sync) =>
       syncWorkbook(db, excel, sync)

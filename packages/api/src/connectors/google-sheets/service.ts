@@ -98,7 +98,7 @@ const syncSheet = async (
 export const runSheetJobs = async (
   db: Database,
   sheets: SheetsClient
-): Promise<void> =>
+): Promise<number> =>
   await runJobsInOrder(db, [
     jobHandler(JobKind.SheetSync, syncPayload, (sync) =>
       syncSheet(db, sheets, sync)

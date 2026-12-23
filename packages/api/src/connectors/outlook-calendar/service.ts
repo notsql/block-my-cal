@@ -145,7 +145,7 @@ const syncMeeting = async (
 export const runOutlookJobs = async (
   db: Database,
   outlook: OutlookClient
-): Promise<void> =>
+): Promise<number> =>
   await runJobsInOrder(db, [
     jobHandler(JobKind.OutlookUpsert, calendarSyncPayload, (sync) =>
       syncMeeting(db, outlook, sync)

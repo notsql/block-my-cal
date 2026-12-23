@@ -10,6 +10,8 @@ import type { EventMember, NewEventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
 import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
+import type { Job, NewJob } from "@bmc/db/schema/job";
+import { job } from "@bmc/db/schema/job";
 import type { Meeting, NewMeeting } from "@bmc/db/schema/meeting";
 import { meeting } from "@bmc/db/schema/meeting";
 import { meetingCalendarEvent } from "@bmc/db/schema/meeting-calendar-event";
@@ -273,6 +275,21 @@ export const insertGuest = async (
 
   return row;
 };
+
+export const insertJob = async (db: Database, values: NewJob): Promise<Job> => {
+  const [row] = await db.insert(job).values(values).returning();
+
+  if (!row) {
+    throw new Error("Could not create test job");
+  }
+
+  return row;
+};
+
+export const findJob = async (
+  db: Database,
+  id: string
+): Promise<Job | undefined> => await db.query.job.findFirst({ where: { id } });
 
 // The event a meeting has on one calendar, or null while it is not on it.
 export const calendarEventOf = async (

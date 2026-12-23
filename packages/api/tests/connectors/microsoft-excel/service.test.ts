@@ -18,8 +18,10 @@ import type { TestUser } from "../../helpers/db";
 import {
   createTestDb,
   createUser,
+  findJob,
   idTokenWith,
   insertAccount,
+  insertJob,
 } from "../../helpers/db";
 import type { BookableEvent } from "../../helpers/guest";
 import { setUpBookableEvent, slot, submitAs } from "../../helpers/guest";
@@ -279,6 +281,42 @@ describe("excel service", () => {
 
       expect((await linked())?.brokenAt).toBeNull();
       expect(await jobsOf("excel.sync")).toMatchObject([{ status: "pending" }]);
+    });
+
+    it("tells how many jobs it claimed, failed ones included", async () => {
+      await link();
+      await insertJob(db, { kind: "excel.sync", payload: {} });
+      excel.write.mockRejectedValueOnce(new Error("Microsoft answered 500"));
+
+      expect(await runExcelJobs(db, excel)).toBe(2);
+      expect(await runExcelJobs(db, excel)).toBe(0);
+    });
+
+    it("holds back a sync while the event's workbook is being written", async () => {
+      await insertJob(db, {
+        kind: "excel.sync",
+        payload: { eventId },
+        status: "running",
+      });
+      const held = await insertJob(db, {
+        kind: "excel.sync",
+        payload: { eventId },
+      });
+
+      expect(await runExcelJobs(db, excel)).toBe(0);
+      expect(await findJob(db, held.id)).toEqual(held);
+    });
+
+    it("does not wait for the event's Google Sheet", async () => {
+      await link();
+      await insertJob(db, {
+        kind: "sheet.sync",
+        payload: { eventId },
+        status: "running",
+      });
+
+      expect(await runExcelJobs(db, excel)).toBe(1);
+      expect(excel.write).toHaveBeenCalledOnce();
     });
   });
 });

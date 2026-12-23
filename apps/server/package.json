@@ -13,9 +13,7 @@
     "@bmc/api": "workspace:*",
     "@bmc/auth": "workspace:*",
     "@bmc/db": "workspace:*",
-    "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
-    "@orpc/zod": "catalog:",
     "hono": "catalog:",
     "zod": "catalog:"
   },

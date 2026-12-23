@@ -23,7 +23,13 @@ import {
   acceptMeeting,
   sendMeetings,
 } from "../../../src/services/meeting-status.service";
-import { createTestDb, insertAccount, WEB_URL } from "../../helpers/db";
+import {
+  createTestDb,
+  findJob,
+  insertAccount,
+  insertJob,
+  WEB_URL,
+} from "../../helpers/db";
 import type { BookableEvent } from "../../helpers/guest";
 import {
   emailsSent,
@@ -57,12 +63,15 @@ describe("video call service", () => {
   const linkVideo = async (kind: VideoKind) =>
     await linkEventVideo(db, { ...request(), kind });
 
-  // As the server drains them.
-  const runAll = async () => {
+  const runVideo = async () =>
     await runVideoJobs(db, {
       "google-meet": { create: meet },
       "microsoft-teams": { create: teams },
     });
+
+  // As the server drains them.
+  const runAll = async () => {
+    await runVideo();
     await runCalendarJobs(db, { upsert: googleUpsert, remove: vi.fn() });
     await runOutlookJobs(db, { upsert: outlookUpsert, remove: vi.fn() });
   };
@@ -296,5 +305,35 @@ describe("video call service", () => {
     await runAll();
 
     expect(await meetUrl()).toBe(MEET_URL);
+  });
+
+  it("tells how many jobs it claimed, failed ones included", async () => {
+    await linkVideo("google-meet");
+    await acceptedMeeting();
+    const [accepted] = await meetingsOf(db, setUp.eventId);
+    await db.delete(job);
+    await insertJob(db, {
+      kind: "video.create",
+      payload: { eventId: setUp.eventId, meetingId: accepted?.id },
+    });
+    await insertJob(db, { kind: "video.create", payload: {} });
+    meet.mockRejectedValue(new Error("[video] Google answered 500"));
+
+    expect(await runVideo()).toBe(2);
+    expect(await runVideo()).toBe(0);
+  });
+
+  it("holds back a call while another for its meeting is being made, not other meetings'", async () => {
+    const callFor = (meetingId: string) => ({
+      kind: "video.create" as const,
+      payload: { eventId: setUp.eventId, meetingId },
+    });
+    await insertJob(db, { ...callFor("mtg_1"), status: "running" });
+    const held = await insertJob(db, callFor("mtg_1"));
+    const other = await insertJob(db, callFor("mtg_2"));
+
+    expect(await runVideo()).toBe(1);
+    expect(await findJob(db, held.id)).toEqual(held);
+    expect(await findJob(db, other.id)).toMatchObject({ status: "done" });
   });
 });

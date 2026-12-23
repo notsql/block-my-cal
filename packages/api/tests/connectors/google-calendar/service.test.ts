@@ -41,8 +41,10 @@ import {
   calendarEventOf,
   createTestDb,
   createUser,
+  findJob,
   insertAccount,
   insertBlock,
+  insertJob,
   insertMember,
   WEB_URL,
 } from "../../helpers/db";
@@ -541,5 +543,120 @@ describe("calendar service", () => {
     expect(await calendarJobs()).toMatchObject([
       { status: "failed", lastError: expect.stringContaining("payload") },
     ]);
+  });
+
+  describe("claiming jobs", () => {
+    const removalOf = (meetingId: string) => ({
+      kind: "calendar.cancel" as const,
+      payload: { accountId, meetingId },
+    });
+
+    const syncOf = (meetingId: string) => ({
+      kind: "calendar.upsert" as const,
+      payload: { eventId, meetingId },
+    });
+
+    const removed = () => calendar.remove.mock.calls.map(([, id]) => id);
+
+    it("tells how many jobs it claimed, failed ones included", async () => {
+      await insertJob(db, removalOf("mtg_1"));
+      await insertJob(db, removalOf("mtg_2"));
+      await insertJob(db, { kind: "calendar.upsert", payload: {} });
+      calendar.remove.mockRejectedValueOnce(new Error("Google answered 500"));
+
+      expect(await runCalendarJobs(db, calendar)).toBe(3);
+      expect(await runCalendarJobs(db, calendar)).toBe(0);
+    });
+
+    it("holds a removal back, untouched, until the running sync of its meeting is done", async () => {
+      const running = await insertJob(db, {
+        ...syncOf("mtg_1"),
+        status: "running",
+        attempts: 1,
+      });
+      const held = await insertJob(db, {
+        ...removalOf("mtg_1"),
+        attempts: 2,
+        runAfter: new Date(Date.now() - 60_000),
+      });
+
+      expect(await runCalendarJobs(db, calendar)).toBe(0);
+      expect(calendar.remove).not.toHaveBeenCalled();
+      expect(await findJob(db, held.id)).toEqual(held);
+
+      await db
+        .update(job)
+        .set({ status: "done" })
+        .where(eq(job.id, running.id));
+
+      expect(await runCalendarJobs(db, calendar)).toBe(1);
+      expect(removed()).toEqual([calendarEventIdFor("mtg_1")]);
+      expect(await findJob(db, held.id)).toMatchObject({
+        status: "done",
+        attempts: 3,
+      });
+    });
+
+    it("still claims another meeting of the same event", async () => {
+      await insertJob(db, { ...syncOf("mtg_1"), status: "running" });
+      const held = await insertJob(db, syncOf("mtg_1"));
+      const other = await insertJob(db, syncOf("mtg_2"));
+
+      expect(await runCalendarJobs(db, calendar)).toBe(1);
+      expect(await findJob(db, held.id)).toEqual(held);
+      expect(await findJob(db, other.id)).toMatchObject({ status: "done" });
+    });
+
+    it("fills the batch with other meetings when the first in the queue are held back", async () => {
+      await insertJob(db, { ...syncOf("mtg_busy"), status: "running" });
+      await db
+        .insert(job)
+        .values(Array.from({ length: 5 }, () => removalOf("mtg_busy")));
+      const others = ["mtg_1", "mtg_2", "mtg_3", "mtg_4", "mtg_5"];
+      await db.insert(job).values(others.map(removalOf));
+
+      expect(await runCalendarJobs(db, calendar)).toBe(5);
+      expect(removed()).toEqual(others.map(calendarEventIdFor));
+    });
+
+    it("picks up a stale running job, which holds nothing back", async () => {
+      const stale = await insertJob(db, {
+        ...syncOf("mtg_1"),
+        status: "running",
+        attempts: 1,
+        updatedAt: new Date(Date.now() - 11 * 60_000),
+      });
+      const waiting = await insertJob(db, removalOf("mtg_1"));
+
+      expect(await runCalendarJobs(db, calendar)).toBe(2);
+      expect(await findJob(db, stale.id)).toMatchObject({
+        status: "done",
+        attempts: 2,
+      });
+      expect(await findJob(db, waiting.id)).toMatchObject({
+        status: "done",
+        attempts: 1,
+      });
+    });
+
+    it("runs two due jobs for one meeting in the same batch, one after the other in queue order", async () => {
+      await link();
+      const { meetingId } = await acceptedMeeting();
+      await insertJob(db, removalOf(meetingId));
+      const steps: string[] = [];
+      calendar.upsert.mockImplementation(async () => {
+        steps.push("upsert started");
+        await Promise.resolve();
+        steps.push("upsert finished");
+        return { meetUrl: MEET_URL };
+      });
+      calendar.remove.mockImplementation(() => {
+        steps.push("removed");
+        return Promise.resolve();
+      });
+
+      expect(await runCalendarJobs(db, calendar)).toBe(2);
+      expect(steps).toEqual(["upsert started", "upsert finished", "removed"]);
+    });
   });
 });

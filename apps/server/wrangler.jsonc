@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat", "temporal"],
   "observability": { "enabled": true },
   "routes": [{ "pattern": "api.cal.notdns.me", "custom_domain": true }],
+  // Retries failed jobs when nobody is using the API. Running more often would keep the Neon
+  // database from sleeping.
+  "triggers": { "crons": ["*/15 * * * *"] },
   // Values come from Infisical: `infisical run` in dev, Infisical secret sync to Cloudflare in production.
   "secrets": {
     "required": [

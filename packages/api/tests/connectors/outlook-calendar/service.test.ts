@@ -30,7 +30,9 @@ import {
   calendarEventOf,
   createTestDb,
   createUser,
+  findJob,
   insertAccount,
+  insertJob,
   WEB_URL,
 } from "../../helpers/db";
 import type { BookableEvent } from "../../helpers/guest";
@@ -372,5 +374,60 @@ describe("outlook service", () => {
 
     expect(outlook.upsert).toHaveBeenCalledOnce();
     expect(reads.flatMap((read) => read.mock.calls)).toHaveLength(1);
+  });
+
+  describe("claiming jobs", () => {
+    const removalOf = (outlookEventId: string) => ({
+      kind: "outlook.cancel" as const,
+      payload: { accountId, eventId: outlookEventId },
+    });
+
+    it("tells how many jobs it claimed, failed ones included", async () => {
+      await insertJob(db, removalOf("AAMk-1"));
+      await insertJob(db, removalOf("AAMk-2"));
+      outlook.remove.mockRejectedValueOnce(new Error("Microsoft answered 500"));
+
+      expect(await runOutlookJobs(db, outlook)).toBe(2);
+      expect(await runOutlookJobs(db, outlook)).toBe(0);
+    });
+
+    it("holds back a sync while another of its meeting is running", async () => {
+      const payload = { eventId, meetingId: "mtg_1" };
+      await insertJob(db, {
+        kind: "outlook.upsert",
+        payload,
+        status: "running",
+      });
+      const held = await insertJob(db, { kind: "outlook.upsert", payload });
+
+      expect(await runOutlookJobs(db, outlook)).toBe(0);
+      expect(await findJob(db, held.id)).toEqual(held);
+    });
+
+    it("holds back a removal while another of its Outlook event is running, not others", async () => {
+      await insertJob(db, { ...removalOf("AAMk-1"), status: "running" });
+      const held = await insertJob(db, removalOf("AAMk-1"));
+      await insertJob(db, removalOf("AAMk-2"));
+
+      expect(await runOutlookJobs(db, outlook)).toBe(1);
+      expect(outlook.remove).toHaveBeenCalledExactlyOnceWith(
+        { id: accountId, userId: alice.id },
+        "AAMk-2"
+      );
+      expect(await findJob(db, held.id)).toEqual(held);
+    });
+
+    it("does not wait for the meeting's Google Calendar sync", async () => {
+      await link();
+      const { meetingId } = await acceptedMeeting();
+      await insertJob(db, {
+        kind: "calendar.upsert",
+        payload: { eventId, meetingId },
+        status: "running",
+      });
+
+      expect(await runOutlookJobs(db, outlook)).toBe(1);
+      expect(outlook.upsert).toHaveBeenCalledOnce();
+    });
   });
 });

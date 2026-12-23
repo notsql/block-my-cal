@@ -1,11 +1,16 @@
 import type { Database } from "@bmc/db";
+import type { NewJob } from "@bmc/db/schema/job";
 import { job } from "@bmc/db/schema/job";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Email, EmailSender } from "../../src/emails/email";
 import { hasDueJobs, runEmailJobs } from "../../src/services/job.service";
-import { createTestDb } from "../helpers/db";
+import {
+  createTestDb,
+  findJob,
+  insertJob as insertAnyJob,
+} from "../helpers/db";
 
 const email = (to: string): Email => ({
   to,
@@ -19,24 +24,12 @@ const MINUTE_MS = 60_000;
 
 const sent = (): Promise<void> => Promise.resolve();
 
-const insertJob = async (
-  db: Database,
-  values: Partial<typeof job.$inferInsert> = {}
-) => {
-  const [row] = await db
-    .insert(job)
-    .values({ kind: "email.send", payload: email("a@example.com"), ...values })
-    .returning();
-
-  if (!row) {
-    throw new Error("Could not insert test job");
-  }
-
-  return row;
-};
-
-const findJob = async (db: Database, id: string) =>
-  await db.query.job.findFirst({ where: { id } });
+const insertJob = async (db: Database, values: Partial<NewJob> = {}) =>
+  await insertAnyJob(db, {
+    kind: "email.send",
+    payload: email("a@example.com"),
+    ...values,
+  });
 
 describe("runEmailJobs", () => {
   let db: Database;
@@ -193,6 +186,38 @@ describe("runEmailJobs", () => {
       where: { status: "pending" },
     });
     expect(left).toHaveLength(2);
+  });
+
+  it("tells how many jobs it claimed, at most one batch, and 0 when none are due", async () => {
+    await db.insert(job).values(
+      Array.from({ length: 7 }, () => ({
+        kind: "email.send" as const,
+        payload: email("a@example.com"),
+      }))
+    );
+
+    expect(await runEmailJobs(db, sent)).toBe(5);
+    expect(await runEmailJobs(db, sent)).toBe(2);
+    expect(await runEmailJobs(db, sent)).toBe(0);
+  });
+
+  it("counts the emails that failed among those it claimed", async () => {
+    await insertJob(db);
+    await insertJob(db, { payload: { to: 1 } });
+    await insertJob(db);
+    const send = vi
+      .fn<EmailSender>(sent)
+      .mockRejectedValueOnce(new Error("[resend] 500: Internal error"));
+
+    expect(await runEmailJobs(db, send)).toBe(3);
+  });
+
+  it("never holds an email back for another being sent", async () => {
+    await insertJob(db, { status: "running", attempts: 1 });
+    const queued = await insertJob(db);
+
+    expect(await runEmailJobs(db, sent)).toBe(1);
+    expect(await findJob(db, queued.id)).toMatchObject({ status: "done" });
   });
 });
 

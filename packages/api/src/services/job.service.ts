@@ -3,7 +3,18 @@ import { newId } from "@bmc/db/lib/id";
 import { job } from "@bmc/db/schema/job";
 import { JobKind, JobStatus } from "@bmc/models/job";
 import type { AnyColumn, SQL } from "drizzle-orm";
-import { and, eq, exists, inArray, lte, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  gt,
+  inArray,
+  lte,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import type { Email, EmailSender } from "../emails/email";
@@ -232,38 +243,73 @@ export const hasDueJobs = async (db: Database): Promise<boolean> => {
   return due !== undefined;
 };
 
-// One statement claims the batch, and SKIP LOCKED keeps two requests from claiming the same
-// job. The attempt is counted here, so a run that dies mid-send still uses one up.
+// What a job changes: its meeting, or else its event. Null for an email, which changes neither.
+const subjectOf = (t: { payload: AnyColumn }): SQL =>
+  sql`coalesce(${t.payload} ->> 'meetingId', ${t.payload} ->> 'eventId')`;
+
+const runningJob = alias(job, "running_job");
+
+// Claims one batch, leaving any job whose subject another run is busy with, so two runs never
+// change one meeting, sheet or workbook at once. The attempt is counted here, so a run that
+// dies mid-send still uses one up.
 export const claimJobs = async (db: Database, kinds: JobKind[], now: Date) => {
-  const due = db
-    .select({ id: job.id })
-    .from(job)
-    .where(
-      and(
-        inArray(job.kind, kinds),
-        or(
-          and(eq(job.status, JobStatus.Pending), lte(job.runAfter, now)),
-          and(
-            eq(job.status, JobStatus.Running),
-            lte(job.updatedAt, staleBefore(now))
+  const lockName = `job:${kinds.toSorted().join(",")}`;
+
+  const claimed = await db.transaction(async (tx) => {
+    // Claims of the same kinds take turns: neither would see the other's uncommitted running
+    // jobs. It must be a statement of its own, awaited first, so that the claim's snapshot is
+    // taken once the lock is held. It ends with the transaction, before any job runs, as
+    // Hyperdrive's pooling needs.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${lockName}, 0))`
+    );
+
+    const sameSubjectRunning = tx
+      .select({ id: runningJob.id })
+      .from(runningJob)
+      .where(
+        and(
+          inArray(runningJob.kind, kinds),
+          eq(runningJob.status, JobStatus.Running),
+          gt(runningJob.updatedAt, staleBefore(now)),
+          eq(subjectOf(runningJob), subjectOf(job))
+        )
+      );
+
+    const due = tx
+      .select({ id: job.id })
+      .from(job)
+      .where(
+        and(
+          inArray(job.kind, kinds),
+          or(
+            and(
+              eq(job.status, JobStatus.Pending),
+              lte(job.runAfter, now),
+              notExists(sameSubjectRunning)
+            ),
+            and(
+              eq(job.status, JobStatus.Running),
+              lte(job.updatedAt, staleBefore(now))
+            )
           )
         )
       )
-    )
-    .orderBy(job.runAfter, job.createdAt, job.id)
-    .limit(BATCH_SIZE)
-    .for("update", { skipLocked: true });
+      .orderBy(job.runAfter, job.createdAt, job.id)
+      .limit(BATCH_SIZE)
+      .for("update", { skipLocked: true });
 
-  const claimed = await db
-    .update(job)
-    .set({ status: JobStatus.Running, attempts: sql`${job.attempts} + 1` })
-    .where(inArray(job.id, due))
-    .returning({
-      id: job.id,
-      kind: job.kind,
-      attempts: job.attempts,
-      payload: job.payload,
-    });
+    return await tx
+      .update(job)
+      .set({ status: JobStatus.Running, attempts: sql`${job.attempts} + 1` })
+      .where(inArray(job.id, due))
+      .returning({
+        id: job.id,
+        kind: job.kind,
+        attempts: job.attempts,
+        payload: job.payload,
+      });
+  });
 
   // RETURNING keeps no order; IDs are UUIDv7, so they sort in the order the jobs were queued.
   return claimed.toSorted((a, b) => a.id.localeCompare(b.id));
@@ -360,11 +406,12 @@ const runJob = async (
 };
 
 // Runs one batch of these kinds one at a time, in the order queued: two changes to one
-// meeting, sheet or workbook must reach the service in order and never overlap.
+// meeting, sheet or workbook must reach the service in order and never overlap. Returns how
+// many it claimed, failed ones included.
 export const runJobsInOrder = async (
   db: Database,
   handlers: JobHandler[]
-): Promise<void> => {
+): Promise<number> => {
   const claimed = await claimJobs(
     db,
     handlers.map(({ kind }) => kind),
@@ -375,15 +422,20 @@ export const runJobsInOrder = async (
     // biome-ignore lint/performance/noAwaitInLoops: each job must finish before the next.
     await runJob(db, handlers, one);
   }
+
+  return claimed.length;
 };
 
-// Sends one batch of due emails together, started in the order they were queued.
+// Sends one batch of due emails together, started in the order they were queued. Returns how
+// many it claimed, failed ones included.
 export const runEmailJobs = async (
   db: Database,
   send: EmailSender
-): Promise<void> => {
+): Promise<number> => {
   const handlers = [jobHandler(JobKind.EmailSend, emailSchema, send)];
   const claimed = await claimJobs(db, [JobKind.EmailSend], new Date());
 
   await Promise.all(claimed.map((one) => runJob(db, handlers, one)));
+
+  return claimed.length;
 };

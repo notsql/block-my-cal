@@ -170,7 +170,7 @@ const syncMeeting = async (
 export const runCalendarJobs = async (
   db: Database,
   calendar: CalendarClient
-): Promise<void> =>
+): Promise<number> =>
   await runJobsInOrder(db, [
     jobHandler(JobKind.CalendarUpsert, calendarSyncPayload, (sync) =>
       syncMeeting(db, calendar, sync)
