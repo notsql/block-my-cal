@@ -2,7 +2,7 @@ import type { Database } from "@bmc/db";
 import type { Event } from "@bmc/db/schema/event";
 import type { BlockView, Owner } from "@bmc/models/availability-block";
 import type { EventSettings } from "@bmc/models/event";
-import type { MemberRole, MemberView } from "@bmc/models/event-member";
+import type { MemberView } from "@bmc/models/event-member";
 import { MeetingStatus } from "@bmc/models/meeting";
 
 import type { Email } from "../emails/email";
@@ -185,7 +185,7 @@ const repairCause = async (
 export const removeMemberWithRepairs = async (
   db: Database,
   request: Repairing & {
-    callerRole: MemberRole;
+    callerId: string;
     eventId: string;
     memberId: string;
   }

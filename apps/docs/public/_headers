@@ -1,0 +1,11 @@
+# Security headers for every static file, which includes the prerendered pages.
+#
+# Content-Security-Policy: no script-src, because the hydration scripts are inline, so locking
+# scripts down needs hashes or nonces.
+/*
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

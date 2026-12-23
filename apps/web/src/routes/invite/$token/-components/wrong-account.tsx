@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { MessageCard } from "@/components/message-card";
 import { authClient } from "@/lib/auth-client";
 import { AuthMode } from "@/lib/auth-mode";
-import { forgetSession } from "@/lib/session";
+import { forgetAccount } from "@/lib/session";
 import { EventsLink } from "./events-link";
 
 export const WrongAccount = ({
@@ -21,7 +21,7 @@ export const WrongAccount = ({
     authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
-          forgetSession(queryClient);
+          forgetAccount(queryClient);
           navigate({
             to: "/login",
             search: { mode: AuthMode.SignIn, redirect: `/invite/${token}` },

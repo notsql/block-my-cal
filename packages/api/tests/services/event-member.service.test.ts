@@ -1,6 +1,8 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
+import type { EventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
+import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -17,13 +19,14 @@ import {
 } from "../../src/services/event-member.service";
 import type { TestUser } from "../helpers/db";
 import {
-  createTestDb,
+  createTestDbWithClient,
   createUser,
   insertEvent,
   insertMember,
   insertTeam,
   WEB_URL,
 } from "../helpers/db";
+import { changeMemberAsLockIsTaken } from "../helpers/event-lock";
 
 const INVITE_LINK = /\/invite\/(?<token>[A-Za-z0-9_-]{43})/u;
 
@@ -43,13 +46,16 @@ const tokenFromJob = (payload: unknown): string => {
 };
 
 describe("event member service", () => {
+  let client: PGlite;
   let db: Database;
   let alice: TestUser;
+  let aliceId: string;
   let bob: TestUser;
   let eventId: string;
 
   const inviteBob = async (role: "host" | "organiser" = "host") =>
     await inviteMember(db, {
+      callerId: aliceId,
       eventId,
       email: bob.email,
       role,
@@ -58,16 +64,18 @@ describe("event member service", () => {
     });
 
   beforeEach(async () => {
-    db = await createTestDb();
+    ({ client, db } = await createTestDbWithClient());
     alice = await createUser(db, "alice");
     bob = await createUser(db, "bob");
     eventId = (await insertEvent(db, { name: "Committee interviews" })).id;
-    await insertMember(db, {
-      eventId,
-      user: alice,
-      role: "organiser",
-      status: "active",
-    });
+    aliceId = (
+      await insertMember(db, {
+        eventId,
+        user: alice,
+        role: "organiser",
+        status: "active",
+      })
+    ).id;
   });
 
   describe("inviteMember", () => {
@@ -87,6 +95,7 @@ describe("event member service", () => {
 
     it("stores the email in lower case", async () => {
       const invited = await inviteMember(db, {
+        callerId: aliceId,
         eventId,
         email: "Carol@Example.com",
         role: "host",
@@ -235,6 +244,7 @@ describe("event member service", () => {
 
     it("matches the email whatever its case", async () => {
       await inviteMember(db, {
+        callerId: aliceId,
         eventId,
         email: "BOB@example.com",
         role: "host",
@@ -398,6 +408,7 @@ describe("event member service", () => {
       const invited = await inviteBob();
 
       const changed = await setMemberRole(db, {
+        callerId: aliceId,
         eventId,
         memberId: invited.id,
         role: "organiser",
@@ -414,7 +425,12 @@ describe("event member service", () => {
         status: "active",
       });
 
-      await setMemberRole(db, { eventId, memberId: second.id, role: "host" });
+      await setMemberRole(db, {
+        callerId: aliceId,
+        eventId,
+        memberId: second.id,
+        role: "host",
+      });
 
       const row = await db.query.eventMember.findFirst({
         where: { id: second.id },
@@ -428,6 +444,7 @@ describe("event member service", () => {
 
       await expect(
         setMemberRole(db, {
+          callerId: aliceId,
           eventId,
           memberId: organiser?.id ?? "",
           role: "host",
@@ -440,8 +457,16 @@ describe("event member service", () => {
 
     it("hides an unknown member", async () => {
       await expect(
-        setMemberRole(db, { eventId, memberId: newId("mbr"), role: "host" })
-      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+        setMemberRole(db, {
+          callerId: aliceId,
+          eventId,
+          memberId: newId("mbr"),
+          role: "host",
+        })
+      ).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: "[eventMember] Member not found",
+      });
     });
   });
 
@@ -457,7 +482,7 @@ describe("event member service", () => {
       });
 
       await removeMember(db, {
-        callerRole: "organiser",
+        callerId: aliceId,
         eventId,
         memberId: invited.id,
       });
@@ -475,7 +500,7 @@ describe("event member service", () => {
 
       await expect(
         removeMember(db, {
-          callerRole: "organiser",
+          callerId: aliceId,
           eventId,
           memberId: organiser?.id ?? "",
         })
@@ -483,37 +508,6 @@ describe("event member service", () => {
         code: "CONFLICT",
         message: "[eventMember] An event needs at least one organiser",
       });
-    });
-
-    it("forbids a host to remove an organiser while another is active", async () => {
-      const second = await insertMember(db, {
-        eventId,
-        user: bob,
-        role: "organiser",
-        status: "active",
-      });
-
-      await expect(
-        removeMember(db, { callerRole: "host", eventId, memberId: second.id })
-      ).rejects.toMatchObject({
-        code: "FORBIDDEN",
-        message: expect.stringMatching(ORGANISERS_ONLY),
-      });
-
-      const row = await db.query.eventMember.findFirst({
-        where: { id: second.id },
-      });
-
-      expect(row).toEqual(second);
-    });
-
-    it("needs the caller's role, checked by the types", () => {
-      // Never called: check-types fails here if the role can be left out.
-      const withoutCallerRole = async () =>
-        // @ts-expect-error: callerRole is required
-        await removeMember(db, { eventId, memberId: newId("mbr") });
-
-      expect(withoutCallerRole).toBeTypeOf("function");
     });
 
     it("removes an organiser while another is active", async () => {
@@ -525,7 +519,7 @@ describe("event member service", () => {
       });
 
       await removeMember(db, {
-        callerRole: "organiser",
+        callerId: aliceId,
         eventId,
         memberId: second.id,
       });
@@ -538,11 +532,325 @@ describe("event member service", () => {
     it("hides an unknown member", async () => {
       await expect(
         removeMember(db, {
-          callerRole: "organiser",
+          callerId: aliceId,
           eventId,
           memberId: newId("mbr"),
         })
-      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      ).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: "[eventMember] Member not found",
+      });
+    });
+  });
+
+  describe("the caller", () => {
+    let bobMember: EventMember;
+
+    // Each is something an active organiser may do to Bob, a host, or to Carol, not yet here.
+    const ACTIONS = [
+      {
+        name: "inviteMember",
+        act: async (callerId: string) =>
+          await inviteMember(db, {
+            callerId,
+            eventId,
+            email: "carol@example.com",
+            role: "organiser",
+            inviter: alice,
+            webUrl: WEB_URL,
+          }),
+      },
+      {
+        name: "setMemberRole",
+        act: async (callerId: string) =>
+          await setMemberRole(db, {
+            callerId,
+            eventId,
+            memberId: bobMember.id,
+            role: "organiser",
+          }),
+      },
+      {
+        name: "removeMember",
+        act: async (callerId: string) =>
+          await removeMember(db, {
+            callerId,
+            eventId,
+            memberId: bobMember.id,
+          }),
+      },
+    ];
+
+    const EVENT_NOT_FOUND = {
+      code: "NOT_FOUND",
+      message: "[event] Event not found",
+    };
+
+    const FORBIDDEN = {
+      code: "FORBIDDEN",
+      message: expect.stringMatching(ORGANISERS_ONLY),
+    };
+
+    const addMember = async (
+      name: string,
+      role: "host" | "organiser",
+      status: "active" | "invited" | "removed" = "active",
+      onEvent = eventId
+    ) =>
+      await insertMember(db, {
+        eventId: onEvent,
+        user: await createUser(db, name),
+        role,
+        status,
+      });
+
+    const allMembers = async () =>
+      await db.query.eventMember.findMany({ orderBy: { id: "asc" } });
+
+    // Runs a call that must be refused, and checks that it changed no member and queued no job.
+    const expectRefused = async (
+      attempt: () => Promise<unknown>,
+      error: object
+    ) => {
+      const before = await allMembers();
+
+      await expect(attempt()).rejects.toMatchObject(error);
+
+      expect(await allMembers()).toEqual(before);
+      expect(await db.query.job.findMany()).toEqual([]);
+    };
+
+    // Dave, an organiser who becomes a host while his request waits for the event lock.
+    const demotedAtTheLock = async () => {
+      const dave = await addMember("dave", "organiser");
+      changeMemberAsLockIsTaken(client, eventId, {
+        memberId: dave.id,
+        set: "role = 'host'",
+      });
+
+      return dave.id;
+    };
+
+    beforeEach(async () => {
+      bobMember = await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "host",
+        status: "active",
+      });
+    });
+
+    it("must be named, checked by the types", () => {
+      // Never called: check-types fails here if the caller can be left out.
+      const withoutCaller = [
+        async () =>
+          // @ts-expect-error: callerId is required
+          await inviteMember(db, {
+            eventId,
+            email: bob.email,
+            role: "host",
+            inviter: alice,
+            webUrl: WEB_URL,
+          }),
+        async () =>
+          // @ts-expect-error: callerId is required
+          await setMemberRole(db, { eventId, memberId: aliceId, role: "host" }),
+        async () =>
+          // @ts-expect-error: callerId is required
+          await removeMember(db, { eventId, memberId: aliceId }),
+      ];
+
+      expect(withoutCaller).toHaveLength(3);
+    });
+
+    describe.each(ACTIONS)("of $name", ({ act }) => {
+      it.each(["removed", "invited"] as const)(
+        "is told there is no such event when %s",
+        async (status) => {
+          const dave = await addMember("dave", "organiser", status);
+
+          await expectRefused(() => act(dave.id), EVENT_NOT_FOUND);
+        }
+      );
+
+      it("is told there is no such event when unknown", async () => {
+        await expectRefused(() => act(newId("mbr")), EVENT_NOT_FOUND);
+      });
+
+      it("is told there is no such event when an organiser of another one", async () => {
+        const other = await insertEvent(db);
+        const dave = await addMember("dave", "organiser", "active", other.id);
+
+        await expectRefused(() => act(dave.id), EVENT_NOT_FOUND);
+      });
+
+      it("is told there is no such event when removed while waiting for the event lock", async () => {
+        const dave = await addMember("dave", "organiser");
+        changeMemberAsLockIsTaken(client, eventId, {
+          memberId: dave.id,
+          set: "status = 'removed'",
+        });
+
+        await expectRefused(() => act(dave.id), EVENT_NOT_FOUND);
+      });
+    });
+
+    it("is judged before an unknown member is looked for", async () => {
+      const dave = await addMember("dave", "organiser", "removed");
+      const change = { callerId: dave.id, eventId, memberId: newId("mbr") };
+
+      await expectRefused(
+        () => setMemberRole(db, { ...change, role: "host" }),
+        EVENT_NOT_FOUND
+      );
+      await expectRefused(() => removeMember(db, change), EVENT_NOT_FOUND);
+    });
+
+    const inviteCarol = async (callerId: string, role: "host" | "organiser") =>
+      await inviteMember(db, {
+        callerId,
+        eventId,
+        email: "carol@example.com",
+        role,
+        inviter: bob,
+        webUrl: WEB_URL,
+      });
+
+    it("may invite a host, but not an organiser, as a host", async () => {
+      await expectRefused(
+        () => inviteCarol(bobMember.id, "organiser"),
+        FORBIDDEN
+      );
+
+      const invited = await inviteCarol(bobMember.id, "host");
+
+      expect(invited).toMatchObject({ role: "host", status: "invited" });
+    });
+
+    it("may not invite an organiser once demoted while waiting for the event lock", async () => {
+      const daveId = await demotedAtTheLock();
+
+      await expectRefused(() => inviteCarol(daveId, "organiser"), FORBIDDEN);
+    });
+
+    it.each(["host", "organiser"] as const)(
+      "may not make anyone %s as a host",
+      async (role) => {
+        const carol = await addMember("carol", "organiser");
+        const setRoleOf = (memberId: string) => () =>
+          setMemberRole(db, {
+            callerId: bobMember.id,
+            eventId,
+            memberId,
+            role,
+          });
+
+        await expectRefused(setRoleOf(bobMember.id), FORBIDDEN);
+        await expectRefused(setRoleOf(carol.id), FORBIDDEN);
+        await expectRefused(setRoleOf(newId("mbr")), FORBIDDEN);
+      }
+    );
+
+    it("may not set a role once demoted while waiting for the event lock", async () => {
+      const daveId = await demotedAtTheLock();
+
+      await expectRefused(
+        () =>
+          setMemberRole(db, {
+            callerId: daveId,
+            eventId,
+            memberId: bobMember.id,
+            role: "organiser",
+          }),
+        FORBIDDEN
+      );
+    });
+
+    it.each(["active", "invited"] as const)(
+      "may not remove an %s organiser as a host",
+      async (status) => {
+        const carol = await addMember("carol", "organiser", status);
+
+        await expectRefused(
+          () =>
+            removeMember(db, {
+              callerId: bobMember.id,
+              eventId,
+              memberId: carol.id,
+            }),
+          FORBIDDEN
+        );
+      }
+    );
+
+    it("may not remove an organiser once demoted while waiting for the event lock", async () => {
+      const daveId = await demotedAtTheLock();
+
+      await expectRefused(
+        () =>
+          removeMember(db, { callerId: daveId, eventId, memberId: aliceId }),
+        FORBIDDEN
+      );
+    });
+
+    it("may remove another host, then themselves, as a host", async () => {
+      const carol = await addMember("carol", "host");
+      const callerId = bobMember.id;
+
+      await removeMember(db, { callerId, eventId, memberId: carol.id });
+      await removeMember(db, { callerId, eventId, memberId: callerId });
+
+      const members = await listMembers(db, eventId);
+
+      expect(members.map(({ id }) => id)).toEqual([aliceId]);
+    });
+
+    it("may demote or remove themselves while another organiser is active", async () => {
+      const carol = await addMember("carol", "organiser");
+      const dave = await addMember("dave", "organiser");
+
+      const demoted = await setMemberRole(db, {
+        callerId: carol.id,
+        eventId,
+        memberId: carol.id,
+        role: "host",
+      });
+      await removeMember(db, {
+        callerId: dave.id,
+        eventId,
+        memberId: dave.id,
+      });
+
+      const members = await listMembers(db, eventId);
+
+      expect(demoted.role).toBe("host");
+      expect(members.map(({ id }) => id)).not.toContain(dave.id);
+    });
+
+    it("may not, as a host, remove someone made an organiser at the same time", async () => {
+      const carol = await addMember("carol", "host");
+
+      const [promotion, removal] = await Promise.allSettled([
+        setMemberRole(db, {
+          callerId: aliceId,
+          eventId,
+          memberId: carol.id,
+          role: "organiser",
+        }),
+        removeMember(db, {
+          callerId: bobMember.id,
+          eventId,
+          memberId: carol.id,
+        }),
+      ]);
+
+      const row = await db.query.eventMember.findFirst({
+        where: { id: carol.id },
+      });
+
+      expect(promotion.status).toBe("fulfilled");
+      expect(removal).toMatchObject({ status: "rejected", reason: FORBIDDEN });
+      expect(row).toMatchObject({ role: "organiser", status: "active" });
     });
   });
 

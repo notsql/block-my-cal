@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { authClient } from "@/lib/auth-client";
-import { forgetSession } from "@/lib/session";
+import { forgetAccount } from "@/lib/session";
 
 const UserMenu = () => {
   const navigate = useNavigate();
@@ -28,7 +28,7 @@ const UserMenu = () => {
     authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
-          forgetSession(queryClient);
+          forgetAccount(queryClient);
           navigate({ to: "/" });
         },
       },

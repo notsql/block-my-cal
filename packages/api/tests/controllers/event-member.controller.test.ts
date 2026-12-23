@@ -159,13 +159,22 @@ describe("eventMember controller", () => {
       );
     });
 
-    it("rejects something that is not an email address", async () => {
+    it.each([
+      ["something that is not an email address", { email: "not-an-email" }],
+      ["an unknown role", { role: "owner" }],
+      ["a missing role", { role: undefined }],
+    ])("rejects %s", async (_name, wrong) => {
+      const input = {
+        eventId,
+        email: "carol@example.com",
+        role: "host",
+        ...wrong,
+      };
+
       await expect(
-        call(
-          appRouter.eventMember.invite,
-          { eventId, email: "not-an-email", role: "host" },
-          { context: contextFor(db, alice) }
-        )
+        call(appRouter.eventMember.invite, input as never, {
+          context: contextFor(db, alice),
+        })
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
@@ -185,6 +194,41 @@ describe("eventMember controller", () => {
       ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
       expect(keys).toEqual([alice.id]);
       expect(await db.query.job.findMany()).toEqual([]);
+    });
+
+    it("is limited when an organiser invites an organiser", async () => {
+      const keys: string[] = [];
+
+      await expect(
+        call(
+          appRouter.eventMember.invite,
+          { eventId, email: "carol@example.com", role: "organiser" },
+          {
+            context: contextFor(db, olive, {
+              inviteLimits: { byUser: refusing(keys) },
+            }),
+          }
+        )
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      expect(keys).toEqual([olive.id]);
+    });
+
+    it("does not count a host's refused organiser invite against their limit", async () => {
+      const keys: string[] = [];
+
+      await expectForbidden(
+        async () =>
+          await call(
+            appRouter.eventMember.invite,
+            { eventId, email: "carol@example.com", role: "organiser" },
+            {
+              context: contextFor(db, alice, {
+                inviteLimits: { byUser: refusing(keys) },
+              }),
+            }
+          )
+      );
+      expect(keys).toEqual([]);
     });
   });
 
@@ -394,6 +438,76 @@ describe("eventMember controller", () => {
       await addMember("carol", "organiser", "active");
 
       await expectForbidden(async () => await remove(alice, oliveMember.id));
+    });
+  });
+
+  // Both are organisers when they ask, and Olive's change is made first.
+  describe("an organiser whose place changes as they act", () => {
+    let carol: TestUser;
+    let carolMember: EventMember;
+
+    const ACTIONS = [
+      {
+        name: "invite an organiser",
+        act: () => invite(carol, "dave@example.com", "organiser"),
+      },
+      {
+        name: "make a host an organiser",
+        act: () => setRole(carol, bobMember.id, "organiser"),
+      },
+      {
+        name: "remove an organiser",
+        act: () => remove(carol, oliveMember.id),
+      },
+    ];
+
+    beforeEach(async () => {
+      carol = await createUser(db, "carol");
+      carolMember = await insertMember(db, {
+        eventId,
+        user: carol,
+        role: "organiser",
+        status: "active",
+      });
+    });
+
+    // Only Carol's own row changed, and nothing was emailed.
+    const expectOnlyCarolChanged = async (changed: Partial<EventMember>) => {
+      expect(await allMembers()).toEqual([
+        aliceMember,
+        oliveMember,
+        bobMember,
+        { ...carolMember, ...changed, updatedAt: expect.any(Date) },
+      ]);
+      expect(await db.query.job.findMany()).toEqual([]);
+    };
+
+    it.each(ACTIONS)("cannot $name once demoted", async ({ act }) => {
+      const [demotion, attempt] = await Promise.allSettled([
+        setRole(olive, carolMember.id, "host"),
+        act(),
+      ]);
+
+      expect(demotion.status).toBe("fulfilled");
+      expect(attempt).toMatchObject({
+        status: "rejected",
+        reason: ORGANISERS_ONLY,
+      });
+      await expectOnlyCarolChanged({ role: "host" });
+    });
+
+    it.each(ACTIONS)("cannot $name once removed", async ({ act }) => {
+      const [removal, attempt] = await Promise.allSettled([
+        remove(olive, carolMember.id),
+        act(),
+      ]);
+
+      expect(removal.status).toBe("fulfilled");
+      expect(attempt).toMatchObject({
+        status: "rejected",
+        reason: { code: "NOT_FOUND", message: "[event] Event not found" },
+      });
+      await expectOnlyCarolChanged({ status: "removed" });
     });
   });
 

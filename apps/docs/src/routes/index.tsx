@@ -11,9 +11,7 @@ function Home() {
   return (
     <HomeLayout {...baseOptions()}>
       <div className="flex flex-1 flex-col justify-center px-4 py-8 text-center">
-        <h1 className="mb-4 text-xl font-medium">
-          Fumadocs on Tanstack Start.
-        </h1>
+        <h1 className="mb-4 text-xl font-medium">notcal docs</h1>
         <Link
           className="bg-fd-primary text-fd-primary-foreground mx-auto rounded-lg px-3 py-2 text-sm font-medium"
           params={{
@@ -21,7 +19,7 @@ function Home() {
           }}
           to="/docs/$"
         >
-          Open Docs
+          Read the docs
         </Link>
       </div>
     </HomeLayout>

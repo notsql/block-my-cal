@@ -6,6 +6,7 @@ import {
   eventProcedure,
   guardsOrganiserRole,
   inviteProcedure,
+  limitsInvites,
   organiserProcedure,
   protectedProcedure,
   syncsEventSheet,
@@ -37,7 +38,7 @@ export const eventMemberController = {
       async ({ context }) =>
         await listMembers(context.db, context.member.eventId)
     ),
-  invite: inviteProcedure
+  invite: eventProcedure
     .input(
       z.object({
         eventId: idSchema("evt"),
@@ -46,9 +47,11 @@ export const eventMemberController = {
       })
     )
     .use(guardsOrganiserRole)
+    .use(limitsInvites)
     .handler(
       async ({ context, input }) =>
         await inviteMember(context.db, {
+          callerId: context.member.id,
           eventId: context.member.eventId,
           email: input.email,
           role: input.role,
@@ -79,6 +82,7 @@ export const eventMemberController = {
     .handler(
       async ({ context, input }) =>
         await setMemberRole(context.db, {
+          callerId: context.member.id,
           eventId: context.member.eventId,
           memberId: input.memberId,
           role: input.role,
@@ -108,7 +112,7 @@ export const eventMemberController = {
     .input(memberInput)
     .handler(async ({ context, input }) => {
       await removeMemberWithRepairs(context.db, {
-        callerRole: context.member.role,
+        callerId: context.member.id,
         eventId: context.member.eventId,
         memberId: input.memberId,
         replyTo: context.member.email,

@@ -4,6 +4,7 @@ import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import type { Meeting } from "@bmc/db/schema/meeting";
 import { meeting } from "@bmc/db/schema/meeting";
+import type { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -15,7 +16,7 @@ import {
 import type { TestUser } from "../helpers/db";
 import {
   addToTeams,
-  createTestDb,
+  createTestDbWithClient,
   createUser,
   eventSettings,
   insertBlock,
@@ -25,6 +26,7 @@ import {
   insertRoom,
   insertTeam,
 } from "../helpers/db";
+import { changeMemberAsLockIsTaken } from "../helpers/event-lock";
 import {
   DAY,
   emailsSent,
@@ -34,9 +36,13 @@ import {
   slot,
 } from "../helpers/guest";
 
+const ORGANISERS_ONLY = /Only organisers can do this$/u;
+
 describe("meeting repair service", () => {
+  let client: PGlite;
   let db: Database;
   let alice: TestUser;
+  let aliceId: string;
   let bob: TestUser;
   let bobHost: EventMember;
   let carolHost: EventMember;
@@ -85,8 +91,10 @@ describe("meeting repair service", () => {
     });
 
   beforeEach(async () => {
-    db = await createTestDb();
-    ({ alice, eventId, techId } = await setUpBookableEvent(db));
+    ({ client, db } = await createTestDbWithClient());
+    const setUp = await setUpBookableEvent(db);
+    ({ alice, eventId, techId } = setUp);
+    aliceId = setUp.host.id;
     ({ person: bob, host: bobHost } = await addHost("bob"));
     ({ host: carolHost } = await addHost("carol"));
     gina = await insertGuest(db, { eventId, status: "drafted" });
@@ -105,7 +113,7 @@ describe("meeting repair service", () => {
       await autoReassign();
 
       await removeMemberWithRepairs(db, {
-        callerRole: "organiser",
+        callerId: aliceId,
         eventId,
         memberId: bobHost.id,
         ...repairing,
@@ -120,7 +128,7 @@ describe("meeting repair service", () => {
 
     it("takes the host off and flags the meeting when auto-reassign is off", async () => {
       await removeMemberWithRepairs(db, {
-        callerRole: "organiser",
+        callerId: aliceId,
         eventId,
         memberId: bobHost.id,
         ...repairing,
@@ -132,7 +140,7 @@ describe("meeting repair service", () => {
 
     it("leaves meetings that have started", async () => {
       await removeMemberWithRepairs(db, {
-        callerRole: "organiser",
+        callerId: aliceId,
         eventId,
         memberId: bobHost.id,
         replyTo: alice.email,
@@ -141,6 +149,90 @@ describe("meeting repair service", () => {
 
       expect(await hostsOf()).toEqual([bobHost.id]);
       expect((await current())?.needsAttention).toBe(false);
+    });
+  });
+
+  describe("the caller of removeMemberWithRepairs", () => {
+    const EVENT_NOT_FOUND = {
+      code: "NOT_FOUND",
+      message: "[event] Event not found",
+    };
+
+    const allMembers = async () =>
+      await db.query.eventMember.findMany({ orderBy: { id: "asc" } });
+
+    const addDave = async (status: "active" | "invited" | "removed") =>
+      await insertMember(db, {
+        eventId,
+        user: await createUser(db, "dave"),
+        role: "organiser",
+        status,
+      });
+
+    // Checks that no member, meeting or job changed either.
+    const expectRefused = async (
+      removal: { callerId: string; memberId: string },
+      error: object
+    ) => {
+      const before = await allMembers();
+
+      await expect(
+        removeMemberWithRepairs(db, { eventId, ...removal, ...repairing })
+      ).rejects.toMatchObject(error);
+
+      expect(await allMembers()).toEqual(before);
+      expect(await hostsOf()).toEqual([bobHost.id]);
+      expect((await current())?.needsAttention).toBe(false);
+      expect(await db.query.job.findMany()).toEqual([]);
+    };
+
+    it("must be named, checked by the types", () => {
+      // Never called: check-types fails here if the caller can be left out.
+      const withoutCaller = async () =>
+        // @ts-expect-error: callerId is required
+        await removeMemberWithRepairs(db, {
+          eventId,
+          memberId: bobHost.id,
+          ...repairing,
+        });
+
+      expect(withoutCaller).toBeTypeOf("function");
+    });
+
+    it.each(["removed", "invited"] as const)(
+      "is told there is no such event when %s",
+      async (status) => {
+        const dave = await addDave(status);
+
+        await expectRefused(
+          { callerId: dave.id, memberId: bobHost.id },
+          EVENT_NOT_FOUND
+        );
+      }
+    );
+
+    it("is told there is no such event when removed while waiting for the event lock", async () => {
+      changeMemberAsLockIsTaken(client, eventId, {
+        memberId: carolHost.id,
+        set: "status = 'removed'",
+      });
+
+      await expectRefused(
+        { callerId: carolHost.id, memberId: bobHost.id },
+        EVENT_NOT_FOUND
+      );
+    });
+
+    it("may not remove an organiser as a host", async () => {
+      await addDave("active");
+
+      await expectRefused(
+        { callerId: carolHost.id, memberId: aliceId },
+        {
+          code: "FORBIDDEN",
+          message: expect.stringMatching(ORGANISERS_ONLY),
+        }
+      );
     });
   });
 

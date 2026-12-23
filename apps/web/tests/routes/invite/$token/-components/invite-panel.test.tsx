@@ -7,6 +7,11 @@ import { currentSession } from "@/lib/session";
 import { InvitePanel } from "@/routes/invite/$token/-components/invite-panel";
 import { createQueryClient } from "@/utils/query-client";
 
+import {
+  cacheAccountData,
+  holdsAllAccountData,
+  watchAccountDataAtNavigation,
+} from "../../../../cached-account";
 import { renderWithRouter } from "../../../../render-with-router";
 import {
   signedInAs,
@@ -104,6 +109,7 @@ describe("InvitePanel", () => {
       .mockResolvedValue({ data: null, error: null } as never);
     const queryClient = createQueryClient();
     await currentSession(queryClient);
+    cacheAccountData(queryClient);
 
     const { router } = renderWithRouter(
       <InvitePanel signedInAs="ada@example.com" token={TOKEN} />,
@@ -113,28 +119,39 @@ describe("InvitePanel", () => {
     const button = await screen.findByRole("button", {
       name: "Sign in with another account",
     });
+    const accountDataAtNavigation = watchAccountDataAtNavigation(
+      router,
+      queryClient
+    );
     const sessionAtNavigation = watchSessionAtNavigation(router, queryClient);
 
     fireEvent.click(button);
 
-    return { queryClient, router, sessionAtNavigation };
+    return {
+      accountDataAtNavigation,
+      queryClient,
+      router,
+      sessionAtNavigation,
+    };
   };
 
-  it("forgets the session before leaving to sign in with another account", async () => {
+  it("forgets everything about the account before leaving to sign in with another account", async () => {
     vi.mocked(authClient.signOut).mockImplementation(async (options) => {
       await options?.fetchOptions?.onSuccess?.({} as never);
       return { data: { success: true }, error: null } as never;
     });
 
-    const { router, sessionAtNavigation } = await switchAccount();
+    const { accountDataAtNavigation, router, sessionAtNavigation } =
+      await switchAccount();
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/login");
     });
+    expect(accountDataAtNavigation()).toEqual([]);
     expect(await sessionAtNavigation()).toBeUndefined();
   });
 
-  it("stays put and keeps the session when signing out fails", async () => {
+  it("stays put and keeps the cache when signing out fails", async () => {
     const error = { status: 500, statusText: "Internal Server Error" };
     vi.mocked(authClient.signOut).mockImplementation(async (options) => {
       await options?.fetchOptions?.onError?.({ error } as never);
@@ -145,6 +162,7 @@ describe("InvitePanel", () => {
     await vi.mocked(authClient.signOut).mock.results[0]?.value;
 
     expect(authClient.signOut).toHaveBeenCalledOnce();
+    expect(holdsAllAccountData(queryClient)).toBe(true);
     expect(await currentSession(queryClient)).toEqual(
       signedInAs("ada@example.com")
     );

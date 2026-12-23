@@ -1,9 +1,12 @@
+import { QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
-import { currentSession, forgetSession } from "@/lib/session";
+import { currentSession, forgetAccount } from "@/lib/session";
 import { createQueryClient } from "@/utils/query-client";
 
+import { cacheAccountData } from "../cached-account";
+import { neverSettles } from "../cached-list";
 import { signedInAs } from "../session-at-navigation";
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
@@ -117,18 +120,68 @@ describe("currentSession", () => {
   );
 });
 
-describe("forgetSession", () => {
+describe("forgetAccount", () => {
   it("makes the next check ask the server", async () => {
     getSession.mockResolvedValueOnce(ada).mockResolvedValueOnce(grace);
     const queryClient = createQueryClient();
 
     await currentSession(queryClient);
-    forgetSession(queryClient);
+    forgetAccount(queryClient);
 
     expect(await currentSession(queryClient)).toEqual(grace);
+    expect(getSession).toHaveBeenCalledTimes(2);
   });
 
-  it("does nothing when no session is remembered", () => {
-    expect(() => forgetSession(createQueryClient())).not.toThrow();
+  it("leaves no cached query of any kind", async () => {
+    getSession.mockResolvedValue(ada);
+    const queryClient = createQueryClient();
+    await currentSession(queryClient);
+    cacheAccountData(queryClient);
+    await queryClient.prefetchQuery({
+      queryKey: ["guest", "get"],
+      queryFn: () => Promise.reject(new Error("Refused")),
+      retry: false,
+    });
+    const stopWatching = new QueryObserver(queryClient, {
+      queryKey: ["event", "list"],
+      queryFn: neverSettles,
+    }).subscribe(() => undefined);
+
+    forgetAccount(queryClient);
+
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+    stopWatching();
+  });
+
+  it("keeps out an answer that was still on its way", async () => {
+    const queryClient = createQueryClient();
+    let answer = (_events: string[]): void => undefined;
+    const loading = queryClient.prefetchQuery({
+      queryKey: ["event", "list"],
+      queryFn: () =>
+        new Promise<string[]>((resolve) => {
+          answer = resolve;
+        }),
+    });
+
+    forgetAccount(queryClient);
+    answer(["Ada's event"]);
+    await loading;
+
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+  });
+
+  it("does nothing when nothing is cached", () => {
+    const queryClient = createQueryClient();
+
+    expect(() => forgetAccount(queryClient)).not.toThrow();
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+  });
+
+  it("replaces forgetSession", async () => {
+    const exported = Object.keys(await import("@/lib/session"));
+
+    expect(exported).toContain("forgetAccount");
+    expect(exported).not.toContain("forgetSession");
   });
 });

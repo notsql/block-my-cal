@@ -16,6 +16,8 @@ export const currentSession = (queryClient: QueryClient) =>
     meta: { showsOwnError: true },
   });
 
-export const forgetSession = (queryClient: QueryClient): void => {
-  queryClient.removeQueries({ queryKey: SESSION_KEY, exact: true });
+// Everything cached belongs to the account, not only its session, so the next account in this
+// tab never sees it.
+export const forgetAccount = (queryClient: QueryClient): void => {
+  queryClient.removeQueries();
 };

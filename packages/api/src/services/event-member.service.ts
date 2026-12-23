@@ -13,7 +13,7 @@ import { and, count, eq, ne, sql } from "drizzle-orm";
 import { memberInvitationEmail } from "../emails/member-invitation";
 import { moduleError } from "../lib/errors";
 import { hashToken, newToken } from "../lib/token";
-import { findEventName, lockEvent } from "./event.service";
+import { eventNotFound, findEventName, lockEvent } from "./event.service";
 import { enqueueEmail } from "./job.service";
 import { countEventTeams } from "./team.service";
 
@@ -328,6 +328,19 @@ const memberNotFound = () =>
 const needsAnOrganiser = () =>
   moduleError(MODULE, "CONFLICT", "An event needs at least one organiser");
 
+const organisersOnly = () =>
+  moduleError(MODULE, "FORBIDDEN", "Only organisers can do this");
+
+// Sent behind lockEvent, so a caller demoted or removed meanwhile is judged as they are now.
+const findCaller = async (
+  db: Database,
+  eventId: string,
+  callerId: string
+): Promise<EventMember | undefined> =>
+  await db.query.eventMember.findFirst({
+    where: { id: callerId, eventId, status: MemberStatus.Active },
+  });
+
 const toView = (member: EventMember, teamIds: string[]): MemberView => ({
   id: member.id,
   eventId: member.eventId,
@@ -386,6 +399,7 @@ const sendInvitation = async (
 export const inviteMember = async (
   db: Database,
   invite: {
+    callerId: string;
     email: string;
     eventId: string;
     inviter: Inviter;
@@ -397,6 +411,23 @@ export const inviteMember = async (
 
   return await db.transaction(async (tx) => {
     const { token, hash } = await newToken();
+    // The caller is read behind the lock on the same connection, so once it is held.
+    const [, caller] = await Promise.all([
+      lockEvent(tx, invite.eventId),
+      findCaller(tx, invite.eventId, invite.callerId),
+    ]);
+
+    if (!caller) {
+      throw eventNotFound();
+    }
+
+    if (
+      invite.role === MemberRole.Organiser &&
+      caller.role !== MemberRole.Organiser
+    ) {
+      throw organisersOnly();
+    }
+
     const row = await upsertInvitedMember(tx, {
       eventId: invite.eventId,
       email,
@@ -516,31 +547,34 @@ export const setMemberTeams = async (
   });
 };
 
-// The caller's role is required, so no caller can skip the check that stops a host removing
-// an organiser.
 export const removeMember = async (
   db: Database,
-  removal: { callerRole: MemberRole; eventId: string; memberId: string }
+  removal: { callerId: string; eventId: string; memberId: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
     // The lock stops two removals from each leaving the other as the last organiser. The reads
     // are sent behind it on the same connection, so they run once it is held.
-    const [, member, otherOrganiser] = await Promise.all([
+    const [, caller, member, otherOrganiser] = await Promise.all([
       lockEvent(tx, removal.eventId),
+      findCaller(tx, removal.eventId, removal.callerId),
       findCurrentMember(tx, removal.eventId, removal.memberId),
       hasOtherActiveOrganiser(tx, removal.eventId, removal.memberId),
     ]);
+
+    if (!caller) {
+      throw eventNotFound();
+    }
 
     if (!member) {
       throw memberNotFound();
     }
 
-    // Judged on the row read behind the lock, so a promotion made meanwhile counts.
+    // Judged on the rows read behind the lock, so a promotion made meanwhile counts.
     if (
-      removal.callerRole === MemberRole.Host &&
-      member.role === MemberRole.Organiser
+      member.role === MemberRole.Organiser &&
+      caller.role !== MemberRole.Organiser
     ) {
-      throw moduleError(MODULE, "FORBIDDEN", "Only organisers can do this");
+      throw organisersOnly();
     }
 
     const lastOrganiser =
@@ -558,16 +592,30 @@ export const removeMember = async (
 
 export const setMemberRole = async (
   db: Database,
-  change: { eventId: string; memberId: string; role: MemberRole }
+  change: {
+    callerId: string;
+    eventId: string;
+    memberId: string;
+    role: MemberRole;
+  }
 ): Promise<MemberView> =>
   await db.transaction(async (tx) => {
     // The lock stops two demotions from each leaving the other as the last organiser, as
     // in removeMember.
-    const [, member, otherOrganiser] = await Promise.all([
+    const [, caller, member, otherOrganiser] = await Promise.all([
       lockEvent(tx, change.eventId),
+      findCaller(tx, change.eventId, change.callerId),
       findCurrentMember(tx, change.eventId, change.memberId),
       hasOtherActiveOrganiser(tx, change.eventId, change.memberId),
     ]);
+
+    if (!caller) {
+      throw eventNotFound();
+    }
+
+    if (caller.role !== MemberRole.Organiser) {
+      throw organisersOnly();
+    }
 
     if (!member) {
       throw memberNotFound();

@@ -468,7 +468,7 @@ describe("calendar service", () => {
     await runCalendarJobs(db, calendar);
 
     await removeMemberWithRepairs(db, {
-      callerRole: "organiser",
+      callerId: setUp.host.id,
       eventId,
       memberId: bobHost.id,
       replyTo: alice.email,

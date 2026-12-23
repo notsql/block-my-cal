@@ -5,7 +5,11 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Email, EmailSender } from "../../src/emails/email";
-import { hasDueJobs, runEmailJobs } from "../../src/services/job.service";
+import {
+  hasDueJobs,
+  runEmailJobs,
+  runJobsInOrder,
+} from "../../src/services/job.service";
 import {
   createTestDb,
   findJob,
@@ -219,6 +223,131 @@ describe("runEmailJobs", () => {
     expect(await runEmailJobs(db, sent)).toBe(1);
     expect(await findJob(db, queued.id)).toMatchObject({ status: "done" });
   });
+});
+
+describe("what a job keeps of its payload", () => {
+  let db: Database;
+
+  const refuse = (): Promise<void> =>
+    Promise.reject(new Error("[resend] 500: Internal error"));
+
+  const WITHOUT_BODY = {
+    to: "a@example.com",
+    replyTo: "organiser@example.com",
+    subject: "Your interview",
+  };
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  it("drops the body of an email once it is sent", async () => {
+    const queued = await insertJob(db);
+
+    await runEmailJobs(db, sent);
+
+    const done = await findJob(db, queued.id);
+    expect(done).toMatchObject({
+      status: "done",
+      attempts: 1,
+      lastError: null,
+    });
+    expect(done?.payload).toEqual(WITHOUT_BODY);
+  });
+
+  it("drops the body of an email whose attempts are used up", async () => {
+    const queued = await insertJob(db, { attempts: 4 });
+
+    await runEmailJobs(db, refuse);
+
+    const failed = await findJob(db, queued.id);
+    expect(failed).toMatchObject({
+      status: "failed",
+      attempts: 5,
+      lastError: "[resend] 500: Internal error",
+    });
+    expect(failed?.payload).toEqual(WITHOUT_BODY);
+  });
+
+  it("drops the body of an email that cannot be read, keeping what else is there", async () => {
+    const { to, text, html } = email("a@example.com");
+    const queued = await insertJob(db, { payload: { to, text, html } });
+
+    await runEmailJobs(db, sent);
+
+    const failed = await findJob(db, queued.id);
+    expect(failed).toMatchObject({
+      status: "failed",
+      attempts: 1,
+      lastError: expect.stringContaining("payload"),
+    });
+    expect(failed?.payload).toEqual({ to });
+  });
+
+  it.each([{ payload: ["text"] }, { payload: "text" }, { payload: 1 }])(
+    "gives up on an email whose payload is $payload and sends the rest",
+    async ({ payload }) => {
+      const unreadable = await insertJob(db, { payload });
+      const fine = await insertJob(db);
+
+      await runEmailJobs(db, sent);
+
+      expect(await findJob(db, unreadable.id)).toMatchObject({
+        status: "failed",
+        lastError: expect.stringContaining("payload"),
+      });
+      expect(await findJob(db, fine.id)).toMatchObject({ status: "done" });
+    }
+  );
+
+  it("keeps the whole email until a retry has sent it", async () => {
+    const queued = await insertJob(db);
+    const send = vi.fn<EmailSender>(sent).mockImplementationOnce(refuse);
+
+    await runEmailJobs(db, send);
+
+    const waiting = await findJob(db, queued.id);
+    expect(waiting).toMatchObject({ status: "pending", attempts: 1 });
+    expect(waiting?.payload).toEqual(email("a@example.com"));
+
+    await db
+      .update(job)
+      .set({ runAfter: new Date(Date.now() - MINUTE_MS) })
+      .where(eq(job.id, queued.id));
+    await runEmailJobs(db, send);
+
+    expect(send).toHaveBeenLastCalledWith(email("a@example.com"), queued.id);
+    const done = await findJob(db, queued.id);
+    expect(done).toMatchObject({ status: "done", attempts: 2 });
+    expect(done?.payload).toEqual(WITHOUT_BODY);
+  });
+
+  it.each([
+    { when: "finishes", status: "done", attempts: 0, work: sent },
+    {
+      when: "runs out of attempts",
+      status: "failed",
+      attempts: 4,
+      work: refuse,
+    },
+    { when: "cannot be read", status: "failed", attempts: 0, work: null },
+  ])(
+    "leaves a job of another kind whole when it $when",
+    async ({ status, attempts, work }) => {
+      const payload = { eventId: "evt_1", text: "Notes", html: "<p>Notes</p>" };
+      const queued = await insertJob(db, {
+        kind: "sheet.sync",
+        payload,
+        attempts,
+      });
+
+      await runJobsInOrder(db, [{ kind: "sheet.sync", prepare: () => work }]);
+
+      const finished = await findJob(db, queued.id);
+      expect(finished?.status).toBe(status);
+      expect(finished?.payload).toEqual(payload);
+    }
+  );
 });
 
 describe("hasDueJobs", () => {

@@ -6,6 +6,11 @@ import { currentSession } from "@/lib/session";
 import { LoginPanel } from "@/routes/login/-components/login-panel";
 import { createQueryClient } from "@/utils/query-client";
 
+import {
+  cacheAccountData,
+  holdsAllAccountData,
+  watchAccountDataAtNavigation,
+} from "../../../cached-account";
 import { renderWithRouter } from "../../../render-with-router";
 import {
   signedInAs,
@@ -148,7 +153,7 @@ describe("LoginPanel", () => {
       lands: "/events",
     },
   ] as const)(
-    "never shows the previous person's session after $name",
+    "never shows the previous person's session or data after $name",
     async ({ mode, call, button, redirect, lands }) => {
       vi.mocked(authClient.getSession)
         .mockReset()
@@ -163,6 +168,7 @@ describe("LoginPanel", () => {
       }) as never);
       const queryClient = createQueryClient();
       await currentSession(queryClient);
+      cacheAccountData(queryClient);
 
       const { router } = renderWithRouter(
         <LoginPanel mode={mode} redirect={redirect} />,
@@ -170,6 +176,10 @@ describe("LoginPanel", () => {
         queryClient
       );
       const email = await screen.findByLabelText("Email");
+      const accountDataAtNavigation = watchAccountDataAtNavigation(
+        router,
+        queryClient
+      );
       const sessionAtNavigation = watchSessionAtNavigation(router, queryClient);
 
       if (mode === "signup") {
@@ -186,7 +196,61 @@ describe("LoginPanel", () => {
       await waitFor(() => {
         expect(router.state.location.pathname).toBe(lands);
       });
+      expect(accountDataAtNavigation()).toEqual([]);
       expect(await sessionAtNavigation()).toBe("grace@example.com");
+    }
+  );
+
+  it.each([
+    { name: "signing in", mode: "signin", call: "signIn", button: "Sign in" },
+    {
+      name: "signing up",
+      mode: "signup",
+      call: "signUp",
+      button: "Create account",
+    },
+  ] as const)(
+    "stays put and keeps the cache when $name fails",
+    async ({ mode, call, button }) => {
+      const ada = signedInAs("ada@example.com");
+      vi.mocked(authClient.getSession)
+        .mockReset()
+        .mockResolvedValueOnce(ada)
+        .mockResolvedValue(signedInAs("grace@example.com"));
+      const error = { message: "Not allowed", statusText: "Forbidden" };
+      vi.mocked(authClient[call].email).mockImplementationOnce((async (
+        _body: unknown,
+        options?: { onError?: (context: never) => unknown }
+      ) => {
+        await options?.onError?.({ error } as never);
+        return { data: null, error };
+      }) as never);
+      const queryClient = createQueryClient();
+      await currentSession(queryClient);
+      cacheAccountData(queryClient);
+
+      const { router } = renderWithRouter(
+        <LoginPanel mode={mode} />,
+        "/login",
+        queryClient
+      );
+      const email = await screen.findByLabelText("Email");
+
+      if (mode === "signup") {
+        fireEvent.change(screen.getByLabelText("Name"), {
+          target: { value: "Grace" },
+        });
+      }
+      fireEvent.change(email, { target: { value: "grace@example.com" } });
+      fireEvent.change(screen.getByLabelText("Password"), {
+        target: { value: "correct-horse" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      await screen.findByRole("alert");
+
+      expect(holdsAllAccountData(queryClient)).toBe(true);
+      expect(await currentSession(queryClient)).toEqual(ada);
+      expect(router.state.location.pathname).toBe("/login");
     }
   );
 

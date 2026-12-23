@@ -1,3 +1,4 @@
+import type { Session } from "@bmc/auth";
 import { MemberRole } from "@bmc/models/event-member";
 import { os } from "@orpc/server";
 import { z } from "zod";
@@ -71,15 +72,20 @@ export const organiserProcedure = eventProcedure.use(({ context, next }) => {
 });
 
 // For procedures that email an address the caller typed in, so an account cannot send spam.
-export const inviteProcedure = eventProcedure.use(async ({ context, next }) => {
-  await enforceLimit(
-    context.inviteLimits.byUser,
-    context.session.user.id,
-    "invite"
-  );
+// Used after any check that can refuse the call, so a refused one is not counted.
+export const limitsInvites = os
+  .$context<Context & { session: Session }>()
+  .middleware(async ({ context, next }) => {
+    await enforceLimit(
+      context.inviteLimits.byUser,
+      context.session.user.id,
+      "invite"
+    );
 
-  return next();
-});
+    return next();
+  });
+
+export const inviteProcedure = eventProcedure.use(limitsInvites);
 
 // For procedures whose input gives someone a role: only an organiser can make an organiser.
 // Used after the input is declared, so the role is already validated.

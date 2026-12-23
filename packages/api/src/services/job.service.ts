@@ -335,10 +335,18 @@ export const claimJobs = async (db: Database, kinds: JobKind[], now: Date) => {
   return claimed.toSorted((a, b) => a.id.localeCompare(b.id));
 };
 
+// An email's body holds links that work as credentials, so it goes once the email will not be
+// sent again. Only an object has keys to drop: Postgres refuses to drop them from a scalar.
+const payloadToKeep = sql`case
+  when ${job.kind} = ${JobKind.EmailSend} and jsonb_typeof(${job.payload}) = 'object'
+  then ${job.payload} - 'text' - 'html'
+  else ${job.payload}
+end`;
+
 export const finishJob = async (db: Database, id: string): Promise<void> => {
   await db
     .update(job)
-    .set({ status: JobStatus.Done, lastError: null })
+    .set({ status: JobStatus.Done, lastError: null, payload: payloadToKeep })
     .where(eq(job.id, id));
 };
 
@@ -353,7 +361,7 @@ export const failJob = async (
   if (failed.attempts >= MAX_ATTEMPTS) {
     await db
       .update(job)
-      .set({ status: JobStatus.Failed, lastError })
+      .set({ status: JobStatus.Failed, lastError, payload: payloadToKeep })
       .where(eq(job.id, failed.id));
     return;
   }

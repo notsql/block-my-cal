@@ -17,7 +17,7 @@ import { z } from "zod";
 import { useAppForm } from "@/components/form/use-app-form";
 import { authClient } from "@/lib/auth-client";
 import { AuthMode } from "@/lib/auth-mode";
-import { forgetSession } from "@/lib/session";
+import { forgetAccount } from "@/lib/session";
 
 const MIN_PASSWORD = 8;
 const UNREACHABLE =
@@ -81,7 +81,7 @@ export const LoginPanel = ({
       setFormError(null);
       const callbacks = {
         onSuccess: () => {
-          forgetSession(queryClient);
+          forgetAccount(queryClient);
 
           if (redirect === undefined) {
             navigate({ to: "/events" });
