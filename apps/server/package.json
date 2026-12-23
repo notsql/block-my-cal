@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "wrangler deploy --dry-run --outdir dist",
-    "cf-typegen": "wrangler types --strict-vars=false",
+    "build": "cf build",
+    "cf-typegen": "cf workers types",
     "check-types": "tsc --noEmit",
-    "deploy": "wrangler deploy",
-    "dev": "infisical run --env=dev --path=/apps/server -- wrangler dev"
+    "deploy": "cf deploy",
+    "dev": "infisical run --env=dev --path=/apps/server -- cf dev"
   },
   "dependencies": {
     "@bmc/api": "workspace:*",
@@ -20,6 +20,7 @@
   "devDependencies": {
     "@bmc/config": "workspace:*",
     "@types/node": "catalog:",
+    "cf": "catalog:",
     "typescript": "catalog:",
     "wrangler": "catalog:"
   }

@@ -39,6 +39,7 @@ lerna-debug.log*
 .nx
 
 # Cloudflare
+.cloudflare
 .wrangler
 
 # Testing

@@ -20,23 +20,23 @@ Keep them short: the result, what the human must do, and any problem. A few sent
 - **Database.** Dev is shared. Ask before `pnpm db:migrate`.
 - **Deploys.** CI deploys `main`, each Worker separately, so a change must work with the old version of the others.
 - **Secrets.** Infisical only. No `.env` files, hardcoded secrets or base URLs.
-- **Generated.** Never hand-edit `routeTree.gen.ts`, `worker-configuration.d.ts` or `packages/db/src/migrations/`.
+- **Generated.** Never hand-edit `routeTree.gen.ts` or `packages/db/src/migrations/`.
 
 ## Read first
 
-| Before touching                          | Read                                  |
-| ---------------------------------------- | ------------------------------------- |
-| `packages/api`, `apps/server`            | `.claude/skills/api-changes/SKILL.md` |
-| `packages/db`                            | `.claude/skills/db-changes/SKILL.md`  |
-| Env vars, `wrangler.jsonc`, outside APIs | `.claude/skills/env-vars/SKILL.md`    |
-| How a screen looks                       | `apps/web/DESIGN.md`                  |
-| Docs pages                               | `apps/docs/AGENTS.md`                 |
+| Before touching                       | Read                                  |
+| ------------------------------------- | ------------------------------------- |
+| `packages/api`, `apps/server`         | `.claude/skills/api-changes/SKILL.md` |
+| `packages/db`                         | `.claude/skills/db-changes/SKILL.md`  |
+| Env vars, Worker config, outside APIs | `.claude/skills/env-vars/SKILL.md`    |
+| How a screen looks                    | `apps/web/DESIGN.md`                  |
+| Docs pages                            | `apps/docs/AGENTS.md`                 |
 
 ## Commands
 
 - One test file: `pnpm -F web exec vitest run tests/routes/login.test.tsx` (or `-F @bmc/api`). Use this while iterating.
 - Before finishing: `pnpm fix`, `pnpm check`, `pnpm check-types`, `pnpm test`.
-- After a schema change: `pnpm db:generate`. After a `wrangler.jsonc` change: `pnpm cf-typegen`.
+- After a schema change: `pnpm db:generate`. After a `cloudflare.config.ts` change: `pnpm cf-typegen`.
 
 ## Code
 

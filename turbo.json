@@ -11,11 +11,11 @@
     "build": {
       "dependsOn": ["^build"],
       "env": ["VITE_SERVER_URL"],
-      "outputs": ["dist/**"]
+      "outputs": [".cloudflare/output/**"]
     },
     "cf-typegen": {
-      "inputs": ["wrangler.jsonc"],
-      "outputs": ["worker-configuration.d.ts"]
+      "inputs": ["cloudflare.config.ts"],
+      "outputs": [".cloudflare/types/**"]
     },
     "check-types": {
       "dependsOn": ["cf-typegen"]

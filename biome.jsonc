@@ -13,7 +13,6 @@
   "files": {
     "includes": [
       "!**/routeTree.gen.ts",
-      "!**/worker-configuration.d.ts",
       "!**/src/migrations",
       // Written by the shadcn CLI and left as it wrote them (AGENTS.md, Styling).
       "!packages/ui/src/components",

@@ -19,7 +19,7 @@ packages/
 
 1. `pnpm install`
 2. Secrets come from [Infisical](https://infisical.com), never `.env` files. Once per machine: install the Infisical CLI, `infisical login`, then `infisical init` at the repo root (writes the project config, which is committed).
-3. `wrangler login` (needed for deploys and for `wrangler dev` to use the Hyperdrive config).
+3. `pnpm -F server exec cf auth login` (needed only to deploy from your machine).
 
 ### Secrets in Infisical
 
@@ -31,33 +31,33 @@ Folders mirror the repo. Each package script loads only its own folder.
 | `/apps/web`    | `VITE_SERVER_URL` (`http://localhost:3000`)                                                                                                                                                   | `VITE_SERVER_URL`                                      |
 | `/packages/db` | `DATABASE_URL` (the dev Postgres URL)                                                                                                                                                         | -                                                      |
 
-The server's Worker config lists these keys under `secrets.required`, so `wrangler dev` reads them from the environment Infisical injects and `wrangler deploy` refuses to ship if any are missing on Cloudflare.
+The server's Worker config declares these keys with `bindings.secret()`, so `cf dev` reads them from the environment Infisical injects.
 
 ## Commands
 
-| Command                                    | Does                                                         |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `pnpm dev`                                 | web, server and docs together                                |
-| `pnpm dev:web` / `dev:server` / `dev:docs` | one app                                                      |
-| `pnpm build`                               | build everything                                             |
-| `pnpm test`                                | Vitest across the workspace                                  |
-| `pnpm check-types`                         | regenerate Worker types, then typecheck every package        |
-| `pnpm check` / `pnpm fix`                  | Ultracite (Biome) lint + format                              |
-| `pnpm db:generate`                         | generate a migration from the schema                         |
-| `pnpm db:migrate`                          | apply migrations to the dev database                         |
-| `pnpm db:push` / `pnpm db:studio`          | push schema without a migration / open Drizzle Studio        |
-| `pnpm cf-typegen`                          | regenerate `worker-configuration.d.ts` from `wrangler.jsonc` |
-| `pnpm deploy`                              | deploy all three Workers                                     |
+| Command                                    | Does                                                  |
+| ------------------------------------------ | ----------------------------------------------------- |
+| `pnpm dev`                                 | web, server and docs together                         |
+| `pnpm dev:web` / `dev:server` / `dev:docs` | one app                                               |
+| `pnpm build`                               | build everything                                      |
+| `pnpm test`                                | Vitest across the workspace                           |
+| `pnpm check-types`                         | regenerate Worker types, then typecheck every package |
+| `pnpm check` / `pnpm fix`                  | Ultracite (Biome) lint + format                       |
+| `pnpm db:generate`                         | generate a migration from the schema                  |
+| `pnpm db:migrate`                          | apply migrations to the dev database                  |
+| `pnpm db:push` / `pnpm db:studio`          | push schema without a migration / open Drizzle Studio |
+| `pnpm cf-typegen`                          | regenerate Worker types from `cloudflare.config.ts`   |
+| `pnpm deploy`                              | deploy all three Workers                              |
 
 Run one test file: `pnpm -F web exec vitest run tests/path/to.test.tsx`.
 
 ## Deployment
 
-Each app is a plain Wrangler project (`apps/*/wrangler.jsonc`); there is no IaC layer.
+Each app is configured by `apps/*/cloudflare.config.ts` and run with Cloudflare's `cf` CLI; there is no IaC layer.
 
-- **server**: `wrangler deploy` bundles `src/index.ts`. Postgres is reached through the Hyperdrive binding `HYPERDRIVE`; create the Hyperdrive config once with `wrangler hyperdrive create` and put its ID in `wrangler.jsonc`. Production secrets reach the Worker through Infisical's Cloudflare Workers secret sync.
-- **web**: `vite build` (with the Cloudflare Vite plugin) then `wrangler deploy`. `VITE_SERVER_URL` is baked in at build time, so the `deploy` script loads Infisical's `prod` folder first.
-- **docs**: `vite build && wrangler deploy`.
+- **server**: `cf deploy` bundles `src/index.ts` with Wrangler, whose own settings are in `wrangler.config.ts`. Postgres is reached through the Hyperdrive binding `HYPERDRIVE`; create the Hyperdrive config once with `cf hyperdrive create` and put its ID in `cloudflare.config.ts`. Production secrets reach the Worker through Infisical's Cloudflare Workers secret sync.
+- **web**: `cf deploy` builds with the Cloudflare Vite plugin, then deploys. The `VITE_*` values are baked in at build time: Workers Builds supplies them as build variables, and a deploy from your machine needs `infisical run --env=prod --path=/apps/web -- pnpm run deploy` in `apps/web`.
+- **docs**: `cf deploy`.
 
 ## UI
 
