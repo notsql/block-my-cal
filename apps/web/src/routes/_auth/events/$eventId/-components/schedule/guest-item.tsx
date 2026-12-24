@@ -81,7 +81,7 @@ export const GuestItem = ({
   return (
     <Item
       aria-labelledby={nameId}
-      className="border-b-border flex-wrap items-start gap-x-3 gap-y-1 rounded-none border-x-0 border-t-0 px-0 py-3 last:border-b-0"
+      className="border-b-border flex-wrap items-start gap-x-3 gap-y-1 rounded-none border-x-0 border-t-0 px-5 py-3 last:border-b-0 sm:px-8 md:px-0"
       data-meeting={meeting?.id}
       role="listitem"
       size="sm"
@@ -98,7 +98,7 @@ export const GuestItem = ({
           {unexplained ? <WarningIcon label="Needs attention" /> : null}
         </span>
         {canManage ? (
-          <span className="flex w-8 justify-end">
+          <span className="-mr-2 flex w-8 justify-end md:mr-0">
             {meeting === null || name === null ? null : (
               <MeetingActionsMenu meeting={meeting} name={name} />
             )}

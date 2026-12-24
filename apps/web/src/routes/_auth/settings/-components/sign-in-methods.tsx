@@ -1,5 +1,6 @@
 import { Badge } from "@bmc/ui/components/badge";
 import { buttonVariants } from "@bmc/ui/components/button";
+import { cn } from "@bmc/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -59,7 +60,9 @@ export const SignInMethods = ({
           <SettingsRow
             action={
               <Link
-                className={buttonVariants({ size: "sm", variant: "outline" })}
+                className={cn(
+                  buttonVariants({ size: "sm", variant: "outline" })
+                )}
                 to="/account"
               >
                 Verify email

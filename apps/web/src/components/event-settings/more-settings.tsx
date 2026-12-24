@@ -9,7 +9,7 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export const MoreSettings = ({ children }: { children: ReactNode }) => (
-  <Collapsible className="border-t pt-4">
+  <Collapsible className="-mx-5 border-t px-5 pt-4 sm:-mx-8 sm:px-8 md:mx-0 md:px-0">
     <CollapsibleTrigger
       className={cn(
         buttonVariants({ variant: "ghost" }),

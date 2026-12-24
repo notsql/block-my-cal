@@ -28,6 +28,12 @@ const GeneralSettingsPage = () => {
   return (
     <div className="flex flex-col gap-4">
       <SettingsBack eventId={eventId} />
+      <div className="mb-4 flex flex-col gap-1">
+        <h2 className="text-lg font-semibold">General</h2>
+        <p className="text-muted-foreground text-sm">
+          The event's name and dates, and how guests book.
+        </p>
+      </div>
       <SettingsForm event={event} />
     </div>
   );

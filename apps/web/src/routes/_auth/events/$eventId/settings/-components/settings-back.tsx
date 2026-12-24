@@ -1,6 +1,7 @@
-import { buttonVariants } from "@bmc/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
+
+import { BACK_LINK_CLASS } from "@/components/back-link-class";
 
 import { useWideSettings } from "./use-wide-settings";
 
@@ -14,11 +15,7 @@ export const SettingsBack = ({ eventId }: { eventId: string }) => {
 
   return (
     <Link
-      className={buttonVariants({
-        className: "text-muted-foreground -ml-2.5 self-start",
-        size: "sm",
-        variant: "ghost",
-      })}
+      className={BACK_LINK_CLASS}
       params={{ eventId }}
       to="/events/$eventId/settings"
     >

@@ -28,7 +28,10 @@ export const ScheduleList = ({
   showRoom: boolean;
   teams: Team[];
 }) => (
-  <ItemGroup aria-label="Guests" className="gap-0 border-y">
+  <ItemGroup
+    aria-label="Guests"
+    className="-mx-5 w-auto gap-0 border-y sm:-mx-8 md:mx-0"
+  >
     {rows.map((row) => (
       <GuestItem
         canManage={canManage}

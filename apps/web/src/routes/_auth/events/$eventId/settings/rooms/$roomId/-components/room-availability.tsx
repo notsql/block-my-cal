@@ -1,6 +1,7 @@
-import { buttonVariants } from "@bmc/ui/components/button";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "lucide-react";
+import { ChevronLeftIcon } from "lucide-react";
+
+import { BACK_LINK_CLASS } from "@/components/back-link-class";
 
 import type { EventDetail } from "../../../../-components/event-detail";
 import { AvailabilityEditor } from "../../../../availability/-components/availability-editor";
@@ -16,14 +17,11 @@ export const RoomAvailability = ({
   <section aria-labelledby="room-heading" className="flex flex-col gap-6">
     <div className="flex flex-col gap-3">
       <Link
-        className={buttonVariants({
-          className: "-ml-2.5 self-start",
-          variant: "ghost",
-        })}
+        className={BACK_LINK_CLASS}
         params={{ eventId: event.id }}
         to="/events/$eventId/settings/rooms"
       >
-        <ArrowLeftIcon aria-hidden="true" />
+        <ChevronLeftIcon aria-hidden="true" />
         Rooms
       </Link>
       <div className="flex flex-col gap-1">

@@ -275,10 +275,10 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 
 ### Lists
 
-- **Event rows:** outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
+- **Event rows:** from md up, outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
 - **Connector rows:** the service's own full-colour logo in a small white hairline tile, its name and description, then one outline button on the right ("Connect"). Brand logos keep their own colours; this is the one exception to the Team Colour Rule on app screens.
 - **Loading:** skeleton rows in the same Item shape.
-- **Phone lists are line items, not cards.** Below md (768px), a list of things (settings pages, connectors) runs edge to edge: full-bleed past the gutter, a hairline above and below, hairlines between rows, no rounded box, no card around each row, and row icons hidden, to give the content the whole width. Connector rows are the exception: their logos stay, because they are how people recognise the service. From md up the same rows may become separate outline cards in a 12px-gap stack. The switch is styling only; desktop does not change when a phone layout does.
+- **Phone lists are line items, not cards.** Below md (768px), a list of things (events, guests, settings pages, connectors) runs edge to edge: full-bleed past the gutter, a hairline above and below, hairlines between rows, no rounded box, no card around each row, and row icons hidden, to give the content the whole width. Connector rows are the exception: their logos stay, because they are how people recognise the service. From md up the same rows may become separate outline cards in a 12px-gap stack. The switch is styling only; desktop does not change when a phone layout does.
 
 ### Booking Preview (hero)
 

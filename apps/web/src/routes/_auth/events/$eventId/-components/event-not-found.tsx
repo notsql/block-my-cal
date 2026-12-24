@@ -6,6 +6,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@bmc/ui/components/empty";
+import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 
 export const EventNotFound = () => (
@@ -21,7 +22,7 @@ export const EventNotFound = () => (
       </EmptyDescription>
     </EmptyHeader>
     <EmptyContent>
-      <Link className={buttonVariants({ variant: "outline" })} to="/events">
+      <Link className={cn(buttonVariants({ variant: "outline" }))} to="/events">
         Back to My events
       </Link>
     </EmptyContent>

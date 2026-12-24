@@ -1,17 +1,11 @@
-import { buttonVariants } from "@bmc/ui/components/button";
-import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
 
+import { BACK_LINK_CLASS } from "@/components/back-link-class";
+
 export const NewEventHeader = () => (
   <div className="mb-10 flex flex-col gap-4">
-    <Link
-      className={cn(
-        buttonVariants({ variant: "ghost", size: "sm" }),
-        "text-muted-foreground -ml-2.5 self-start px-2.5"
-      )}
-      to="/events"
-    >
+    <Link className={BACK_LINK_CLASS} to="/events">
       <ChevronLeftIcon aria-hidden="true" />
       My events
     </Link>

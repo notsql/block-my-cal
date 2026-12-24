@@ -8,6 +8,7 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 
 import { EventSettingsFields } from "@/components/event-settings/event-settings-fields";
+import { ActionBar } from "@/components/form/action-bar";
 import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
@@ -83,7 +84,8 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
           </Alert>
         ) : null}
 
-        <div className="bg-background/95 sticky bottom-0 -mx-5 flex items-center justify-end gap-3 border-t px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8">
+        {/* Reaches into the page's bottom padding, so it ends flush with the screen. */}
+        <ActionBar className="-mb-10">
           <Button
             disabled={!hasChanges}
             onClick={discard}
@@ -97,7 +99,7 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
             label="Save changes"
             pendingLabel="Saving…"
           />
-        </div>
+        </ActionBar>
       </form.AppForm>
       <UnsavedChangesDialog
         description="Your changes to this event's settings will be lost."

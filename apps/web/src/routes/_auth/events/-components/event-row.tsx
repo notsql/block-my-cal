@@ -6,12 +6,14 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@bmc/ui/components/item";
+import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { FORMAT_LABEL } from "@/components/event/event-labels";
 import { EventStatusBadge } from "@/components/event/event-status-badge";
 
 import { useFormat } from "@/components/use-format";
 
+import { EVENT_ROW_CLASS } from "./event-list-classes";
 import type { EventListItem } from "./event-list-item";
 
 const ROLE: Record<MemberRole, string> = {
@@ -24,7 +26,7 @@ export const EventRow = ({ event }: { event: EventListItem }) => {
 
   return (
     <Item
-      className="hover:bg-muted/50 relative py-4"
+      className={cn("hover:bg-muted/50 relative", EVENT_ROW_CLASS)}
       role="listitem"
       variant="outline"
     >

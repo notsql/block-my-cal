@@ -9,7 +9,10 @@ export const AppHeader = () => (
       <Link to="/events">
         <Wordmark />
       </Link>
-      <UserMenu />
+      {/* Pulled out by its padding, so the name lines up with the page's edge. */}
+      <div className="-mr-3">
+        <UserMenu />
+      </div>
     </div>
   </header>
 );

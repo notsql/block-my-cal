@@ -1,6 +1,7 @@
 import { MemberRole } from "@bmc/models/event-member";
 import { Alert, AlertDescription, AlertTitle } from "@bmc/ui/components/alert";
 import { buttonVariants } from "@bmc/ui/components/button";
+import { cn } from "@bmc/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CalendarClockIcon } from "lucide-react";
@@ -44,7 +45,7 @@ export const AvailabilityReminder = ({
       </AlertDescription>
       <div className="col-start-2 mt-2">
         <Link
-          className={buttonVariants({ size: "sm", variant: "outline" })}
+          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
           params={{ eventId: event.id }}
           to="/events/$eventId/availability"
         >

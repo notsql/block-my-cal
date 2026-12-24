@@ -1,6 +1,9 @@
 import { Button } from "@bmc/ui/components/button";
 import { Spinner } from "@bmc/ui/components/spinner";
 
+import { ActionBar } from "@/components/form/action-bar";
+
+// Reaches into the page's bottom padding, so it ends flush with the screen.
 export const SaveBar = ({
   hasChanges,
   onDiscard,
@@ -12,7 +15,7 @@ export const SaveBar = ({
   onSave: () => void;
   saving: boolean;
 }) => (
-  <div className="bg-background/95 sticky bottom-0 -mx-5 flex items-center justify-end gap-3 border-t px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8">
+  <ActionBar className="-mb-10">
     <Button
       disabled={!hasChanges || saving}
       onClick={onDiscard}
@@ -24,5 +27,5 @@ export const SaveBar = ({
       {saving ? <Spinner /> : null}
       {saving ? "Saving…" : "Save availability"}
     </Button>
-  </div>
+  </ActionBar>
 );

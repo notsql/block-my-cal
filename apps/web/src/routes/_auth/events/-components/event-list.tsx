@@ -8,6 +8,7 @@ import {
 import { ItemGroup } from "@bmc/ui/components/item";
 
 import { CreateEventButton } from "./create-event-button";
+import { EVENT_LIST_CLASS } from "./event-list-classes";
 import type { EventListItem } from "./event-list-item";
 import { EventRow } from "./event-row";
 
@@ -35,7 +36,7 @@ export const EventList = ({ events }: { events: EventListItem[] }) => {
   }
 
   return (
-    <ItemGroup className="gap-3">
+    <ItemGroup className={EVENT_LIST_CLASS}>
       {events.map((event) => (
         <EventRow event={event} key={event.id} />
       ))}

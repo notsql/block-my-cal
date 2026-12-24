@@ -115,7 +115,7 @@ export const EventSettingsFields = withForm({
           </FieldGroup>
         </FieldSet>
 
-        <FieldSeparator />
+        <FieldSeparator className="-mx-5 sm:-mx-8 md:mx-0" />
 
         <FieldSet>
           <FieldLegend className="text-lg font-semibold">
@@ -140,7 +140,7 @@ export const EventSettingsFields = withForm({
           </FieldGroup>
         </FieldSet>
 
-        <FieldSeparator />
+        <FieldSeparator className="-mx-5 sm:-mx-8 md:mx-0" />
 
         <FieldSet>
           <FieldLegend className="text-lg font-semibold">Booking</FieldLegend>
@@ -187,7 +187,7 @@ export const EventSettingsFields = withForm({
 
         {showAll ? (
           <>
-            <FieldSeparator />
+            <FieldSeparator className="-mx-5 sm:-mx-8 md:mx-0" />
             <FieldSet>
               <FieldLegend className="text-lg font-semibold">
                 Panels

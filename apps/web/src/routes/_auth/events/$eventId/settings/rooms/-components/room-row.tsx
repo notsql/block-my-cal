@@ -1,4 +1,5 @@
 import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
@@ -55,7 +56,7 @@ export const RoomRow = ({ room }: { room: Room }) => {
       <div className="flex shrink-0 gap-1">
         <Link
           aria-label={`Set availability for ${room.name}`}
-          className={buttonVariants({ variant: "outline" })}
+          className={cn(buttonVariants({ variant: "outline" }))}
           params={{ eventId: room.eventId, roomId: room.id }}
           to="/events/$eventId/settings/rooms/$roomId"
         >
