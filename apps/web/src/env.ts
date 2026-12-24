@@ -3,6 +3,7 @@ declare global {
     readonly VITE_GOOGLE_API_KEY?: string;
     readonly VITE_GOOGLE_APP_ID?: string;
     readonly VITE_SERVER_URL?: string;
+    readonly VITE_WEB_URL?: string;
   }
 }
 
@@ -30,4 +31,6 @@ export const ENV = {
     import.meta.env.VITE_GOOGLE_APP_ID
   ),
   VITE_SERVER_URL: required("VITE_SERVER_URL", import.meta.env.VITE_SERVER_URL),
+  // This site's own address, for the links search engines and link previews need in full.
+  VITE_WEB_URL: required("VITE_WEB_URL", import.meta.env.VITE_WEB_URL),
 } as const;

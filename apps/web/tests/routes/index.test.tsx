@@ -1,9 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Route } from "@/routes/index";
 
+import { headMeta } from "../head-meta";
 import { renderWithRouter } from "../render-with-router";
 
 const HomePage = Route.options.component as ComponentType;
@@ -16,6 +17,18 @@ const ANY_CALENDAR_APP = /any calendar app/u;
 const PANEL_FREE = /every team they picked has interviewers free/u;
 const ONE_WAY_SHEET = /Edits in the sheet are not read back\./u;
 
+const WEBSITE = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "notcal",
+  url: "https://bmc.test/",
+};
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
+
 describe("Landing page", () => {
   it("tells the whole flow up front", async () => {
     renderWithRouter(<HomePage />);
@@ -25,6 +38,18 @@ describe("Landing page", () => {
       name: "Interview panels, without the spreadsheet.",
     });
     screen.getByText(LANDS_IN_CALENDARS);
+  });
+
+  // Search engines read the HTML, so this counts the h1s that aria-hidden keeps from role queries.
+  it("has one h1 in its HTML, and still shows the sample event's name", async () => {
+    const { container } = renderWithRouter(<HomePage />);
+
+    await screen.findByText("Robotics Society Recruitment");
+    const titles = [...container.querySelectorAll("h1")].map(
+      (heading) => heading.textContent
+    );
+
+    expect(titles).toEqual(["Interview panels, without the spreadsheet."]);
   });
 
   it("says who pays and who needs an account", async () => {
@@ -80,5 +105,35 @@ describe("Landing page", () => {
       screen.getByText(tool, { selector: "dt" });
     }
     screen.getByText(ONE_WAY_SHEET);
+  });
+
+  it("tells search engines and link previews what it is and where it lives", async () => {
+    const head = await Route.options.head?.({} as never);
+
+    expect(headMeta(head?.meta)).toEqual({
+      title: "notcal: interview scheduling for recruitment rounds",
+      "name=description":
+        "Interview scheduling for recruitment rounds. Guests pick every time that suits them, hosts mark when they are free, and you send the meetings.",
+      "name=robots": "index, follow",
+      "property=og:title":
+        "notcal: interview scheduling for recruitment rounds",
+      "property=og:description":
+        "Interview scheduling for recruitment rounds. Guests pick every time that suits them, hosts mark when they are free, and you send the meetings.",
+      "property=og:url": "https://bmc.test/",
+      "script:ld+json": WEBSITE,
+    });
+    expect(head?.links).toEqual([
+      { rel: "canonical", href: "https://bmc.test/" },
+    ]);
+  });
+
+  it("gives search engines an address without a double slash when the site's address ends in one", async () => {
+    vi.stubEnv("VITE_WEB_URL", "https://bmc.test/");
+    vi.resetModules();
+    const fresh = await import("@/routes/index");
+
+    const head = await fresh.Route.options.head?.({} as never);
+
+    expect(headMeta(head?.meta)["script:ld+json"]).toEqual(WEBSITE);
   });
 });

@@ -11,6 +11,7 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
 import { AuthFrame } from "@/components/auth-frame";
 import { NotFound } from "@/components/not-found";
+import { ENV } from "@/env";
 import type { orpc } from "@/utils/orpc";
 
 import appCss from "../index.css?url";
@@ -62,6 +63,44 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       {
         name: "theme-color",
         content: "#ffffff",
+      },
+      // Guest and invite addresses contain access tokens, so a page is private unless it says otherwise.
+      {
+        name: "robots",
+        content: "noindex",
+      },
+      // No og:title, og:url or canonical link here: every page would inherit them.
+      {
+        property: "og:site_name",
+        content: "notcal",
+      },
+      {
+        property: "og:type",
+        content: "website",
+      },
+      {
+        property: "og:locale",
+        content: "en_GB",
+      },
+      {
+        property: "og:image",
+        content: new URL("/og.png", ENV.VITE_WEB_URL).href,
+      },
+      {
+        property: "og:image:width",
+        content: "1200",
+      },
+      {
+        property: "og:image:height",
+        content: "630",
+      },
+      {
+        property: "og:image:alt",
+        content: "notcal: interview panels, without the spreadsheet",
+      },
+      {
+        name: "twitter:card",
+        content: "summary_large_image",
       },
     ],
     links: [

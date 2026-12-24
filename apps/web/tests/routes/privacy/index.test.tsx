@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { Route } from "@/routes/privacy/index";
 
+import { headMeta } from "../../head-meta";
 import { renderWithRouter } from "../../render-with-router";
 
 const PrivacyPage = Route.options.component as ComponentType;
@@ -52,5 +53,23 @@ describe("Privacy policy", () => {
     const links = await screen.findAllByRole("link", { name: "dev@notdns.me" });
 
     expect(links[0]?.getAttribute("href")).toBe("mailto:dev@notdns.me");
+  });
+
+  it("tells search engines and link previews what it is and where it lives", async () => {
+    const head = await Route.options.head?.({} as never);
+
+    expect(headMeta(head?.meta)).toEqual({
+      title: "Privacy policy · notcal",
+      "name=description":
+        "What notcal collects, why, who sees it, and how to have it corrected or deleted.",
+      "name=robots": "index, follow",
+      "property=og:title": "Privacy policy · notcal",
+      "property=og:description":
+        "What notcal collects, why, who sees it, and how to have it corrected or deleted.",
+      "property=og:url": "https://bmc.test/privacy",
+    });
+    expect(head?.links).toEqual([
+      { rel: "canonical", href: "https://bmc.test/privacy" },
+    ]);
   });
 });

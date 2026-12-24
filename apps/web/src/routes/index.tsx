@@ -16,9 +16,11 @@ import { PageFrame } from "@/components/page-frame";
 import { SiteFooter } from "@/components/site-footer";
 import { Wordmark } from "@/components/wordmark";
 import { AuthMode } from "@/lib/auth-mode";
+import { publicPageHead } from "@/lib/page-head";
 
 import { BookingPreview } from "./-components/booking-preview";
 import { RoleMark, RoleMarkKind } from "./-components/role-mark";
+import { WEBSITE_JSON_LD } from "./-components/website-json-ld";
 
 const ROLES = [
   {
@@ -117,9 +119,10 @@ const HomePage = () => (
             Interview panels, without the spreadsheet.
           </h1>
           <p className="text-muted-foreground max-w-2xl text-base leading-relaxed text-pretty sm:text-lg">
-            Guests tick the teams they are applying to and pick every time that
-            suits them. Hosts mark when they are free. You check the drafts and
-            send, and the meeting lands in everyone's calendar.
+            Interview scheduling for recruitment rounds. Guests tick the teams
+            they are applying to and pick every time that suits them. Hosts mark
+            when they are free. You check the drafts and send, and the meeting
+            lands in everyone's calendar.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
@@ -260,7 +263,14 @@ const HomePage = () => (
 
 export const Route = createFileRoute("/")({
   component: HomePage,
-  head: () => ({
-    meta: [{ title: "notcal: interview scheduling for recruitment rounds" }],
-  }),
+  head: () => {
+    const { meta, links } = publicPageHead({
+      title: "notcal: interview scheduling for recruitment rounds",
+      description:
+        "Interview scheduling for recruitment rounds. Guests pick every time that suits them, hosts mark when they are free, and you send the meetings.",
+      path: "/",
+    });
+
+    return { meta: [...meta, WEBSITE_JSON_LD], links };
+  },
 });

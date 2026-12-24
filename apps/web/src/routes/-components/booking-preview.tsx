@@ -48,7 +48,7 @@ export const BookingPreview = () => (
       </div>
       <div className="bg-muted/50 flex justify-center px-4 pt-8 sm:p-5">
         <GuestCard>
-          <BookingHeader event={SAMPLE_EVENT} />
+          <BookingHeader event={SAMPLE_EVENT} titleAs="p" />
           <CardContent className="flex flex-col gap-3 px-4 sm:px-8">
             <GridLegend tint={tint} />
             <AvailabilityGrid

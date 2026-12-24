@@ -8,6 +8,12 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
+    env: {
+      VITE_GOOGLE_API_KEY: "test-key",
+      VITE_GOOGLE_APP_ID: "test-app",
+      VITE_SERVER_URL: "http://localhost:3000",
+      VITE_WEB_URL: "https://bmc.test",
+    },
     environment: "jsdom",
     include: ["tests/**/*.test.{ts,tsx}"],
     passWithNoTests: true,

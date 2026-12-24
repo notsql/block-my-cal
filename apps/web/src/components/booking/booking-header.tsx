@@ -9,7 +9,15 @@ import { formatDateRange, formatDateTime } from "@/lib/format";
 import { zoneName } from "@/lib/zone-name";
 import type { PublicEvent } from "./booking-types";
 
-export const BookingHeader = ({ event }: { event: PublicEvent }) => {
+interface BookingHeaderProps {
+  event: PublicEvent;
+  titleAs?: "h1" | "p";
+}
+
+export const BookingHeader = ({
+  event,
+  titleAs: Title = "h1",
+}: BookingHeaderProps) => {
   const deadline =
     event.mode === EventMode.Bulk && event.bulkDeadline !== null
       ? formatDateTime(event.bulkDeadline, event.timeZone)
@@ -26,9 +34,9 @@ export const BookingHeader = ({ event }: { event: PublicEvent }) => {
   return (
     <CardHeader className="gap-2 px-4 sm:px-8">
       <CardTitle>
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">
+        <Title className="text-2xl font-semibold tracking-tight text-balance">
           {event.name}
-        </h1>
+        </Title>
       </CardTitle>
       <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums">
         {details.map((detail, index) => (
