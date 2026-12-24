@@ -1,10 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
 import { Route } from "@/routes/_auth/route";
 import { createQueryClient } from "@/utils/query-client";
 
+import { openRoute } from "../../open-routes";
 import { signedInAs } from "../../session-at-navigation";
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
@@ -27,9 +29,19 @@ const failed = {
 const open = async (queryClient: QueryClient): Promise<unknown> => {
   const beforeLoad = Route.options.beforeLoad as unknown as (input: {
     context: { queryClient: QueryClient };
+    location: object;
   }) => Promise<unknown>;
 
-  return await beforeLoad({ context: { queryClient } });
+  return await beforeLoad({
+    context: { queryClient },
+    location: {
+      hash: "",
+      href: "/events",
+      pathname: "/events",
+      search: {},
+      searchStr: "",
+    },
+  });
 };
 
 beforeEach(() => {
@@ -61,6 +73,30 @@ describe("signed-in pages", () => {
       });
       expect(toastError).not.toHaveBeenCalled();
       expect(await open(queryClient)).toEqual({ session: ada });
+    }
+  );
+
+  it.each([
+    { name: "", address: "/events" },
+    { name: "   ", address: "/events" },
+    { name: "", address: "/events?view=week" },
+  ])(
+    "send somebody whose name is '$name' to give one, then back to $address",
+    async ({ name, address }) => {
+      getSession.mockResolvedValue(signedInAs("ada@example.com", name));
+
+      const { router } = await openRoute({
+        address,
+        blank: ["/login", "/welcome"],
+        child: "/events",
+        id: "/_auth",
+        route: Route,
+      });
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/welcome");
+      });
+      expect(router.state.location.search).toEqual({ redirect: address });
     }
   );
 });

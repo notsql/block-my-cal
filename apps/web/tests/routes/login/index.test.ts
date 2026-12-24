@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -20,8 +20,8 @@ import { signedInAs } from "../../session-at-navigation";
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     getSession: vi.fn(),
-    signIn: { email: vi.fn(), social: vi.fn() },
-    signUp: { email: vi.fn() },
+    emailOtp: { sendVerificationOtp: vi.fn() },
+    signIn: { email: vi.fn(), emailOtp: vi.fn(), social: vi.fn() },
   },
 }));
 
@@ -67,7 +67,9 @@ const openLogin = async (path: string) => {
       createElement(RouterProvider, { router } as never)
     )
   );
-  await screen.findByRole("heading", { name: "Sign in" });
+  await screen.findByRole("heading", {
+    name: "Sign in or create an account",
+  });
 };
 
 it("explains the error in the address", async () => {
@@ -85,8 +87,33 @@ it.each(["/login", "/login?error=42", "/login?error=%5B%22a%22%5D"])(
   async (path) => {
     await openLogin(path);
 
+    screen.getByRole("button", { name: "Email me a code" });
+    screen.getByRole("button", { name: "Use a password" });
     screen.getByRole("button", { name: "Continue with Google" });
     screen.getByRole("button", { name: "Continue with Microsoft" });
     expect(screen.queryByRole("alert")).toBeNull();
+  }
+);
+
+// Links from before there was one page for new and returning people.
+it.each(["signup", "signin"])(
+  "still opens an old link with mode=%s and keeps its redirect",
+  async (mode) => {
+    vi.mocked(authClient.signIn.social).mockReturnValue(
+      new Promise(() => undefined) as never
+    );
+    await openLogin(`/login?mode=${mode}&redirect=%2Finvite%2Ftok_abc`);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue with Google" })
+    );
+
+    await waitFor(() => {
+      expect(authClient.signIn.social).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          callbackURL: `${window.location.origin}/invite/tok_abc`,
+        })
+      );
+    });
   }
 );

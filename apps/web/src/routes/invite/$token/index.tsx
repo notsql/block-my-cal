@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AuthFrame } from "@/components/auth-frame";
-import { signedInEmail } from "@/lib/signed-in-email";
+import { hasName } from "@/lib/has-name";
+import { signedInUser } from "@/lib/signed-in-email";
 
 import { InvitePanel } from "./-components/invite-panel";
 
@@ -19,7 +20,16 @@ const InvitePage = () => {
 
 export const Route = createFileRoute("/invite/$token/")({
   ssr: false,
-  beforeLoad: async () => ({ signedInAs: await signedInEmail() }),
+  beforeLoad: async ({ location }) => {
+    const user = await signedInUser();
+
+    // The page accepts the invitation by itself, and organisers see the name of whoever did.
+    if (user !== null && !hasName(user)) {
+      throw redirect({ to: "/welcome", search: { redirect: location.href } });
+    }
+
+    return { signedInAs: user?.email ?? null };
+  },
   head: () => ({ meta: [{ title: "Your invitation · notcal" }] }),
   component: InvitePage,
 });

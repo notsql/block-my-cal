@@ -3,13 +3,14 @@ import type { Database } from "@bmc/db";
 import { user } from "@bmc/db/schema/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordingEmails } from "./helpers/auth-emails";
 import { createTestDb, createUser, idTokenWith } from "./helpers/db";
 
 const WEB = "http://localhost:3001";
 const SERVER = "http://localhost:3000";
 const EMAIL = "alice@example.com";
 const LANDING = `${WEB}/events`;
-const ERROR_URL = `${WEB}/login?mode=signin`;
+const ERROR_URL = `${WEB}/login?redirect=%2Finvite%2Ftok_abc`;
 const CALENDAR_SCOPE = "https://example.com/calendar";
 const EXPIRED_COOKIE = /;\s*max-age=0(?:;|$)/iu;
 const SESSION_COOKIE = /session_token=[^;]/u;
@@ -71,7 +72,8 @@ const setUp = async () => {
       MICROSOFT_CLIENT_ID: "test-client-id",
       MICROSOFT_CLIENT_SECRET: "test-client-secret",
     },
-    db
+    db,
+    recordingEmails()
   );
 
   const post = async (path: string, body: object, cookie = "") =>
@@ -211,7 +213,7 @@ describe.each(PROVIDERS)("signing in with %s", (provider) => {
 
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.origin + location.pathname).toBe(`${WEB}/login`);
-    expect(location.searchParams.get("mode")).toBe("signin");
+    expect(location.searchParams.get("redirect")).toBe("/invite/tok_abc");
     expect(location.searchParams.get("error")).toBe("account_not_linked");
     expect(cookiesOf(response.headers)).not.toMatch(SESSION_COOKIE);
     expect(await db.query.account.findMany()).toEqual([]);

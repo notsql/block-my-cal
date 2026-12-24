@@ -14,6 +14,8 @@ import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as PrivacyIndexRouteImport } from './routes/privacy/index'
 import { Route as TermsIndexRouteImport } from './routes/terms/index'
+import { Route as WelcomeIndexRouteImport } from './routes/welcome/index'
+import { Route as AuthAccountIndexRouteImport } from './routes/_auth/account/index'
 import { Route as AuthEventsIndexRouteImport } from './routes/_auth/events/index'
 import { Route as AuthEventsEventIdRouteRouteImport } from './routes/_auth/events/$eventId/route'
 import { Route as BookSlugIndexRouteImport } from './routes/book/$slug/index'
@@ -60,6 +62,16 @@ const TermsIndexRoute = TermsIndexRouteImport.update({
   id: '/terms/',
   path: '/terms/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeIndexRoute = WelcomeIndexRouteImport.update({
+  id: '/welcome/',
+  path: '/welcome/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthAccountIndexRoute = AuthAccountIndexRouteImport.update({
+  id: '/account/',
+  path: '/account/',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthEventsIndexRoute = AuthEventsIndexRouteImport.update({
   id: '/events/',
@@ -192,7 +204,9 @@ export interface FileRoutesByFullPath {
   '/login/': typeof LoginIndexRoute
   '/privacy/': typeof PrivacyIndexRoute
   '/terms/': typeof TermsIndexRoute
+  '/welcome/': typeof WelcomeIndexRoute
   '/events/$eventId': typeof AuthEventsEventIdRouteRouteWithChildren
+  '/account/': typeof AuthAccountIndexRoute
   '/events/': typeof AuthEventsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
   '/g/$token/': typeof GTokenIndexRoute
@@ -220,6 +234,8 @@ export interface FileRoutesByTo {
   '/login': typeof LoginIndexRoute
   '/privacy': typeof PrivacyIndexRoute
   '/terms': typeof TermsIndexRoute
+  '/welcome': typeof WelcomeIndexRoute
+  '/account': typeof AuthAccountIndexRoute
   '/events': typeof AuthEventsIndexRoute
   '/book/$slug': typeof BookSlugIndexRoute
   '/g/$token': typeof GTokenIndexRoute
@@ -248,7 +264,9 @@ export interface FileRoutesById {
   '/login/': typeof LoginIndexRoute
   '/privacy/': typeof PrivacyIndexRoute
   '/terms/': typeof TermsIndexRoute
+  '/welcome/': typeof WelcomeIndexRoute
   '/_auth/events/$eventId': typeof AuthEventsEventIdRouteRouteWithChildren
+  '/_auth/account/': typeof AuthAccountIndexRoute
   '/_auth/events/': typeof AuthEventsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
   '/g/$token/': typeof GTokenIndexRoute
@@ -278,7 +296,9 @@ export interface FileRouteTypes {
     | '/login/'
     | '/privacy/'
     | '/terms/'
+    | '/welcome/'
     | '/events/$eventId'
+    | '/account/'
     | '/events/'
     | '/book/$slug/'
     | '/g/$token/'
@@ -306,6 +326,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/privacy'
     | '/terms'
+    | '/welcome'
+    | '/account'
     | '/events'
     | '/book/$slug'
     | '/g/$token'
@@ -333,7 +355,9 @@ export interface FileRouteTypes {
     | '/login/'
     | '/privacy/'
     | '/terms/'
+    | '/welcome/'
     | '/_auth/events/$eventId'
+    | '/_auth/account/'
     | '/_auth/events/'
     | '/book/$slug/'
     | '/g/$token/'
@@ -363,6 +387,7 @@ export interface RootRouteChildren {
   LoginIndexRoute: typeof LoginIndexRoute
   PrivacyIndexRoute: typeof PrivacyIndexRoute
   TermsIndexRoute: typeof TermsIndexRoute
+  WelcomeIndexRoute: typeof WelcomeIndexRoute
   BookSlugIndexRoute: typeof BookSlugIndexRoute
   GTokenIndexRoute: typeof GTokenIndexRoute
   InviteTokenIndexRoute: typeof InviteTokenIndexRoute
@@ -404,6 +429,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/terms/'
       preLoaderRoute: typeof TermsIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/welcome/': {
+      id: '/welcome/'
+      path: '/welcome'
+      fullPath: '/welcome/'
+      preLoaderRoute: typeof WelcomeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_auth/account/': {
+      id: '/_auth/account/'
+      path: '/account'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AuthAccountIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/_auth/events/': {
       id: '/_auth/events/'
@@ -631,6 +670,7 @@ const AuthEventsEventIdRouteRouteWithChildren =
 
 interface AuthRouteRouteChildren {
   AuthEventsEventIdRouteRoute: typeof AuthEventsEventIdRouteRouteWithChildren
+  AuthAccountIndexRoute: typeof AuthAccountIndexRoute
   AuthEventsIndexRoute: typeof AuthEventsIndexRoute
   AuthConnectOnedriveIndexRoute: typeof AuthConnectOnedriveIndexRoute
   AuthEventsNewIndexRoute: typeof AuthEventsNewIndexRoute
@@ -638,6 +678,7 @@ interface AuthRouteRouteChildren {
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthEventsEventIdRouteRoute: AuthEventsEventIdRouteRouteWithChildren,
+  AuthAccountIndexRoute: AuthAccountIndexRoute,
   AuthEventsIndexRoute: AuthEventsIndexRoute,
   AuthConnectOnedriveIndexRoute: AuthConnectOnedriveIndexRoute,
   AuthEventsNewIndexRoute: AuthEventsNewIndexRoute,
@@ -653,6 +694,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginIndexRoute: LoginIndexRoute,
   PrivacyIndexRoute: PrivacyIndexRoute,
   TermsIndexRoute: TermsIndexRoute,
+  WelcomeIndexRoute: WelcomeIndexRoute,
   BookSlugIndexRoute: BookSlugIndexRoute,
   GTokenIndexRoute: GTokenIndexRoute,
   InviteTokenIndexRoute: InviteTokenIndexRoute,

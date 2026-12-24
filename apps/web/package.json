@@ -14,6 +14,8 @@
     "@bmc/api": "workspace:*",
     "@bmc/models": "workspace:*",
     "@bmc/ui": "workspace:*",
+    "@dicebear/core": "catalog:",
+    "@dicebear/styles": "catalog:",
     "@googleworkspace/drive-picker-element": "catalog:",
     "@orpc/client": "catalog:",
     "@orpc/tanstack-query": "catalog:",

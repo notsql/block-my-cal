@@ -2,17 +2,13 @@ import type { AuthProvider } from "@bmc/models/auth";
 import { Button } from "@bmc/ui/components/button";
 import { useEffect, useState } from "react";
 
-import type { AuthMode } from "@/lib/auth-mode";
-
 import { openProvider, SOCIAL_PROVIDERS } from "./social-sign-in";
 
 export const SocialButtons = ({
-  mode,
   redirect,
   onStart,
   onError,
 }: {
-  mode: AuthMode;
   redirect?: string;
   onStart: () => void;
   onError: (message: string) => void;
@@ -36,7 +32,7 @@ export const SocialButtons = ({
     onStart();
     setOpening(provider);
 
-    const failure = await openProvider({ provider, mode, redirect });
+    const failure = await openProvider({ provider, redirect });
 
     // The browser is on its way to the provider, so the buttons stay as they are.
     if (failure === null) {

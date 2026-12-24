@@ -15,7 +15,6 @@ import { FrameDivider } from "@/components/frame-divider";
 import { PageFrame } from "@/components/page-frame";
 import { SiteFooter } from "@/components/site-footer";
 import { Wordmark } from "@/components/wordmark";
-import { AuthMode } from "@/lib/auth-mode";
 import { publicPageHead } from "@/lib/page-head";
 
 import { BookingPreview } from "./-components/booking-preview";
@@ -102,7 +101,6 @@ const HomePage = () => (
             buttonVariants(),
             "hidden h-9 px-3 text-sm sm:inline-flex"
           )}
-          search={{ mode: AuthMode.SignUp }}
           to="/login"
         >
           Start an event
@@ -125,11 +123,7 @@ const HomePage = () => (
             lands in everyone's calendar.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link
-              className={startClasses}
-              search={{ mode: AuthMode.SignUp }}
-              to="/login"
-            >
+            <Link className={startClasses} to="/login">
               Start an event
             </Link>
             <a
@@ -245,11 +239,7 @@ const HomePage = () => (
             book. Volunteers never need a paid seat.
           </p>
         </div>
-        <Link
-          className={startClasses}
-          search={{ mode: AuthMode.SignUp }}
-          to="/login"
-        >
+        <Link className={startClasses} to="/login">
           Start an event
         </Link>
       </section>

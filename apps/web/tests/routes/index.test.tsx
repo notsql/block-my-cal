@@ -58,6 +58,17 @@ describe("Landing page", () => {
     await screen.findByText(WHO_NEEDS_WHAT);
   });
 
+  it("starts everyone, new or returning, at the same sign-in page", async () => {
+    renderWithRouter(<HomePage />);
+
+    const signIn = await screen.findByRole("link", { name: "Sign in" });
+    const starts = screen.getAllByRole("link", { name: "Start an event" });
+
+    for (const link of [signIn, ...starts]) {
+      expect(link.getAttribute("href")).toBe("/login");
+    }
+  });
+
   it("puts how it works before the comparison", async () => {
     renderWithRouter(<HomePage />);
 

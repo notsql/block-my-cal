@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 
 import { AppHeader } from "@/components/app-header";
+import { hasName } from "@/lib/has-name";
 import { currentSession } from "@/lib/session";
 
 const AuthLayout = () => {
@@ -26,11 +27,15 @@ const AuthLayout = () => {
 export const Route = createFileRoute("/_auth")({
   ssr: false,
   component: AuthLayout,
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, location }) => {
     const session = await currentSession(context.queryClient);
 
     if (!session.data) {
       throw redirect({ to: "/login" });
+    }
+
+    if (!hasName(session.data.user)) {
+      throw redirect({ to: "/welcome", search: { redirect: location.href } });
     }
 
     return { session };

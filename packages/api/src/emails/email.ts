@@ -9,7 +9,7 @@ export interface EmailContent {
 }
 
 export interface Email extends EmailContent {
-  replyTo: string;
+  replyTo?: string;
   to: string;
 }
 

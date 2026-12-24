@@ -5,8 +5,8 @@ import { currentSession } from "@/lib/session";
 import type { renderWithRouter } from "./render-with-router";
 
 // What authClient.getSession() resolves to when somebody is signed in.
-export const signedInAs = (email: string) =>
-  ({ data: { user: { email } }, error: null }) as never;
+export const signedInAs = (email: string, name = "Ada", emailVerified = true) =>
+  ({ data: { user: { email, emailVerified, name } }, error: null }) as never;
 
 // Whose session the app sees at the moment it navigates, as the next page's check would.
 export const watchSessionAtNavigation = (

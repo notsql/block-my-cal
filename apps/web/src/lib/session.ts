@@ -16,6 +16,12 @@ export const currentSession = (queryClient: QueryClient) =>
     meta: { showsOwnError: true },
   });
 
+// For a change to the signed-in person, such as their name: the next check asks the server again.
+// Signing in or out needs forgetAccount.
+export const recheckSession = (queryClient: QueryClient): void => {
+  queryClient.removeQueries({ queryKey: SESSION_KEY });
+};
+
 // Everything cached belongs to the account, not only its session, so the next account in this
 // tab never sees it.
 export const forgetAccount = (queryClient: QueryClient): void => {

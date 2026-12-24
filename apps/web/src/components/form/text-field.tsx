@@ -14,8 +14,10 @@ import { useFieldContext } from "./form-context";
 interface TextFieldProps {
   action?: ReactNode;
   autoComplete?: string;
+  // Takes the keyboard as it appears.
+  autoFocus?: boolean;
   description?: string;
-  inputMode?: "email" | "url";
+  inputMode?: "email" | "numeric" | "url";
   label: string;
   type?: "email" | "password" | "text";
 }
@@ -23,6 +25,7 @@ interface TextFieldProps {
 export const TextField = ({
   action,
   autoComplete,
+  autoFocus,
   description,
   inputMode,
   label,
@@ -40,6 +43,7 @@ export const TextField = ({
     <Input
       aria-invalid={invalid}
       autoComplete={autoComplete}
+      autoFocus={autoFocus}
       id={id}
       inputMode={inputMode}
       name={field.name}

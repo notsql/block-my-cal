@@ -12,7 +12,9 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { z } from "zod";
 
+import { authEmails } from "./emails";
 import { runJobsAfterResponse, scheduled } from "./jobs";
 
 interface AppEnv {
@@ -26,6 +28,10 @@ const rpcHandler = new RPCHandler(appRouter, {
   plugins: [csrfProtection()],
   interceptors: [onError(logUnexpectedError)],
 });
+
+const codeRequest = z.object({ email: z.string() });
+
+const TOO_MANY_ATTEMPTS = { message: "Too many attempts; try again later" };
 
 const app = new Hono<AppEnv>();
 
@@ -46,7 +52,7 @@ app.use(
 // of the database middleware, so a refused attempt opens no connection.
 app.on(
   "POST",
-  ["/api/auth/sign-in/*", "/api/auth/sign-up/*"],
+  ["/api/auth/sign-in/*", "/api/auth/sign-up/*", "/api/auth/email-otp/*"],
   async (c, next) => {
     const ip = c.req.header("cf-connecting-ip");
 
@@ -57,19 +63,45 @@ app.on(
     const { success } = await env.AUTH_IP_LIMITER.limit({ key: ip });
 
     if (!success) {
-      return c.json({ message: "Too many attempts; try again later" }, 429);
+      return c.json(TOO_MANY_ATTEMPTS, 429);
     }
 
     return await next();
   }
 );
 
+// Per address, so nobody can fill somebody else's inbox with codes from many IPs.
+app.post("/api/auth/email-otp/send-verification-otp", async (c, next) => {
+  // A clone, because Better Auth reads the body itself.
+  const body = codeRequest.safeParse(
+    await c.req.raw
+      .clone()
+      .json()
+      .catch(() => null)
+  );
+
+  // Better Auth refuses a request without an address.
+  if (!body.success) {
+    return await next();
+  }
+
+  const { success } = await env.CODE_EMAIL_LIMITER.limit({
+    key: body.data.email.toLowerCase(),
+  });
+
+  if (!success) {
+    return c.json(TOO_MANY_ATTEMPTS, 429);
+  }
+
+  return await next();
+});
+
 // Workers cannot share I/O objects between requests, so each request gets its own client,
 // closed once the response is sent. Hyperdrive does the real connection pooling.
 app.use("/*", async (c, next) => {
   const db = await createDb(env.HYPERDRIVE.connectionString);
   c.set("db", db);
-  const auth = createAuth(env, db);
+  const auth = createAuth(env, db, authEmails);
   c.set("auth", auth);
 
   const { queued } = await trackQueuedJobs(next);

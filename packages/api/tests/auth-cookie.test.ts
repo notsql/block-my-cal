@@ -1,6 +1,7 @@
 import { createAuth } from "@bmc/auth";
 import { describe, expect, it } from "vitest";
 
+import { recordingEmails } from "./helpers/auth-emails";
 import { createTestDb } from "./helpers/db";
 
 const SAME_SITE_LAX = /SameSite=Lax/iu;
@@ -16,7 +17,8 @@ const testAuth = async () =>
       MICROSOFT_CLIENT_ID: "test-client-id",
       MICROSOFT_CLIENT_SECRET: "test-client-secret",
     },
-    await createTestDb()
+    await createTestDb(),
+    recordingEmails()
   );
 
 describe("session cookie", () => {

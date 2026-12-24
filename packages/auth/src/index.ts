@@ -6,8 +6,17 @@ import { AUTH_ID_PREFIXES, AuthProvider } from "@bmc/models/auth";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 
+import type { AuthEmails } from "./auth-emails";
+import {
+  emailCodes,
+  guardEmailCodes,
+  reportFailedSends,
+  UNUSED_CODE_PATHS,
+} from "./email-codes";
 import { microsoftRefresh } from "./microsoft";
 import { MAX_NAME_LENGTH, providerName } from "./provider-name";
+
+export type { AuthEmails } from "./auth-emails";
 
 // A database hook that refuses a user row whose name is too long; returning nothing lets it through.
 const checkName = (user: { name?: string }): Promise<void> => {
@@ -32,7 +41,11 @@ export interface AuthConfig {
   MICROSOFT_CLIENT_SECRET: string;
 }
 
-export const createAuth = (env: AuthConfig, database: Database) =>
+export const createAuth = (
+  env: AuthConfig,
+  database: Database,
+  emails: AuthEmails
+) =>
   betterAuth({
     database: drizzleAdapter(database, {
       provider: "pg",
@@ -123,7 +136,9 @@ export const createAuth = (env: AuthConfig, database: Database) =>
         httpOnly: true,
       },
     },
-    plugins: [],
+    disabledPaths: UNUSED_CODE_PATHS,
+    hooks: { before: guardEmailCodes },
+    plugins: [emailCodes(emails), reportFailedSends],
   });
 
 export type Auth = ReturnType<typeof createAuth>;

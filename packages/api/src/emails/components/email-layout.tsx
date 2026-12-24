@@ -6,6 +6,8 @@ import { MeetingDetails } from "./meeting-details";
 import { colour, fontStack } from "./theme";
 
 export interface EmailParts {
+  // From notcal itself rather than an organiser, so a reply reaches nobody.
+  fromNotcal?: boolean;
   link?: { href: string; label: string };
   // A labelled list of names, such as a panel's guests.
   list?: { items: string[]; label: string };
@@ -172,8 +174,9 @@ export const EmailLayout = ({ parts }: { parts: EmailParts }) => {
                       padding: "20px 32px 0",
                     }}
                   >
-                    Sent by notcal for the event's organisers. Reply to this
-                    email to reach them.
+                    {parts.fromNotcal
+                      ? "Sent by notcal. Replies to this email are not read."
+                      : "Sent by notcal for the event's organisers. Reply to this email to reach them."}
                   </td>
                 </tr>
               </table>

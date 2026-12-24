@@ -6,21 +6,17 @@ import { createGoogleSheets } from "@bmc/api/connectors/google-sheets/client";
 import { createMicrosoftExcel } from "@bmc/api/connectors/microsoft-excel/client";
 import { createOutlookCalendar } from "@bmc/api/connectors/outlook-calendar/client";
 import { createVideoCallClients } from "@bmc/api/connectors/video/video-call.service";
-import { createResendSender } from "@bmc/api/lib/resend";
 import { deleteOldFailedJobs } from "@bmc/api/services/job.service";
 import type { Auth } from "@bmc/auth";
 import { createAuth } from "@bmc/auth";
 import { createDb } from "@bmc/db";
 
+import { authEmails, sendEmail } from "./emails";
+
 // waitUntil allows about 30 seconds after the response, and the last pass needs time to finish.
 const AFTER_RESPONSE_MAX_MS = 15_000;
 // Cloudflare stops a cron run at 15 minutes.
 const CRON_MAX_MS = 10 * 60_000;
-
-const sendEmail = createResendSender({
-  apiKey: env.RESEND_API_KEY,
-  from: env.EMAIL_FROM,
-});
 
 // Better Auth refreshes the organiser's token when it has expired, Google's or Microsoft's.
 const accessTokenFor =
@@ -60,7 +56,7 @@ export const scheduled = async (): Promise<void> => {
   const db = await createDb(env.HYPERDRIVE.connectionString);
 
   try {
-    const auth = createAuth(env, db);
+    const auth = createAuth(env, db, authEmails);
 
     await drainJobs(db, clientsFor(auth), { maxMs: CRON_MAX_MS });
     await deleteOldFailedJobs(db, new Date());

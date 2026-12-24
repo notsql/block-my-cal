@@ -64,11 +64,19 @@ export default defineConfig({
           period: 60,
         },
       }),
-      // Limit on signing in and up, against password guessing, per caller IP.
+      // Limit on signing in and up and on emailed codes, against guessing, per caller IP.
       AUTH_IP_LIMITER: bindings.rateLimit({
         namespace: "1005",
         simple: {
           limit: 10,
+          period: 60,
+        },
+      }),
+      // Limit on emailing a sign-in or verification code, per address.
+      CODE_EMAIL_LIMITER: bindings.rateLimit({
+        namespace: "1006",
+        simple: {
+          limit: 3,
           period: 60,
         },
       }),

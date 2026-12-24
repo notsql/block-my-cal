@@ -46,12 +46,13 @@ describe("PRERENDERED_PAGES", () => {
       PRERENDERED_PAGES.map((page) => [page.path, page.outputPath])
     );
 
-    expect(PRERENDERED_PAGES).toHaveLength(9);
+    expect(PRERENDERED_PAGES).toHaveLength(10);
     expect(pages).toEqual({
       "/": "/",
       "/privacy": "/privacy",
       "/terms": "/terms",
       "/login": "/shells/login",
+      "/welcome": "/shells/welcome",
       "/book/_": "/shells/book",
       "/g/_": "/shells/g",
       "/invite/_": "/shells/invite",
@@ -64,6 +65,7 @@ describe("PRERENDERED_PAGES", () => {
 describe("pageShellFor", () => {
   it.each([
     ["/login", "/shells/login"],
+    ["/welcome", "/shells/welcome"],
     ["/book/design-chat", "/shells/book"],
     ["/g/token123", "/shells/g"],
     ["/invite/token123", "/shells/invite"],
@@ -71,6 +73,7 @@ describe("pageShellFor", () => {
     ["/events/new", "/shells/app"],
     ["/events/abc123/settings/connectors/calendar", "/shells/app"],
     ["/connect/onedrive", "/shells/app"],
+    ["/account", "/shells/app"],
   ])(
     "starts %s from %s, with or without a trailing slash",
     (path, outputPath) => {
@@ -82,6 +85,7 @@ describe("pageShellFor", () => {
   it.each([
     "/nope",
     "/login/extra",
+    "/welcome/extra",
     "/book",
     "/book/",
     "/book/a/b",
@@ -103,6 +107,7 @@ describe("pageShellFor", () => {
   // A new route without a shell would be a 404 in production only.
   it("finds the routes in the generated route tree", () => {
     expect(routesNeedingShell).toContain("/login/");
+    expect(routesNeedingShell).toContain("/account/");
     expect(routesNeedingShell).toContain("/book/abc123/");
     expect(routesNeedingShell).toContain(
       "/events/abc123/settings/rooms/abc123/"

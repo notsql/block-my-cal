@@ -47,6 +47,7 @@ it(
     expect(Object.keys(routeFiles)).toEqual(
       expect.arrayContaining([
         "../../src/routes/login/index.tsx",
+        "../../src/routes/welcome/index.tsx",
         "../../src/routes/book/$slug/index.tsx",
         "../../src/routes/g/$token/index.tsx",
         "../../src/routes/invite/$token/index.tsx",

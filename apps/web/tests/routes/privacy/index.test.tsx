@@ -11,6 +11,10 @@ const PrivacyPage = Route.options.component as ComponentType;
 const UPDATED = /Last updated \d{2}\/\d{2}\/\d{4}/u;
 const ALL_FILES = /covers every file in your OneDrive/u;
 const PICKER_ACCESS = /OneDrive\.ReadOnly/u;
+const EMAILED_CODES = /sign-in codes?/iu;
+const CODES_EXPIRE = /expires?\b/iu;
+const OPTIONAL_PASSWORD =
+  /password[^.]*\boptional\b|\boptional\b[^.]*password/iu;
 const LIMITED_USE = /Limited Use requirements/u;
 
 describe("Privacy policy", () => {
@@ -34,6 +38,17 @@ describe("Privacy policy", () => {
     await screen.findByRole("heading", { name: "Microsoft user data" });
     screen.getByText(ALL_FILES);
     screen.getByText(PICKER_ACCESS);
+  });
+
+  it("says that a password is optional and that emailed sign-in codes expire", async () => {
+    const { container } = renderWithRouter(<PrivacyPage />);
+
+    await screen.findByRole("heading", { level: 1, name: "Privacy policy" });
+    const { textContent } = container;
+
+    expect(textContent).toMatch(OPTIONAL_PASSWORD);
+    expect(textContent).toMatch(EMAILED_CODES);
+    expect(textContent).toMatch(CODES_EXPIRE);
   });
 
   it("lists every section in its contents", async () => {

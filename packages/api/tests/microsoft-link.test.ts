@@ -2,6 +2,7 @@ import { createAuth } from "@bmc/auth";
 import { user } from "@bmc/db/schema/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordingEmails } from "./helpers/auth-emails";
 import { createTestDb } from "./helpers/db";
 
 const WEB = "http://localhost:3001";
@@ -38,7 +39,8 @@ const setUp = async () => {
       MICROSOFT_CLIENT_ID: "test-client-id",
       MICROSOFT_CLIENT_SECRET: "test-client-secret",
     },
-    db
+    db,
+    recordingEmails()
   );
   const { headers } = await auth.api.signUpEmail({
     body: { name: "Alice", email: EMAIL, password: "correct-horse-battery" },

@@ -1,6 +1,3 @@
-export const UNREACHABLE =
-  "We couldn't reach notcal. Check your connection and try again.";
-
 const ARRIVAL_MESSAGES = new Map([
   [
     "account_not_linked",
@@ -16,4 +13,4 @@ const ARRIVAL_MESSAGES = new Map([
 // What to say about the error code a provider sign-in came back with.
 export const arrivalMessage = (code: string): string =>
   ARRIVAL_MESSAGES.get(code) ??
-  "We couldn't sign you in. Try again, or use your email and password.";
+  "We couldn't sign you in. Try again, or use an emailed code.";

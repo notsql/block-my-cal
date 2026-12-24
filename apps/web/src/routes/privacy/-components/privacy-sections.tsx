@@ -21,9 +21,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <LegalList>
         <li>
-          <strong>Your account:</strong> your name, email address and, if you
-          set one, a hashed form of your password. We never store the password
-          itself.
+          <strong>Your account:</strong> your name and email address. A password
+          is optional; if you set one, we store only a hashed form of it.
+        </li>
+        <li>
+          <strong>Sign-in codes:</strong> when you sign in by email or verify
+          your address, we email you a code. We store only a hashed form of it,
+          and it expires after 10 minutes.
         </li>
         <li>
           <strong>Signing in with Google or Microsoft:</strong> if you choose
@@ -74,14 +78,17 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             show organisers and hosts who has booked;
           </li>
           <li>
-            to send invitations, booking confirmations and changes by email;
+            to send sign-in codes, invitations, booking confirmations and
+            changes by email;
           </li>
           <li>
             to put sent meetings on a connected Google or Outlook calendar, make
             their video calls, and keep a connected Google Sheet or Excel
             workbook up to date;
           </li>
-          <li>to prevent abuse, such as password guessing and spam.</li>
+          <li>
+            to prevent abuse, such as guessing passwords or codes, and spam.
+          </li>
         </LegalList>
         <p>
           We do not sell personal data, show advertising, or build profiles of
@@ -312,10 +319,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     heading: "Security",
     body: (
       <p>
-        Traffic to notcal is encrypted, passwords are hashed, and access to
-        production data is limited. Sign-in and public forms are rate-limited.
-        No system is perfectly secure; if a breach affects you, we will tell you
-        and the Personal Data Protection Commission as the PDPA requires.
+        Traffic to notcal is encrypted, passwords and codes are hashed, and
+        access to production data is limited. Sign-in and public forms are
+        rate-limited. No system is perfectly secure; if a breach affects you, we
+        will tell you and the Personal Data Protection Commission as the PDPA
+        requires.
       </p>
     ),
   },

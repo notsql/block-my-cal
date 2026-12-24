@@ -53,15 +53,17 @@ beforeEach(() => {
 });
 
 describe("InvitePanel", () => {
-  it("asks a signed-out visitor to sign in, then brings them back", async () => {
+  it("asks a signed-out visitor to continue, then brings them back", async () => {
     renderWithRouter(<InvitePanel signedInAs={null} token={TOKEN} />);
 
     await screen.findByRole("heading", { name: "You're invited to an event" });
-    const signUp = screen.getByRole("link", { name: "Create an account" });
-    const signIn = screen.getByRole("link", { name: "Sign in" });
+    const next = screen.getByRole("link", { name: "Continue" });
 
-    expect(signUp.getAttribute("href")).toBe(`/login?mode=signup&${BACK_HERE}`);
-    expect(signIn.getAttribute("href")).toBe(`/login?mode=signin&${BACK_HERE}`);
+    expect(next.getAttribute("href")).toBe(`/login?${BACK_HERE}`);
+    expect(
+      screen.queryByRole("link", { name: "Create an account" })
+    ).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
     expect(accept).not.toHaveBeenCalled();
   });
 
@@ -147,6 +149,9 @@ describe("InvitePanel", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/login");
     });
+    expect(router.state.location.search).toEqual({
+      redirect: `/invite/${TOKEN}`,
+    });
     expect(accountDataAtNavigation()).toEqual([]);
     expect(await sessionAtNavigation()).toBeUndefined();
   });
@@ -207,9 +212,9 @@ describe("InvitePanel", () => {
     );
 
     await screen.findByRole("heading", { name: "You're invited to an event" });
-    const signIn = screen.getByRole("link", { name: "Sign in" });
+    const next = screen.getByRole("link", { name: "Continue" });
 
-    expect(signIn.getAttribute("href")).toBe(`/login?mode=signin&${BACK_HERE}`);
+    expect(next.getAttribute("href")).toBe(`/login?${BACK_HERE}`);
   });
 
   it("offers a retry when the server can't be reached", async () => {
