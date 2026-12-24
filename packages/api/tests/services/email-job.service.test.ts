@@ -33,8 +33,6 @@ const email = (to: string, replyTo = "organiser@example.com"): Email => ({
   ...CONTENT,
 });
 
-const NAMES_REPLY_TO = /reply/iu;
-
 const MINUTE_MS = 60_000;
 
 const sent = (): Promise<void> => Promise.resolve();
@@ -421,43 +419,23 @@ describe("who an email job reaches", () => {
     expect(await db.query.job.findMany()).toEqual([]);
   });
 
-  it("gives up at once when only the reply-to member is gone, saying so, and sends the rest", async () => {
-    const guestJob = await insertJob(db, { payload: toGuest() });
-    const memberJob = await insertJob(db, { payload: toMember() });
-    const fine = await insertJob(db, { payload: toGuest(gina.id, host.id) });
+  // Their account was deleted, which is no reason to keep other people's emails from them.
+  it("still sends when only the reply-to member is gone, without their address", async () => {
+    await insertJob(db, { payload: toGuest() });
+    await insertJob(db, { payload: toMember() });
     await deleteMember(organiser.id);
     const send = vi.fn<EmailSender>(sent);
 
     await runEmailJobs(db, send);
 
-    expect(send.mock.calls.map(([, id]) => id)).toEqual([fine.id]);
-    for (const [queued, payload] of [
-      [
-        guestJob,
-        {
-          guestId: gina.id,
-          replyToId: organiser.id,
-          subject: CONTENT.subject,
-        },
-      ],
-      [
-        memberJob,
-        {
-          memberId: host.id,
-          replyToId: organiser.id,
-          subject: CONTENT.subject,
-        },
-      ],
-    ] as const) {
-      // biome-ignore lint/performance/noAwaitInLoops: one read per job checked.
-      const failed = await findJob(db, queued.id);
-      expect(failed).toMatchObject({
-        status: "failed",
-        attempts: 1,
-        lastError: expect.stringMatching(NAMES_REPLY_TO),
-      });
-      expect(failed?.payload).toEqual(payload);
+    expect(send.mock.calls.map(([{ to }]) => to)).toEqual([
+      gina.email,
+      host.email,
+    ]);
+    for (const [{ replyTo }] of send.mock.calls) {
+      expect(replyTo).not.toBe(organiser.email);
     }
+    expect(await db.query.job.findMany()).toEqual([]);
   });
 
   it("looks the addresses up again on a retry, having kept the whole payload", async () => {

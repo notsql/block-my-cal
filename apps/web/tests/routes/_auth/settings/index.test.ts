@@ -5,13 +5,13 @@ import { authClient } from "@/lib/auth-client";
 import { Route as AuthRoute } from "@/routes/_auth/route";
 import { Route } from "@/routes/_auth/settings/index";
 
+import { resetCalls } from "../../../account-orpc-mock";
 import { answersWith } from "../../../auth-answers";
 import { headMeta } from "../../../head-meta";
 import { openRoute } from "../../../open-routes";
 import { pickSelectOption, selectedOption } from "../../../pick-select-option";
 import { signedInAs } from "../../../session-at-navigation";
 import {
-  accountFixture,
   select,
   sessionFixture,
   stubLocalTimeZone,
@@ -19,10 +19,14 @@ import {
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+vi.mock(
+  "@/utils/orpc",
+  async () => (await import("../../../account-orpc-mock")).orpcMock
+);
+
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     getSession: vi.fn(),
-    listAccounts: vi.fn(),
     listSessions: vi.fn(),
     revokeOtherSessions: vi.fn(),
     updateUser: vi.fn(),
@@ -51,6 +55,7 @@ const openSettings = async () =>
 beforeEach(() => {
   stubLocalTimeZone("Asia/Singapore");
   stored = DEFAULTS;
+  resetCalls();
   vi.mocked(authClient.getSession)
     .mockReset()
     .mockImplementation((async () => await session()) as never);
@@ -60,9 +65,6 @@ beforeEach(() => {
       ...(session() as object),
       isPending: false,
     })) as never);
-  vi.mocked(authClient.listAccounts)
-    .mockReset()
-    .mockImplementation(answersWith([accountFixture("google")]));
   vi.mocked(authClient.listSessions)
     .mockReset()
     .mockImplementation(answersWith([sessionFixture()]));
@@ -102,8 +104,8 @@ describe("the settings page", () => {
     const methods = within(
       screen.getByRole("region", { name: "Sign-in methods" })
     );
-    await methods.findByText("Linked");
-    methods.getByText(EMAIL);
+    await methods.findByRole("button", { name: `Unlink Google ${EMAIL}` });
+    methods.getByText("Emailed code");
     const devices = within(screen.getByRole("region", { name: "Devices" }));
     await devices.findByText("This device");
   });

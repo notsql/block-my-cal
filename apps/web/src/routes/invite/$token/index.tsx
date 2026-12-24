@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AuthFrame } from "@/components/auth-frame";
 import { hasName } from "@/lib/has-name";
-import { signedInUser } from "@/lib/signed-in-email";
+import { signedInUser } from "@/lib/signed-in-user";
 
 import { InvitePanel } from "./-components/invite-panel";
 

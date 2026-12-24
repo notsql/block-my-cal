@@ -1,16 +1,16 @@
 import { Badge } from "@bmc/ui/components/badge";
 import { useQuery } from "@tanstack/react-query";
 
+import { ListFailed } from "@/components/list-failed";
+import { ListLoading } from "@/components/list-loading";
+import { SettingsList } from "@/components/settings-list";
+import { SettingsRow } from "@/components/settings-row";
 import { useFormat } from "@/components/use-format";
 import { deviceName } from "@/lib/device-name";
 import { localTimeZone } from "@/lib/local-time-zone";
 import { zoneName } from "@/lib/zone-name";
 
 import { DEVICES_KEY, liveDevices, loadSessions } from "./device-sessions";
-import { ListFailed } from "./list-failed";
-import { ListLoading } from "./list-loading";
-import { SettingsList } from "./settings-list";
-import { SettingsRow } from "./settings-row";
 import { SignOutOthers } from "./sign-out-others";
 
 export const Devices = ({ sessionId }: { sessionId: string }) => {

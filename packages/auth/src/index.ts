@@ -28,6 +28,9 @@ const PASSWORD_PATHS = [
   "/reset-password",
 ];
 
+// account.unlink in @bmc/api has rules this route would go round. /delete-user is off by default.
+const UNLINK_PATH = "/unlink-account";
+
 // A database hook that refuses a user row whose name is too long; returning nothing lets it through.
 const checkName = (user: { name?: string }): Promise<void> => {
   if (user.name !== undefined && user.name.length > MAX_NAME_LENGTH) {
@@ -75,7 +78,11 @@ export const createAuth = (
         prompt: "consent",
         // Only the redirect flow signs anyone in, never an ID token sent by the client.
         disableIdTokenSignIn: true,
-        mapProfileToUser: (profile) => ({ name: providerName(profile) }),
+        mapProfileToUser: (profile) => ({
+          // notcal draws its own avatars, so Google's picture is never stored.
+          image: undefined,
+          name: providerName(profile),
+        }),
       },
       [AuthProvider.Microsoft]: {
         clientId: env.MICROSOFT_CLIENT_ID,
@@ -147,7 +154,7 @@ export const createAuth = (
         httpOnly: true,
       },
     },
-    disabledPaths: [...PASSWORD_PATHS, ...UNUSED_CODE_PATHS],
+    disabledPaths: [...PASSWORD_PATHS, ...UNUSED_CODE_PATHS, UNLINK_PATH],
     hooks: { before: guardEmailCodes },
     plugins: [emailCodes(emails), reportFailedSends],
   });

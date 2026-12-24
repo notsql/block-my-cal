@@ -184,6 +184,41 @@ const repairCause = async (
 };
 
 // A removed host comes off their meetings still to come, which are then refilled or flagged.
+// Called with the event's assignment locks held and the event read behind them.
+export const removeLockedMember = async (
+  tx: Database,
+  request: Repairing & {
+    callerId: string;
+    event: Event | undefined;
+    eventId: string;
+    memberId: string;
+  }
+): Promise<void> => {
+  await removeMember(tx, request);
+
+  const meetingIds = await listUpcomingHostedIds(
+    tx,
+    request.memberId,
+    request.now
+  );
+
+  await removeHostFromMeetings(tx, request.memberId, meetingIds);
+
+  if (meetingIds.length === 0) {
+    return;
+  }
+
+  const event = orNotFound(request.event);
+
+  await repairAll(tx, {
+    ...request,
+    event,
+    meetingIds,
+    snapshot: await loadSnapshot(tx, event.id, event),
+    syncIds: meetingIds,
+  });
+};
+
 export const removeMemberWithRepairs = async (
   db: Database,
   request: Repairing & {
@@ -193,34 +228,12 @@ export const removeMemberWithRepairs = async (
   }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    const [, found] = await Promise.all([
+    const [, event] = await Promise.all([
       lockForAssignment(tx, request.eventId),
       findEvent(tx, request.eventId),
     ]);
 
-    await removeMember(tx, request);
-
-    const meetingIds = await listUpcomingHostedIds(
-      tx,
-      request.memberId,
-      request.now
-    );
-
-    await removeHostFromMeetings(tx, request.memberId, meetingIds);
-
-    if (meetingIds.length === 0) {
-      return;
-    }
-
-    const event = orNotFound(found);
-
-    await repairAll(tx, {
-      ...request,
-      event,
-      meetingIds,
-      snapshot: await loadSnapshot(tx, event.id, event),
-      syncIds: meetingIds,
-    });
+    await removeLockedMember(tx, { ...request, event });
   });
 };
 

@@ -1,5 +1,6 @@
 import type { RouterClient } from "@orpc/server";
 
+import { accountController } from "./controllers/account.controller";
 import { availabilityBlockController } from "./controllers/availability-block.controller";
 import { connectionController } from "./controllers/connection.controller";
 import { eventController } from "./controllers/event.controller";
@@ -15,6 +16,7 @@ import { publicProcedure } from "./index";
 
 export const appRouter = {
   healthCheck: publicProcedure.handler(() => "OK"),
+  account: accountController,
   event: eventController,
   eventMember: eventMemberController,
   team: teamController,

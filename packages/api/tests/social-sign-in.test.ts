@@ -424,6 +424,21 @@ describe("whether a new user's email is verified", () => {
   });
 });
 
+it("never stores the picture Google sends, on signing up or linking", async () => {
+  const { db, link, signIn } = await setUp();
+  providerSends({ ...PERSON, picture: "https://example.com/alice.jpg" });
+
+  const signedUp = await signIn("google");
+
+  const expected = { email: EMAIL, image: null, name: "Alice" };
+  expect(await db.query.user.findMany()).toMatchObject([expected]);
+
+  const linked = await link("google", cookiesOf(signedUp.headers));
+
+  expect(linked.headers.get("location")).toBe(LANDING);
+  expect(await db.query.user.findMany()).toMatchObject([expected]);
+});
+
 it("uses Microsoft's sign-in name when it leaves the email out", async () => {
   const { db, signIn } = await setUp();
   providerSends({

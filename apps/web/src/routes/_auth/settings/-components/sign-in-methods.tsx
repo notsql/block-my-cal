@@ -1,31 +1,17 @@
-import { AuthProvider } from "@bmc/models/auth";
 import { Badge } from "@bmc/ui/components/badge";
 import { buttonVariants } from "@bmc/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import { authAnswer, authErrorMessage } from "@/lib/auth-answer";
-import { authClient } from "@/lib/auth-client";
+import { ListFailed } from "@/components/list-failed";
+import { ListLoading } from "@/components/list-loading";
+import { SettingsList } from "@/components/settings-list";
+import { SettingsRow } from "@/components/settings-row";
+import { SignInAgain } from "@/components/sign-in-again";
+import { orpc } from "@/utils/orpc";
 
-import { ListFailed } from "./list-failed";
-import { ListLoading } from "./list-loading";
-import { SettingsList } from "./settings-list";
-import { SettingsRow } from "./settings-row";
-
-const PROVIDERS = [
-  { id: AuthProvider.Google, name: "Google" },
-  { id: AuthProvider.Microsoft, name: "Microsoft" },
-];
-
-const linkedProviders = async (): Promise<string[]> => {
-  const { data, error } = await authAnswer(authClient.listAccounts());
-
-  if (error !== null) {
-    throw new Error(authErrorMessage(error));
-  }
-
-  return data.map(({ providerId }) => providerId);
-};
+import { LoginRow } from "./login-row";
+import { PROVIDERS } from "./providers";
 
 export const SignInMethods = ({
   email,
@@ -35,8 +21,9 @@ export const SignInMethods = ({
   verified: boolean;
 }) => {
   const linked = useQuery({
-    queryKey: ["sign-in-methods"],
-    queryFn: linkedProviders,
+    ...orpc.account.logins.queryOptions(),
+    // Verifying the email or connecting an event elsewhere changes the answer.
+    staleTime: 0,
     meta: { showsOwnError: true },
   });
 
@@ -44,57 +31,68 @@ export const SignInMethods = ({
     linked.refetch();
   };
 
-  if (linked.isPending) {
-    return <ListLoading />;
-  }
-
   if (linked.data === undefined) {
-    return (
+    return linked.isError ? (
       <ListFailed
         message="We couldn't load your sign-in methods."
         onRetry={retry}
         retrying={linked.isFetching}
       />
+    ) : (
+      <ListLoading />
     );
   }
 
-  return (
-    <SettingsList>
-      {verified ? (
-        <SettingsRow
-          action={<Badge variant="secondary">On</Badge>}
-          description={email}
-          title="Emailed code"
-        />
-      ) : (
-        <SettingsRow
-          action={
-            <Link
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-              to="/account"
-            >
-              Verify email
-            </Link>
-          }
-          description="Verify your email first"
-          title="Emailed code"
-        />
-      )}
-      {PROVIDERS.map(({ id, name }) => {
-        const isLinked = linked.data.includes(id);
+  const { logins, recentSignIn } = linked.data;
+  const mustSignIn = !recentSignIn && logins.some(({ canUnlink }) => canUnlink);
 
-        return (
+  return (
+    <div className="flex flex-col gap-4">
+      <SettingsList>
+        {verified ? (
+          <SettingsRow
+            action={<Badge variant="secondary">On</Badge>}
+            description={email}
+            title="Emailed code"
+          />
+        ) : (
           <SettingsRow
             action={
-              <Badge variant={isLinked ? "secondary" : "outline"}>
-                {isLinked ? "Linked" : "Not linked"}
-              </Badge>
+              <Link
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+                to="/account"
+              >
+                Verify email
+              </Link>
             }
-            key={id}
-            title={name}
+            description="Verify your email first"
+            title="Emailed code"
           />
-        );
-      })}
-    </SettingsList>
+        )}
+        {PROVIDERS.map(({ id, name }) => {
+          const held = logins.filter(({ provider }) => provider === id);
+
+          if (held.length === 0) {
+            return (
+              <SettingsRow
+                action={<Badge variant="outline">Not linked</Badge>}
+                key={id}
+                title={name}
+              />
+            );
+          }
+
+          return held.map((login) => (
+            <LoginRow
+              key={login.id}
+              login={login}
+              providerName={name}
+              recentSignIn={recentSignIn}
+            />
+          ));
+        })}
+      </SettingsList>
+      {mustSignIn ? <SignInAgain page="/settings" /> : null}
+    </div>
   );
 };

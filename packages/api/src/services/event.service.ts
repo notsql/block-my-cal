@@ -3,6 +3,8 @@ import { newId } from "@bmc/db/lib/id";
 import type { Event } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import { eventMember } from "@bmc/db/schema/event-member";
+import type { NamedEvent } from "@bmc/models/account";
+import type { ConnectorKind } from "@bmc/models/connector";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
 import { EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
@@ -183,6 +185,86 @@ export const listEventsForUser = async (
 
   return listed;
 };
+
+// Removed memberships too, as deleting the person changes those events' past meetings.
+export const listMembershipEventIds = async (
+  db: Database,
+  userId: string
+): Promise<string[]> => {
+  const events = await db.query.event.findMany({
+    where: { members: { userId } },
+    columns: { id: true },
+    orderBy: { id: "asc" },
+  });
+
+  return events.map(({ id }) => id);
+};
+
+export interface Membership {
+  event: NamedEvent;
+  memberId: string;
+  // The longest-serving other active organiser, if there is one.
+  otherOrganiserId: string | undefined;
+  role: MemberRole;
+}
+
+// The person's active memberships, by event name.
+export const listMemberships = async (
+  db: Database,
+  userId: string
+): Promise<Membership[]> => {
+  const events = await db.query.event.findMany({
+    where: { members: { userId, status: MemberStatus.Active } },
+    columns: { id: true, name: true },
+    with: {
+      members: {
+        where: {
+          status: MemberStatus.Active,
+          OR: [{ userId }, { role: MemberRole.Organiser }],
+        },
+        columns: { id: true, role: true, userId: true },
+        orderBy: { createdAt: "asc", id: "asc" },
+      },
+    },
+    orderBy: { name: "asc", id: "asc" },
+  });
+
+  return events.flatMap(({ members, ...found }) => {
+    const other = members.find((member) => member.userId !== userId);
+
+    return members
+      .filter((member) => member.userId === userId)
+      .map(({ id, role }) => ({
+        event: found,
+        memberId: id,
+        otherOrganiserId: other?.id,
+        role,
+      }));
+  });
+};
+
+// Every event with a connection through one of the person's logins, by name, whether or not
+// they are still on it.
+export const listConnectedEvents = async (
+  db: Database,
+  userId: string
+): Promise<
+  (NamedEvent & {
+    connections: { accountId: string; kind: ConnectorKind }[];
+  })[]
+> =>
+  await db.query.event.findMany({
+    where: { connections: { account: { userId } } },
+    columns: { id: true, name: true },
+    with: {
+      connections: {
+        where: { account: { userId } },
+        columns: { accountId: true, kind: true },
+        orderBy: { kind: "asc" },
+      },
+    },
+    orderBy: { name: "asc", id: "asc" },
+  });
 
 export const getEvent = async (
   db: Database,

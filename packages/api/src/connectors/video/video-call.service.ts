@@ -197,6 +197,11 @@ const runJob = async (
       await enqueueSheetSync(db, request.eventId);
     }
 
+    // The service was unlinked with its login, so calendars waiting for the call go ahead.
+    if (wantsCall && kind !== undefined && !made) {
+      await releaseCalendars(db, request);
+    }
+
     await confirm(db, state, request.confirm);
   } catch (error) {
     // Lost access comes back only by reconnecting, which queues these meetings again.

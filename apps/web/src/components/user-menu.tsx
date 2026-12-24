@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
 import { Skeleton } from "@bmc/ui/components/skeleton";
-import { useQueryClient } from "@tanstack/react-query";
+import { cn } from "@bmc/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   CalendarDaysIcon,
@@ -17,45 +17,42 @@ import {
   SettingsIcon,
   UserRoundIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 
+import { useSignOut } from "@/components/use-sign-out";
 import { UserAvatar } from "@/components/user-avatar";
-import { authAnswer, authErrorMessage } from "@/lib/auth-answer";
 import { authClient } from "@/lib/auth-client";
-import { forgetAccount } from "@/lib/session";
 
-const UserMenu = () => {
+// `compact` leaves only the avatar on a phone, for a bar too tight for the name.
+const UserMenu = ({ compact = false }: { compact?: boolean }) => {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { data: session, isPending } = authClient.useSession();
+  const signOut = useSignOut(() => {
+    navigate({ to: "/" });
+  });
 
   if (isPending || !session) {
-    return <Skeleton className="h-9 w-28" />;
+    return <Skeleton className={cn("h-9 w-28", compact && "max-sm:w-9")} />;
   }
 
   const { user } = session;
-
-  const signOut = async () => {
-    const { error } = await authAnswer(authClient.signOut());
-
-    if (error !== null) {
-      toast.error(authErrorMessage(error));
-      return;
-    }
-
-    forgetAccount(queryClient);
-    navigate({ to: "/" });
-  };
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button className="h-9 max-w-48 px-3 text-sm" variant="ghost" />
+          <Button
+            className={cn(
+              "h-9 max-w-48 px-3 text-sm",
+              compact && "max-sm:size-9 max-sm:px-0"
+            )}
+            variant="ghost"
+          />
         }
       >
         <UserAvatar size="sm" userId={user.id} />
-        <span className="truncate">{user.name}</span>
+        <span className={cn("truncate", compact && "max-sm:sr-only")}>
+          {user.name}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuGroup>

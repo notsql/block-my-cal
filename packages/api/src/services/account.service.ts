@@ -1,6 +1,71 @@
 import type { Database } from "@bmc/db";
+import { user } from "@bmc/db/schema/auth";
 import type { AuthProvider } from "@bmc/models/auth";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+
+import { moduleError } from "../lib/errors";
+
+const RECENT_SIGN_IN_MS = 24 * 60 * 60_000;
+
+export interface SignIn {
+  sessionId: string;
+  userId: string;
+}
+
+export const signInAgain = () =>
+  moduleError("account", "PRECONDITION_FAILED", "Sign in again to do this");
+
+// Read from the database, as the session cookie outlives a session that was signed out.
+export const isRecentSignIn = async (
+  db: Database,
+  { sessionId, userId }: SignIn
+): Promise<boolean> => {
+  const now = Date.now();
+  const found = await db.query.session.findFirst({
+    where: {
+      id: sessionId,
+      userId,
+      createdAt: { gt: new Date(now - RECENT_SIGN_IN_MS) },
+      expiresAt: { gt: new Date(now) },
+    },
+    columns: { id: true },
+  });
+
+  return found !== undefined;
+};
+
+export const findUser = async (
+  db: Database,
+  userId: string
+): Promise<{ emailVerified: boolean } | undefined> =>
+  await db.query.user.findFirst({
+    where: { id: userId },
+    columns: { emailVerified: true },
+  });
+
+// Until the transaction ends, nobody else can change the person or add a row that refers to
+// them: a login, a session or a membership. A select builder, as db.query cannot lock.
+export const lockUser = async (
+  db: Database,
+  userId: string
+): Promise<{ email: string; emailVerified: boolean } | undefined> => {
+  const [found] = await db
+    .select({ email: user.email, emailVerified: user.emailVerified })
+    .from(user)
+    .where(eq(user.id, userId))
+    .for("update");
+
+  return found;
+};
+
+// Their sessions, logins, connections and memberships go with them.
+export const deleteUser = async (
+  db: Database,
+  userId: string
+): Promise<void> => {
+  await db.delete(user).where(eq(user.id, userId));
+};
 
 // The user's login with this provider that granted this scope, the latest linked if several.
 // Better Auth keeps the granted scopes comma-separated.
@@ -59,6 +124,12 @@ const claimsOf = (idToken: string): IdTokenClaims | null => {
   }
 };
 
+const addressIn = (claims: IdTokenClaims | null): string | null =>
+  claims?.email ?? claims?.preferred_username ?? null;
+
+export const emailInIdToken = (idToken: string | null): string | null =>
+  idToken ? addressIn(claimsOf(idToken)) : null;
+
 const findClaims = async (
   db: Database,
   accountId: string
@@ -87,7 +158,5 @@ export const findAccountEmail = async (
     return null;
   }
 
-  const claims = await findClaims(db, accountId);
-
-  return claims?.email ?? claims?.preferred_username ?? null;
+  return addressIn(await findClaims(db, accountId));
 };

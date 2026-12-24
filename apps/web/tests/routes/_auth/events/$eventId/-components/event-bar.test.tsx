@@ -3,10 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import { EventBar } from "@/routes/_auth/events/$eventId/-components/event-bar";
 
+import { applyPhoneStyles } from "../../../../../phone-styles";
 import { renderWithRouter } from "../../../../../render-with-router";
 import { eventFixture } from "./event-fixture";
 
-vi.mock("@/components/user-menu", () => ({ default: () => null }));
+vi.mock("@/components/user-menu", () => ({
+  default: ({ compact = false }: { compact?: boolean }) => (
+    <button type="button">
+      {compact ? "Compact account menu" : "Full account menu"}
+    </button>
+  ),
+}));
 
 vi.mock("@/utils/orpc", () => ({
   orpc: {
@@ -50,5 +57,13 @@ describe("EventBar", () => {
     screen.getByRole("button", { name: "Collaborators" });
     screen.getByRole("tab", { name: "Schedule" });
     expect(screen.queryByRole("button", { name: "Event actions" })).toBeNull();
+  });
+
+  it("offers the compact account menu on a phone too", async () => {
+    applyPhoneStyles();
+    renderWithRouter(<EventBar event={eventFixture()} userId="usr_1" />);
+
+    // Hidden elements have no role, so this also fails when the bar hides the menu.
+    await screen.findByRole("button", { name: "Compact account menu" });
   });
 });

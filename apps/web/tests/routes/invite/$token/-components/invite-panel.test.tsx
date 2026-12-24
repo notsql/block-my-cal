@@ -2,11 +2,13 @@ import { ORPCError } from "@orpc/client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { UNREACHABLE } from "@/lib/auth-answer";
 import { authClient } from "@/lib/auth-client";
 import { currentSession } from "@/lib/session";
 import { InvitePanel } from "@/routes/invite/$token/-components/invite-panel";
 import { createQueryClient } from "@/utils/query-client";
 
+import { answersWith, refusesWith } from "../../../../auth-answers";
 import {
   cacheAccountData,
   holdsAllAccountData,
@@ -80,6 +82,9 @@ describe("InvitePanel", () => {
   });
 
   it("says when the invitation is for another email address", async () => {
+    vi.mocked(authClient.signOut).mockImplementation(
+      answersWith({ success: true })
+    );
     accept.mockRejectedValue(
       new ORPCError("FORBIDDEN", {
         message: "This invitation is for another email address",
@@ -138,10 +143,9 @@ describe("InvitePanel", () => {
   };
 
   it("forgets everything about the account before leaving to sign in with another account", async () => {
-    vi.mocked(authClient.signOut).mockImplementation(async (options) => {
-      await options?.fetchOptions?.onSuccess?.({} as never);
-      return { data: { success: true }, error: null } as never;
-    });
+    vi.mocked(authClient.signOut).mockImplementation(
+      answersWith({ success: true })
+    );
 
     const { accountDataAtNavigation, router, sessionAtNavigation } =
       await switchAccount();
@@ -156,23 +160,40 @@ describe("InvitePanel", () => {
     expect(await sessionAtNavigation()).toBeUndefined();
   });
 
-  it("stays put and keeps the cache when signing out fails", async () => {
-    const error = { status: 500, statusText: "Internal Server Error" };
-    vi.mocked(authClient.signOut).mockImplementation(async (options) => {
-      await options?.fetchOptions?.onError?.({ error } as never);
-      return { data: null, error } as never;
-    });
+  it.each([
+    {
+      failure: "the server refuses with a message",
+      answer: refusesWith({ message: "Try again later", status: 500 }),
+      message: "Try again later",
+    },
+    {
+      failure: "the server refuses without a message",
+      answer: refusesWith({ status: 500, statusText: "Server Error" }),
+      message: UNREACHABLE,
+    },
+    {
+      failure: "the request never gets through",
+      answer: (() => Promise.reject(new TypeError("Failed to fetch"))) as never,
+      message: UNREACHABLE,
+    },
+  ])(
+    "stays put, keeps the cache and says why when $failure",
+    async ({ answer, message }) => {
+      vi.mocked(authClient.signOut).mockImplementation(answer);
 
-    const { queryClient, router } = await switchAccount();
-    await vi.mocked(authClient.signOut).mock.results[0]?.value;
+      const { queryClient, router } = await switchAccount();
 
-    expect(authClient.signOut).toHaveBeenCalledOnce();
-    expect(holdsAllAccountData(queryClient)).toBe(true);
-    expect(await currentSession(queryClient)).toEqual(
-      signedInAs("ada@example.com")
-    );
-    expect(router.state.location.pathname).toBe(`/invite/${TOKEN}`);
-  });
+      await waitFor(() => {
+        expect(toastError).toHaveBeenCalledExactlyOnceWith(message);
+      });
+      expect(authClient.signOut).toHaveBeenCalledOnce();
+      expect(holdsAllAccountData(queryClient)).toBe(true);
+      expect(await currentSession(queryClient)).toEqual(
+        signedInAs("ada@example.com")
+      );
+      expect(router.state.location.pathname).toBe(`/invite/${TOKEN}`);
+    }
+  );
 
   it("says when the invitation no longer works", async () => {
     accept.mockRejectedValue(

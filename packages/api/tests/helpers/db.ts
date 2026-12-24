@@ -2,10 +2,11 @@ import type { Session } from "@bmc/auth";
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import { relations } from "@bmc/db/relations";
-import { account, user } from "@bmc/db/schema/auth";
+import { account, session, user } from "@bmc/db/schema/auth";
 import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { Event, NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
+import { eventConnection } from "@bmc/db/schema/event-connection";
 import type { EventMember, NewEventMember } from "@bmc/db/schema/event-member";
 import { eventMember } from "@bmc/db/schema/event-member";
 import type { Guest, NewGuest } from "@bmc/db/schema/guest";
@@ -76,7 +77,10 @@ export const insertAccount = async (
     providerId: string;
     scope: string | null;
     user: TestUser;
+    accessToken?: string;
+    createdAt?: Date;
     idToken?: string;
+    refreshToken?: string;
   }
 ): Promise<{ id: string }> => {
   const [row] = await db
@@ -86,7 +90,10 @@ export const insertAccount = async (
       accountId: newId("acc"),
       providerId: values.providerId,
       scope: values.scope,
+      accessToken: values.accessToken,
+      createdAt: values.createdAt,
       idToken: values.idToken,
+      refreshToken: values.refreshToken,
       userId: values.user.id,
     })
     .returning({ id: account.id });
@@ -94,6 +101,14 @@ export const insertAccount = async (
     throw new Error("Could not create test account");
   }
   return row;
+};
+
+// An event's connection through a login, as if already linked.
+export const insertConnection = async (
+  db: Database,
+  values: { accountId: string; eventId: string; kind: ConnectorKind }
+): Promise<void> => {
+  await db.insert(eventConnection).values(values);
 };
 
 // An unsigned JWT with these claims, as Google's ID token carries them.
@@ -159,6 +174,55 @@ export const contextFor = (
   inviteLimits: { byUser: allowAll },
   ...overrides,
 });
+
+// As contextFor, but with a session the database holds too, as after a real sign-in.
+export const signInAs = async (
+  db: Database,
+  testUser: TestUser,
+  createdAt = new Date()
+): Promise<Context> => {
+  const [found, [created]] = await Promise.all([
+    db.query.user.findFirst({ where: { id: testUser.id } }),
+    db
+      .insert(session)
+      .values({
+        id: newId("ses"),
+        token: newId("ses"),
+        userId: testUser.id,
+        createdAt,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
+      })
+      .returning(),
+  ]);
+
+  if (!(found && created)) {
+    throw new Error("Could not sign the test user in");
+  }
+
+  return contextFor(db, testUser, {
+    session: { session: created, user: found },
+  });
+};
+
+// Every row of every table, to show that a refused change left no trace.
+export const everythingIn = async (
+  client: PGlite
+): Promise<Record<string, unknown[]>> => {
+  const { rows: tables } = await client.query<{ name: string }>(
+    "select table_name as name from information_schema.tables where table_schema = 'public' order by 1"
+  );
+  const contents = await Promise.all(
+    tables.map(async ({ name }) => {
+      const { rows } = await client.query(
+        `select * from "${name}" as t order by t::text`
+      );
+
+      return [name, rows] as const;
+    })
+  );
+
+  return Object.fromEntries(contents);
+};
 
 export const eventSettings = {
   name: "Committee interviews",

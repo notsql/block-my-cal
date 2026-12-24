@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
-import { signedInEmail } from "@/lib/signed-in-email";
+import { signedInUser } from "@/lib/signed-in-user";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { getSession: vi.fn() },
@@ -9,24 +9,24 @@ vi.mock("@/lib/auth-client", () => ({
 
 const session = vi.mocked(authClient.getSession);
 
-describe("signedInEmail", () => {
+describe("signedInUser", () => {
   beforeEach(() => {
     session.mockReset();
   });
 
-  it("gives the signed-in email address", async () => {
+  it("gives the signed-in user", async () => {
     session.mockResolvedValue({
       data: { user: { email: "ada@example.com" } },
       error: null,
     } as never);
 
-    expect(await signedInEmail()).toBe("ada@example.com");
+    expect(await signedInUser()).toEqual({ email: "ada@example.com" });
   });
 
   it("gives null when nobody is signed in", async () => {
     session.mockResolvedValue({ data: null, error: null } as never);
 
-    expect(await signedInEmail()).toBeNull();
+    expect(await signedInUser()).toBeNull();
   });
 
   it("fails rather than guess when the session can't be checked", async () => {
@@ -35,6 +35,6 @@ describe("signedInEmail", () => {
       error: { status: 0, statusText: "Failed to fetch" },
     } as never);
 
-    await expect(signedInEmail()).rejects.toThrow(Error);
+    await expect(signedInUser()).rejects.toThrow(Error);
   });
 });

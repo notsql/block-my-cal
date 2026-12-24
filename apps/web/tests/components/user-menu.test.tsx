@@ -15,6 +15,7 @@ import {
   holdsAllAccountData,
   watchAccountDataAtNavigation,
 } from "../cached-account";
+import { applyPhoneStyles, showsText } from "../phone-styles";
 import { renderWithRouter } from "../render-with-router";
 import { signedInAs, watchSessionAtNavigation } from "../session-at-navigation";
 
@@ -125,6 +126,31 @@ describe("UserMenu", () => {
 
     expect(avatar.getAttribute("src")).toBe(avatarFor("user-ada"));
     expect(avatar.closest("[data-size]")?.getAttribute("data-size")).toBe("sm");
+  });
+
+  it("hides the visible name on a phone only when compact, and keeps it as the accessible name", async () => {
+    applyPhoneStyles();
+    const { unmount } = renderWithRouter(<UserMenu />);
+    const regular = await screen.findByRole("button", { name: "Ada" });
+    expect(showsText(regular, "Ada")).toBe(true);
+    unmount();
+
+    renderWithRouter(<UserMenu compact />);
+    const compact = await screen.findByRole("button", { name: "Ada" });
+
+    expect(showsText(compact, "Ada")).toBe(false);
+    within(compact).getByAltText("");
+
+    fireEvent.click(compact);
+    const menu = await screen.findByRole("menu");
+
+    within(menu).getByText("Ada");
+    within(menu).getByText("ada@example.com");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent)
+    ).toEqual(["My events", "Account", "Settings", "Sign out"]);
   });
 
   it("opens with who is signed in, above the items", async () => {

@@ -53,9 +53,7 @@ export const EventBar = ({
       <div className="flex h-14 items-center justify-end gap-2 md:flex-1">
         <CollaboratorsDialog eventId={event.id} userId={userId} />
         <SharePopover event={event} />
-        <div className="hidden sm:block">
-          <UserMenu />
-        </div>
+        <UserMenu compact />
       </div>
     </div>
   </header>

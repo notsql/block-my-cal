@@ -8,7 +8,7 @@ import { memberTeam } from "@bmc/db/schema/member-team";
 import type { ListedMember, MemberView } from "@bmc/models/event-member";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
 import { MeetingStatus } from "@bmc/models/meeting";
-import { and, count, eq, ne, sql } from "drizzle-orm";
+import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { memberInvitationEmail } from "../emails/member-invitation";
 import { moduleError } from "../lib/errors";
@@ -284,6 +284,18 @@ export const findOrganiserId = async (
   return organiser?.id;
 };
 
+export const findMemberEventId = async (
+  db: Database,
+  memberId: string
+): Promise<string | undefined> => {
+  const member = await db.query.eventMember.findFirst({
+    where: { id: memberId },
+    columns: { eventId: true },
+  });
+
+  return member?.eventId;
+};
+
 // Members' addresses by ID, whatever their status; one no longer in the database has none.
 export const listMemberEmails = async (
   db: Database,
@@ -322,18 +334,18 @@ export const listSchedulableMembers = async (db: Database, eventId: string) => {
   }));
 };
 
-// Locks every active host's user of an event, in user ID order so two transactions cannot
+// Locks every active host's user of these events, in user ID order so two transactions cannot
 // deadlock. Taken after lockEvent, before the engine picks any host, so the hosts' bookings
 // in other events cannot change between loading the snapshot and committing.
 export const lockActiveHosts = async (
   db: Database,
-  eventId: string
+  eventIds: string[]
 ): Promise<void> => {
   await db.execute(sql`
     select pg_advisory_xact_lock(hashtextextended(user_id, 0))
     from (
       select distinct user_id from event_member
-      where event_id = ${eventId} and status = ${MemberStatus.Active} and user_id is not null
+      where ${inArray(eventMember.eventId, eventIds)} and status = ${MemberStatus.Active} and user_id is not null
       order by user_id
     ) as hosts`);
 };

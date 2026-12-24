@@ -10,6 +10,3 @@ export const signedInUser = async () => {
 
   return session.data?.user ?? null;
 };
-
-export const signedInEmail = async (): Promise<string | null> =>
-  (await signedInUser())?.email ?? null;

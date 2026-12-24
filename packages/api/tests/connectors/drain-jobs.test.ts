@@ -1,6 +1,7 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import { job } from "@bmc/db/schema/job";
+import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobClients } from "../../src/connectors/drain-jobs";
@@ -16,15 +17,19 @@ import type { OutlookClient } from "../../src/connectors/outlook-calendar/client
 import type { VideoCallClient } from "../../src/connectors/video/client";
 import { linkEventVideo } from "../../src/connectors/video/video.service";
 import type { Email, EmailSender } from "../../src/emails/email";
+import { appRouter } from "../../src/router";
 import {
   acceptMeeting,
   sendMeetings,
 } from "../../src/services/meeting-status.service";
 import {
   createTestDb,
+  createUser,
   findJob,
   insertAccount,
   insertJob,
+  insertMember,
+  signInAs,
   WEB_URL,
 } from "../helpers/db";
 import type { BookableEvent } from "../helpers/guest";
@@ -409,6 +414,88 @@ describe("drainJobs", () => {
 
       expect(clients.calendar.upsert).toHaveBeenCalledOnce();
       expect(clients.sheets.write).toHaveBeenCalledOnce();
+      expect(await jobsLeft()).toEqual([]);
+    });
+
+    it("finishes the jobs of somebody whose account is deleted, still emailing everyone else", async () => {
+      const { alice, eventId, host } = setUp;
+      const bob = await createUser(db, "bob");
+      const organiser = await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "organiser",
+        status: "active",
+      });
+      const bobAccount = await insertAccount(db, {
+        providerId: "google",
+        scope: null,
+        user: bob,
+      });
+      await linkEventVideo(db, { ...request(), kind: "google-meet" });
+      await linkEventCalendar(db, request());
+      await linkEventSheet(db, request());
+      await linkEventWorkbook(db, request());
+      await clearQueue();
+      const { to: _to, replyTo: _replyTo, ...content } = email("");
+      const queued = [
+        {
+          kind: "email.send",
+          payload: { ...content, guestId, replyToId: host.id },
+        },
+        {
+          kind: "email.send",
+          payload: { ...content, memberId: organiser.id, replyToId: host.id },
+        },
+        {
+          kind: "email.send",
+          payload: { ...content, memberId: host.id, replyToId: organiser.id },
+        },
+        {
+          kind: "video.create",
+          payload: {
+            eventId,
+            meetingId,
+            confirm: [{ guestId }, { memberId: host.id }],
+          },
+        },
+        { kind: "calendar.upsert", payload: { eventId, meetingId } },
+        { kind: "outlook.upsert", payload: { eventId, meetingId } },
+        {
+          kind: "calendar.cancel",
+          payload: { accountId: googleAccountId, meetingId: "mtg_gone" },
+        },
+        {
+          kind: "outlook.cancel",
+          payload: { accountId: microsoftAccountId, eventId: "AAMk-9" },
+        },
+        { kind: "sheet.sync", payload: { eventId } },
+        { kind: "excel.sync", payload: { eventId } },
+        {
+          kind: "calendar.cancel",
+          payload: { accountId: bobAccount.id, meetingId: "mtg_his" },
+        },
+      ] as const;
+      for (const one of queued) {
+        // biome-ignore lint/performance/noAwaitInLoops: queued in this order.
+        await insertJob(db, one);
+      }
+
+      await call(
+        appRouter.account.delete,
+        { email: alice.email },
+        { context: await signInAs(db, alice) }
+      );
+      await drainJobs(db, clients, { maxMs: LONG_MS, paceMs: 0 });
+
+      const sent = clients.sendEmail.mock.calls.map(([one]) => one);
+      expect(new Set(sent.map(({ to }) => to))).toEqual(
+        new Set(["gina@example.com", bob.email])
+      );
+      expect(sent.map(({ replyTo }) => replyTo)).not.toContain(alice.email);
+      expect(clients.calendar.remove).toHaveBeenCalledExactlyOnceWith(
+        { id: bobAccount.id, userId: bob.id },
+        calendarEventIdFor("mtg_his")
+      );
       expect(await jobsLeft()).toEqual([]);
     });
 

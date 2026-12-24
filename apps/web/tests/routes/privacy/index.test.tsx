@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -20,6 +20,16 @@ const OLD_PASSWORD =
 const UNTIL_CODE_OR_DELETION =
   /\buntil\b[^.]*\bsign(?:s|ed)? in\b[^.]*\bcode\b[^.]*\bdelet(?:e|ed|ion)\b/iu;
 const PROVIDER_PASSWORD = /We never see your Google or Microsoft password/u;
+const PICTURE = /\bpicture\b/iu;
+const NOT_STORED = /\b(?:not|never|no longer)\b/iu;
+const OLDER_ACCOUNT = /\b(?:older|earlier|previous|before)\b/iu;
+const UNTIL_DELETED = /\buntil\b.*\bdelet(?:e|ed|ion)\b/iu;
+const FORMAT_SETTINGS =
+  /(?=[^.]*\bdate\b)(?=[^.]*\btime\b)(?=[^.]*\bweek\b)[^.]*\b(?:settings|preferences)\b/iu;
+const ACCOUNT_PAGE =
+  /\bdelet(?:e|ing)\b.*\bAccount page\b|\bAccount page\b.*\bdelet/u;
+const HAND_OVER = /\bhand(?:ed)?\b[^.]*\bover\b[^.]*\bdelet(?:e|ed)\b/iu;
+const ONLY_BY_ASKING = /\buntil you ask us\b/iu;
 const LIMITED_USE = /Limited Use requirements/u;
 
 describe("Privacy policy", () => {
@@ -65,6 +75,49 @@ describe("Privacy policy", () => {
     expect(textContent).toMatch(OLD_PASSWORD);
     expect(textContent).toMatch(UNTIL_CODE_OR_DELETION);
     expect(textContent).toMatch(PROVIDER_PASSWORD);
+  });
+
+  it("claims no Google profile picture for new sign-ins, only one that older accounts may still have", async () => {
+    const { container } = renderWithRouter(<PrivacyPage />);
+
+    await screen.findByRole("heading", { level: 1, name: "Privacy policy" });
+    const sentences = (container.textContent ?? "")
+      .split(".")
+      .filter((sentence) => PICTURE.test(sentence));
+
+    expect(
+      sentences.filter(
+        (sentence) =>
+          !(NOT_STORED.test(sentence) || OLDER_ACCOUNT.test(sentence))
+      )
+    ).toEqual([]);
+    expect(
+      sentences.some(
+        (sentence) =>
+          OLDER_ACCOUNT.test(sentence) && UNTIL_DELETED.test(sentence)
+      )
+    ).toBe(true);
+  });
+
+  it("says that the date, time and week settings are stored", async () => {
+    const { container } = renderWithRouter(<PrivacyPage />);
+
+    await screen.findByRole("heading", { level: 1, name: "Privacy policy" });
+
+    expect(container.textContent).toMatch(FORMAT_SETTINGS);
+  });
+
+  it("says that people can delete their own account, and what must happen first", async () => {
+    renderWithRouter(<PrivacyPage />);
+
+    const section = await screen.findByRole("region", {
+      name: "How long we keep it",
+    });
+
+    expect(section.textContent).toMatch(ACCOUNT_PAGE);
+    expect(section.textContent).toMatch(HAND_OVER);
+    expect(section.textContent).not.toMatch(ONLY_BY_ASKING);
+    within(section).getByRole("link", { name: "dev@notdns.me" });
   });
 
   it("lists every section in its contents", async () => {

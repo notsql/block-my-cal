@@ -271,7 +271,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 
 ### Navigation
 
-- **Style:** wordmark at left linking home; actions at right as ghost and primary buttons. "Start an event" in the bar appears from sm; on phones it lives in the hero. The app bar carries the account menu (ghost trigger showing the user's small avatar and name; dropdown with their avatar, name and email, then "My events", "Account" and "Settings", a separator and "Sign out", each item with an icon).
+- **Style:** wordmark at left linking home; actions at right as ghost and primary buttons. "Start an event" in the bar appears from sm; on phones it lives in the hero. The app bar carries the account menu (ghost trigger showing the user's small avatar and name; dropdown with their avatar, name and email, then "My events", "Account" and "Settings", a separator and "Sign out", each item with an icon). In an event's bar on phones, the trigger is the avatar alone.
 
 ### Lists
 

@@ -12,12 +12,18 @@ import { avatarFor } from "@/lib/avatar";
 import { Route } from "@/routes/_auth/account/index";
 import { Route as AuthRoute } from "@/routes/_auth/route";
 
+import { resetCalls } from "../../../account-orpc-mock";
 import { answersWith } from "../../../auth-answers";
 import { headMeta } from "../../../head-meta";
 import { openRoute } from "../../../open-routes";
 import { signedInAs } from "../../../session-at-navigation";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+vi.mock(
+  "@/utils/orpc",
+  async () => (await import("../../../account-orpc-mock")).orpcMock
+);
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
@@ -66,6 +72,7 @@ const saveName = (name: string) => {
 beforeEach(() => {
   account.name = "Ada";
   account.verified = false;
+  resetCalls();
   vi.mocked(authClient.getSession)
     .mockReset()
     .mockImplementation((async () => await session()) as never);
@@ -122,6 +129,21 @@ describe("the account page", () => {
     expect(
       picture.querySelectorAll("a, button, input, select, textarea")
     ).toHaveLength(0);
+  });
+
+  it("ends with deleting the account, confirmed with the signed-in address", async () => {
+    await openAccount();
+
+    const section = await screen.findByRole("region", {
+      name: "Delete account",
+    });
+    expect(screen.getAllByRole("region").at(-1)).toBe(section);
+    fireEvent.click(
+      await within(section).findByRole("button", { name: "Delete account" })
+    );
+
+    const dialog = await screen.findByRole("alertdialog");
+    within(dialog).getByRole("textbox", { name: `Type ${EMAIL} to confirm` });
   });
 
   it("shows a verified email as verified", async () => {

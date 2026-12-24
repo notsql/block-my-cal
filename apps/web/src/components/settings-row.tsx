@@ -14,7 +14,7 @@ export const SettingsRow = ({
 }: {
   action?: ReactNode;
   description?: string;
-  title: string;
+  title: ReactNode;
 }) => (
   <Item
     className="rounded-none border-x-0 border-t-0 px-5 last:border-b-0 sm:px-8 md:px-4"

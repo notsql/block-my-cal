@@ -21,7 +21,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <LegalList>
         <li>
-          <strong>Your account:</strong> your name and email address.
+          <strong>Your account:</strong> your name and email address, and the
+          date, time and week settings you choose.
         </li>
         <li>
           <strong>Passwords from before:</strong> notcal no longer uses
@@ -36,9 +37,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Signing in with Google or Microsoft:</strong> if you choose
-          to, the name, email address and account ID they send us, your Google
-          profile picture, and the tokens they issue. We never see your Google
-          or Microsoft password.
+          to, the name, email address and account ID they send us, and the
+          tokens they issue. We never see your Google or Microsoft password.
+        </li>
+        <li>
+          <strong>Google profile pictures from before:</strong> notcal no longer
+          adds your Google profile picture to your account. An older account may
+          still have a profile picture stored until it is deleted.
         </li>
         <li>
           <strong>Events you run:</strong> event details, teams, rooms, the
@@ -125,10 +130,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          If you sign in with Google, we receive your name, email address,
-          profile picture and Google account ID. We use them only to create your
-          notcal account and sign you in. This gives us no access to your
-          calendar or files.
+          If you sign in with Google, we receive your name, email address and
+          Google account ID. We use them only to create your notcal account and
+          sign you in. This gives us no access to your calendar or files. Google
+          also sends your profile picture, which we do not use or add to your
+          account.
         </p>
         <p>
           Connecting Google is optional and only organisers and hosts can do it.
@@ -306,8 +312,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           deleted when the organiser deletes the event.
         </li>
         <li>
-          Your account stays until you ask us to delete it. Write to{" "}
-          <ContactLink /> and we will delete it and the events you organise.
+          Your account stays until you delete it, which you can do yourself on
+          the Account page. Events that only you organise must be handed over to
+          another organiser or deleted first. You can also write to{" "}
+          <ContactLink /> and we will delete it for you.
         </li>
         <li>Sign-in sessions expire on their own.</li>
         <li>

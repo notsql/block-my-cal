@@ -15,6 +15,24 @@ const toRange = (row: { endsAt: Date; startsAt: Date }): Range => ({
   endsAt: row.endsAt.getTime(),
 });
 
+// The locks below for several events at once: every event in ID order, then every host. Going
+// event by event would take a host before the next event, and so could deadlock.
+export const lockEventsForAssignment = async (
+  db: Database,
+  eventIds: string[]
+): Promise<void> => {
+  if (eventIds.length === 0) {
+    return;
+  }
+
+  const inOrder = eventIds.toSorted();
+
+  await Promise.all([
+    ...inOrder.map((eventId) => lockEvent(db, eventId)),
+    lockActiveHosts(db, inOrder),
+  ]);
+};
+
 // Locks the event, then every active host's user. Hosts are locked before the engine picks
 // any, so their bookings in other events cannot change between loading the snapshot and
 // committing. Rooms belong to one event, so the event lock covers them. Both are sent in one
@@ -24,7 +42,7 @@ export const lockForAssignment = async (
   db: Database,
   eventId: string
 ): Promise<void> => {
-  await Promise.all([lockEvent(db, eventId), lockActiveHosts(db, eventId)]);
+  await lockEventsForAssignment(db, [eventId]);
 };
 
 const groupBusy = (

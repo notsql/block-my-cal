@@ -24,16 +24,6 @@ export const sessionFixture = (overrides: object = {}) => ({
   ...overrides,
 });
 
-export const accountFixture = (providerId: string) => ({
-  accountId: `${providerId}-1`,
-  createdAt: new Date("2027-01-01T00:00:00Z"),
-  id: `acc_${providerId}`,
-  providerId,
-  scopes: [],
-  updatedAt: new Date("2027-01-01T00:00:00Z"),
-  userId: "user-ada",
-});
-
 // The app's own query client, without the wait between tries.
 export const queryClientWithoutRetries = () => {
   const queryClient = createQueryClient();

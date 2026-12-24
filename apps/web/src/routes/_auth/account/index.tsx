@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AccountSection } from "@/components/account-section";
 import { UserAvatar } from "@/components/user-avatar";
 
+import { DeleteAccount } from "./-components/delete-account";
 import { EmailSection } from "./-components/email-section";
 import { NameForm } from "./-components/name-form";
 
@@ -35,6 +36,9 @@ const AccountPage = () => {
           </AccountSection>
           <AccountSection title="Email">
             <EmailSection email={user.email} verified={user.emailVerified} />
+          </AccountSection>
+          <AccountSection title="Delete account">
+            <DeleteAccount email={user.email} />
           </AccountSection>
         </div>
       </div>

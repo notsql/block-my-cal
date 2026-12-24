@@ -3,9 +3,13 @@ import { JobKind } from "@bmc/models/job";
 import { z } from "zod";
 
 import type { Email, EmailSender } from "../emails/email";
-import { listMemberEmails } from "./event-member.service";
-import { listGuestEmails } from "./guest.service";
-import type { QueuedEmail } from "./job.service";
+import {
+  findMemberEventId,
+  findOrganiserId,
+  listMemberEmails,
+} from "./event-member.service";
+import { findGuest, listGuestEmails } from "./guest.service";
+import type { QueuedEmail, Recipient } from "./job.service";
 import { claimJobs, failJob, finishJob, MAX_ATTEMPTS } from "./job.service";
 
 // Sends the queued emails. Apart from the queue itself, whose service the guests' and members'
@@ -46,11 +50,44 @@ const findAddresses = async (
   return { guests, members };
 };
 
-// `to` or `replyTo` is undefined when the person is no longer in the database.
-const addressesOf = (
+const findEventId = async (
+  db: Database,
+  who: Recipient
+): Promise<string | undefined> => {
+  if ("guestId" in who) {
+    return (await findGuest(db, who.guestId))?.eventId;
+  }
+
+  return await findMemberEventId(db, who.memberId);
+};
+
+// Where replies go once the member they were meant for has deleted their account: an
+// organiser the event still has, or nobody.
+const findOrganiserEmail = async (
+  db: Database,
+  who: Recipient
+): Promise<string | undefined> => {
+  const eventId = await findEventId(db, who);
+
+  if (eventId === undefined) {
+    return;
+  }
+
+  const organiserId = await findOrganiserId(db, eventId);
+
+  if (organiserId === undefined) {
+    return;
+  }
+
+  return (await listMemberEmails(db, [organiserId])).get(organiserId);
+};
+
+// `to` is undefined when the person is no longer in the database.
+const addressesOf = async (
+  db: Database,
   email: QueuedEmail,
   { guests, members }: Addresses
-): Partial<Pick<Email, "replyTo" | "to">> => {
+): Promise<Partial<Pick<Email, "replyTo" | "to">>> => {
   if ("to" in email) {
     return { to: email.to, replyTo: email.replyTo };
   }
@@ -60,16 +97,27 @@ const addressesOf = (
       ? guests.get(email.guestId)
       : members.get(email.memberId);
 
-  return { to, replyTo: members.get(email.replyToId) };
+  const replyTo = members.get(email.replyToId);
+
+  if (to === undefined || replyTo !== undefined) {
+    return { to, replyTo };
+  }
+
+  return { to, replyTo: await findOrganiserEmail(db, email) };
 };
 
 const runEmailJob = async (
   db: Database,
   send: EmailSender,
-  claimed: { attempts: number; email: QueuedEmail | undefined; id: string },
-  addresses: Addresses
+  claimed: {
+    attempts: number;
+    email: QueuedEmail | undefined;
+    id: string;
+    replyTo?: string;
+    to?: string;
+  }
 ): Promise<void> => {
-  const { attempts, email, id } = claimed;
+  const { attempts, email, id, replyTo, to } = claimed;
 
   if (!email) {
     await failJob(db, {
@@ -80,20 +128,9 @@ const runEmailJob = async (
     return;
   }
 
-  const { to, replyTo } = addressesOf(email, addresses);
-
   // Whoever it was for has been removed, so there is nobody to tell.
   if (to === undefined) {
     await finishJob(db, id);
-    return;
-  }
-
-  if (replyTo === undefined) {
-    await failJob(db, {
-      id,
-      attempts: MAX_ATTEMPTS,
-      error: new Error(`[email] Job ${id} has no reply-to member any more`),
-    });
     return;
   }
 
@@ -129,9 +166,14 @@ export const runEmailJobs = async (
     claimed.flatMap(({ email }) => email ?? [])
   );
 
-  await Promise.all(
-    claimed.map((one) => runEmailJob(db, send, one, addresses))
+  const addressed = await Promise.all(
+    claimed.map(async (one) => ({
+      ...one,
+      ...(one.email ? await addressesOf(db, one.email, addresses) : {}),
+    }))
   );
+
+  await Promise.all(addressed.map((one) => runEmailJob(db, send, one)));
 
   return claimed.length;
 };
