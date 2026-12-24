@@ -1,0 +1,80 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { DAYS_ON_SCREEN } from "./grid-columns";
+
+// Snapping can rest a fraction of a pixel short of the end.
+const EDGE_PX = 2;
+
+const prefersReducedMotion = (): boolean =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Which days a sideways-scrolling grid has on screen, with its pinned headings kept in step.
+export const useShownDays = (dayCount: number, opensAtEnd: boolean) => {
+  const grid = useRef<HTMLDivElement>(null);
+  const headings = useRef<HTMLDivElement>(null);
+  const lastStart = Math.max(dayCount - DAYS_ON_SCREEN, 0);
+  const [firstShown, setFirstShown] = useState(opensAtEnd ? lastStart : 0);
+
+  // Before the first paint, so days swiped back to never flash up at their start.
+  useLayoutEffect(() => {
+    if (!opensAtEnd || grid.current === null || headings.current === null) {
+      return;
+    }
+
+    grid.current.scrollLeft = grid.current.scrollWidth;
+    headings.current.scrollLeft = grid.current.scrollLeft;
+  }, [opensAtEnd]);
+
+  // How far the grid scrolls to move on by one day.
+  const dayStep = (scroller: HTMLDivElement): number =>
+    lastStart === 0
+      ? 0
+      : (scroller.scrollWidth - scroller.clientWidth) / lastStart;
+
+  const onScroll = () => {
+    if (grid.current === null) {
+      return;
+    }
+
+    const { scrollLeft } = grid.current;
+    const step = dayStep(grid.current);
+
+    if (headings.current !== null) {
+      headings.current.scrollLeft = scrollLeft;
+    }
+
+    if (step > 0) {
+      const nearest = Math.round(scrollLeft / step);
+      setFirstShown(Math.min(Math.max(nearest, 0), lastStart));
+    }
+  };
+
+  // The last day can't reach the left column, so it stops on the right.
+  const showDay = (index: number) => {
+    if (grid.current === null) {
+      return;
+    }
+
+    grid.current.scrollTo({
+      behavior: prefersReducedMotion() ? "instant" : "smooth",
+      left: Math.min(index, lastStart) * dayStep(grid.current),
+    });
+  };
+
+  // Which ways a swipe has nothing left to scroll. Days that all fit are at both ends.
+  const edges = (): { left: boolean; right: boolean } => {
+    if (grid.current === null) {
+      return { left: false, right: false };
+    }
+
+    const { clientWidth, scrollLeft, scrollWidth } = grid.current;
+
+    return {
+      left: scrollLeft >= scrollWidth - clientWidth - EDGE_PX,
+      right: scrollLeft <= EDGE_PX,
+    };
+  };
+
+  return { edges, firstShown, grid, headings, onScroll, showDay };
+};

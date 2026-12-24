@@ -10,9 +10,10 @@ export const AvailabilitySection = ({
 }) => (
   <section
     aria-labelledby="availability-heading"
-    className="flex flex-col gap-6"
+    // A phone starts the calendar right under the event bar.
+    className="flex flex-col gap-6 max-sm:-mt-6"
   >
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 max-sm:sr-only">
       <h2 className="text-lg font-semibold" id="availability-heading">
         Availability
       </h2>

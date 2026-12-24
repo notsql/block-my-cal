@@ -19,6 +19,7 @@ export const GridCell = ({
   lastCol,
   lastRow,
   onHour,
+  pansSideways = false,
   point,
   ref,
   tint,
@@ -31,6 +32,8 @@ export const GridCell = ({
   lastCol: boolean;
   lastRow: boolean;
   onHour: boolean;
+  // On a phone, a sideways swipe scrolls the days instead of painting.
+  pansSideways?: boolean;
   point: Point;
   ref: Ref<HTMLButtonElement>;
   // The resting fill of a cell that can be picked.
@@ -57,7 +60,9 @@ export const GridCell = ({
         "border-l-grid-line border-t border-l p-0",
         onHour ? "border-t-border" : "border-t-grid-line",
         lastCol && "border-r-grid-line border-r",
-        lastRow && "border-b"
+        lastRow && "border-b",
+        // The last day has no room to its right, so it never comes to rest on the left.
+        pansSideways && !lastCol && "max-sm:snap-start"
       )}
     >
       <Toggle
@@ -65,6 +70,9 @@ export const GridCell = ({
         aria-label={label}
         className={cn(
           "aria-pressed:bg-primary aria-pressed:hover:bg-primary aria-disabled:bg-foreground/10 aria-disabled:hover:bg-foreground/10 flex h-6 w-full min-w-0 touch-none rounded-none px-0 transition-none focus-visible:relative focus-visible:z-10 aria-disabled:cursor-not-allowed pointer-coarse:h-9",
+          // The margins keep a focused cell clear of the pinned headings and the save bar.
+          pansSideways &&
+            "max-sm:touch-pan-x max-sm:scroll-mt-48 max-sm:scroll-mb-20",
           tint
         )}
         data-col={point.col}

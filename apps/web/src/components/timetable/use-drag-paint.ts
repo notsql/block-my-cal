@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Range } from "./ranges";
 import { addRange, isCovered, removeRange } from "./ranges";
+import { headsSideways } from "./sideways";
 
 export interface Point {
   col: number;
@@ -51,7 +52,9 @@ const pointAt = (x: number, y: number): Point | null => {
 };
 
 // A mouse, pen or finger drags out a box. The cells take touch for themselves, so the page
-// scrolls from the time column and around the grid instead.
+// scrolls from the time column and around the grid instead. Where the grid scrolls sideways,
+// a finger that sets off sideways is a swipe and paints nothing, whether or not the
+// browser takes it over and cancels the drag.
 export const useDragPaint = ({
   blocks,
   onChange,
@@ -63,6 +66,8 @@ export const useDragPaint = ({
 }) => {
   const [drag, setDrag] = useState<Drag | null>(null);
   const pointerType = useRef<string | null>(null);
+  // Where a finger landed, until it is clear whether it is swiping or painting.
+  const undecidedFrom = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (drag === null) {
@@ -73,9 +78,28 @@ export const useDragPaint = ({
       onChange(paint(blocks, drag, spanOf));
       setDrag(null);
     };
+    const abandon = () => {
+      setDrag(null);
+    };
     const follow = (event: globalThis.PointerEvent) => {
       if (event.pointerType !== "touch") {
         return;
+      }
+
+      if (undecidedFrom.current !== null) {
+        const sideways = headsSideways(
+          event.clientX - undecidedFrom.current.x,
+          event.clientY - undecidedFrom.current.y
+        );
+
+        if (sideways) {
+          abandon();
+          return;
+        }
+
+        if (sideways === false) {
+          undecidedFrom.current = null;
+        }
       }
 
       const point = pointAt(event.clientX, event.clientY);
@@ -87,12 +111,12 @@ export const useDragPaint = ({
       }
     };
     window.addEventListener("pointerup", commit);
-    window.addEventListener("pointercancel", commit);
+    window.addEventListener("pointercancel", abandon);
     window.addEventListener("pointermove", follow);
 
     return () => {
       window.removeEventListener("pointerup", commit);
-      window.removeEventListener("pointercancel", commit);
+      window.removeEventListener("pointercancel", abandon);
       window.removeEventListener("pointermove", follow);
     };
   }, [blocks, drag, onChange, spanOf]);
@@ -104,6 +128,12 @@ export const useDragPaint = ({
       return;
     }
 
+    const swipes =
+      event.pointerType === "touch" &&
+      getComputedStyle(event.currentTarget).touchAction === "pan-x";
+    undecidedFrom.current = swipes
+      ? { x: event.clientX, y: event.clientY }
+      : null;
     setDrag({
       anchor: point,
       current: point,

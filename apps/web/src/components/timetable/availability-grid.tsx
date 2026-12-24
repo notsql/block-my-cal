@@ -1,4 +1,3 @@
-import { TimeFormat } from "@bmc/models/user";
 import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -8,11 +7,15 @@ import { fromZonedClockTime } from "@/lib/zoned-clock-time";
 
 import type { CellHandlers } from "./grid-cell";
 import { GridCell } from "./grid-cell";
+import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
 import { movedPoint } from "./grid-keys";
+import { GridScroller } from "./grid-scroller";
 import type { Range } from "./ranges";
 import { addRange, intersectRanges, isCovered, removeRange } from "./ranges";
+import { revealCell } from "./reveal-cell";
 import type { Point } from "./use-drag-paint";
 import { useDragPaint } from "./use-drag-paint";
+import { useOpensAtEnd } from "./use-opens-at-end";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -113,9 +116,14 @@ export const AvailabilityGrid = ({
   days,
   headerTop = "top-23.25",
   label,
+  nextDays,
   offered,
   onChange,
+  onNextDays,
+  onPreviousDays,
+  previousDays,
   rows,
+  scrolls = false,
   timeZone,
   tint,
 }: {
@@ -125,14 +133,24 @@ export const AvailabilityGrid = ({
   // Where the day headings pin; the default sits under the event bar.
   headerTop?: string;
   label: string;
+  // The days `onNextDays` moves to, to see while sliding there.
+  nextDays?: string[];
   offered?: Range[];
   onChange: (blocks: Range[]) => void;
+  // Moves to the days after or before these, when there are any. With `scrolls`, a swipe
+  // past the last or first day does so.
+  onNextDays?: () => void;
+  onPreviousDays?: () => void;
+  previousDays?: string[];
   rows: number[];
+  // On a phone, runs edge to edge and scrolls sideways, two days at a time. For painting, not `offered`.
+  scrolls?: boolean;
   timeZone: string;
   // The resting fill of cells that can be picked.
   tint?: string;
 }) => {
   const { formatDayHeading, formatTime, timeFormat } = useFormat();
+  const { opensAtEnd, swipeBack } = useOpensAtEnd(days[0]);
   const [focused, setFocused] = useState<Point>({ col: 0, row: 0 });
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
@@ -216,6 +234,10 @@ export const AvailabilityGrid = ({
       event.preventDefault();
       setFocused(to);
       buttons.current.get(pointKey(to))?.focus();
+
+      if (scrolls) {
+        revealCell(buttons.current.get(pointKey(to)));
+      }
     },
     onPointerDown: paint.start,
     onPointerEnter: paint.extend,
@@ -233,8 +255,11 @@ export const AvailabilityGrid = ({
 
   // Short cells label the hours only; the rest keep their time for screen readers.
   const hourly = MINUTES_PER_HOUR % cell === 0;
+  const widths = columnWidths(timeFormat);
+  const pansSideways =
+    scrolls && daysSwipe(days, { onNextDays, onPreviousDays });
 
-  return (
+  const table = (
     <table
       aria-label={label}
       className="w-full table-fixed border-collapse select-none"
@@ -245,8 +270,9 @@ export const AvailabilityGrid = ({
           <th
             className={cn(
               "bg-background sticky z-20",
-              timeFormat === TimeFormat.TwelveHour ? "w-16" : "w-12",
-              headerTop
+              widths.time,
+              headerTop,
+              scrolls && "max-sm:relative max-sm:top-auto max-sm:p-0"
             )}
             scope="col"
           >
@@ -256,13 +282,17 @@ export const AvailabilityGrid = ({
             <th
               className={cn(
                 "text-muted-foreground bg-background sticky z-20 truncate py-2 text-xs font-medium tabular-nums",
-                headerTop
+                headerTop,
+                scrolls && "max-sm:relative max-sm:top-auto max-sm:p-0",
+                scrolls && daysOverflow(days) && widths.phoneDay
               )}
               key={day}
               scope="col"
             >
               {offered === undefined ? (
-                formatDayHeading(day)
+                <span className={cn(scrolls && "max-sm:sr-only")}>
+                  {formatDayHeading(day)}
+                </span>
               ) : (
                 <DayPicker
                   blocks={blocks}
@@ -290,10 +320,22 @@ export const AvailabilityGrid = ({
             <tr key={start}>
               {offered === undefined ? (
                 <th
-                  className="text-muted-foreground -translate-y-2 pr-2 text-right align-top text-xs font-normal tabular-nums"
+                  className={cn(
+                    "text-muted-foreground -translate-y-2 pr-2 text-right align-top text-xs font-normal tabular-nums",
+                    // The label moves up inside its cell instead, so the background still
+                    // covers the whole row as the days pass under it.
+                    scrolls &&
+                      "max-sm:bg-background max-sm:sticky max-sm:left-0 max-sm:z-20 max-sm:translate-y-0"
+                  )}
                   scope="row"
                 >
-                  <span className={cn(hourly && !onHour && "sr-only")}>
+                  <span
+                    className={cn(
+                      hourly && !onHour
+                        ? "sr-only"
+                        : scrolls && "max-sm:relative max-sm:-top-2"
+                    )}
+                  >
                     {formatTime(start)}
                   </span>
                 </th>
@@ -319,6 +361,7 @@ export const AvailabilityGrid = ({
                   lastCol={col === days.length - 1}
                   lastRow={row === rows.length - 1}
                   onHour={onHour}
+                  pansSideways={pansSideways}
                   point={{ col, row }}
                   ref={registerButton({ col, row })}
                   tint={tint}
@@ -330,5 +373,33 @@ export const AvailabilityGrid = ({
         })}
       </tbody>
     </table>
+  );
+
+  if (!scrolls) {
+    return table;
+  }
+
+  const showPreviousDays =
+    onPreviousDays === undefined
+      ? undefined
+      : () => {
+          swipeBack();
+          onPreviousDays();
+        };
+
+  // Keyed by its first day, so another week starts afresh rather than scrolled part way.
+  return (
+    <GridScroller
+      days={days}
+      headerTop={headerTop}
+      key={days[0]}
+      nextDays={nextDays}
+      onNextDays={onNextDays}
+      onPreviousDays={showPreviousDays}
+      opensAtEnd={opensAtEnd}
+      previousDays={previousDays}
+    >
+      {table}
+    </GridScroller>
   );
 };
