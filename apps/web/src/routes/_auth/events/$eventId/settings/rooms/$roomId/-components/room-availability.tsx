@@ -30,7 +30,8 @@ export const RoomAvailability = ({
         </h2>
         <p className="text-muted-foreground text-sm">
           Mark when this room can hold meetings; a room with no time marked is
-          never booked. Times are in {event.timeZone}.
+          never booked.
+          <span className="max-sm:hidden"> Times are in {event.timeZone}.</span>
         </p>
       </div>
     </div>
