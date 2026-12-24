@@ -1,12 +1,10 @@
-import { AuthProvider } from "@bmc/models/auth";
 import type { ConnectorKind } from "@bmc/models/connector";
 import { connectors } from "@bmc/models/connector";
 import { MemberRole } from "@bmc/models/event-member";
-import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { buttonVariants } from "@bmc/ui/components/button";
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
 import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LucideIcon } from "lucide-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -16,12 +14,9 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
+import { ConnectButton } from "./connect-button";
+import { PROVIDER_NAMES } from "./connect-label";
 import { ConnectorRow, ConnectorState } from "./connector-row";
-
-const PROVIDER_NAMES = {
-  [AuthProvider.Google]: "Google",
-  [AuthProvider.Microsoft]: "Microsoft",
-} as const satisfies Record<AuthProvider, string>;
 
 interface ConnectorCopy {
   // What it does for the event once connected.
@@ -67,27 +62,11 @@ const stateOf = (linked: Linked | undefined): ConnectorState => {
   return ConnectorState.Connected;
 };
 
-const connectText = (
-  state: { broken: boolean; opening: boolean },
-  names: { provider: string; title: string }
-): string => {
-  if (state.opening) {
-    return `Opening ${names.provider}…`;
-  }
-
-  if (state.broken) {
-    return "Reconnect";
-  }
-
-  return `Connect ${names.title}`;
-};
-
 // Organisers only: the API refuses hosts, so they never see it.
 export const LinkedConnector = ({
   copy,
   disabled = false,
   event,
-  icon,
   kind,
   openLink,
   returnPath,
@@ -96,7 +75,6 @@ export const LinkedConnector = ({
   // The event cannot use it, so it can be disconnected but not connected.
   disabled?: boolean;
   event: EventDetail;
-  icon: LucideIcon;
   kind: ConnectorKind;
   openLink?: { href: string; label: string };
   // The route beside this page that links the event once the provider sends them back.
@@ -137,10 +115,6 @@ export const LinkedConnector = ({
   const linked = connections?.find((connection) => connection.kind === kind);
   const broken = linked !== undefined && linked.brokenAt !== null;
   const needsConnecting = linked === undefined || broken;
-  const connectLabel = connectText(
-    { broken, opening },
-    { provider: providerName, title }
-  );
 
   const connect = async () => {
     setOpening(true);
@@ -157,9 +131,13 @@ export const LinkedConnector = ({
   };
 
   const action = needsConnecting ? (
-    <Button disabled={disabled || opening} onClick={connect} type="button">
-      {connectLabel}
-    </Button>
+    <ConnectButton
+      broken={broken}
+      disabled={disabled}
+      kind={kind}
+      onClick={connect}
+      opening={opening}
+    />
   ) : null;
   const open =
     needsConnecting || openLink === undefined ? null : (
@@ -179,7 +157,7 @@ export const LinkedConnector = ({
       actions={action ?? open}
       description={describe(linked, copy, providerName)}
       disabled={disabled}
-      icon={icon}
+      kind={kind}
       menu={
         linked === undefined ? undefined : (
           <DropdownMenuItem
@@ -192,7 +170,6 @@ export const LinkedConnector = ({
         )
       }
       state={stateOf(linked)}
-      title={title}
     />
   );
 };

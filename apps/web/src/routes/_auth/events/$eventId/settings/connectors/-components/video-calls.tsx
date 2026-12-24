@@ -8,7 +8,6 @@ import { Skeleton } from "@bmc/ui/components/skeleton";
 import { revalidateLogic, useStore } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { UsersIcon, VideoIcon } from "lucide-react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -254,7 +253,6 @@ export const VideoCalls = ({ event }: { event: EventDetail }) => {
           copy={MEET_COPY}
           disabled={inPerson}
           event={event}
-          icon={VideoIcon}
           kind={ConnectorKind.GoogleMeet}
           returnPath="meet"
         />
@@ -262,7 +260,6 @@ export const VideoCalls = ({ event }: { event: EventDetail }) => {
           copy={TEAMS_COPY}
           disabled={inPerson}
           event={event}
-          icon={UsersIcon}
           kind={ConnectorKind.MicrosoftTeams}
           returnPath="teams"
         />

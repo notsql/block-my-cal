@@ -11,6 +11,7 @@ const SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const IN_DRIVE = /a sheet in alex\.work@gmail\.com's Drive/u;
 const CREATING = /Creating the sheet in alex\.work@gmail\.com's Drive/u;
 const STOPPED_ACCEPTING = /Google stopped accepting alex\.work@gmail\.com/u;
+const CONNECT = /connect/iu;
 
 const { unlink } = vi.hoisted(() => ({ unlink: vi.fn() }));
 
@@ -47,6 +48,19 @@ const openOptions = async (): Promise<HTMLElement> => {
   return await screen.findByRole("menu");
 };
 
+const openConnectMenu = async (
+  name = "Connect Google Sheets"
+): Promise<HTMLElement> => {
+  fireEvent.click(await screen.findByRole("button", { name }));
+
+  return await screen.findByRole("menu");
+};
+
+const itemNames = (menu: HTMLElement) =>
+  within(menu)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+
 const linkRequest = () => vi.mocked(authClient.linkSocial).mock.calls[0]?.[0];
 
 describe("GoogleSheets", () => {
@@ -55,12 +69,25 @@ describe("GoogleSheets", () => {
     vi.mocked(authClient.linkSocial).mockReset();
   });
 
+  it("asks whether to create or choose a sheet before leaving the page", async () => {
+    renderWithRouter(<GoogleSheets event={eventFixture()} />);
+
+    const menu = await openConnectMenu();
+
+    expect(itemNames(menu)).toEqual([
+      "Create new sheet",
+      "Choose existing sheet",
+    ]);
+    expect(authClient.linkSocial).not.toHaveBeenCalled();
+  });
+
   it("sends the organiser to Google, then back to create a new sheet", async () => {
     const event = eventFixture();
     renderWithRouter(<GoogleSheets event={event} />);
 
+    const menu = await openConnectMenu();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Create new sheet" })
+      within(menu).getByRole("menuitem", { name: "Create new sheet" })
     );
 
     await waitFor(() => {
@@ -77,8 +104,9 @@ describe("GoogleSheets", () => {
     const event = eventFixture();
     renderWithRouter(<GoogleSheets event={event} />);
 
+    const menu = await openConnectMenu();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Choose existing sheet" })
+      within(menu).getByRole("menuitem", { name: "Choose existing sheet" })
     );
 
     await waitFor(() => {
@@ -94,6 +122,7 @@ describe("GoogleSheets", () => {
 
     await screen.findByText(IN_DRIVE);
     screen.getByText("Connected");
+    expect(screen.queryByRole("button", { name: CONNECT })).toBeNull();
     const open = screen.getByRole("link", { name: "Open sheet" });
     expect(open.getAttribute("href")).toBe(
       "https://docs.google.com/spreadsheets/d/picked-1/edit#gid=5"
@@ -133,6 +162,7 @@ describe("GoogleSheets", () => {
     await screen.findByText(CREATING);
     screen.getByText("Creating sheet");
     expect(screen.queryByRole("link", { name: "Open sheet" })).toBeNull();
+    expect(screen.queryByRole("button", { name: CONNECT })).toBeNull();
   });
 
   it("offers to connect again once Google stops accepting the sheet", async () => {
@@ -147,8 +177,6 @@ describe("GoogleSheets", () => {
 
     await screen.findByText(STOPPED_ACCEPTING);
     screen.getByText("Needs reconnecting");
-    screen.getByRole("button", { name: "Create new sheet" });
-    screen.getByRole("button", { name: "Choose existing sheet" });
     const menu = await openOptions();
     within(menu).getByRole("menuitem", { name: "Unlink sheet" });
   });
@@ -166,6 +194,30 @@ describe("GoogleSheets", () => {
       expect(unlink).toHaveBeenCalled();
     });
     expect(unlink.mock.calls[0]?.[0]).toEqual({ eventId: event.id });
+  });
+
+  it("offers the same choice when reconnecting", async () => {
+    const event = eventFixture({
+      ...linked,
+      sheetBrokenAt: new Date("2027-01-10T00:00:00Z"),
+    });
+    renderWithRouter(<GoogleSheets event={event} />);
+
+    const menu = await openConnectMenu("Reconnect");
+    expect(itemNames(menu)).toEqual([
+      "Create new sheet",
+      "Choose existing sheet",
+    ]);
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Choose existing sheet" })
+    );
+
+    await waitFor(() => {
+      expect(authClient.linkSocial).toHaveBeenCalled();
+    });
+    expect(linkRequest()?.callbackURL).toBe(
+      `${window.location.origin}/events/${event.id}/settings/connectors/sheet?pick=true`
+    );
   });
 
   it("shows hosts nothing", async () => {

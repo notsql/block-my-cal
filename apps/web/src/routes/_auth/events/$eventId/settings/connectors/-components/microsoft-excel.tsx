@@ -1,11 +1,11 @@
 import { AuthProvider, MICROSOFT_EXCEL_SCOPE } from "@bmc/models/auth";
 import { ConnectorKind } from "@bmc/models/connector";
 import { MemberRole } from "@bmc/models/event-member";
-import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { buttonVariants } from "@bmc/ui/components/button";
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
 import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon, SheetIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
+import { ConnectMenu } from "./connect-menu";
 import { ConnectorRow } from "./connector-row";
 import { describeWorkbook, stateOfWorkbook } from "./microsoft-excel-status";
 
@@ -50,7 +51,8 @@ export const MicrosoftExcel = ({ event }: { event: EventDetail }) => {
   const linked = connections?.find(
     (connection) => connection.kind === ConnectorKind.MicrosoftExcel
   );
-  const needsConnecting = linked === undefined || linked.brokenAt !== null;
+  const broken = linked !== undefined && linked.brokenAt !== null;
+  const needsConnecting = linked === undefined || broken;
   const webUrl = needsConnecting ? null : linked.settings.webUrl;
 
   // Microsoft sends the organiser back to the excel route, which links a new workbook or lists
@@ -85,19 +87,18 @@ export const MicrosoftExcel = ({ event }: { event: EventDetail }) => {
       actions={
         <>
           {needsConnecting ? (
-            <>
-              <Button disabled={opening} onClick={createWorkbook} type="button">
+            <ConnectMenu
+              broken={broken}
+              kind={ConnectorKind.MicrosoftExcel}
+              opening={opening}
+            >
+              <DropdownMenuItem onClick={createWorkbook}>
                 Create new workbook
-              </Button>
-              <Button
-                disabled={opening}
-                onClick={chooseWorkbook}
-                type="button"
-                variant="outline"
-              >
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={chooseWorkbook}>
                 Choose existing workbook
-              </Button>
-            </>
+              </DropdownMenuItem>
+            </ConnectMenu>
           ) : null}
           {webUrl === null ? null : (
             <a
@@ -113,7 +114,7 @@ export const MicrosoftExcel = ({ event }: { event: EventDetail }) => {
         </>
       }
       description={describeWorkbook(linked)}
-      icon={SheetIcon}
+      kind={ConnectorKind.MicrosoftExcel}
       menu={
         linked === undefined ? undefined : (
           <>
@@ -134,7 +135,6 @@ export const MicrosoftExcel = ({ event }: { event: EventDetail }) => {
       }
       pendingLabel="Setting up workbook"
       state={stateOfWorkbook(linked)}
-      title="Microsoft Excel"
     />
   );
 };

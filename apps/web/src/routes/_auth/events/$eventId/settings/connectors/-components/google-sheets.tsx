@@ -1,10 +1,11 @@
 import { AuthProvider, GOOGLE_SHEETS_SCOPE } from "@bmc/models/auth";
+import { ConnectorKind } from "@bmc/models/connector";
 import { MemberRole } from "@bmc/models/event-member";
-import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { buttonVariants } from "@bmc/ui/components/button";
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
 import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon, FileSpreadsheetIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,6 +14,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
+import { ConnectMenu } from "./connect-menu";
 import { ConnectorRow, ConnectorState } from "./connector-row";
 import { describeSheet, sheetUrl } from "./google-sheets-status";
 
@@ -58,7 +60,8 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
   }
 
   const linked = event.sheetAccountId !== null;
-  const needsConnecting = !linked || event.sheetBrokenAt !== null;
+  const broken = linked && event.sheetBrokenAt !== null;
+  const needsConnecting = !linked || broken;
   const openable = linked && !needsConnecting && event.spreadsheetId !== null;
 
   // Google sends the organiser back to the sheet route, which links a new sheet or opens
@@ -93,19 +96,18 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
       actions={
         <>
           {needsConnecting ? (
-            <>
-              <Button disabled={opening} onClick={createSheet} type="button">
+            <ConnectMenu
+              broken={broken}
+              kind={ConnectorKind.GoogleSheets}
+              opening={opening}
+            >
+              <DropdownMenuItem onClick={createSheet}>
                 Create new sheet
-              </Button>
-              <Button
-                disabled={opening}
-                onClick={chooseSheet}
-                type="button"
-                variant="outline"
-              >
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={chooseSheet}>
                 Choose existing sheet
-              </Button>
-            </>
+              </DropdownMenuItem>
+            </ConnectMenu>
           ) : null}
           {openable && event.spreadsheetId !== null ? (
             <a
@@ -121,7 +123,7 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
         </>
       }
       description={describeSheet(event)}
-      icon={FileSpreadsheetIcon}
+      kind={ConnectorKind.GoogleSheets}
       menu={
         linked ? (
           <>
@@ -142,7 +144,6 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
       }
       pendingLabel="Creating sheet"
       state={stateOf(event)}
-      title="Google Sheets"
     />
   );
 };

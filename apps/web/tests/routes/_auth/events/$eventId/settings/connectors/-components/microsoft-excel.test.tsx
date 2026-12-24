@@ -10,6 +10,7 @@ import { eventFixture } from "../../../-components/event-fixture";
 const STOPPED_ACCEPTING = /Microsoft stopped accepting alex@contoso\.com/u;
 const IN_ONEDRIVE = /in alex@contoso\.com's OneDrive/u;
 const WEB_URL = "https://contoso.test/book-1";
+const CONNECT = /connect/iu;
 
 const { list, unlink } = vi.hoisted(() => ({
   list: vi.fn(),
@@ -63,6 +64,19 @@ const openOptions = async (): Promise<HTMLElement> => {
   return await screen.findByRole("menu");
 };
 
+const openConnectMenu = async (
+  name = "Connect Microsoft Excel"
+): Promise<HTMLElement> => {
+  fireEvent.click(await screen.findByRole("button", { name }));
+
+  return await screen.findByRole("menu");
+};
+
+const itemNames = (menu: HTMLElement) =>
+  within(menu)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+
 const linkRequest = async () => {
   await waitFor(() => {
     expect(authClient.linkSocial).toHaveBeenCalled();
@@ -78,12 +92,25 @@ describe("MicrosoftExcel", () => {
     vi.mocked(authClient.linkSocial).mockReset();
   });
 
+  it("asks whether to create or choose a workbook before leaving the page", async () => {
+    renderWithRouter(<MicrosoftExcel event={eventFixture()} />);
+
+    const menu = await openConnectMenu();
+
+    expect(itemNames(menu)).toEqual([
+      "Create new workbook",
+      "Choose existing workbook",
+    ]);
+    expect(authClient.linkSocial).not.toHaveBeenCalled();
+  });
+
   it("sends the organiser to Microsoft for a new workbook, then back to this event", async () => {
     const event = eventFixture();
     renderWithRouter(<MicrosoftExcel event={event} />);
 
+    const menu = await openConnectMenu();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Create new workbook" })
+      within(menu).getByRole("menuitem", { name: "Create new workbook" })
     );
 
     const request = await linkRequest();
@@ -99,8 +126,9 @@ describe("MicrosoftExcel", () => {
   it("comes back to choose a workbook the organiser already has", async () => {
     renderWithRouter(<MicrosoftExcel event={eventFixture()} />);
 
+    const menu = await openConnectMenu();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Choose existing workbook" })
+      within(menu).getByRole("menuitem", { name: "Choose existing workbook" })
     );
 
     const request = await linkRequest();
@@ -117,6 +145,7 @@ describe("MicrosoftExcel", () => {
     expect(open.getAttribute("href")).toBe(WEB_URL);
     screen.getByText(IN_ONEDRIVE);
     screen.getByText("Connected");
+    expect(screen.queryByRole("button", { name: CONNECT })).toBeNull();
   });
 
   it("says the workbook is being set up until its first sync", async () => {
@@ -125,6 +154,7 @@ describe("MicrosoftExcel", () => {
 
     await screen.findByText("Setting up workbook");
     expect(screen.queryByRole("link", { name: "Open workbook" })).toBeNull();
+    expect(screen.queryByRole("button", { name: CONNECT })).toBeNull();
   });
 
   it("offers another workbook, and unlinks this one", async () => {
@@ -155,8 +185,28 @@ describe("MicrosoftExcel", () => {
 
     await screen.findByText(STOPPED_ACCEPTING);
     screen.getByText("Needs reconnecting");
-    screen.getByRole("button", { name: "Create new workbook" });
-    screen.getByRole("button", { name: "Choose existing workbook" });
+  });
+
+  it("offers the same choice when reconnecting", async () => {
+    list.mockResolvedValue(
+      linked({ brokenAt: new Date("2027-01-10T00:00:00Z") })
+    );
+    const event = eventFixture();
+    renderWithRouter(<MicrosoftExcel event={event} />);
+
+    const menu = await openConnectMenu("Reconnect");
+    expect(itemNames(menu)).toEqual([
+      "Create new workbook",
+      "Choose existing workbook",
+    ]);
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Choose existing workbook" })
+    );
+
+    const request = await linkRequest();
+    expect(request?.callbackURL).toBe(
+      `${window.location.origin}/events/${event.id}/settings/connectors/excel?pick=true`
+    );
   });
 
   it("shows hosts nothing", async () => {

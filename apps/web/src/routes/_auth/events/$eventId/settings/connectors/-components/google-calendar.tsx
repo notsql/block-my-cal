@@ -1,10 +1,11 @@
 import { AuthProvider, GOOGLE_CALENDAR_SCOPE } from "@bmc/models/auth";
+import { ConnectorKind } from "@bmc/models/connector";
 import { MemberRole } from "@bmc/models/event-member";
-import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { buttonVariants } from "@bmc/ui/components/button";
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
 import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarDaysIcon, ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,6 +14,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
+import { ConnectButton } from "./connect-button";
 import { ConnectorRow, ConnectorState } from "./connector-row";
 
 const COULD_NOT_DISCONNECT =
@@ -63,18 +65,6 @@ const stateOf = (event: EventDetail): ConnectorState => {
   return ConnectorState.Connected;
 };
 
-const connectText = (state: { broken: boolean; opening: boolean }): string => {
-  if (state.opening) {
-    return "Opening Google…";
-  }
-
-  if (state.broken) {
-    return "Reconnect";
-  }
-
-  return "Connect Google Calendar";
-};
-
 // Organisers only: the API refuses hosts, so they never see it.
 export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
   const queryClient = useQueryClient();
@@ -103,7 +93,6 @@ export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
   const linked = event.calendarAccountId !== null;
   const broken = linked && event.calendarBrokenAt !== null;
   const needsConnecting = !linked || broken;
-  const connectLabel = connectText({ broken, opening });
 
   // Google sends the organiser back to the calendar route, which links the event.
   const connect = async () => {
@@ -124,9 +113,12 @@ export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
     <ConnectorRow
       actions={
         needsConnecting ? (
-          <Button disabled={opening} onClick={connect} type="button">
-            {connectLabel}
-          </Button>
+          <ConnectButton
+            broken={broken}
+            kind={ConnectorKind.GoogleCalendar}
+            onClick={connect}
+            opening={opening}
+          />
         ) : (
           <a
             className={cn(buttonVariants({ variant: "outline" }))}
@@ -140,7 +132,7 @@ export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
         )
       }
       description={describe(event)}
-      icon={CalendarDaysIcon}
+      kind={ConnectorKind.GoogleCalendar}
       menu={
         linked ? (
           <DropdownMenuItem
@@ -153,7 +145,6 @@ export const GoogleCalendar = ({ event }: { event: EventDetail }) => {
         ) : undefined
       }
       state={stateOf(event)}
-      title="Google Calendar"
     />
   );
 };
