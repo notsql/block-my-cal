@@ -3,6 +3,7 @@ import { Button, buttonVariants } from "@bmc/ui/components/button";
 import { useState } from "react";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
+import { useFormat } from "@/components/use-format";
 
 import { AcceptMeetingButton } from "./accept-meeting-button";
 import { AddToCalendar } from "./add-to-calendar";
@@ -26,6 +27,7 @@ export const GuestBookingBody = ({
   localTimeZone: string;
   token: string;
 }) => {
+  const format = useFormat();
   const [changing, setChanging] = useState(false);
   const canChange = canChangeTimes(booking.status, event);
   const startChanging = () => {
@@ -153,7 +155,7 @@ export const GuestBookingBody = ({
           <CancelBookingButton hasMeeting={false} token={token} />
         </>
       }
-      description={whatHappensNext(event)}
+      description={whatHappensNext(event, format)}
       title="We have your times"
     >
       <BookingSummary

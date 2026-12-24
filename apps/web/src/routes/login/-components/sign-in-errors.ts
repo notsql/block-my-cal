@@ -1,7 +1,7 @@
 const ARRIVAL_MESSAGES = new Map([
   [
     "account_not_linked",
-    "You already have a notcal account with this email. Sign in the way you did before.",
+    "You already have a notcal account with this email. Use an emailed code, or sign in the way you did before.",
   ],
   ["access_denied", "Sign-in was cancelled. Try again when you're ready."],
   [

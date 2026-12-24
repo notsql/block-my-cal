@@ -1,6 +1,8 @@
 import { isInAll } from "@bmc/models/event-member";
 import { TableCell, TableRow } from "@bmc/ui/components/table";
 
+import { useFormat } from "@/components/use-format";
+
 import type { EventDetail } from "../event-detail";
 import type { Member, Team } from "../people-types";
 import { meetingName, needsAttention } from "./filter-meetings";
@@ -42,8 +44,10 @@ export const ScheduleRow = ({
   showRoom: boolean;
   teams: Team[];
 }) => {
+  const format = useFormat();
   const { guest, meeting } = row;
-  const name = meeting === null ? null : meetingName(meeting, event.timeZone);
+  const name =
+    meeting === null ? null : meetingName(meeting, event.timeZone, format);
   const empty =
     meeting === null ? 0 : openSeats(meeting, members, event.hostsPerTeam);
   // Options are judged against the other meetings, so a host or room missing from them

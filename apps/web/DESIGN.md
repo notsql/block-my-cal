@@ -158,7 +158,7 @@ Archivo, a single variable grotesque, carries everything: tightly tracked at dis
 - Colour only ever means a team.
 - Archivo throughout; negative tracking on display; tabular figures for times.
 - shadcn Vega components only; near-flat, hairline-bordered surfaces.
-- Times 24-hour, dates DD/MM/YYYY, the time zone always named.
+- Times 24-hour and dates DD/MM/YYYY by default, and always for guests and emails; signed-in people can choose other formats for their own screens. The time zone is always named.
 
 ## Colors
 
@@ -211,7 +211,7 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 
 ### Named Rules
 
-**The Tabular Time Rule.** Every time and date is set with tabular figures, times as 24-hour `HH:MM`, dates as `DD/MM/YYYY`, and any surface showing times names its zone (e.g. "Times in SGT (GMT+8)").
+**The Tabular Time Rule.** Every time and date is set with tabular figures, by default times as 24-hour `HH:MM` and dates as `DD/MM/YYYY`. Guest pages, the landing page and emails always use those; signed-in screens follow the format the person chose in Settings (`useFormat`). Any surface showing times names its zone (e.g. "Times in SGT (GMT+8)").
 
 ## Layout
 
@@ -271,7 +271,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 
 ### Navigation
 
-- **Style:** wordmark at left linking home; actions at right as ghost and primary buttons. "Start an event" in the bar appears from sm; on phones it lives in the hero. The app bar carries the account menu (ghost trigger showing the user's name, dropdown with email and "Sign out").
+- **Style:** wordmark at left linking home; actions at right as ghost and primary buttons. "Start an event" in the bar appears from sm; on phones it lives in the hero. The app bar carries the account menu (ghost trigger showing the user's small avatar and name; dropdown with their avatar, name and email, then "My events", "Account" and "Settings", a separator and "Sign out", each item with an icon).
 
 ### Lists
 
@@ -293,8 +293,8 @@ Each role on the landing page is headed by a tiny mark in the timetable's langua
 
 - **Do** use only shadcn Vega components from `packages/ui`, sized and composed with utilities.
 - **Do** reserve the four team hues for teams, and give each team one hue for lanes, swatch and tinted toggle.
-- **Do** mark bookable or sent slots as solid cobalt blocks with white tabular 24-hour times; drafts as dashed outlines.
-- **Do** name the event's time zone on any surface that shows times, and write dates as DD/MM/YYYY.
+- **Do** mark bookable or sent slots as solid cobalt blocks with white tabular times; drafts as dashed outlines.
+- **Do** name the event's time zone on any surface that shows times, and write dates as DD/MM/YYYY unless the signed-in person chose another format.
 - **Do** set Archivo semibold with negative tracking (-0.02em to -0.035em) for headings and tabular figures for every time.
 - **Don't** put grid-line patterns behind pages or containers; use mist and hairlines.
 - **Do** write UI copy in British spelling.
@@ -307,4 +307,4 @@ Each role on the landing page is headed by a tiny mark in the timetable's langua
 - **Don't** add a second accent beside cobalt, or a brand gradient.
 - **Don't** add shadows beyond Vega's extra-small one, or lift elements on hover.
 - **Don't** ship the dark theme: it is light only until dark team tokens are designed.
-- **Don't** show 12-hour times or a time without its zone.
+- **Don't** show 12-hour times to guests or in emails, only to signed-in people who chose them, and never show a time without its zone.

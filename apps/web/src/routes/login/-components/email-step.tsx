@@ -1,4 +1,3 @@
-import { Button } from "@bmc/ui/components/button";
 import { FieldGroup, FieldSeparator } from "@bmc/ui/components/field";
 import type { FormEvent } from "react";
 import { z } from "zod";
@@ -10,7 +9,7 @@ import { sendCode } from "@/lib/send-code";
 
 import { LegalNote } from "./legal-note";
 import type { LoginStepProps } from "./login-steps";
-import { emailAddress, LoginStep, selectSubmitting } from "./login-steps";
+import { emailAddress, LoginStep } from "./login-steps";
 import { SocialButtons } from "./social-buttons";
 
 const emailSchema = z.object({ email: emailAddress });
@@ -73,27 +72,11 @@ export const EmailStep = ({
           </FieldGroup>
         </form>
         <FieldSeparator>or</FieldSeparator>
-        <div className="flex flex-col gap-3">
-          <SocialButtons
-            onError={onError}
-            onStart={() => onError(null)}
-            redirect={redirect}
-          />
-          <form.Subscribe selector={selectSubmitting}>
-            {(isSubmitting) => (
-              <Button
-                disabled={isSubmitting}
-                onClick={() =>
-                  onStep(LoginStep.Password, form.state.values.email)
-                }
-                type="button"
-                variant="ghost"
-              >
-                Use a password
-              </Button>
-            )}
-          </form.Subscribe>
-        </div>
+        <SocialButtons
+          onError={onError}
+          onStart={() => onError(null)}
+          redirect={redirect}
+        />
         <LegalNote />
       </div>
     </MessageCard>

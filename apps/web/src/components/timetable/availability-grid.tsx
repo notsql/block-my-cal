@@ -1,8 +1,9 @@
+import { TimeFormat } from "@bmc/models/user";
 import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { formatDayHeading, formatTime } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 import { fromZonedClockTime } from "@/lib/zoned-clock-time";
 
 import type { CellHandlers } from "./grid-cell";
@@ -131,6 +132,7 @@ export const AvailabilityGrid = ({
   // The resting fill of cells that can be picked.
   tint?: string;
 }) => {
+  const { formatDayHeading, formatTime, timeFormat } = useFormat();
   const [focused, setFocused] = useState<Point>({ col: 0, row: 0 });
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
@@ -241,7 +243,11 @@ export const AvailabilityGrid = ({
       <thead>
         <tr>
           <th
-            className={cn("bg-background sticky z-20 w-12", headerTop)}
+            className={cn(
+              "bg-background sticky z-20",
+              timeFormat === TimeFormat.TwelveHour ? "w-16" : "w-12",
+              headerTop
+            )}
             scope="col"
           >
             <span className="sr-only">Time</span>

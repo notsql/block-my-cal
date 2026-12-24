@@ -1,7 +1,7 @@
 import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 
-import { formatDayHeading } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 
 const stateLabel = (free: boolean, picked: boolean): string => {
   if (picked) {
@@ -24,6 +24,7 @@ const DayButton = ({
   picked: boolean;
   shown: boolean;
 }) => {
+  const { formatDayHeading } = useFormat();
   const heading = formatDayHeading(day);
 
   const pick = () => {

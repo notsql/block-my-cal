@@ -19,7 +19,7 @@ interface TextFieldProps {
   description?: string;
   inputMode?: "email" | "numeric" | "url";
   label: string;
-  type?: "email" | "password" | "text";
+  type?: "email" | "text";
 }
 
 export const TextField = ({

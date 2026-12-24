@@ -9,7 +9,7 @@ import { cn } from "@bmc/ui/lib/utils";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 
-import { formatDate } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 import { fromIsoDate, toIsoDate } from "@/lib/iso-date";
 
 interface DatePickerProps {
@@ -29,6 +29,7 @@ export const DatePicker = ({
   onChange,
   value,
 }: DatePickerProps) => {
+  const { formatDate, weekStartsOn } = useFormat();
   const [open, setOpen] = useState(false);
   const selected = value === "" ? undefined : fromIsoDate(value);
   const handleSelect = (day: Date | undefined) => {
@@ -65,7 +66,7 @@ export const DatePicker = ({
           mode="single"
           onSelect={handleSelect}
           selected={selected}
-          weekStartsOn={1}
+          weekStartsOn={weekStartsOn}
         />
       </PopoverContent>
     </Popover>

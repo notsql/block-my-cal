@@ -10,7 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { FORMAT_LABEL } from "@/components/event/event-labels";
 import { EventStatusBadge } from "@/components/event/event-status-badge";
 
-import { formatDateRange } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 
 import type { EventListItem } from "./event-list-item";
 
@@ -19,36 +19,42 @@ const ROLE: Record<MemberRole, string> = {
   [MemberRole.Host]: "Host",
 };
 
-export const EventRow = ({ event }: { event: EventListItem }) => (
-  <Item
-    className="hover:bg-muted/50 relative py-4"
-    role="listitem"
-    variant="outline"
-  >
-    <ItemContent className="min-w-0 basis-full gap-1.5 sm:basis-0">
-      <ItemTitle className="w-full">
-        <h2 className="truncate text-base font-semibold">
-          {/* The link covers the whole row, so the row is one click target. */}
-          <Link
-            className="after:absolute after:inset-0"
-            params={{ eventId: event.id }}
-            to="/events/$eventId"
-          >
-            {event.name}
-          </Link>
-        </h2>
-      </ItemTitle>
-      <ItemDescription className="tabular-nums">
-        {formatDateRange(event.startsOn, event.endsOn)}
-        <span aria-hidden="true"> · </span>
-        {event.slotMinutes}-min interviews
-        <span aria-hidden="true"> · </span>
-        {FORMAT_LABEL[event.format]}
-      </ItemDescription>
-    </ItemContent>
-    <ItemActions className="gap-3">
-      <span className="text-muted-foreground text-sm">{ROLE[event.role]}</span>
-      <EventStatusBadge status={event.status} />
-    </ItemActions>
-  </Item>
-);
+export const EventRow = ({ event }: { event: EventListItem }) => {
+  const { formatDateRange } = useFormat();
+
+  return (
+    <Item
+      className="hover:bg-muted/50 relative py-4"
+      role="listitem"
+      variant="outline"
+    >
+      <ItemContent className="min-w-0 basis-full gap-1.5 sm:basis-0">
+        <ItemTitle className="w-full">
+          <h2 className="truncate text-base font-semibold">
+            {/* The link covers the whole row, so the row is one click target. */}
+            <Link
+              className="after:absolute after:inset-0"
+              params={{ eventId: event.id }}
+              to="/events/$eventId"
+            >
+              {event.name}
+            </Link>
+          </h2>
+        </ItemTitle>
+        <ItemDescription className="tabular-nums">
+          {formatDateRange(event.startsOn, event.endsOn)}
+          <span aria-hidden="true"> · </span>
+          {event.slotMinutes}-min interviews
+          <span aria-hidden="true"> · </span>
+          {FORMAT_LABEL[event.format]}
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions className="gap-3">
+        <span className="text-muted-foreground text-sm">
+          {ROLE[event.role]}
+        </span>
+        <EventStatusBadge status={event.status} />
+      </ItemActions>
+    </Item>
+  );
+};

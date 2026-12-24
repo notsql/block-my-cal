@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvailabilityEditor } from "@/routes/_auth/events/$eventId/availability/-components/availability-editor";
 
+import { renderWithPreferences } from "../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { eventFixture } from "../../-components/event-fixture";
 
@@ -151,6 +152,32 @@ describe("AvailabilityEditor", () => {
     await waitFor(() => {
       expect(calls.set.mock.calls[0]?.[0]).toMatchObject({
         owner: { roomId },
+      });
+    });
+  });
+
+  it("writes days and times the way the person chose, and saves the same moments", async () => {
+    renderWithPreferences(
+      <AvailabilityEditor
+        event={event}
+        label="Your availability"
+        owner={{ memberId: MEMBER_ID }}
+      />,
+      { dateFormat: "ymd", timeFormat: "12h" }
+    );
+
+    await screen.findByRole("columnheader", { name: "Sat 01-09" });
+    screen.getByRole("rowheader", { name: "8:00 am" });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Sat 01-09, 10:00 am to 10:30 am",
+      })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
+
+    await waitFor(() => {
+      expect(calls.set.mock.calls[0]?.[0]).toMatchObject({
+        blocks: [{ startsAt: at("09:00"), endsAt: at("10:30") }],
       });
     });
   });

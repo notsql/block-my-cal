@@ -6,10 +6,13 @@ import {
 } from "@tanstack/react-router";
 
 import { AppHeader } from "@/components/app-header";
+import { FormatProvider } from "@/components/format-provider";
 import { hasName } from "@/lib/has-name";
+import { preferencesOf } from "@/lib/preferences";
 import { currentSession } from "@/lib/session";
 
 const AuthLayout = () => {
+  const { session } = Route.useRouteContext();
   // An event page brings its own bar, named after the event.
   const inEvent = useMatch({
     from: "/_auth/events/$eventId",
@@ -17,10 +20,12 @@ const AuthLayout = () => {
   });
 
   return (
-    <div className="flex min-h-svh flex-col">
-      {inEvent === undefined ? <AppHeader /> : null}
-      <Outlet />
-    </div>
+    <FormatProvider preferences={preferencesOf(session.data?.user ?? {})}>
+      <div className="flex min-h-svh flex-col">
+        {inEvent === undefined ? <AppHeader /> : null}
+        <Outlet />
+      </div>
+    </FormatProvider>
   );
 };
 

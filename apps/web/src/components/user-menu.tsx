@@ -10,8 +10,17 @@ import {
 } from "@bmc/ui/components/dropdown-menu";
 import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  CalendarDaysIcon,
+  LogOutIcon,
+  SettingsIcon,
+  UserRoundIcon,
+} from "lucide-react";
+import { toast } from "sonner";
 
+import { UserAvatar } from "@/components/user-avatar";
+import { authAnswer, authErrorMessage } from "@/lib/auth-answer";
 import { authClient } from "@/lib/auth-client";
 import { forgetAccount } from "@/lib/session";
 
@@ -24,15 +33,18 @@ const UserMenu = () => {
     return <Skeleton className="h-9 w-28" />;
   }
 
-  const signOut = () => {
-    authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          forgetAccount(queryClient);
-          navigate({ to: "/" });
-        },
-      },
-    });
+  const { user } = session;
+
+  const signOut = async () => {
+    const { error } = await authAnswer(authClient.signOut());
+
+    if (error !== null) {
+      toast.error(authErrorMessage(error));
+      return;
+    }
+
+    forgetAccount(queryClient);
+    navigate({ to: "/" });
   };
 
   return (
@@ -42,15 +54,38 @@ const UserMenu = () => {
           <Button className="h-9 max-w-48 px-3 text-sm" variant="ghost" />
         }
       >
-        <span className="truncate">{session.user.name}</span>
+        <UserAvatar size="sm" userId={user.id} />
+        <span className="truncate">{user.name}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-muted-foreground truncate font-normal">
-            {session.user.email}
+          <DropdownMenuLabel className="flex items-center gap-2 font-normal">
+            <UserAvatar userId={user.id} />
+            <div className="min-w-0">
+              <p className="text-foreground truncate text-sm font-medium">
+                {user.name}
+              </p>
+              <p className="truncate">{user.email}</p>
+            </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={signOut}>Sign out</DropdownMenuItem>
+          <DropdownMenuItem render={<Link to="/events" />}>
+            <CalendarDaysIcon aria-hidden="true" />
+            My events
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link to="/account" />}>
+            <UserRoundIcon aria-hidden="true" />
+            Account
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link to="/settings" />}>
+            <SettingsIcon aria-hidden="true" />
+            Settings
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={signOut}>
+            <LogOutIcon aria-hidden="true" />
+            Sign out
+          </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

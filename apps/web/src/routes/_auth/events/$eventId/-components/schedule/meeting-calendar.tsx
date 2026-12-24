@@ -1,11 +1,12 @@
 import { MemberRole } from "@bmc/models/event-member";
+import { TimeFormat } from "@bmc/models/user";
 import { cn } from "@bmc/ui/lib/utils";
 import { useState } from "react";
 
 import { hasNextPage, pageDays } from "@/components/timetable/grid-geometry";
 import { useDaysPerPage } from "@/components/timetable/use-days-per-page";
 import { WeekNav } from "@/components/timetable/week-nav";
-import { formatDayHeading, formatTime } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 
 import type { EventDetail } from "../event-detail";
 import type { Team } from "../people-types";
@@ -26,6 +27,7 @@ export const MeetingCalendar = ({
   meetings: Meeting[];
   teams: Team[];
 }) => {
+  const format = useFormat();
   const [page, setPage] = useState(0);
   const perPage = useDaysPerPage();
   const days = pageDays(event.startsOn, event.endsOn, page, perPage);
@@ -59,7 +61,12 @@ export const MeetingCalendar = ({
       >
         <thead>
           <tr>
-            <th className="w-12" scope="col">
+            <th
+              className={
+                format.timeFormat === TimeFormat.TwelveHour ? "w-16" : "w-12"
+              }
+              scope="col"
+            >
               <span className="sr-only">Time</span>
             </th>
             {days.map((day) => (
@@ -68,7 +75,7 @@ export const MeetingCalendar = ({
                 key={day}
                 scope="col"
               >
-                {formatDayHeading(day)}
+                {format.formatDayHeading(day)}
               </th>
             ))}
           </tr>
@@ -85,7 +92,7 @@ export const MeetingCalendar = ({
                   scope="row"
                 >
                   <span className={cn(hourly && !onHour && "sr-only")}>
-                    {formatTime(start)}
+                    {format.formatTime(start)}
                   </span>
                 </th>
                 {days.map((day, col) => (
@@ -105,7 +112,7 @@ export const MeetingCalendar = ({
                             canManage={canManage}
                             key={meeting.id}
                             meeting={meeting}
-                            name={meetingName(meeting, event.timeZone)}
+                            name={meetingName(meeting, event.timeZone, format)}
                             teams={teams}
                           />
                         )

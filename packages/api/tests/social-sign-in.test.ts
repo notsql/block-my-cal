@@ -3,6 +3,12 @@ import type { Database } from "@bmc/db";
 import { user } from "@bmc/db/schema/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  AUTH_CONFIG,
+  cookiesOf,
+  createPasswordUser,
+  signInByCode,
+} from "./helpers/auth";
 import { recordingEmails } from "./helpers/auth-emails";
 import { createTestDb, createUser, idTokenWith } from "./helpers/db";
 
@@ -12,7 +18,6 @@ const EMAIL = "alice@example.com";
 const LANDING = `${WEB}/events`;
 const ERROR_URL = `${WEB}/login?redirect=%2Finvite%2Ftok_abc`;
 const CALENDAR_SCOPE = "https://example.com/calendar";
-const EXPIRED_COOKIE = /;\s*max-age=0(?:;|$)/iu;
 const SESSION_COOKIE = /session_token=[^;]/u;
 
 const PROVIDERS = ["google", "microsoft"] as const;
@@ -52,29 +57,10 @@ const providerSends = (
   return idToken;
 };
 
-// What a browser would send back: it deletes a cookie the response expires.
-const cookiesOf = (headers: Headers): string =>
-  headers
-    .getSetCookie()
-    .filter((cookie) => !EXPIRED_COOKIE.test(cookie))
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-
 const setUp = async () => {
   const db = await createTestDb();
-  const auth = createAuth(
-    {
-      BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters",
-      BETTER_AUTH_URL: SERVER,
-      CORS_ORIGIN: WEB,
-      GOOGLE_CLIENT_ID: "test-client-id",
-      GOOGLE_CLIENT_SECRET: "test-client-secret",
-      MICROSOFT_CLIENT_ID: "test-client-id",
-      MICROSOFT_CLIENT_SECRET: "test-client-secret",
-    },
-    db,
-    recordingEmails()
-  );
+  const emails = recordingEmails();
+  const auth = createAuth(AUTH_CONFIG, db, emails);
 
   const post = async (path: string, body: object, cookie = "") =>
     await auth.handler(
@@ -140,7 +126,7 @@ const setUp = async () => {
       })
     )?.user;
 
-  return { auth, callback, db, link, post, signedInUser, signIn };
+  return { auth, callback, db, emails, link, post, signedInUser, signIn };
 };
 
 const storedTokens = async (db: Database, providerId: Provider) =>
@@ -155,6 +141,9 @@ const storedTokens = async (db: Database, providerId: Provider) =>
       scope: true,
     },
   });
+
+const accountsIn = async (db: Database) =>
+  await db.query.account.findMany({ orderBy: { id: "asc" } });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -222,14 +211,12 @@ describe.each(PROVIDERS)("signing in with %s", (provider) => {
 
   // Connector jobs run on the stored tokens, which a plain sign-in would replace with weaker ones.
   it("leaves the tokens and scope of a linked account as they were", async () => {
-    const { db, link, post, signedInUser, signIn } = await setUp();
-    const signedUp = await post("/sign-up/email", {
-      name: "Alice",
-      email: EMAIL,
-      password: "correct-horse-battery",
-    });
+    const { db, link, signedInUser, signIn } = await setUp();
+    const cookie = cookiesOf(
+      await signInByCode(db, { email: EMAIL, name: "Alice" })
+    );
     providerSends(PERSON, { scope: `openid email ${CALENDAR_SCOPE}` });
-    await link(provider, cookiesOf(signedUp.headers));
+    await link(provider, cookie);
     const linked = await storedTokens(db, provider);
     providerSends(PERSON, { label: "second" });
 
@@ -239,6 +226,46 @@ describe.each(PROVIDERS)("signing in with %s", (provider) => {
     expect(linked?.scope).toContain(CALENDAR_SCOPE);
     expect(await storedTokens(db, provider)).toEqual(linked);
   });
+
+  // They get no codes until the address is verified, so this is their only way in.
+  it.each([
+    { linked: "their sign-in address", email: EMAIL },
+    { linked: "a different address", email: "alice@work.example.com" },
+  ])(
+    "signs an unverified user from before in to the same user when they linked $linked",
+    async ({ email }) => {
+      const { db, emails, link, post, signedInUser, signIn } = await setUp();
+      const { cookie, user: before } = await createPasswordUser(db, {
+        email: EMAIL,
+        password: "correct-horse-battery",
+      });
+      providerSends({ ...PERSON, email });
+      const linked = await link(provider, cookie);
+      expect(linked.headers.get("location")).toBe(LANDING);
+      const accounts = await accountsIn(db);
+      expect(accounts.map(({ providerId }) => providerId).sort()).toEqual(
+        ["credential", provider].sort()
+      );
+
+      await post("/email-otp/send-verification-otp", {
+        email: EMAIL,
+        type: "sign-in",
+      });
+      const response = await signIn(provider);
+
+      expect(emails.sendUseUsualSignIn).toHaveBeenCalledExactlyOnceWith({
+        to: EMAIL,
+      });
+      expect(emails.sendCode).not.toHaveBeenCalled();
+      expect(response.headers.get("location")).toBe(LANDING);
+      expect(await signedInUser(response)).toMatchObject({
+        id: before.id,
+        email: EMAIL,
+      });
+      expect(await accountsIn(db)).toEqual(accounts);
+      expect(await db.query.user.findMany()).toHaveLength(1);
+    }
+  );
 
   it("updates the tokens and merges scopes when the person who signed up with it links it", async () => {
     const { auth, db, link, signIn } = await setUp();

@@ -1,7 +1,7 @@
 import { MeetingFormat } from "@bmc/models/meeting";
 import { CalendarIcon, MapPinIcon, VideoIcon } from "lucide-react";
 
-import { formatMeetingTime } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 
 import type { GuestBooking } from "./guest-booking-types";
 
@@ -14,6 +14,7 @@ export const MeetingSummary = ({
   meeting: Meeting;
   timeZone: string;
 }) => {
+  const { formatMeetingTime } = useFormat();
   const isOnline = meeting.format === MeetingFormat.Online;
   const PlaceIcon = isOnline ? VideoIcon : MapPinIcon;
 

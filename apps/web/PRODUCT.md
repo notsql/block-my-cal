@@ -35,7 +35,7 @@ Panels form from team pools: each team has a minimum and maximum number of hosts
 - Web screens (phase 3): a simple landing page at `/`; sign-in and sign-up; invite acceptance (`invite/$token`); My events; create event; per event: dashboard, setup, people, availability (week grid painting date blocks for any host or room), meetings (drafts and sent, multi-select send, My meetings filter); public booking (`e/$slug`); guest's own booking (`g/$token`: change slots, accept, cancel).
 - A privacy notice appears on the booking page.
 - Built with TanStack Start, React 19, Tailwind 4 and shadcn components from `packages/ui`. Data comes only through the oRPC client.
-- Email verification and password reset are off until the mailer lands (phase 4).
+- Sign-in is by emailed code, Google or Microsoft. There are no passwords.
 - Terms: event, meeting (labelled "Interview" on recruitment events), organiser, host, guest, team, room, slot.
 - Undecided: pricing figures and billing (out of v1); the landing page must not state prices.
 

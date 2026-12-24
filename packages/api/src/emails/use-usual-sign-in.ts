@@ -8,7 +8,7 @@ export const useUsualSignInEmail = ({ link }: { link: string }): EmailContent =>
     subject: "How to sign in to notcal",
     paragraphs: [
       "You asked for a sign-in code, but this email address is not verified yet, so we cannot send you one.",
-      "Sign in the way you did before: with Google, Microsoft or your password. Then verify your email on your account page, and codes will work from then on.",
+      "Sign in with Google or Microsoft instead, whichever you have connected to notcal. Then verify your email on your account page, and codes will work from then on.",
       "If you did not ask for this, you can ignore this email.",
     ],
     link: { label: "Sign in", href: link },

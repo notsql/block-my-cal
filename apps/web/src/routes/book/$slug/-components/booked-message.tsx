@@ -3,12 +3,13 @@ import { MailCheckIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
-import { formatDateTime } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
+import type { Format } from "@/lib/format";
 
 const plural = new Intl.PluralRules("en-GB");
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-const nextStep = (event: PublicEvent): string => {
+const nextStep = (event: PublicEvent, { formatDateTime }: Format): string => {
   if (event.mode === EventMode.Bulk && event.bulkDeadline !== null) {
     return `Times are matched after choices close on ${formatDateTime(event.bulkDeadline, event.timeZone)}, and we email you your meeting then.`;
   }
@@ -39,6 +40,7 @@ export const BookedMessage = ({
   teamNames: string[];
   timeCount: number;
 }) => {
+  const format = useFormat();
   const heading = useRef<HTMLHeadingElement>(null);
 
   // The form this replaces held focus; move it to the news, and say so in the tab.
@@ -56,8 +58,8 @@ export const BookedMessage = ({
       <p className="text-foreground text-sm">{recap(timeCount, teamNames)}</p>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
         We've sent a link to{" "}
-        <strong className="text-foreground">{email}</strong>. {nextStep(event)}{" "}
-        Use the link to change your times or cancel.
+        <strong className="text-foreground">{email}</strong>.{" "}
+        {nextStep(event, format)} Use the link to change your times or cancel.
       </p>
     </div>
   );

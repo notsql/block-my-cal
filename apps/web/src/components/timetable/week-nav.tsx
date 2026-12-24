@@ -1,11 +1,8 @@
 import { Button } from "@bmc/ui/components/button";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
+import { useFormat } from "@/components/use-format";
 import { WithTooltip } from "@/components/with-tooltip";
-import { formatDayHeading } from "@/lib/format";
-
-const shortDate = (isoDate: string): string =>
-  formatDayHeading(isoDate).split(" ")[1] ?? isoDate;
 
 export const WeekNav = ({
   days,
@@ -20,6 +17,9 @@ export const WeekNav = ({
   onNext: () => void;
   onPrevious: () => void;
 }) => {
+  const { formatDayHeading } = useFormat();
+  const shortDate = (isoDate: string): string =>
+    formatDayHeading(isoDate).split(" ")[1] ?? isoDate;
   const [first] = days;
   const last = days.at(-1);
 

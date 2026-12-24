@@ -1,4 +1,5 @@
 const PART_TYPES = ["year", "month", "day", "hour", "minute"] as const;
+const MINUTES_PER_HOUR = 60;
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
 
@@ -37,6 +38,13 @@ export const toZonedClockTime = (instant: Date, timeZone: string): string => {
   );
 
   return `${year}-${month}-${day}T${hour}:${minute}`;
+};
+
+// "09:30" → 570.
+export const minutesOfDay = (clock: string): number => {
+  const [hours = 0, minutes = 0] = clock.split(":").map(Number);
+
+  return hours * MINUTES_PER_HOUR + minutes;
 };
 
 // The clock time as if it were UTC, so two clock times compare as numbers.

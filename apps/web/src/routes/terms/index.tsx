@@ -13,7 +13,7 @@ const TermsPage = () => (
     sections={TERMS_SECTIONS}
     summary={SUMMARY}
     title="Terms of service"
-    updated="21/12/2026"
+    updated="24/12/2026"
   />
 );
 

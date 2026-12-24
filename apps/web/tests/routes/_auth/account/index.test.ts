@@ -1,7 +1,14 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
+import { avatarFor } from "@/lib/avatar";
 import { Route } from "@/routes/_auth/account/index";
 import { Route as AuthRoute } from "@/routes/_auth/route";
 
@@ -30,7 +37,11 @@ const signedOut = { data: null, error: null } as never;
 // What the server holds, so a page that asks again sees what was saved.
 const account = { name: "Ada", verified: false };
 
-const session = () => signedInAs(EMAIL, account.name, account.verified);
+const session = () =>
+  signedInAs(EMAIL, account.name, account.verified, {
+    id: "user-ada",
+    image: "https://lh3.googleusercontent.com/a/ada",
+  });
 
 const openAccount = async () =>
   await openRoute({
@@ -93,6 +104,24 @@ describe("the account page", () => {
     screen.getByText(EMAIL);
     screen.getByText("Not verified");
     screen.getByRole("button", { name: "Verify email" });
+  });
+
+  it("shows the generated picture first, with nothing to change it", async () => {
+    await openAccount();
+
+    const picture = await screen.findByRole("region", { name: "Picture" });
+    const image = within(picture).getByAltText("");
+
+    expect(screen.getAllByRole("region")[0]).toBe(picture);
+    // Not the picture Google gave.
+    expect(image.getAttribute("src")).toBe(avatarFor("user-ada"));
+    expect(image.closest("[data-size]")?.getAttribute("data-size")).toBe("lg");
+    within(picture).getByText(
+      "Made for you from your account. It can't be changed."
+    );
+    expect(
+      picture.querySelectorAll("a, button, input, select, textarea")
+    ).toHaveLength(0);
   });
 
   it("shows a verified email as verified", async () => {

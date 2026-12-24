@@ -1,0 +1,206 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "143867c3-bee4-4fb3-81d0-22f3558c9582",
+  "prevIds": [
+    "48100f49-1662-47c7-bf37-a30fcf703f4e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "date_format"
+      ],
+      "writes": [
+        "s|enum|public.date_format",
+        "n|enum|public.date_format",
+        "e|enum|public.date_format",
+        "n|type|public.date_format"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "time_format"
+      ],
+      "writes": [
+        "s|enum|public.time_format",
+        "n|enum|public.time_format",
+        "e|enum|public.time_format",
+        "n|type|public.time_format"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "week_start"
+      ],
+      "writes": [
+        "s|enum|public.week_start",
+        "n|enum|public.week_start",
+        "e|enum|public.week_start",
+        "n|type|public.week_start"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "date_format"
+      ],
+      "writes": [
+        "s|col|public.user.date_format",
+        "n|col|public.user.date_format",
+        "e|col|public.user.date_format"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|enum|public.date_format"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "time_format"
+      ],
+      "writes": [
+        "s|col|public.user.time_format",
+        "n|col|public.user.time_format",
+        "e|col|public.user.time_format"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|enum|public.time_format"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "week_start"
+      ],
+      "writes": [
+        "s|col|public.user.week_start",
+        "n|col|public.user.week_start",
+        "e|col|public.user.week_start"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|enum|public.week_start"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "date_format",
+        "values": [
+          "dmy",
+          "mdy",
+          "ymd"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "time_format",
+        "values": [
+          "24h",
+          "12h"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "week_start",
+        "values": [
+          "monday",
+          "sunday"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "date_format",
+        "type": "date_format",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'dmy'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "time_format",
+        "type": "time_format",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'24h'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "week_start",
+        "type": "week_start",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'monday'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

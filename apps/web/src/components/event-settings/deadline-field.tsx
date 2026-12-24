@@ -15,27 +15,31 @@ import {
 import { DatePicker } from "@/components/form/date-picker";
 import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
-import { formatTime } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
+import { toClock } from "@/lib/format";
+import { minutesOfDay } from "@/lib/zoned-clock-time";
 
 import { DEFAULT_DEADLINE_TIME } from "./event-form-options";
 
 const TIME_ID = "bulkDeadline-time";
 const STEP_MINUTES = 15;
 const MINUTES_PER_DAY = 24 * 60;
-// 00:00, 00:15 … 23:45 — always 24-hour, whatever the browser's locale.
+// 00:00, 00:15 … 23:45: always 24-hour in the value, shown the way the person chose.
 const TIMES = Array.from(
   { length: MINUTES_PER_DAY / STEP_MINUTES },
-  (_, step) => formatTime(step * STEP_MINUTES)
+  (_, step) => toClock(step * STEP_MINUTES)
 );
 
 // When bulk bookings close: "YYYY-MM-DDTHH:mm" in the event's time zone.
 export const DeadlineField = () => {
   const field = useFieldContext<string | null>();
+  const { formatTime } = useFormat();
   const [date = "", time = DEFAULT_DEADLINE_TIME] = (
     field.state.value ?? ""
   ).split("T");
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;
+  const timeLabel = (clock: string) => formatTime(minutesOfDay(clock));
   const handleDate = (isoDate: string) => {
     field.handleChange(`${isoDate}T${time}`);
   };
@@ -63,7 +67,7 @@ export const DeadlineField = () => {
           <FieldLabel htmlFor={TIME_ID}>Time</FieldLabel>
           <Select onValueChange={handleTime} value={time}>
             <SelectTrigger className="w-full tabular-nums" id={TIME_ID}>
-              <SelectValue />
+              <SelectValue>{timeLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {TIMES.map((option) => (
@@ -72,7 +76,7 @@ export const DeadlineField = () => {
                   key={option}
                   value={option}
                 >
-                  {option}
+                  {timeLabel(option)}
                 </SelectItem>
               ))}
             </SelectContent>

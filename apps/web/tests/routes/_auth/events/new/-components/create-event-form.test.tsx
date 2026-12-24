@@ -6,7 +6,9 @@ import { CreateEventForm } from "@/routes/_auth/events/new/-components/create-ev
 import {
   openSelect,
   pickSelectOption,
+  selectedOption,
 } from "../../../../../pick-select-option";
+import { renderWithPreferences } from "../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../render-with-router";
 
 const { create } = vi.hoisted(() => ({ create: vi.fn() }));
@@ -44,6 +46,15 @@ const pickDay = async (field: string, day: number) => {
   }
 
   fireEvent.click(button);
+};
+
+// The first cell of the calendar for January 2027, which starts on a Friday.
+const firstCell = async () => {
+  const [cell] = within(await screen.findByRole("grid")).getAllByRole(
+    "gridcell"
+  );
+
+  return cell?.textContent;
 };
 
 describe("CreateEventForm", () => {
@@ -220,6 +231,86 @@ describe("CreateEventForm", () => {
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/events/evt_1");
+    });
+  });
+
+  it.each([
+    { weekStart: "monday", first: "28" },
+    { weekStart: "sunday", first: "27" },
+  ] as const)(
+    "starts every calendar's weeks on $weekStart when that is chosen",
+    async ({ first, weekStart }) => {
+      renderWithPreferences(<CreateEventForm />, { weekStart });
+
+      // A range, a single day, then the deadline's own calendar.
+      fireEvent.click(await screen.findByRole("button", { name: "Dates" }));
+      expect(await firstCell()).toBe(first);
+      await pickDay("Dates", 20);
+      await waitFor(() => {
+        expect(screen.queryByRole("grid")).toBeNull();
+      });
+
+      fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+      fireEvent.click(screen.getByRole("button", { name: "Dates" }));
+      expect(await firstCell()).toBe(first);
+      await pickDay("Dates", 21);
+      await waitFor(() => {
+        expect(screen.queryByRole("grid")).toBeNull();
+      });
+
+      fireEvent.click(screen.getByRole("radio", { name: AFTER_DEADLINE }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Bookings close on" })
+      );
+      expect(await firstCell()).toBe(first);
+    }
+  );
+
+  it("shows the dates picked the way the person chose", async () => {
+    renderWithPreferences(<CreateEventForm />, { dateFormat: "mdy" });
+    const dates = async () =>
+      (await screen.findByRole("button", { name: "Dates" })).textContent;
+    await screen.findByRole("button", { name: "Dates" });
+
+    await pickDay("Dates", 20);
+    await pickDay("Dates", 24);
+    expect(await dates()).toBe("01/20/2027\u2009–\u200901/24/2027");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+    expect(await dates()).toBe("From 01/20/2027");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+    expect(await dates()).toBe("01/20/2027 – pick an end");
+  });
+
+  it("offers 12-hour deadline times to somebody who chose them, but sends 24-hour ones", async () => {
+    renderWithPreferences(<CreateEventForm />, {
+      dateFormat: "mdy",
+      timeFormat: "12h",
+    });
+
+    fireEvent.change(await screen.findByLabelText("Event name"), {
+      target: { value: "Robotics" },
+    });
+    await pickDay("Dates", 20);
+    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+    fireEvent.click(screen.getByRole("radio", { name: AFTER_DEADLINE }));
+    await pickDay("Bookings close on", 15);
+    await pickSelectOption("Time", "5:30 pm");
+
+    await waitFor(async () => {
+      expect(await selectedOption("Time")).toBe("5:30 pm");
+    });
+    expect(
+      screen.getByRole("button", { name: "Bookings close on" }).textContent
+    ).toBe("01/15/2027");
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalled();
+    });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({
+      bulkDeadline: "2027-01-15T17:30",
     });
   });
 });

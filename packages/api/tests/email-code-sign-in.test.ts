@@ -4,6 +4,7 @@ import { user } from "@bmc/db/schema/auth";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AUTH_CONFIG, cookiesOf, createPasswordUser } from "./helpers/auth";
 import { recordingEmails } from "./helpers/auth-emails";
 import { createTestDb, insertAccount } from "./helpers/db";
 
@@ -15,12 +16,6 @@ const PROVIDERS = ["google", "microsoft"] as const;
 const SIX_DIGITS = /^\d{6}$/u;
 const MINUTE = 60 * 1000;
 
-const cookiesOf = (headers: Headers): string =>
-  headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-
 // A code that is certainly not the one sent.
 const otherThan = (code: string): string =>
   code === "111111" ? "222222" : "111111";
@@ -28,19 +23,7 @@ const otherThan = (code: string): string =>
 const setUp = async () => {
   const db = await createTestDb();
   const emails = recordingEmails();
-  const auth = createAuth(
-    {
-      BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters",
-      BETTER_AUTH_URL: SERVER,
-      CORS_ORIGIN: WEB,
-      GOOGLE_CLIENT_ID: "test-client-id",
-      GOOGLE_CLIENT_SECRET: "test-client-secret",
-      MICROSOFT_CLIENT_ID: "test-client-id",
-      MICROSOFT_CLIENT_SECRET: "test-client-secret",
-    },
-    db,
-    emails
-  );
+  const auth = createAuth(AUTH_CONFIG, db, emails);
 
   const post = async (path: string, body: object, cookie = "") =>
     await auth.handler(
@@ -68,20 +51,9 @@ const setUp = async () => {
   const signInWithCode = async (otp: string) =>
     await post("/sign-in/email-otp", { email: EMAIL, otp });
 
-  const signInWithPassword = async () =>
-    await post("/sign-in/email", { email: EMAIL, password: PASSWORD });
-
-  // Signs up with a password, which leaves the address unverified. Returns the cookies.
-  const signUp = async () => {
-    const response = await post("/sign-up/email", {
-      name: "Alice",
-      email: EMAIL,
-      password: PASSWORD,
-    });
-    expect(response.status).toBe(200);
-
-    return cookiesOf(response.headers);
-  };
+  // Somebody from before, with a stored password and an unverified address. Returns the cookies.
+  const signedUpBefore = async () =>
+    (await createPasswordUser(db, { email: EMAIL, password: PASSWORD })).cookie;
 
   // Straight from the database, not from the copy of the session in the cookie.
   const userOf = async (cookie: string) =>
@@ -99,8 +71,7 @@ const setUp = async () => {
     post,
     sentCode,
     signInWithCode,
-    signInWithPassword,
-    signUp,
+    signedUpBefore,
     userOf,
   };
 };
@@ -265,10 +236,10 @@ describe("signing in with a code", () => {
 });
 
 // Whoever signed up with the address never proved it was theirs, so the code's owner takes over.
-it("verifies an unverified password user and shuts out the old password and sessions", async () => {
+it("verifies an unverified password user and removes the old password and sessions", async () => {
   const context = await setUp();
   const { askForCode, db, emails, sentCode, signInWithCode, userOf } = context;
-  const oldCookie = await context.signUp();
+  const oldCookie = await context.signedUpBefore();
   const before = await userOf(oldCookie);
   await askForCode();
   expect(emails.sendUseUsualSignIn).not.toHaveBeenCalled();
@@ -281,7 +252,6 @@ it("verifies an unverified password user and shuts out the old password and sess
     emailVerified: true,
   });
   expect(await userOf(oldCookie)).toBeUndefined();
-  expect((await context.signInWithPassword()).status).toBe(401);
   expect(await accountsIn(db)).toEqual([]);
 });
 
@@ -291,7 +261,7 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
     async (email) => {
       const context = await setUp();
       const { askForCode, db, emails, userOf } = context;
-      const cookie = await context.signUp();
+      const cookie = await context.signedUpBefore();
       await linkProvider(db, provider);
       const accounts = await accountsIn(db);
 
@@ -305,13 +275,12 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
       expect(accounts).toHaveLength(2);
       expect(await accountsIn(db)).toEqual(accounts);
       expect(await userOf(cookie)).toMatchObject({ emailVerified: false });
-      expect((await context.signInWithPassword()).status).toBe(200);
     }
   );
 
   it("gets the same answer as an address nobody has used", async () => {
     const context = await setUp();
-    await context.signUp();
+    await context.signedUpBefore();
     await linkProvider(context.db, provider);
 
     const known = await context.askForCode();
@@ -325,7 +294,7 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
   it("keeps everything when a code sent before the account was linked is used", async () => {
     const context = await setUp();
     const { askForCode, db, sentCode, signInWithCode, userOf } = context;
-    const cookie = await context.signUp();
+    const cookie = await context.signedUpBefore();
     await askForCode();
     await linkProvider(db, provider);
     const accounts = await accountsIn(db);
@@ -335,14 +304,13 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
     expect(accounts).toHaveLength(2);
     expect(await accountsIn(db)).toEqual(accounts);
     expect(await userOf(cookie)).toBeDefined();
-    expect((await context.signInWithPassword()).status).toBe(200);
   });
 
   it("keeps everything when a code sent before the user existed is used", async () => {
     const context = await setUp();
     const { askForCode, db, sentCode, signInWithCode, userOf } = context;
     await askForCode();
-    const cookie = await context.signUp();
+    const cookie = await context.signedUpBefore();
     await linkProvider(db, provider);
     const accounts = await accountsIn(db);
 
@@ -351,13 +319,12 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
     expect(accounts).toHaveLength(2);
     expect(await accountsIn(db)).toEqual(accounts);
     expect(await userOf(cookie)).toBeDefined();
-    expect((await context.signInWithPassword()).status).toBe(200);
   });
 
   it("cannot sign in with a verification code, and loses nothing by trying", async () => {
     const context = await setUp();
     const { askForCode, db, sentCode, signInWithCode, userOf } = context;
-    const cookie = await context.signUp();
+    const cookie = await context.signedUpBefore();
     await linkProvider(db, provider);
     const accounts = await accountsIn(db);
     await askForCode("email-verification");
@@ -372,7 +339,7 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
   it("verifies the address with a code, then signs in with codes, keeping everything", async () => {
     const context = await setUp();
     const { askForCode, db, emails, post, sentCode, userOf } = context;
-    const cookie = await context.signUp();
+    const cookie = await context.signedUpBefore();
     await linkProvider(db, provider);
     const accounts = await accountsIn(db);
 
@@ -395,7 +362,6 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
     expect(await isVerified(db)).toBe(true);
     expect(await accountsIn(db)).toEqual(accounts);
     expect(await userOf(cookie)).toBeDefined();
-    expect((await context.signInWithPassword()).status).toBe(200);
 
     await askForCode();
     const signedIn = await context.signInWithCode(sentCode());
@@ -409,7 +375,7 @@ describe.each(PROVIDERS)("an unverified user with a %s account", (provider) => {
 it("signs a verified user with linked accounts in with a code, keeping everything", async () => {
   const context = await setUp();
   const { askForCode, db, emails, sentCode, signInWithCode, userOf } = context;
-  const cookie = await context.signUp();
+  const cookie = await context.signedUpBefore();
   await linkProvider(db, "google");
   await linkProvider(db, "microsoft");
   await verify(db);
@@ -425,13 +391,14 @@ it("signs a verified user with linked accounts in with a code, keeping everythin
   expect((await userOf(cookiesOf(response.headers)))?.id).toBe(
     (await userOf(cookie))?.id
   );
-  expect((await context.signInWithPassword()).status).toBe(200);
 });
 
 it("leaves the password and sessions alone when a password user verifies the address", async () => {
   const context = await setUp();
   const { askForCode, db, post, sentCode, userOf } = context;
-  const cookie = await context.signUp();
+  const cookie = await context.signedUpBefore();
+  const accounts = await accountsIn(db);
+  expect(accounts).toHaveLength(1);
   await askForCode("email-verification");
 
   const response = await post("/email-otp/verify-email", {
@@ -441,16 +408,15 @@ it("leaves the password and sessions alone when a password user verifies the add
 
   expect(response.status).toBe(200);
   expect(await userOf(cookie)).toMatchObject({ emailVerified: true });
-  expect(await accountsIn(db)).toHaveLength(1);
-  expect((await context.signInWithPassword()).status).toBe(200);
+  expect(await accountsIn(db)).toEqual(accounts);
 });
 
 describe("an email that cannot be sent", () => {
   it.each(["sign-in", "email-verification"])(
     "fails the request for a %s code",
     async (type) => {
-      const { askForCode, emails, signUp } = await setUp();
-      await signUp();
+      const { askForCode, emails, signedUpBefore } = await setUp();
+      await signedUpBefore();
       emails.sendCode.mockRejectedValue(new Error("[resend] 500: Down"));
 
       const response = await askForCode(type);
@@ -461,8 +427,8 @@ describe("an email that cannot be sent", () => {
   );
 
   it("fails the request when it was the one about signing in as before", async () => {
-    const { askForCode, db, emails, signUp } = await setUp();
-    await signUp();
+    const { askForCode, db, emails, signedUpBefore } = await setUp();
+    await signedUpBefore();
     await linkProvider(db, "google");
     emails.sendUseUsualSignIn.mockRejectedValue(
       new Error("[resend] 500: Down")
@@ -492,8 +458,8 @@ describe("the plugin's other routes", () => {
       body: { newEmail: "new@example.com", otp: "123456" },
     },
   ])("answers $path with a 404", async ({ path, body }) => {
-    const { askForCode, emails, post, signUp } = await setUp();
-    const cookie = await signUp();
+    const { askForCode, emails, post, signedUpBefore } = await setUp();
+    const cookie = await signedUpBefore();
     expect((await askForCode()).status).toBe(200);
     emails.sendCode.mockClear();
 

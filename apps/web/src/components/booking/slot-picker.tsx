@@ -14,9 +14,10 @@ import type { Range } from "@/components/timetable/ranges";
 import { isCovered } from "@/components/timetable/ranges";
 import { useDaysPerPage } from "@/components/timetable/use-days-per-page";
 import { WeekNav } from "@/components/timetable/week-nav";
+import { useFormat } from "@/components/use-format";
 
 import { errorMessage } from "@/lib/error-message";
-import { formatDayHeading } from "@/lib/format";
+import type { Format } from "@/lib/format";
 import { zoneName } from "@/lib/zone-name";
 
 import { DayStrip } from "./day-strip";
@@ -72,7 +73,8 @@ const edgeNote = (
   span: { firstDay: string; lastDay: string },
   startsOn: string,
   // An event without an end date never ends short.
-  endsOn: string | null
+  endsOn: string | null,
+  { formatDayHeading }: Format
 ): string | null => {
   const before =
     span.firstDay > startsOn
@@ -136,6 +138,7 @@ export const SlotPicker = ({
   // The resting fill of free times, from the chosen teams.
   tint: string;
 }) => {
+  const format = useFormat();
   const [page, setPage] = useState(0);
   const perPage = useDaysPerPage();
   const shownZone = inEventZone ? eventTimeZone : localTimeZone;
@@ -229,9 +232,9 @@ export const SlotPicker = ({
     }
 
     const allDays = daysBetween(span.firstDay, span.lastDay);
-    const edge = edgeNote(span, startsOn, endsOn);
+    const edge = edgeNote(span, startsOn, endsOn, format);
     const daysOf = (starts: Date[]) =>
-      new Set(groupSlotsByDay(starts, shownZone).map(({ day }) => day));
+      new Set(groupSlotsByDay(starts, shownZone, format).map(({ day }) => day));
 
     return (
       <div className="flex flex-col gap-3">

@@ -74,6 +74,7 @@ describe("pageShellFor", () => {
     ["/events/abc123/settings/connectors/calendar", "/shells/app"],
     ["/connect/onedrive", "/shells/app"],
     ["/account", "/shells/app"],
+    ["/settings", "/shells/app"],
   ])(
     "starts %s from %s, with or without a trailing slash",
     (path, outputPath) => {
@@ -96,6 +97,7 @@ describe("pageShellFor", () => {
     "/eventsx",
     "/connect",
     "/connect/onedrive/extra",
+    "/settings/extra",
     "/assets/old.js",
   ])("answers %s with the not-found shell and a 404", (path) => {
     expect(pageShellFor(path)).toEqual({
@@ -108,6 +110,7 @@ describe("pageShellFor", () => {
   it("finds the routes in the generated route tree", () => {
     expect(routesNeedingShell).toContain("/login/");
     expect(routesNeedingShell).toContain("/account/");
+    expect(routesNeedingShell).toContain("/settings/");
     expect(routesNeedingShell).toContain("/book/abc123/");
     expect(routesNeedingShell).toContain(
       "/events/abc123/settings/rooms/abc123/"

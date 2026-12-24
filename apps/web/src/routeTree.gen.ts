@@ -18,6 +18,7 @@ import { Route as WelcomeIndexRouteImport } from './routes/welcome/index'
 import { Route as AuthAccountIndexRouteImport } from './routes/_auth/account/index'
 import { Route as AuthEventsIndexRouteImport } from './routes/_auth/events/index'
 import { Route as AuthEventsEventIdRouteRouteImport } from './routes/_auth/events/$eventId/route'
+import { Route as AuthSettingsIndexRouteImport } from './routes/_auth/settings/index'
 import { Route as BookSlugIndexRouteImport } from './routes/book/$slug/index'
 import { Route as GTokenIndexRouteImport } from './routes/g/$token/index'
 import { Route as InviteTokenIndexRouteImport } from './routes/invite/$token/index'
@@ -81,6 +82,11 @@ const AuthEventsIndexRoute = AuthEventsIndexRouteImport.update({
 const AuthEventsEventIdRouteRoute = AuthEventsEventIdRouteRouteImport.update({
   id: '/events/$eventId',
   path: '/events/$eventId',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthSettingsIndexRoute = AuthSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const BookSlugIndexRoute = BookSlugIndexRouteImport.update({
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/events/$eventId': typeof AuthEventsEventIdRouteRouteWithChildren
   '/account/': typeof AuthAccountIndexRoute
   '/events/': typeof AuthEventsIndexRoute
+  '/settings/': typeof AuthSettingsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
   '/g/$token/': typeof GTokenIndexRoute
   '/invite/$token/': typeof InviteTokenIndexRoute
@@ -237,6 +244,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeIndexRoute
   '/account': typeof AuthAccountIndexRoute
   '/events': typeof AuthEventsIndexRoute
+  '/settings': typeof AuthSettingsIndexRoute
   '/book/$slug': typeof BookSlugIndexRoute
   '/g/$token': typeof GTokenIndexRoute
   '/invite/$token': typeof InviteTokenIndexRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/_auth/events/$eventId': typeof AuthEventsEventIdRouteRouteWithChildren
   '/_auth/account/': typeof AuthAccountIndexRoute
   '/_auth/events/': typeof AuthEventsIndexRoute
+  '/_auth/settings/': typeof AuthSettingsIndexRoute
   '/book/$slug/': typeof BookSlugIndexRoute
   '/g/$token/': typeof GTokenIndexRoute
   '/invite/$token/': typeof InviteTokenIndexRoute
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/events/$eventId'
     | '/account/'
     | '/events/'
+    | '/settings/'
     | '/book/$slug/'
     | '/g/$token/'
     | '/invite/$token/'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/account'
     | '/events'
+    | '/settings'
     | '/book/$slug'
     | '/g/$token'
     | '/invite/$token'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/_auth/events/$eventId'
     | '/_auth/account/'
     | '/_auth/events/'
+    | '/_auth/settings/'
     | '/book/$slug/'
     | '/g/$token/'
     | '/invite/$token/'
@@ -456,6 +468,13 @@ declare module '@tanstack/react-router' {
       path: '/events/$eventId'
       fullPath: '/events/$eventId'
       preLoaderRoute: typeof AuthEventsEventIdRouteRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/settings/': {
+      id: '/_auth/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AuthSettingsIndexRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/book/$slug/': {
@@ -672,6 +691,7 @@ interface AuthRouteRouteChildren {
   AuthEventsEventIdRouteRoute: typeof AuthEventsEventIdRouteRouteWithChildren
   AuthAccountIndexRoute: typeof AuthAccountIndexRoute
   AuthEventsIndexRoute: typeof AuthEventsIndexRoute
+  AuthSettingsIndexRoute: typeof AuthSettingsIndexRoute
   AuthConnectOnedriveIndexRoute: typeof AuthConnectOnedriveIndexRoute
   AuthEventsNewIndexRoute: typeof AuthEventsNewIndexRoute
 }
@@ -680,6 +700,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthEventsEventIdRouteRoute: AuthEventsEventIdRouteRouteWithChildren,
   AuthAccountIndexRoute: AuthAccountIndexRoute,
   AuthEventsIndexRoute: AuthEventsIndexRoute,
+  AuthSettingsIndexRoute: AuthSettingsIndexRoute,
   AuthConnectOnedriveIndexRoute: AuthConnectOnedriveIndexRoute,
   AuthEventsNewIndexRoute: AuthEventsNewIndexRoute,
 }

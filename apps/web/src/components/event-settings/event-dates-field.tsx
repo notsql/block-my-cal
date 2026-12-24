@@ -14,7 +14,8 @@ import { useState } from "react";
 
 import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
-import { formatDate, formatDateRange } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
+import type { Format } from "@/lib/format";
 import { fromIsoDate, toIsoDate } from "@/lib/iso-date";
 
 const NO_END_ID = "endsOn-none";
@@ -24,22 +25,27 @@ interface DatesState {
   values: { endsOn: string | null };
 }
 
-const datesLabel = (startsOn: string, endsOn: string | null): string => {
+const datesLabel = (
+  startsOn: string,
+  endsOn: string | null,
+  format: Format
+): string => {
   if (startsOn === "") {
     return "Pick dates";
   }
 
   if (endsOn === "") {
-    return `${formatDate(startsOn)} – pick an end`;
+    return `${format.formatDate(startsOn)} – pick an end`;
   }
 
-  return formatDateRange(startsOn, endsOn);
+  return format.formatDateRange(startsOn, endsOn);
 };
 
 // Start and end as one range; the end can be left open for an ongoing event.
 export const EventDatesField = () => {
   const field = useFieldContext<string>();
   const { form } = field;
+  const format = useFormat();
   const endsOn = useStore(
     form.store,
     (state: DatesState) => state.values.endsOn
@@ -97,7 +103,7 @@ export const EventDatesField = () => {
           id={field.name}
         >
           <CalendarIcon aria-hidden="true" className="text-muted-foreground" />
-          {datesLabel(startsOn, endsOn)}
+          {datesLabel(startsOn, endsOn, format)}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
           {ongoing ? (
@@ -106,7 +112,7 @@ export const EventDatesField = () => {
               mode="single"
               onSelect={handleStart}
               selected={from}
-              weekStartsOn={1}
+              weekStartsOn={format.weekStartsOn}
             />
           ) : (
             <Calendar
@@ -114,7 +120,7 @@ export const EventDatesField = () => {
               mode="range"
               onSelect={handleRange}
               selected={{ from, to }}
-              weekStartsOn={1}
+              weekStartsOn={format.weekStartsOn}
             />
           )}
         </PopoverContent>

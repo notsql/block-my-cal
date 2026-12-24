@@ -2,6 +2,7 @@ import { createAuth } from "@bmc/auth";
 import { user } from "@bmc/db/schema/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AUTH_CONFIG, cookiesOf, signInByCode } from "./helpers/auth";
 import { recordingEmails } from "./helpers/auth-emails";
 import { createTestDb } from "./helpers/db";
 
@@ -21,31 +22,10 @@ const idToken = [
   "signature",
 ].join(".");
 
-const cookiesOf = (headers: Headers): string =>
-  headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-
 const setUp = async () => {
   const db = await createTestDb();
-  const auth = createAuth(
-    {
-      BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters",
-      BETTER_AUTH_URL: SERVER,
-      CORS_ORIGIN: WEB,
-      GOOGLE_CLIENT_ID: "test-client-id",
-      GOOGLE_CLIENT_SECRET: "test-client-secret",
-      MICROSOFT_CLIENT_ID: "test-client-id",
-      MICROSOFT_CLIENT_SECRET: "test-client-secret",
-    },
-    db,
-    recordingEmails()
-  );
-  const { headers } = await auth.api.signUpEmail({
-    body: { name: "Alice", email: EMAIL, password: "correct-horse-battery" },
-    returnHeaders: true,
-  });
+  const auth = createAuth(AUTH_CONFIG, db, recordingEmails());
+  const headers = await signInByCode(db, { email: EMAIL, name: "Alice" });
 
   // Microsoft sends the browser back with a code, for the address it was sent to.
   const comeBack = async (url: string | undefined, cookie: string) => {

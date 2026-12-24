@@ -1,6 +1,7 @@
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { groupSlotsByDay } from "@/components/booking/slot-days";
 import { TeamSwatch } from "@/components/event/team-swatch";
+import { useFormat } from "@/components/use-format";
 
 import type { GuestBooking } from "./guest-booking-types";
 
@@ -13,11 +14,12 @@ export const BookingSummary = ({
   event: PublicEvent;
   timeZone: string;
 }) => {
+  const format = useFormat();
   // Colours follow the team's place in the event's list.
   const teams = event.teams
     .map((team, index) => ({ index, team }))
     .filter(({ team }) => booking.teamIds.includes(team.id));
-  const days = groupSlotsByDay(booking.slotStarts, timeZone);
+  const days = groupSlotsByDay(booking.slotStarts, timeZone, format);
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border px-4 py-4">

@@ -16,3 +16,10 @@ export const pickSelectOption = async (name: string, option: string) => {
   fireEvent.pointerDown(item);
   fireEvent.click(item);
 };
+
+// What a Select shows as chosen, without its arrow.
+export const selectedOption = async (name: string): Promise<string | null> => {
+  const trigger = await screen.findByRole("combobox", { name });
+
+  return trigger.querySelector("[data-slot=select-value]")?.textContent ?? null;
+};

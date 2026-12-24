@@ -3,13 +3,11 @@ import { useState } from "react";
 import { CodeStep } from "./code-step";
 import { EmailStep } from "./email-step";
 import { LoginStep } from "./login-steps";
-import { PasswordStep } from "./password-step";
 import { arrivalMessage } from "./sign-in-errors";
 
 const STEPS = {
   [LoginStep.Email]: EmailStep,
   [LoginStep.Code]: CodeStep,
-  [LoginStep.Password]: PasswordStep,
 };
 
 export const LoginPanel = ({

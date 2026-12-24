@@ -12,7 +12,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createUser, insertAccount } from "../helpers/db";
+import type { TestUser } from "../helpers/db";
+import { insertAccount } from "../helpers/db";
 
 const MIGRATIONS_FOLDER = "../db/src/migrations";
 const FIRST_NEW = "event_connection";
@@ -36,6 +37,19 @@ const migrationsBefore = async (): Promise<string> => {
 };
 
 // Written as SQL, since the schema has gained columns these migrations do not know of.
+const insertOldUser = async (db: Database): Promise<TestUser> => {
+  const alice = {
+    id: newId("usr"),
+    name: "alice",
+    email: "alice@example.com",
+  };
+  await db.execute(
+    sql`insert into "user" (id, name, email) values (${alice.id}, ${alice.name}, ${alice.email})`
+  );
+
+  return alice;
+};
+
 const insertOldEvent = async (db: Database): Promise<{ id: string }> => {
   const id = newId("evt");
   await db.execute(sql`
@@ -56,7 +70,7 @@ describe("event_connection migrations", () => {
   });
 
   it("moves each event's calendar and sheet links onto connections, then drops the old columns", async () => {
-    const alice = await createUser(db, "alice");
+    const alice = await insertOldUser(db);
     const google = await insertAccount(db, {
       providerId: "google",
       scope: "openid",

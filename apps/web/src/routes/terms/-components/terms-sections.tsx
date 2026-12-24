@@ -45,8 +45,8 @@ export const TERMS_SECTIONS: LegalSection[] = [
         <li>You must be at least 13 to create an account.</li>
         <li>Give your real name and an email address you control.</li>
         <li>
-          Keep your password to yourself. You are responsible for what happens
-          under your account.
+          Keep access to your email and your sign-in codes to yourself. You are
+          responsible for what happens under your account.
         </li>
         <li>
           Tell us at <ContactLink /> if you think someone else has used it.

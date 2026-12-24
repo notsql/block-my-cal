@@ -1,6 +1,23 @@
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  DateFormat,
+  DEFAULT_PREFERENCES,
+  TimeFormat,
+  WeekStart,
+} from "@bmc/models/user";
+import {
+  boolean,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 import { timestamps } from "../lib/columns";
+
+export const dateFormat = pgEnum("date_format", DateFormat);
+export const timeFormat = pgEnum("time_format", TimeFormat);
+export const weekStart = pgEnum("week_start", WeekStart);
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -8,6 +25,15 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
+  dateFormat: dateFormat("date_format")
+    .default(DEFAULT_PREFERENCES.dateFormat)
+    .notNull(),
+  timeFormat: timeFormat("time_format")
+    .default(DEFAULT_PREFERENCES.timeFormat)
+    .notNull(),
+  weekStart: weekStart("week_start")
+    .default(DEFAULT_PREFERENCES.weekStart)
+    .notNull(),
   ...timestamps,
 });
 

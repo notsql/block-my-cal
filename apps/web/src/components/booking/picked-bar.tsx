@@ -1,6 +1,8 @@
 import { Button } from "@bmc/ui/components/button";
 import type { ReactNode } from "react";
 
+import { useFormat } from "@/components/use-format";
+
 import { groupSlotsByDay } from "./slot-days";
 
 const plural = new Intl.PluralRules("en-GB");
@@ -29,27 +31,32 @@ export const PickedBar = ({
   chosen: Date[];
   onClear: () => void;
   timeZone: string;
-}) => (
-  <div className="bg-card sticky bottom-0 -mx-4 -mt-4 -mb-8 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-4 py-3 sm:-mx-8 sm:gap-4 sm:rounded-b-xl sm:px-8 sm:py-5">
-    <div className="flex items-center gap-2">
-      <p
-        aria-live="polite"
-        className="text-muted-foreground text-sm tabular-nums"
-      >
-        {pickedSummary(chosen.length, groupSlotsByDay(chosen, timeZone).length)}
-      </p>
-      {chosen.length === 0 ? null : (
-        <Button
-          aria-label="Clear all times"
-          onClick={onClear}
-          size="sm"
-          type="button"
-          variant="ghost"
+}) => {
+  const format = useFormat();
+  const days = groupSlotsByDay(chosen, timeZone, format);
+
+  return (
+    <div className="bg-card sticky bottom-0 -mx-4 -mt-4 -mb-8 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-4 py-3 sm:-mx-8 sm:gap-4 sm:rounded-b-xl sm:px-8 sm:py-5">
+      <div className="flex items-center gap-2">
+        <p
+          aria-live="polite"
+          className="text-muted-foreground text-sm tabular-nums"
         >
-          Clear all
-        </Button>
-      )}
+          {pickedSummary(chosen.length, days.length)}
+        </p>
+        {chosen.length === 0 ? null : (
+          <Button
+            aria-label="Clear all times"
+            onClick={onClear}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Clear all
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-wrap justify-end gap-3">{children}</div>
     </div>
-    <div className="flex flex-wrap justify-end gap-3">{children}</div>
-  </div>
-);
+  );
+};

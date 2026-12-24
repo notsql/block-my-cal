@@ -42,6 +42,7 @@ const SHELL_ROUTES: readonly { outputPath: string; pattern: RegExp }[] = [
   { pattern: /^\/invite\/[^/]+\/?$/u, outputPath: SHELL_PATHS.invite },
   { pattern: /^\/events(?:\/.*)?$/u, outputPath: SHELL_PATHS.app },
   { pattern: /^\/account\/?$/u, outputPath: SHELL_PATHS.app },
+  { pattern: /^\/settings\/?$/u, outputPath: SHELL_PATHS.app },
   { pattern: /^\/connect\/onedrive\/?$/u, outputPath: SHELL_PATHS.app },
 ];
 

@@ -1,8 +1,8 @@
 import { EventMode, EventStatus } from "@bmc/models/event";
 import type { Range } from "@/components/timetable/ranges";
 import { addRange } from "@/components/timetable/ranges";
-import { formatDayHeading } from "@/lib/format";
-import { toZonedClockTime } from "@/lib/zoned-clock-time";
+import type { Format } from "@/lib/format";
+import { minutesOfDay, toZonedClockTime } from "@/lib/zoned-clock-time";
 
 import type { PublicEvent } from "./booking-types";
 
@@ -15,18 +15,22 @@ export interface SlotDay {
 // Starts arrive earliest first, so each day's times stay in order.
 export const groupSlotsByDay = (
   starts: Date[],
-  timeZone: string
+  timeZone: string,
+  format: Format
 ): SlotDay[] => {
   const days = new Map<string, SlotDay>();
 
   for (const start of starts) {
-    const [day = "", time = ""] = toZonedClockTime(start, timeZone).split("T");
+    const [day = "", clock = ""] = toZonedClockTime(start, timeZone).split("T");
     const found = days.get(day) ?? {
       day,
-      label: formatDayHeading(day),
+      label: format.formatDayHeading(day),
       slots: [],
     };
-    found.slots.push({ time, value: start.toISOString() });
+    found.slots.push({
+      time: format.formatTime(minutesOfDay(clock)),
+      value: start.toISOString(),
+    });
     days.set(day, found);
   }
 
@@ -34,7 +38,6 @@ export const groupSlotsByDay = (
 };
 
 const MS_PER_MINUTE = 60_000;
-const MINUTES_PER_HOUR = 60;
 
 export const slotRange = (start: Date, slotMinutes: number): Range => ({
   startsAt: start,
@@ -50,12 +53,6 @@ export const slotRanges = (starts: Date[], slotMinutes: number): Range[] => {
   }
 
   return ranges;
-};
-
-const minutesOfDay = (clock: string): number => {
-  const [hours = 0, minutes = 0] = clock.split(":").map(Number);
-
-  return hours * MINUTES_PER_HOUR + minutes;
 };
 
 // The first and last day with a slot, and the cell rows from the earliest slot to the latest.
@@ -100,28 +97,30 @@ export const isTakingChoices = (
   return now < event.bulkDeadline;
 };
 
-const clockTime = (instant: Date, timeZone: string): string =>
-  toZonedClockTime(instant, timeZone).split("T")[1] ?? "";
-
 // Joined-up picks by the day they start on: "Sat 09/01" → "10:00–11:00, 14:00–14:30".
 export const rangesByDay = (
   ranges: Range[],
-  timeZone: string
+  timeZone: string,
+  format: Format
 ): { day: string; label: string; times: string }[] => {
   const days = new Map<string, string[]>();
 
   for (const range of ranges) {
-    const [day = ""] = toZonedClockTime(range.startsAt, timeZone).split("T");
+    const [day = "", start = ""] = toZonedClockTime(
+      range.startsAt,
+      timeZone
+    ).split("T");
+    const [, end = ""] = toZonedClockTime(range.endsAt, timeZone).split("T");
     const times = days.get(day) ?? [];
     times.push(
-      `${clockTime(range.startsAt, timeZone)}–${clockTime(range.endsAt, timeZone)}`
+      `${format.formatTime(minutesOfDay(start))}–${format.formatTime(minutesOfDay(end))}`
     );
     days.set(day, times);
   }
 
   return [...days].map(([day, times]) => ({
     day,
-    label: formatDayHeading(day),
+    label: format.formatDayHeading(day),
     times: times.join(", "),
   }));
 };

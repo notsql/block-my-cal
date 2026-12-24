@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EventList } from "@/routes/_auth/events/-components/event-list";
 import type { EventListItem } from "@/routes/_auth/events/-components/event-list-item";
 
+import { renderWithPreferences } from "../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../render-with-router";
 
 const event: EventListItem = {
@@ -52,6 +53,20 @@ describe("EventList", () => {
     expect(row.textContent).toContain("Taking bookings");
     expect(row.textContent).toContain("30-min interviews");
   });
+
+  it.each([
+    { dateFormat: "mdy", dates: "01/09/2027\u2009–\u200901/23/2027" },
+    { dateFormat: "ymd", dates: "2027-01-09\u2009–\u20092027-01-23" },
+  ] as const)(
+    "shows the dates as $dates to somebody who chose $dateFormat",
+    async ({ dateFormat, dates }) => {
+      renderWithPreferences(<EventList events={[event]} />, { dateFormat });
+
+      const row = await screen.findByRole("listitem");
+
+      expect(row.textContent).toContain(dates);
+    }
+  );
 
   it("invites a first event when there are none", async () => {
     renderWithRouter(<EventList events={[]} />);

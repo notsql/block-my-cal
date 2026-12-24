@@ -3,6 +3,7 @@ import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import * as schema from "@bmc/db/schema/auth";
 import { AUTH_ID_PREFIXES, AuthProvider } from "@bmc/models/auth";
+import { PREFERENCE_FIELDS } from "@bmc/models/user";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 
@@ -17,6 +18,15 @@ import { microsoftRefresh } from "./microsoft";
 import { MAX_NAME_LENGTH, providerName } from "./provider-name";
 
 export type { AuthEmails } from "./auth-emails";
+
+// Password sign-in and sign-up are off by default, but these routes still work on a password
+// stored before notcal dropped them.
+const PASSWORD_PATHS = [
+  "/change-password",
+  "/verify-password",
+  "/request-password-reset",
+  "/reset-password",
+];
 
 // A database hook that refuses a user row whose name is too long; returning nothing lets it through.
 const checkName = (user: { name?: string }): Promise<void> => {
@@ -52,7 +62,6 @@ export const createAuth = (
       schema,
     }),
     trustedOrigins: [env.CORS_ORIGIN],
-    emailAndPassword: { enabled: true },
     // A callback whose state is lost has no error URL of its own to go back to.
     onAPIError: { errorURL: `${env.CORS_ORIGIN}/login` },
     // People sign in with Google and Microsoft, and organisers link them for calendars and calls.
@@ -93,6 +102,8 @@ export const createAuth = (
         },
       },
     },
+    // Each mapProfileToUser above names what it returns, so no provider profile can set these.
+    user: { additionalFields: PREFERENCE_FIELDS },
     account: {
       encryptOAuthTokens: true,
       // Connector jobs run on the stored tokens; a sign-in's tokens may lack their scopes or a
@@ -136,7 +147,7 @@ export const createAuth = (
         httpOnly: true,
       },
     },
-    disabledPaths: UNUSED_CODE_PATHS,
+    disabledPaths: [...PASSWORD_PATHS, ...UNUSED_CODE_PATHS],
     hooks: { before: guardEmailCodes },
     plugins: [emailCodes(emails), reportFailedSends],
   });

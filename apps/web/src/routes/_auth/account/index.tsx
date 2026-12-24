@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AccountSection } from "./-components/account-section";
+import { AccountSection } from "@/components/account-section";
+import { UserAvatar } from "@/components/user-avatar";
+
 import { EmailSection } from "./-components/email-section";
 import { NameForm } from "./-components/name-form";
 
@@ -20,6 +22,14 @@ const AccountPage = () => {
           Account
         </h1>
         <div className="-mx-5 divide-y border-y sm:-mx-8 md:mx-0">
+          <AccountSection title="Picture">
+            <div className="flex items-center gap-4">
+              <UserAvatar size="lg" userId={user.id} />
+              <p className="text-muted-foreground text-sm">
+                Made for you from your account. It can't be changed.
+              </p>
+            </div>
+          </AccountSection>
           <AccountSection title="Name">
             <NameForm name={user.name} />
           </AccountSection>

@@ -23,7 +23,7 @@ vi.mock("@/lib/auth-client", () => ({
   authClient: {
     emailOtp: { sendVerificationOtp: vi.fn() },
     getSession: vi.fn(),
-    signIn: { email: vi.fn(), emailOtp: vi.fn(), social: vi.fn() },
+    signIn: { emailOtp: vi.fn(), social: vi.fn() },
   },
 }));
 
@@ -38,7 +38,6 @@ const NO_CODE_CAME = /explains how to sign in/iu;
 
 const sendCode = vi.mocked(authClient.emailOtp.sendVerificationOtp);
 const signInWithCode = vi.mocked(authClient.signIn.emailOtp);
-const signInWithPassword = vi.mocked(authClient.signIn.email);
 const signInWithProvider = vi.mocked(authClient.signIn.social);
 
 const signedIn = (name: string) =>
@@ -64,9 +63,6 @@ const emailStep = () =>
 const codeStep = () =>
   screen.findByRole("heading", { level: 1, name: "Check your email" });
 
-const passwordStep = () =>
-  screen.findByRole("heading", { level: 1, name: "Sign in with a password" });
-
 const askForCode = async (email = EMAIL) => {
   await emailStep();
   type("Email", email);
@@ -80,18 +76,6 @@ const reachCodeStep = async () => {
 
 const enterCode = (code = "123456") => {
   type("Code", code);
-  press("Sign in");
-};
-
-const reachPasswordStep = async () => {
-  await emailStep();
-  press("Use a password");
-  await passwordStep();
-};
-
-const enterPassword = (email = EMAIL) => {
-  type("Email", email);
-  type("Password", "correct-horse");
   press("Sign in");
 };
 
@@ -115,7 +99,6 @@ const alertText = async () => (await screen.findByRole("alert")).textContent;
 beforeEach(() => {
   sendCode.mockReset().mockImplementation(answersWith({ success: true }));
   signInWithCode.mockReset().mockImplementation(signedIn("Grace"));
-  signInWithPassword.mockReset().mockImplementation(signedIn("Grace"));
   signInWithProvider.mockReset().mockImplementation(neverSettles as never);
   vi.mocked(authClient.getSession)
     .mockReset()
@@ -123,7 +106,7 @@ beforeEach(() => {
 });
 
 describe("the email step", () => {
-  it("offers a code, then Google and Microsoft, then a password", async () => {
+  it("offers a code, then Google and Microsoft, and nothing else", async () => {
     renderWithRouter(<LoginPanel />);
 
     await emailStep();
@@ -133,14 +116,13 @@ describe("the email step", () => {
       screen.getByText("or"),
       screen.getByRole("button", { name: "Continue with Google" }),
       screen.getByRole("button", { name: "Continue with Microsoft" }),
-      screen.getByRole("button", { name: "Use a password" }),
     ];
 
     const found = [...document.querySelectorAll<HTMLElement>("*")].filter(
       (element) => inOrder.includes(element)
     );
     expect(found).toEqual(inOrder);
-    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(3);
     expect(screen.queryByLabelText("Name")).toBeNull();
   });
 
@@ -401,110 +383,7 @@ describe("the code step", () => {
   });
 });
 
-describe("the password step", () => {
-  it("carries the address there and back", async () => {
-    renderWithRouter(<LoginPanel />);
-    await emailStep();
-    type("Email", EMAIL);
-
-    press("Use a password");
-
-    await passwordStep();
-    expect(typedIn("Email")).toBe(EMAIL);
-
-    type("Email", "ada@example.com");
-    press("Email me a code instead");
-
-    await emailStep();
-    expect(typedIn("Email")).toBe("ada@example.com");
-    expect(sendCode).not.toHaveBeenCalled();
-  });
-
-  it("offers no sign-up", async () => {
-    renderWithRouter(<LoginPanel />);
-
-    await reachPasswordStep();
-
-    screen.getByLabelText("Password");
-    screen.getByRole("button", { name: "Sign in" });
-    expect(screen.queryByLabelText("Name")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
-    expect(
-      screen.queryByRole("link", { name: "Create an account" })
-    ).toBeNull();
-  });
-
-  it("sends the address and password", async () => {
-    renderWithRouter(<LoginPanel />);
-    await reachPasswordStep();
-
-    enterPassword();
-
-    await waitFor(() => {
-      expect(signInWithPassword).toHaveBeenCalledOnce();
-    });
-    expect(signInWithPassword.mock.calls[0]?.[0]).toMatchObject({
-      email: EMAIL,
-      password: "correct-horse",
-    });
-  });
-
-  it("asks for a real address and a password before sending anything", async () => {
-    renderWithRouter(<LoginPanel />);
-    await reachPasswordStep();
-    type("Email", "grace");
-
-    press("Sign in");
-
-    await screen.findByText(BAD_EMAIL);
-    screen.getByText("Enter your password");
-    expect(signInWithPassword).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    {
-      name: "the server's reason",
-      error: {
-        message: "Invalid email or password",
-        statusText: "Unauthorized",
-      },
-      message: "Invalid email or password",
-    },
-    {
-      name: "a plain message, never a raw HTTP status, without one",
-      error: { statusText: "Not Found" },
-      message: UNREACHABLE,
-    },
-  ])("shows $name when refused", async ({ error, message }) => {
-    signInWithPassword.mockImplementation(refusesWith(error));
-    renderWithRouter(<LoginPanel />);
-    await reachPasswordStep();
-
-    enterPassword();
-
-    expect(await alertText()).toBe(message);
-    await passwordStep();
-  });
-});
-
-const WAYS_IN = [
-  {
-    way: "a code",
-    call: signInWithCode,
-    reach: reachCodeStep,
-    submit: () => enterCode(),
-  },
-  {
-    way: "a password",
-    call: signInWithPassword,
-    reach: reachPasswordStep,
-    submit: () => enterPassword(),
-  },
-];
-
-describe.each(WAYS_IN)("after signing in with $way", (wayIn) => {
-  const { call, reach, submit } = wayIn;
-
+describe("after signing in with a code", () => {
   it.each([
     { name: "Grace", redirect: undefined, lands: "/events", search: {} },
     {
@@ -527,7 +406,7 @@ describe.each(WAYS_IN)("after signing in with $way", (wayIn) => {
         .mockReset()
         .mockResolvedValueOnce(signedInAs("ada@example.com", "Ada"))
         .mockResolvedValue(signedInAs(EMAIL, name));
-      call.mockImplementation(signedIn(name));
+      signInWithCode.mockImplementation(signedIn(name));
       const queryClient = createQueryClient();
       await currentSession(queryClient);
       cacheAccountData(queryClient);
@@ -536,11 +415,11 @@ describe.each(WAYS_IN)("after signing in with $way", (wayIn) => {
         "/login",
         queryClient
       );
-      await reach();
+      await reachCodeStep();
       const accountData = watchAccountDataAtNavigation(router, queryClient);
       const session = watchSessionAtNavigation(router, queryClient);
 
-      submit();
+      enterCode();
 
       await waitFor(() => {
         expect(router.state.location.pathname).toBe(lands);
@@ -557,14 +436,14 @@ describe.each(WAYS_IN)("after signing in with $way", (wayIn) => {
       .mockReset()
       .mockResolvedValueOnce(ada)
       .mockResolvedValue(signedInAs(EMAIL, "Grace"));
-    call.mockImplementation(refusesWith({ message: "Not allowed" }));
+    signInWithCode.mockImplementation(refusesWith({ message: "Not allowed" }));
     const queryClient = createQueryClient();
     await currentSession(queryClient);
     cacheAccountData(queryClient);
     const { router } = renderWithRouter(<LoginPanel />, "/login", queryClient);
-    await reach();
+    await reachCodeStep();
 
-    submit();
+    enterCode();
 
     expect(await alertText()).toBe("Not allowed");
     expect(holdsAllAccountData(queryClient)).toBe(true);
@@ -709,7 +588,7 @@ describe("arriving with an error", () => {
     {
       error: "account_not_linked",
       message:
-        "You already have a notcal account with this email. Sign in the way you did before.",
+        "You already have a notcal account with this email. Use an emailed code, or sign in the way you did before.",
     },
     {
       error: "access_denied",
@@ -761,44 +640,18 @@ describe("where the keyboard is", () => {
       await emailStep();
       expect(focused()).toBe("BODY");
 
-      press("Use a password");
+      await askForCode();
 
-      await passwordStep();
-      await expectFocusIn("Email");
+      await codeStep();
+      await expectFocusIn("Code");
     }
   );
 
-  it("goes to the code once one is sent", async () => {
+  it("goes to the address on the way back from the code", async () => {
     renderWithRouter(<LoginPanel />);
-
     await reachCodeStep();
 
-    await expectFocusIn("Code");
-  });
-
-  it("goes to the password when the address is already filled in", async () => {
-    renderWithRouter(<LoginPanel />);
-    await emailStep();
-    type("Email", EMAIL);
-
-    press("Use a password");
-
-    await passwordStep();
-    await expectFocusIn("Password");
-  });
-
-  it.each([
-    { from: "the code", reach: reachCodeStep, back: "Use a different email" },
-    {
-      from: "the password",
-      reach: reachPasswordStep,
-      back: "Email me a code instead",
-    },
-  ])("goes to the address on the way back from $from", async (step) => {
-    renderWithRouter(<LoginPanel />);
-    await step.reach();
-
-    press(step.back);
+    press("Use a different email");
 
     await emailStep();
     await expectFocusIn("Email");

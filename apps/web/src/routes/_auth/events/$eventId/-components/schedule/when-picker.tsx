@@ -1,3 +1,4 @@
+import { TimeFormat } from "@bmc/models/user";
 import { Button } from "@bmc/ui/components/button";
 import { Calendar } from "@bmc/ui/components/calendar";
 import { Label } from "@bmc/ui/components/label";
@@ -9,9 +10,13 @@ import { ChevronLeftIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useId, useState } from "react";
 
-import { formatDayHeading, formatTime } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 import { fromIsoDate, toIsoDate } from "@/lib/iso-date";
-import { fromZonedClockTime, toZonedClockTime } from "@/lib/zoned-clock-time";
+import {
+  fromZonedClockTime,
+  minutesOfDay,
+  toZonedClockTime,
+} from "@/lib/zoned-clock-time";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../event-detail";
@@ -35,20 +40,20 @@ const lastDay = (event: WhenEvent): string =>
     .toISOString()
     .slice(0, 10);
 
-// Instants as "YYYY-MM-DD" → the "HH:MM" starts on that day, in the event's zone.
+// Instants as "YYYY-MM-DD" → the starts on that day in minutes after midnight, in the event's zone.
 const byDay = (
   instants: Date[],
   timeZone: string
-): Map<string, Set<string>> => {
-  const days = new Map<string, Set<string>>();
+): Map<string, Set<number>> => {
+  const days = new Map<string, Set<number>>();
 
   for (const instant of instants) {
-    const [day = "", time = ""] = toZonedClockTime(instant, timeZone).split(
+    const [day = "", clock = ""] = toZonedClockTime(instant, timeZone).split(
       "T"
     );
-    const times = days.get(day) ?? new Set<string>();
+    const times = days.get(day) ?? new Set<number>();
 
-    times.add(time);
+    times.add(minutesOfDay(clock));
     days.set(day, times);
   }
 
@@ -56,22 +61,20 @@ const byDay = (
 };
 
 // Every start on the event's slot grid in a day.
-const dayTimes = (
-  slotMinutes: number
-): { label: string; minutes: number }[] => {
-  const times: { label: string; minutes: number }[] = [];
+const dayTimes = (slotMinutes: number): number[] => {
+  const times: number[] = [];
 
   for (let minutes = 0; minutes < MINUTES_PER_DAY; minutes += slotMinutes) {
-    times.push({ label: formatTime(minutes), minutes });
+    times.push(minutes);
   }
 
   return times;
 };
 
 interface DayTimesProps {
-  available: Set<string>;
-  chosen: Set<string>;
-  current: string | null;
+  available: Set<number>;
+  chosen: Set<number>;
+  current: number | null;
   day: string;
   onBack: () => void;
   onPick: (minutes: number) => void;
@@ -90,6 +93,7 @@ const DayTimes = ({
   override,
   slotMinutes,
 }: DayTimesProps) => {
+  const { formatDayHeading, formatTime, timeFormat } = useFormat();
   const pick = (event: MouseEvent<HTMLButtonElement>) => {
     onPick(Number(event.currentTarget.dataset.minutes));
   };
@@ -109,10 +113,16 @@ const DayTimes = ({
           {formatDayHeading(day)}
         </span>
       </div>
-      <div className="grid max-h-64 grid-cols-4 gap-1 overflow-y-auto">
-        {dayTimes(slotMinutes).map(({ label, minutes }) => {
-          const free = available.has(label);
-          const picked = chosen.has(label);
+      <div
+        className={cn(
+          "grid max-h-64 gap-1 overflow-y-auto",
+          timeFormat === TimeFormat.TwelveHour ? "grid-cols-3" : "grid-cols-4"
+        )}
+      >
+        {dayTimes(slotMinutes).map((minutes) => {
+          const label = formatTime(minutes);
+          const free = available.has(minutes);
+          const picked = chosen.has(minutes);
 
           return (
             <Button
@@ -123,10 +133,10 @@ const DayTimes = ({
               )}
               data-minutes={minutes}
               disabled={!(free || override)}
-              key={label}
+              key={minutes}
               onClick={pick}
               size="sm"
-              variant={label === current ? "default" : "ghost"}
+              variant={minutes === current ? "default" : "ghost"}
             >
               {label}
               {picked ? (
@@ -160,9 +170,10 @@ export const WhenPicker = ({
   startWithTimes: boolean;
   suggested: Date[];
 }) => {
+  const { weekStartsOn } = useFormat();
   const switchId = useId();
   const labelId = useId();
-  const [currentDay = "", currentTime = ""] = toZonedClockTime(
+  const [currentDay = "", currentClock = ""] = toZonedClockTime(
     meeting.startsAt,
     event.timeZone
   ).split("T");
@@ -180,7 +191,7 @@ export const WhenPicker = ({
   const chosen = byDay(suggested, event.timeZone);
   const first = event.startsOn;
   const last = lastDay(event);
-  const none = new Set<string>();
+  const none = new Set<number>();
 
   const outsideEvent = (date: Date): boolean => {
     const iso = toIsoDate(date);
@@ -232,14 +243,14 @@ export const WhenPicker = ({
           onSelect={pickDay}
           required
           selected={fromIsoDate(currentDay)}
-          weekStartsOn={1}
+          weekStartsOn={weekStartsOn}
         />
       ) : null}
       {times.data !== undefined && day !== null ? (
         <DayTimes
           available={available.get(day) ?? none}
           chosen={chosen.get(day) ?? none}
-          current={day === currentDay ? currentTime : null}
+          current={day === currentDay ? minutesOfDay(currentClock) : null}
           day={day}
           onBack={backToDays}
           onPick={pickTime}

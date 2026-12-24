@@ -13,8 +13,13 @@ const ALL_FILES = /covers every file in your OneDrive/u;
 const PICKER_ACCESS = /OneDrive\.ReadOnly/u;
 const EMAILED_CODES = /sign-in codes?/iu;
 const CODES_EXPIRE = /expires?\b/iu;
-const OPTIONAL_PASSWORD =
-  /password[^.]*\boptional\b|\boptional\b[^.]*password/iu;
+const NEW_PASSWORD =
+  /password[^.]*\boptional\b|\boptional\b[^.]*password|guessing passwords/iu;
+const OLD_PASSWORD =
+  /(?=[^.]*\bhashed\b)(?=[^.]*\b(?:older|earlier|previous|before)\b)[^.]*\bpassword\b/iu;
+const UNTIL_CODE_OR_DELETION =
+  /\buntil\b[^.]*\bsign(?:s|ed)? in\b[^.]*\bcode\b[^.]*\bdelet(?:e|ed|ion)\b/iu;
+const PROVIDER_PASSWORD = /We never see your Google or Microsoft password/u;
 const LIMITED_USE = /Limited Use requirements/u;
 
 describe("Privacy policy", () => {
@@ -40,15 +45,26 @@ describe("Privacy policy", () => {
     screen.getByText(PICKER_ACCESS);
   });
 
-  it("says that a password is optional and that emailed sign-in codes expire", async () => {
+  it("says that sign-in codes are emailed and expire", async () => {
     const { container } = renderWithRouter(<PrivacyPage />);
 
     await screen.findByRole("heading", { level: 1, name: "Privacy policy" });
     const { textContent } = container;
 
-    expect(textContent).toMatch(OPTIONAL_PASSWORD);
     expect(textContent).toMatch(EMAILED_CODES);
     expect(textContent).toMatch(CODES_EXPIRE);
+  });
+
+  it("claims no password for new sign-ins, only one that older accounts may still have", async () => {
+    const { container } = renderWithRouter(<PrivacyPage />);
+
+    await screen.findByRole("heading", { level: 1, name: "Privacy policy" });
+    const { textContent } = container;
+
+    expect(textContent).not.toMatch(NEW_PASSWORD);
+    expect(textContent).toMatch(OLD_PASSWORD);
+    expect(textContent).toMatch(UNTIL_CODE_OR_DELETION);
+    expect(textContent).toMatch(PROVIDER_PASSWORD);
   });
 
   it("lists every section in its contents", async () => {

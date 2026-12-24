@@ -3,7 +3,6 @@ import { z } from "zod";
 export const LoginStep = {
   Email: "email",
   Code: "code",
-  Password: "password",
 } as const;
 export type LoginStep = (typeof LoginStep)[keyof typeof LoginStep];
 
@@ -21,6 +20,3 @@ export interface LoginStepProps {
 export const emailAddress = z.email(
   "Enter an email address like name@example.com"
 );
-
-export const selectSubmitting = (state: { isSubmitting: boolean }): boolean =>
-  state.isSubmitting;

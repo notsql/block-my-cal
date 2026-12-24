@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MeetingCalendar } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-calendar";
 import type { Meeting } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-types";
 
+import { renderWithPreferences } from "../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { eventFixture } from "../event-fixture";
 import { meetingFixture, teams } from "./meeting-fixture";
@@ -113,5 +114,39 @@ describe("MeetingCalendar", () => {
     expect(
       within(details).queryByRole("button", { name: ANY_ACTIONS })
     ).toBeNull();
+  });
+
+  it("writes days and times the way the person chose", async () => {
+    renderWithPreferences(
+      <MeetingCalendar
+        event={eventFixture()}
+        meetings={[meetingFixture(), later]}
+        teams={teams}
+      />,
+      { dateFormat: "mdy", timeFormat: "12h" }
+    );
+
+    await screen.findByRole("button", {
+      name: "Grace Hopper, Sat 01/09 10:00 am–10:30 am",
+    });
+    screen.getByRole("columnheader", { name: "Sat 01/09" });
+    screen.getByRole("rowheader", { name: "10:00 am" });
+    screen.getByText("01/09 – 01/15");
+  });
+
+  // Paging starts on the event's first day, a Saturday here, whatever day weeks start on.
+  it("pages by the event's days, not the person's week", async () => {
+    renderWithPreferences(
+      <MeetingCalendar
+        event={eventFixture()}
+        meetings={[meetingFixture()]}
+        teams={teams}
+      />,
+      { weekStart: "sunday" }
+    );
+
+    const [, firstDay] = await screen.findAllByRole("columnheader");
+
+    expect(firstDay?.textContent).toBe("Sat 09/01");
   });
 });

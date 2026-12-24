@@ -5,7 +5,7 @@ import {
   CardTitle,
 } from "@bmc/ui/components/card";
 import { FORMAT_LABEL } from "@/components/event/event-labels";
-import { formatDateRange, formatDateTime } from "@/lib/format";
+import { useFormat } from "@/components/use-format";
 import { zoneName } from "@/lib/zone-name";
 import type { PublicEvent } from "./booking-types";
 
@@ -18,6 +18,7 @@ export const BookingHeader = ({
   event,
   titleAs: Title = "h1",
 }: BookingHeaderProps) => {
+  const { formatDateRange, formatDateTime } = useFormat();
   const deadline =
     event.mode === EventMode.Bulk && event.bulkDeadline !== null
       ? formatDateTime(event.bulkDeadline, event.timeZone)

@@ -1,11 +1,15 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UserMenu from "@/components/user-menu";
+import { UNREACHABLE } from "@/lib/auth-answer";
 import { authClient } from "@/lib/auth-client";
+import { avatarFor } from "@/lib/avatar";
 import { currentSession } from "@/lib/session";
 import { createQueryClient } from "@/utils/query-client";
 
+import { answersWith, refusesWith } from "../auth-answers";
 import {
   cacheAccountData,
   holdsAllAccountData,
@@ -14,12 +18,14 @@ import {
 import { renderWithRouter } from "../render-with-router";
 import { signedInAs, watchSessionAtNavigation } from "../session-at-navigation";
 
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     getSession: vi.fn(),
     signOut: vi.fn(),
     useSession: () => ({
-      data: { user: { email: "ada@example.com", name: "Ada" } },
+      data: { user: { email: "ada@example.com", id: "user-ada", name: "Ada" } },
       isPending: false,
     }),
   },
@@ -30,7 +36,15 @@ const ada = signedInAs("ada@example.com");
 beforeEach(() => {
   vi.mocked(authClient.getSession).mockReset();
   vi.mocked(authClient.signOut).mockReset();
+  vi.mocked(toast.error).mockReset();
 });
+
+const openMenu = async () => {
+  const { router } = renderWithRouter(<UserMenu />, "/start");
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+
+  return { menu: await screen.findByRole("menu"), router };
+};
 
 const signOut = async () => {
   vi.mocked(authClient.getSession)
@@ -56,10 +70,9 @@ const signOut = async () => {
 
 describe("UserMenu", () => {
   it("forgets everything about the account before leaving for the home page", async () => {
-    vi.mocked(authClient.signOut).mockImplementation(async (options) => {
-      await options?.fetchOptions?.onSuccess?.({} as never);
-      return { data: { success: true }, error: null } as never;
-    });
+    vi.mocked(authClient.signOut).mockImplementation(
+      answersWith({ success: true })
+    );
 
     const { accountDataAtNavigation, router, sessionAtNavigation } =
       await signOut();
@@ -71,19 +84,115 @@ describe("UserMenu", () => {
     expect(await sessionAtNavigation()).toBeUndefined();
   });
 
-  it("stays put and keeps the cache when signing out fails", async () => {
-    const error = { status: 500, statusText: "Internal Server Error" };
-    vi.mocked(authClient.signOut).mockImplementation(async (options) => {
-      await options?.fetchOptions?.onError?.({ error } as never);
-      return { data: null, error } as never;
-    });
+  it.each([
+    {
+      failure: "the server refuses with a message",
+      answer: refusesWith({ message: "Try again later", status: 500 }),
+      message: "Try again later",
+    },
+    {
+      failure: "the server refuses without a message",
+      answer: refusesWith({ status: 500, statusText: "Server Error" }),
+      message: UNREACHABLE,
+    },
+    {
+      failure: "the request never gets through",
+      answer: (() => Promise.reject(new TypeError("Failed to fetch"))) as never,
+      message: UNREACHABLE,
+    },
+  ])(
+    "stays put, keeps the cache and says why when $failure",
+    async ({ answer, message }) => {
+      vi.mocked(authClient.signOut).mockImplementation(answer);
 
-    const { queryClient, router } = await signOut();
-    await vi.mocked(authClient.signOut).mock.results[0]?.value;
+      const { queryClient, router } = await signOut();
 
-    expect(authClient.signOut).toHaveBeenCalledOnce();
-    expect(holdsAllAccountData(queryClient)).toBe(true);
-    expect(await currentSession(queryClient)).toEqual(ada);
-    expect(router.state.location.pathname).toBe("/events");
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(message);
+      });
+      expect(authClient.signOut).toHaveBeenCalledOnce();
+      expect(holdsAllAccountData(queryClient)).toBe(true);
+      expect(await currentSession(queryClient)).toEqual(ada);
+      expect(router.state.location.pathname).toBe("/events");
+    }
+  );
+
+  it("shows the person's small avatar in the trigger, named by their name alone", async () => {
+    renderWithRouter(<UserMenu />);
+
+    const trigger = await screen.findByRole("button", { name: "Ada" });
+    const avatar = within(trigger).getByAltText("");
+
+    expect(avatar.getAttribute("src")).toBe(avatarFor("user-ada"));
+    expect(avatar.closest("[data-size]")?.getAttribute("data-size")).toBe("sm");
   });
+
+  it("opens with who is signed in, above the items", async () => {
+    const { menu } = await openMenu();
+    const [firstItem] = within(menu).getAllByRole("menuitem");
+    const inOrder = [...menu.querySelectorAll("*")];
+
+    expect(within(menu).getByAltText("").getAttribute("src")).toBe(
+      avatarFor("user-ada")
+    );
+    for (const part of [
+      within(menu).getByAltText(""),
+      within(menu).getByText("Ada"),
+      within(menu).getByText("ada@example.com"),
+    ]) {
+      expect(part.closest('[role="menuitem"]')).toBeNull();
+      expect(inOrder.indexOf(part)).toBeLessThan(
+        inOrder.indexOf(firstItem as HTMLElement)
+      );
+    }
+  });
+
+  it("lists the pages, then a separator, then Sign out, each item with a hidden icon", async () => {
+    const { menu } = await openMenu();
+    const items = within(menu).getAllByRole("menuitem");
+    const lastPage = within(menu).getByRole("menuitem", { name: "Settings" });
+    const signOutItem = within(menu).getByRole("menuitem", {
+      name: "Sign out",
+    });
+    const rows = [
+      ...menu.querySelectorAll('[role="menuitem"], [role="separator"]'),
+    ];
+
+    expect(items.map((item) => item.textContent)).toEqual([
+      "My events",
+      "Account",
+      "Settings",
+      "Sign out",
+    ]);
+    expect(
+      rows
+        .slice(rows.indexOf(lastPage) + 1, rows.indexOf(signOutItem))
+        .map((row) => row.getAttribute("role"))
+    ).toEqual(["separator"]);
+    for (const item of items) {
+      expect(item.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+  });
+
+  it.each([
+    { name: "My events", path: "/events" },
+    { name: "Account", path: "/account" },
+    { name: "Settings", path: "/settings" },
+  ])(
+    "links $name to $path and closes on choosing it",
+    async ({ name, path }) => {
+      const { router } = await openMenu();
+      const item = screen.getByRole("menuitem", { name });
+
+      expect(item.tagName).toBe("A");
+      expect(item.getAttribute("href")).toBe(path);
+
+      fireEvent.click(item);
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(path);
+        expect(screen.queryByRole("menu")).toBeNull();
+      });
+    }
+  );
 });

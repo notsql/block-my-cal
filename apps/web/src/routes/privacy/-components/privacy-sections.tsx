@@ -21,8 +21,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <LegalList>
         <li>
-          <strong>Your account:</strong> your name and email address. A password
-          is optional; if you set one, we store only a hashed form of it.
+          <strong>Your account:</strong> your name and email address.
+        </li>
+        <li>
+          <strong>Passwords from before:</strong> notcal no longer uses
+          passwords. If your account is older and had one, we may still store a
+          hashed form of that password until we remove it, which can happen when
+          you sign in with a code, or until you ask us to delete it.
         </li>
         <li>
           <strong>Sign-in codes:</strong> when you sign in by email or verify
@@ -86,9 +91,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             their video calls, and keep a connected Google Sheet or Excel
             workbook up to date;
           </li>
-          <li>
-            to prevent abuse, such as guessing passwords or codes, and spam.
-          </li>
+          <li>to prevent abuse, such as guessing codes, and spam.</li>
         </LegalList>
         <p>
           We do not sell personal data, show advertising, or build profiles of
@@ -319,11 +322,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     heading: "Security",
     body: (
       <p>
-        Traffic to notcal is encrypted, passwords and codes are hashed, and
-        access to production data is limited. Sign-in and public forms are
-        rate-limited. No system is perfectly secure; if a breach affects you, we
-        will tell you and the Personal Data Protection Commission as the PDPA
-        requires.
+        Traffic to notcal is encrypted, sign-in codes and any older passwords
+        are hashed, and access to production data is limited. Sign-in and public
+        forms are rate-limited. No system is perfectly secure; if a breach
+        affects you, we will tell you and the Personal Data Protection
+        Commission as the PDPA requires.
       </p>
     ),
   },

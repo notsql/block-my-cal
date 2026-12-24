@@ -21,9 +21,11 @@ vi.mock("@/lib/auth-client", () => ({
   authClient: {
     getSession: vi.fn(),
     emailOtp: { sendVerificationOtp: vi.fn() },
-    signIn: { email: vi.fn(), emailOtp: vi.fn(), social: vi.fn() },
+    signIn: { emailOtp: vi.fn(), social: vi.fn() },
   },
 }));
+
+const PASSWORD = /password/iu;
 
 it("asks the server on the sign-in page even while a session is remembered", async () => {
   vi.mocked(authClient.getSession)
@@ -78,20 +80,20 @@ it("explains the error in the address", async () => {
   const alert = await screen.findByRole("alert");
 
   expect(alert.textContent).toBe(
-    "You already have a notcal account with this email. Sign in the way you did before."
+    "You already have a notcal account with this email. Use an emailed code, or sign in the way you did before."
   );
 });
 
 it.each(["/login", "/login?error=42", "/login?error=%5B%22a%22%5D"])(
-  "offers every way to sign in, with no alert, at %s",
+  "offers a code, Google and Microsoft, with no password and no alert, at %s",
   async (path) => {
     await openLogin(path);
 
     screen.getByRole("button", { name: "Email me a code" });
-    screen.getByRole("button", { name: "Use a password" });
     screen.getByRole("button", { name: "Continue with Google" });
     screen.getByRole("button", { name: "Continue with Microsoft" });
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.body.textContent).not.toMatch(PASSWORD);
   }
 );
 
