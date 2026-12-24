@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@bmc/ui/components/card";
-import { FieldGroup } from "@bmc/ui/components/field";
+import { FieldGroup, FieldSeparator } from "@bmc/ui/components/field";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { FormEvent } from "react";
@@ -19,9 +19,10 @@ import { authClient } from "@/lib/auth-client";
 import { AuthMode } from "@/lib/auth-mode";
 import { forgetAccount } from "@/lib/session";
 
+import { arrivalMessage, UNREACHABLE } from "./sign-in-errors";
+import { SocialButtons } from "./social-buttons";
+
 const MIN_PASSWORD = 8;
-const UNREACHABLE =
-  "We couldn't reach notcal. Check your connection and try again.";
 
 const signInSchema = z.object({
   name: z.string(),
@@ -64,13 +65,17 @@ const legalLink =
 export const LoginPanel = ({
   mode,
   redirect,
+  error,
 }: {
   mode: AuthMode;
   redirect?: string;
+  error?: string;
 }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(
+    error === undefined ? null : arrivalMessage(error)
+  );
   const copy = COPY[mode];
   const isSignUp = mode === AuthMode.SignUp;
 
@@ -125,7 +130,7 @@ export const LoginPanel = ({
         <CardDescription className="text-sm">{copy.lede}</CardDescription>
       </CardHeader>
 
-      <CardContent className="px-6 sm:px-8">
+      <CardContent className="flex flex-col gap-5 px-6 sm:px-8">
         <form noValidate onSubmit={handleSubmit}>
           <FieldGroup className="gap-5">
             {isSignUp ? (
@@ -167,22 +172,28 @@ export const LoginPanel = ({
                 pendingLabel={copy.pending}
               />
             </form.AppForm>
-
-            {isSignUp ? (
-              <p className="text-muted-foreground text-sm text-pretty">
-                By creating an account you agree to the{" "}
-                <Link className={legalLink} to="/terms">
-                  Terms of service
-                </Link>{" "}
-                and{" "}
-                <Link className={legalLink} to="/privacy">
-                  Privacy policy
-                </Link>
-                .
-              </p>
-            ) : null}
           </FieldGroup>
         </form>
+        <FieldSeparator>or</FieldSeparator>
+        <SocialButtons
+          mode={mode}
+          onError={setFormError}
+          onStart={() => setFormError(null)}
+          redirect={redirect}
+        />
+        {isSignUp ? (
+          <p className="text-muted-foreground text-sm text-pretty">
+            By creating an account you agree to the{" "}
+            <Link className={legalLink} to="/terms">
+              Terms of service
+            </Link>{" "}
+            and{" "}
+            <Link className={legalLink} to="/privacy">
+              Privacy policy
+            </Link>
+            .
+          </p>
+        ) : null}
       </CardContent>
 
       <CardFooter className="text-muted-foreground px-6 text-sm sm:px-8">

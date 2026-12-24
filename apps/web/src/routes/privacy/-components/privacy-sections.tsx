@@ -21,8 +21,15 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <LegalList>
         <li>
-          <strong>Your account:</strong> your name, email address and a hashed
-          form of your password. We never store the password itself.
+          <strong>Your account:</strong> your name, email address and, if you
+          set one, a hashed form of your password. We never store the password
+          itself.
+        </li>
+        <li>
+          <strong>Signing in with Google or Microsoft:</strong> if you choose
+          to, the name, email address and account ID they send us, your Google
+          profile picture, and the tokens they issue. We never see your Google
+          or Microsoft password.
         </li>
         <li>
           <strong>Events you run:</strong> event details, teams, rooms, the
@@ -108,6 +115,12 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
+          If you sign in with Google, we receive your name, email address,
+          profile picture and Google account ID. We use them only to create your
+          notcal account and sign you in. This gives us no access to your
+          calendar or files.
+        </p>
+        <p>
           Connecting Google is optional and only organisers and hosts can do it.
           We ask for the narrowest access each feature needs:
         </p>
@@ -124,10 +137,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           </li>
         </LegalList>
         <p>
-          We store the tokens Google gives us only to make these changes. We do
-          not use Google user data for advertising or to train AI models, and no
-          person reads it unless you ask us to, or security or the law requires
-          it.
+          We store the tokens Google gives us only to sign you in and make these
+          changes. We do not use Google user data for advertising or to train AI
+          models, and no person reads it unless you ask us to, or security or
+          the law requires it.
         </p>
         <p>
           notcal’s use and transfer of information received from Google APIs
@@ -163,6 +176,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
+          If you sign in with Microsoft, we receive your name, email address and
+          Microsoft account ID. We use them only to create your notcal account
+          and sign you in. This gives us no access to your calendar or files.
+        </p>
+        <p>
           Connecting Microsoft is optional and only organisers can do it. Each
           feature asks for its own access:
         </p>
@@ -191,9 +209,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           </li>
         </LegalList>
         <p>
-          We store the tokens Microsoft gives us only to make these changes, and
-          never store the one the file picker uses. We do not use Microsoft user
-          data for advertising or to train AI models.
+          We store the tokens Microsoft gives us only to sign you in and make
+          these changes, and never store the one the file picker uses. We do not
+          use Microsoft user data for advertising or to train AI models.
         </p>
         <p>
           You can remove notcal’s access at any time from your Microsoft
@@ -234,7 +252,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           <li>Neon, which hosts our database;</li>
           <li>Resend, which delivers our emails;</li>
           <li>
-            Google and Microsoft, only for the features you choose to connect.
+            Google and Microsoft, only if you sign in with them or connect their
+            features.
           </li>
         </LegalList>
         <p>

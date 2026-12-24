@@ -9,11 +9,15 @@ import { redirectPath } from "@/lib/redirect-path";
 import { LoginPanel } from "./-components/login-panel";
 
 const LoginPage = () => {
-  const { mode = AuthMode.SignIn, redirect: returnTo } = Route.useSearch();
+  const {
+    error,
+    mode = AuthMode.SignIn,
+    redirect: returnTo,
+  } = Route.useSearch();
 
   return (
     <AuthFrame>
-      <LoginPanel key={mode} mode={mode} redirect={returnTo} />
+      <LoginPanel error={error} key={mode} mode={mode} redirect={returnTo} />
     </AuthFrame>
   );
 };
@@ -23,6 +27,7 @@ export const Route = createFileRoute("/login/")({
   validateSearch: z.object({
     mode: z.enum(AuthMode).optional().catch(undefined),
     redirect: redirectPath.optional().catch(undefined),
+    error: z.string().optional().catch(undefined),
   }),
   beforeLoad: async ({ search }) => {
     const session = await authClient.getSession();

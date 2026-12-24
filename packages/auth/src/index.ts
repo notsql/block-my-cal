@@ -7,9 +7,7 @@ import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 
 import { microsoftRefresh } from "./microsoft";
-
-// Names go into invitation emails, so they cannot carry a long message.
-const MAX_NAME_LENGTH = 100;
+import { MAX_NAME_LENGTH, providerName } from "./provider-name";
 
 // A database hook that refuses a user row whose name is too long; returning nothing lets it through.
 const checkName = (user: { name?: string }): Promise<void> => {
@@ -42,8 +40,9 @@ export const createAuth = (env: AuthConfig, database: Database) =>
     }),
     trustedOrigins: [env.CORS_ORIGIN],
     emailAndPassword: { enabled: true },
-    // Organisers link Google and Microsoft only for their calendars and calls; nobody signs in
-    // with either.
+    // A callback whose state is lost has no error URL of its own to go back to.
+    onAPIError: { errorURL: `${env.CORS_ORIGIN}/login` },
+    // People sign in with Google and Microsoft, and organisers link them for calendars and calls.
     socialProviders: {
       [AuthProvider.Google]: {
         clientId: env.GOOGLE_CLIENT_ID,
@@ -52,9 +51,9 @@ export const createAuth = (env: AuthConfig, database: Database) =>
         // Google only returns on a consent screen.
         accessType: "offline",
         prompt: "consent",
-        // Linking only: Google never creates a user, and the client cannot sign in with an ID token.
-        disableSignUp: true,
+        // Only the redirect flow signs anyone in, never an ID token sent by the client.
         disableIdTokenSignIn: true,
+        mapProfileToUser: (profile) => ({ name: providerName(profile) }),
       },
       [AuthProvider.Microsoft]: {
         clientId: env.MICROSOFT_CLIENT_ID,
@@ -67,20 +66,29 @@ export const createAuth = (env: AuthConfig, database: Database) =>
         }),
         prompt: "select_account",
         disableProfilePhoto: true,
-        disableSignUp: true,
         disableIdTokenSignIn: true,
-        // Microsoft often leaves the email out; the sign-in name is the address.
-        mapProfileToUser: (profile) => ({
-          email: profile.email ?? profile.preferred_username,
-        }),
+        mapProfileToUser: (profile) => {
+          // Microsoft often leaves the email out; the sign-in name is the address.
+          const email = profile.email ?? profile.preferred_username;
+
+          return {
+            email,
+            // A tenant's admin controls the claims that say it is verified.
+            emailVerified: false,
+            name: providerName({ name: profile.name, email }),
+          };
+        },
       },
     },
     account: {
       encryptOAuthTokens: true,
+      // Connector jobs run on the stored tokens; a sign-in's tokens may lack their scopes or a
+      // refresh token, so only explicit linking replaces them.
+      updateAccountOnSignIn: false,
       // The calendar can belong to a different address from the one the organiser signs in with.
       accountLinking: {
         allowDifferentEmails: true,
-        // Microsoft does not say whether an address is verified, so linking refuses it otherwise.
+        // Microsoft addresses always count as unverified, so linking refuses them otherwise.
         trustedProviders: [AuthProvider.Microsoft],
         // Only a signed-in organiser can link; a matching address alone must never let anyone in.
         disableImplicitLinking: true,

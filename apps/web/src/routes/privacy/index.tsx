@@ -13,7 +13,7 @@ const PrivacyPage = () => (
     sections={PRIVACY_SECTIONS}
     summary={SUMMARY}
     title="Privacy policy"
-    updated="23/12/2026"
+    updated="24/12/2026"
   />
 );
 
