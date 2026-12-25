@@ -1,5 +1,4 @@
 import { buttonVariants } from "@bmc/ui/components/button";
-import { Calendar } from "@bmc/ui/components/calendar";
 import { Checkbox } from "@bmc/ui/components/checkbox";
 import { Field, FieldError, FieldLabel } from "@bmc/ui/components/field";
 import {
@@ -12,9 +11,11 @@ import { useStore } from "@tanstack/react-form";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 
+import { DateCalendar } from "@/components/date-calendar";
 import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
 import { useFormat } from "@/components/use-format";
+import { calendarRange } from "@/lib/calendar-range";
 import type { Format } from "@/lib/format";
 import { fromIsoDate, toIsoDate } from "@/lib/iso-date";
 
@@ -61,6 +62,9 @@ export const EventDatesField = () => {
   const invalid = messages.length > 0;
   const from = startsOn === "" ? undefined : fromIsoDate(startsOn);
   const to = endsOn === null || endsOn === "" ? undefined : fromIsoDate(endsOn);
+  const now = new Date();
+  const { startMonth } = calendarRange({ now, value: startsOn });
+  const { endMonth } = calendarRange({ now, value: endsOn || startsOn });
 
   const handleRange = (range: { from?: Date; to?: Date } | undefined) => {
     if (range?.from === undefined) {
@@ -107,19 +111,23 @@ export const EventDatesField = () => {
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
           {ongoing ? (
-            <Calendar
+            <DateCalendar
               defaultMonth={from}
+              endMonth={endMonth}
               mode="single"
               onSelect={handleStart}
               selected={from}
+              startMonth={startMonth}
               weekStartsOn={format.weekStartsOn}
             />
           ) : (
-            <Calendar
+            <DateCalendar
               defaultMonth={from}
+              endMonth={endMonth}
               mode="range"
               onSelect={handleRange}
               selected={{ from, to }}
+              startMonth={startMonth}
               weekStartsOn={format.weekStartsOn}
             />
           )}

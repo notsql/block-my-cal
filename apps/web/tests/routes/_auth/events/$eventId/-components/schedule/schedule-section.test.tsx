@@ -17,6 +17,7 @@ import {
   neverSettles,
   refusedLater,
 } from "../../../../../../cached-list";
+import { openClock, pickClock } from "../../../../../../clock-combobox";
 import { renderWithRouter } from "../../../../../../render-with-router";
 
 import { eventFixture } from "../event-fixture";
@@ -37,6 +38,7 @@ const { calls } = vi.hoisted(() => ({
     remove: vi.fn(),
     scheduleAll: vi.fn(),
     send: vi.fn(),
+    setBlocks: vi.fn(),
     swapHost: vi.fn(),
   },
 }));
@@ -79,6 +81,10 @@ vi.mock("@/utils/orpc", () => {
         create: mutation(calls.createRoom),
         list: { key: () => ["room", "list"] },
       },
+      availabilityBlock: {
+        set: mutation(calls.setBlocks),
+        list: { key: () => ["availabilityBlock", "list"] },
+      },
       guest: {
         invite: mutation(calls.invite),
         remove: mutation(calls.remove),
@@ -88,9 +94,10 @@ vi.mock("@/utils/orpc", () => {
   };
 });
 
+const TIME_ZONE_NOTE = /Times are in Asia\/Singapore\./u;
 const HOSTS_TOLD = /hosts/u;
 const CANCELLED_EMAIL = /email them that it is cancelled/u;
-const ANY_ACTIONS = /Meeting actions/u;
+const ANY_ACTIONS = /(?:Guest|Meeting) actions/u;
 const DRAFT_NAME = "Sat 09/01 10:00–10:30";
 const SENT_NAME = "Sun 10/01 09:00–09:30";
 // Any accessible name at all: a guest's list item has one, a panel seat's has none.
@@ -253,6 +260,16 @@ const members: Member[] = [
   }),
 ];
 
+const invited = guestFixture({
+  email: "brian@example.com",
+  id: "gst_01jh0000000000000000000005",
+  name: "",
+  slotStarts: [],
+  status: "invited",
+  submittedAt: null,
+  teamIds: [],
+});
+
 const waitingGuest = (index: number): Guest =>
   guestFixture({
     email: `guest${index}@example.com`,
@@ -402,6 +419,10 @@ const pickDay = async (meetingName: string, day: RegExp) => {
   return picker;
 };
 
+const setTime = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Set time" }));
+};
+
 const chooseAction = async (meetingName: string, action: string) => {
   fireEvent.click(
     await screen.findByRole("button", {
@@ -540,6 +561,15 @@ describe("ScheduleSection", () => {
 
   it("adds a new room from the room list and moves the meeting into it", async () => {
     const inPerson = meetingFixture({ format: "in_person", room: null });
+    let finish = (): void => undefined;
+    calls.setBlocks.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            resolve([]);
+          };
+        })
+    );
     calls.createRoom.mockResolvedValue({
       eventId: EVENT_ID,
       id: "room_01jh0000000000000000000009",
@@ -554,6 +584,16 @@ describe("ScheduleSection", () => {
       target: { value: "Studio" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add room" }));
+
+    await waitFor(() => {
+      expect(calls.setBlocks.mock.calls[0]?.[0]).toMatchObject({
+        eventId: EVENT_ID,
+        owner: { roomId: "room_01jh0000000000000000000009" },
+      });
+    });
+    // Until its availability is saved, the room would not be free for the meeting.
+    expect(calls.move).not.toHaveBeenCalled();
+    finish();
 
     await waitFor(() => {
       expect(calls.move.mock.calls[0]?.[0]).toEqual({
@@ -767,13 +807,13 @@ describe("ScheduleSection", () => {
     screen.getByRole("button", { name: "Send 1 meeting" });
     expect(screen.queryByRole("button", { name: "Search guests" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "View" })).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "View" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
 
     screen.getByRole("button", { name: "Search guests" });
     screen.getByRole("combobox", { name: "Status" });
-    screen.getByRole("group", { name: "View" });
+    screen.getByRole("tablist", { name: "View" });
   });
 
   it("shows the search box only once the search button is pressed", async () => {
@@ -898,6 +938,84 @@ describe("ScheduleSection", () => {
     ).toBeNull();
   });
 
+  describe.each([
+    ["invited", "Linus Torvalds"],
+    ["submitted", "Linus Torvalds"],
+    ["unassigned", "Linus Torvalds"],
+    ["cancelled", "Linus Torvalds"],
+    ["invited", ""],
+  ] as const)("a guest with no meeting (%s, named %j)", (status, name) => {
+    const guest = { ...linus, name, status };
+    const label = name === "" ? linus.email : name;
+
+    const askToRemove = async (): Promise<HTMLElement> => {
+      renderSection({ guests: [guest], meetings: [] });
+      fireEvent.click(
+        await screen.findByRole("button", { name: `Guest actions, ${label}` })
+      );
+      const menu = await screen.findByRole("menu");
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent)
+      ).toEqual(["Remove guest"]);
+      fireEvent.click(
+        within(menu).getByRole("menuitem", { name: "Remove guest" })
+      );
+
+      return await screen.findByRole("alertdialog", {
+        name: "Remove 1 guest?",
+      });
+    };
+
+    it("can be removed from a menu on their row", async () => {
+      const dialog = await askToRemove();
+      expect(calls.remove).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Remove guest" })
+      );
+
+      await waitFor(() => {
+        expect(calls.remove.mock.calls.map(([input]) => input)).toEqual([
+          { eventId: EVENT_ID, guestId: guest.id },
+        ]);
+      });
+    });
+
+    it("can be kept after all", async () => {
+      const dialog = await askToRemove();
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Keep guest" })
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+      expect(calls.remove).not.toHaveBeenCalled();
+    });
+  });
+
+  it("gives guests with a meeting only the meeting's menu", async () => {
+    renderSection({ guests: [grace, linus], meetings: [draft] });
+
+    await rowOf("Grace Hopper");
+    expect(
+      screen
+        .getAllByRole("button", { name: ANY_ACTIONS })
+        .map((button) => button.getAttribute("aria-label"))
+    ).toEqual([
+      `Meeting actions, ${DRAFT_NAME}`,
+      "Guest actions, Linus Torvalds",
+    ]);
+  });
+
+  it("shows a guest with no name by their email, once", async () => {
+    renderSection({ guests: [invited], meetings: [] });
+
+    await screen.findByRole("checkbox", { name: "Select brian@example.com" });
+    expect(screen.getAllByText("brian@example.com")).toHaveLength(1);
+  });
+
   it("removes the ticked guests, warning that sent meetings email them", async () => {
     renderSection();
 
@@ -956,7 +1074,7 @@ describe("ScheduleSection", () => {
     expect(screen.queryByRole("button", { name: "Invite guest" })).toBeNull();
   });
 
-  it("invites a guest by name and email", async () => {
+  it("invites a guest by email only", async () => {
     renderSection({
       event: eventFixture({ access: "invite_only" }),
       guests: [],
@@ -969,9 +1087,9 @@ describe("ScheduleSection", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Invite a guest",
     });
-    fireEvent.change(within(dialog).getByLabelText("Name"), {
-      target: { value: "Ada Lovelace" },
-    });
+    expect(within(dialog).getAllByRole("textbox")).toEqual([
+      within(dialog).getByLabelText("Email"),
+    ]);
     fireEvent.change(within(dialog).getByLabelText("Email"), {
       target: { value: "ada@example.com" },
     });
@@ -982,20 +1100,29 @@ describe("ScheduleSection", () => {
     await waitFor(() => {
       expect(calls.invite.mock.calls[0]?.[0]).toEqual({
         eventId: EVENT_ID,
-        name: "Ada Lovelace",
         email: "ada@example.com",
       });
     });
+  });
+
+  it("keeps a Schedule heading for screen readers, and the time zone in sight", async () => {
+    renderSection();
+
+    await screen.findByRole("heading", { level: 2, name: "Schedule" });
+    screen.getByText(TIME_ZONE_NOTE);
   });
 
   it("switches between the table and the calendar", async () => {
     const onViewChange = vi.fn();
     renderSection({ onViewChange });
 
-    await screen.findByRole("button", { name: "Table", pressed: true });
-    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    const views = await screen.findByRole("tablist", { name: "View" });
+    within(views).getByRole("tab", { name: "Table", selected: true });
+    fireEvent.click(
+      within(views).getByRole("tab", { name: "Calendar", selected: false })
+    );
 
-    expect(onViewChange).toHaveBeenCalledWith("calendar");
+    expect(onViewChange).toHaveBeenCalledExactlyOnceWith("calendar");
   });
 
   it("shows the meetings of the guests shown on the calendar", async () => {
@@ -1309,10 +1436,10 @@ describe("ScheduleSection", () => {
       eventId: EVENT_ID,
       meetingId: draft.id,
     });
-    expect(
-      within(picker).getByRole("button", { name: "10:30" })
-    ).toHaveProperty("disabled", true);
-    fireEvent.click(within(picker).getByRole("button", { name: "10:00" }));
+    within(picker).getByRole("button", { name: "Back to days" });
+    // The hour's only time is at 00 minutes, so that is picked with it.
+    await pickClock("Hour", "10");
+    await setTime();
 
     await waitFor(() => {
       expect(calls.move.mock.calls[0]?.[0]).toEqual({
@@ -1327,10 +1454,9 @@ describe("ScheduleSection", () => {
   it("goes straight to the day's times when the time is pressed", async () => {
     renderSection();
 
-    const picker = await openWhen(DRAFT_NAME, "time");
-    fireEvent.click(
-      await within(picker).findByRole("button", { name: "14:00, guest's pick" })
-    );
+    await openWhen(DRAFT_NAME, "time");
+    await pickClock("Hour", "14, guest's pick");
+    await setTime();
 
     await waitFor(() => {
       expect(calls.move.mock.calls[0]?.[0]).toMatchObject({
@@ -1346,7 +1472,7 @@ describe("ScheduleSection", () => {
     await pickDay(DRAFT_NAME, JAN_9);
     fireEvent.click(screen.getByRole("button", { name: "Back to days" }));
 
-    expect(screen.getByRole("button", { name: JAN_11 })).toHaveProperty(
+    expect(await screen.findByRole("button", { name: JAN_11 })).toHaveProperty(
       "disabled",
       true
     );
@@ -1356,9 +1482,13 @@ describe("ScheduleSection", () => {
     renderSection();
 
     const picker = await pickDay(DRAFT_NAME, JAN_9);
+    fireEvent.click(
+      within(picker).getByRole("switch", { name: "Manual override" })
+    );
 
-    within(picker).getByRole("button", { name: "14:00, guest's pick" });
-    within(picker).getByRole("button", { name: "10:30" });
+    const hours = await openClock("Hour");
+    within(hours).getByRole("option", { name: "14, guest's pick" });
+    within(hours).getByRole("option", { name: "15" });
   });
 
   it("picks a busy time with the manual override on", async () => {
@@ -1368,7 +1498,8 @@ describe("ScheduleSection", () => {
     fireEvent.click(
       within(picker).getByRole("switch", { name: "Manual override" })
     );
-    fireEvent.click(within(picker).getByRole("button", { name: "15:00" }));
+    await pickClock("Hour", "15");
+    await setTime();
 
     await waitFor(() => {
       expect(calls.move.mock.calls[0]?.[0]).toMatchObject({
@@ -1380,10 +1511,9 @@ describe("ScheduleSection", () => {
   it("asks before moving a sent meeting, keeping its room", async () => {
     renderSection();
 
-    const picker = await pickDay(SENT_NAME, JAN_10);
-    fireEvent.click(
-      within(picker).getByRole("button", { name: "11:00, guest's pick" })
-    );
+    await pickDay(SENT_NAME, JAN_10);
+    await pickClock("Hour", "11, guest's pick");
+    await setTime();
     const dialog = await screen.findByRole("alertdialog", {
       name: "Move this meeting?",
     });
@@ -1566,7 +1696,36 @@ describe("ScheduleSection", () => {
       within(item).getByText("Confirmed");
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.queryByRole("columnheader")).toBeNull();
-      screen.getByRole("button", { name: "List", pressed: true });
+      const views = screen.getByRole("tablist", { name: "View" });
+      within(views).getByRole("tab", { name: "List", selected: true });
+      within(views).getByRole("tab", { name: "Calendar", selected: false });
+    });
+
+    it("shows a guest with no name by their email, once, with their own menu", async () => {
+      renderSection({ guests: [invited], meetings: [] });
+
+      const item = await itemOf("brian@example.com");
+      expect(within(item).getAllByText("brian@example.com")).toHaveLength(1);
+      fireEvent.click(
+        within(item).getByRole("button", {
+          name: "Guest actions, brian@example.com",
+        })
+      );
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "Remove guest" })
+      );
+      fireEvent.click(
+        within(
+          await screen.findByRole("alertdialog", { name: "Remove 1 guest?" })
+        ).getByRole("button", { name: "Remove guest" })
+      );
+
+      await waitFor(() => {
+        expect(calls.remove.mock.calls[0]?.[0]).toEqual({
+          eventId: EVENT_ID,
+          guestId: invited.id,
+        });
+      });
     });
 
     it("filters by status from a menu, naming the filter in force", async () => {
@@ -1638,6 +1797,103 @@ describe("ScheduleSection", () => {
       });
       fireEvent.blur(search);
       screen.getByRole("searchbox", { name: "Search guests" });
+    });
+
+    describe("moving a meeting", () => {
+      const pressHour = async (name: string) => {
+        const hours = await screen.findByRole("group", { name: "Hour" });
+
+        fireEvent.click(within(hours).getByRole("button", { name }));
+      };
+
+      it.each([
+        { guest: DRAFT_NAME, part: "day" },
+        { guest: DRAFT_NAME, part: "time" },
+      ] as const)(
+        "opens a named dialog on the $part, saying what is moving",
+        async ({ guest, part }) => {
+          renderSection();
+
+          await openWhen(guest, part);
+          const dialog = await screen.findByRole("dialog", {
+            name: "Move meeting",
+          });
+
+          const description = (dialog.getAttribute("aria-describedby") ?? "")
+            .split(" ")
+            .map((id) => document.querySelector(`[id="${id}"]`)?.textContent)
+            .join(" ");
+          expect(description).toContain(guest);
+          expect(description).toMatch(TIME_ZONE_NOTE);
+          within(dialog).getByRole("button", { name: "Close" });
+          if (part === "day") {
+            await within(dialog).findByRole("grid");
+          } else {
+            await within(dialog).findByRole("group", { name: "Hour" });
+          }
+        }
+      );
+
+      it("closes from its close button, moving nothing", async () => {
+        renderSection();
+
+        await openWhen(DRAFT_NAME, "time");
+        const dialog = await screen.findByRole("dialog", {
+          name: "Move meeting",
+        });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+        await waitFor(() => {
+          expect(screen.queryByRole("dialog")).toBeNull();
+        });
+        expect(calls.move).not.toHaveBeenCalled();
+      });
+
+      it("moves a draft and closes once the time is set", async () => {
+        renderSection();
+
+        await openWhen(DRAFT_NAME, "time");
+        await screen.findByRole("dialog", { name: "Move meeting" });
+        await pressHour("14, guest's pick");
+        await setTime();
+
+        await waitFor(() => {
+          expect(calls.move.mock.calls[0]?.[0]).toMatchObject({
+            meetingId: draft.id,
+            startsAt: new Date("2027-01-09T06:00:00Z"),
+          });
+        });
+        await waitFor(() => {
+          expect(screen.queryByRole("dialog")).toBeNull();
+        });
+      });
+
+      it("asks before moving a sent meeting, once the dialog has closed", async () => {
+        renderSection();
+
+        await openWhen(SENT_NAME, "time");
+        await screen.findByRole("dialog", { name: "Move meeting" });
+        await pressHour("11, guest's pick");
+        await setTime();
+
+        const confirmation = await screen.findByRole("alertdialog", {
+          name: "Move this meeting?",
+        });
+        await waitFor(() => {
+          expect(screen.queryByRole("dialog")).toBeNull();
+        });
+        expect(calls.move).not.toHaveBeenCalled();
+        fireEvent.click(
+          within(confirmation).getByRole("button", { name: "Move" })
+        );
+
+        await waitFor(() => {
+          expect(calls.move.mock.calls[0]?.[0]).toMatchObject({
+            meetingId: sent.id,
+            startsAt: new Date("2027-01-10T03:00:00Z"),
+          });
+        });
+      });
     });
 
     it("leaves out the checkboxes", async () => {

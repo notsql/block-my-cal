@@ -12,7 +12,7 @@ import { WithTooltip } from "@/components/with-tooltip";
 import { CollaboratorsDialog } from "./collaborators/collaborators-dialog";
 import type { EventDetail } from "./event-detail";
 import { EventTabs } from "./event-tabs";
-import { SharePopover } from "./share-popover";
+import { ShareDialog } from "./share-dialog";
 
 // The event's own app bar: its name, its tabs in the middle, then who runs it and sharing.
 export const EventBar = ({
@@ -52,7 +52,7 @@ export const EventBar = ({
       </div>
       <div className="flex h-14 items-center justify-end gap-2 md:flex-1">
         <CollaboratorsDialog eventId={event.id} userId={userId} />
-        <SharePopover event={event} />
+        <ShareDialog event={event} />
         <UserMenu compact />
       </div>
     </div>

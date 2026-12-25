@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SharePopover } from "@/routes/_auth/events/$eventId/-components/share-popover";
+import { ShareDialog } from "@/routes/_auth/events/$eventId/-components/share-dialog";
 
 import {
   cachedList,
@@ -77,7 +77,7 @@ const readyButton = async (name: string) => {
   return button;
 };
 
-describe("SharePopover", () => {
+describe("ShareDialog", () => {
   beforeEach(() => {
     close.mockReset().mockResolvedValue({});
     open.mockReset().mockResolvedValue({});
@@ -88,7 +88,7 @@ describe("SharePopover", () => {
   it("shares the booking link and the booking status", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    renderWithRouter(<SharePopover event={eventFixture({ status: "open" })} />);
+    renderWithRouter(<ShareDialog event={eventFixture({ status: "open" })} />);
 
     const panel = await openShare();
 
@@ -104,7 +104,7 @@ describe("SharePopover", () => {
 
   it("explains personal links when only invited guests can book", async () => {
     renderWithRouter(
-      <SharePopover event={eventFixture({ access: "invite_only" })} />
+      <ShareDialog event={eventFixture({ access: "invite_only" })} />
     );
 
     const panel = await openShare();
@@ -119,7 +119,7 @@ describe("SharePopover", () => {
 
   it("opens a draft event for bookings", async () => {
     const event = eventFixture({ status: "draft" });
-    renderWithRouter(<SharePopover event={event} />);
+    renderWithRouter(<ShareDialog event={event} />);
 
     fireEvent.click(await readyButton("Open for bookings"));
 
@@ -133,7 +133,7 @@ describe("SharePopover", () => {
     open.mockImplementation(neverSettles);
     const event = eventFixture({ status: "draft" });
     const { list, queryClient } = cachedList(["event", "get"], event);
-    renderWithRouter(<SharePopover event={event} />, "/", queryClient);
+    renderWithRouter(<ShareDialog event={event} />, "/", queryClient);
 
     fireEvent.click(await readyButton("Open for bookings"));
 
@@ -147,7 +147,7 @@ describe("SharePopover", () => {
     close.mockImplementation(server.call);
     const event = eventFixture({ status: "open" });
     const { list, queryClient } = cachedList(["event", "get"], event);
-    renderWithRouter(<SharePopover event={event} />, "/", queryClient);
+    renderWithRouter(<ShareDialog event={event} />, "/", queryClient);
 
     fireEvent.click(await readyButton("Close bookings"));
 
@@ -162,7 +162,7 @@ describe("SharePopover", () => {
 
   it("closes an open event", async () => {
     const event = eventFixture({ status: "open" });
-    renderWithRouter(<SharePopover event={event} />);
+    renderWithRouter(<ShareDialog event={event} />);
 
     const panel = await openShare();
     fireEvent.click(
@@ -177,7 +177,7 @@ describe("SharePopover", () => {
 
   it("reopens a closed event", async () => {
     renderWithRouter(
-      <SharePopover event={eventFixture({ status: "closed" })} />
+      <ShareDialog event={eventFixture({ status: "closed" })} />
     );
 
     const panel = await openShare();
@@ -193,9 +193,7 @@ describe("SharePopover", () => {
   it("asks first when the event has no hosts yet, but not about teams", async () => {
     setup.teams = [];
     setup.members = [];
-    renderWithRouter(
-      <SharePopover event={eventFixture({ status: "draft" })} />
-    );
+    renderWithRouter(<ShareDialog event={eventFixture({ status: "draft" })} />);
 
     fireEvent.click(await readyButton("Open for bookings"));
 
@@ -214,9 +212,7 @@ describe("SharePopover", () => {
 
   it("lets you go back to setting up instead", async () => {
     setup.members = [];
-    renderWithRouter(
-      <SharePopover event={eventFixture({ status: "draft" })} />
-    );
+    renderWithRouter(<ShareDialog event={eventFixture({ status: "draft" })} />);
 
     fireEvent.click(await readyButton("Open for bookings"));
     await screen.findByRole("alertdialog");

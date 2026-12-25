@@ -2,7 +2,7 @@ import { SettingsBack } from "../../-components/settings-back";
 import { useWideSettings } from "../../-components/use-wide-settings";
 import { AddRoomDialog } from "./add-room-dialog";
 import { RoomRow } from "./room-row";
-import type { Room } from "./room-types";
+import type { Room, RoomEvent } from "./room-types";
 
 const RoomList = ({ rooms }: { rooms: Room[] }) => {
   if (rooms.length === 0) {
@@ -23,11 +23,11 @@ const RoomList = ({ rooms }: { rooms: Room[] }) => {
 };
 
 export const RoomsSection = ({
-  eventId,
+  event,
   requireRoom,
   rooms,
 }: {
-  eventId: string;
+  event: RoomEvent;
   requireRoom: boolean;
   rooms: Room[];
 }) => {
@@ -35,7 +35,7 @@ export const RoomsSection = ({
 
   return (
     <section aria-labelledby="rooms-heading" className="flex flex-col gap-4">
-      <SettingsBack eventId={eventId} />
+      <SettingsBack eventId={event.id} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold" id="rooms-heading">
@@ -49,7 +49,7 @@ export const RoomsSection = ({
               : "When no room is free, the meeting is drafted without one."}
           </p>
         </div>
-        {wide ? <AddRoomDialog eventId={eventId} /> : null}
+        {wide ? <AddRoomDialog event={event} /> : null}
       </div>
       {wide ? (
         <RoomList rooms={rooms} />
@@ -60,7 +60,7 @@ export const RoomsSection = ({
             <RoomRow key={room.id} room={room} />
           ))}
           <li>
-            <AddRoomDialog asRow eventId={eventId} />
+            <AddRoomDialog asRow event={event} />
           </li>
         </ul>
       )}

@@ -4,6 +4,7 @@ import { MeetingStatus } from "@bmc/models/meeting";
 
 import { GUEST_STATUS_LABELS } from "../guest-status-labels";
 import type { Member } from "../people-types";
+import { guestLabel } from "./guest-label";
 import type { Guest } from "./guest-types";
 import type { Meeting } from "./meeting-types";
 
@@ -24,7 +25,8 @@ export const ROW_FILTER_LABELS: [RowFilter, string][] = [
   ...GUEST_STATUS_LABELS,
 ];
 
-const byName = (a: Guest, b: Guest): number => a.name.localeCompare(b.name);
+const byLabel = (a: Guest, b: Guest): number =>
+  guestLabel(a).localeCompare(guestLabel(b));
 
 // Meetings arrive earliest first; guests still without one follow by name.
 // A host sees only the guests on the meetings they were given.
@@ -45,7 +47,7 @@ export const scheduleRows = (
 
   const waiting = guests
     .filter((guest) => !meetings.some(({ id }) => id === guest.meetingId))
-    .toSorted(byName)
+    .toSorted(byLabel)
     .map((guest) => ({ guest, meeting: null }));
 
   return [...scheduled, ...waiting];
@@ -156,7 +158,7 @@ const compareWhen = (a: ScheduleRow, b: ScheduleRow): number =>
 
 const COMPARE: Record<SortColumn, (a: ScheduleRow, b: ScheduleRow) => number> =
   {
-    [SortColumn.Guest]: (a, b) => byName(a.guest, b.guest),
+    [SortColumn.Guest]: (a, b) => byLabel(a.guest, b.guest),
     [SortColumn.When]: compareWhen,
     [SortColumn.Status]: (a, b) =>
       STATUS_ORDER.indexOf(a.guest.status) -

@@ -340,6 +340,91 @@ describe("guest booking service", () => {
         })
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
+
+    describe("for a guest invited without a name", () => {
+      const nameless = async () => {
+        await setUp({ access: "invite_only" });
+
+        return await insertGuest(db, { eventId, name: "", status: "invited" });
+      };
+
+      const choose = async (
+        guestId: string,
+        choices: { name?: string; slotStarts?: Date[] } = {}
+      ) =>
+        await changeChoices(db, {
+          eventId,
+          guestId,
+          token: "tok_from_the_email",
+          teamIds: [techId],
+          slotStarts: [slot("01:00")],
+          now: NOW,
+          webUrl: WEB_URL,
+          ...choices,
+        });
+
+      const nameOf = async (guestId: string) =>
+        (await db.query.guest.findFirst({ where: { id: guestId } }))?.name;
+
+      it("saves the name sent with their first choices", async () => {
+        const guest = await nameless();
+
+        const booking = await choose(guest.id, { name: "Gina" });
+
+        expect(booking).toMatchObject({
+          name: "Gina",
+          status: "drafted",
+          slotStarts: [slot("01:00")],
+        });
+        expect(await nameOf(guest.id)).toBe("Gina");
+      });
+
+      it("refuses choices with no name, saving nothing", async () => {
+        const guest = await nameless();
+
+        await expect(choose(guest.id)).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: "[guestBooking] Enter your name",
+        });
+
+        expect(await getBooking(db, guest.id)).toMatchObject({
+          name: "",
+          status: "invited",
+          slotStarts: [],
+          teamIds: [],
+        });
+        expect(await liveMeetings()).toEqual([]);
+        expect(await emails()).toEqual([]);
+      });
+
+      it("keeps the name only if the choices are saved too", async () => {
+        const guest = await nameless();
+
+        await expect(
+          choose(guest.id, { name: "Gina", slotStarts: [slot("05:00")] })
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+        expect(await nameOf(guest.id)).toBe("");
+
+        await choose(guest.id, { name: "Gina" });
+        expect(await nameOf(guest.id)).toBe("Gina");
+      });
+
+      it("ignores a name sent once they have one", async () => {
+        const guest = await nameless();
+        await choose(guest.id, { name: "Gina" });
+
+        const booking = await choose(guest.id, {
+          name: "Someone Else",
+          slotStarts: [slot("02:00")],
+        });
+
+        expect(booking).toMatchObject({
+          name: "Gina",
+          slotStarts: [slot("02:00")],
+        });
+        expect(await nameOf(guest.id)).toBe("Gina");
+      });
+    });
   });
 
   describe("cancelBooking", () => {

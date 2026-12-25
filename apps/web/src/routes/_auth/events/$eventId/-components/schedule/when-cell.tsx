@@ -1,10 +1,20 @@
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@bmc/ui/components/dialog";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@bmc/ui/components/popover";
 import type { MouseEvent } from "react";
 import { useState } from "react";
+
+import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
 
 import { MeetingSlot } from "./meeting-slot";
 import type { Meeting } from "./meeting-types";
@@ -14,7 +24,7 @@ import type { WhenEvent } from "./when-picker";
 import { WhenPicker } from "./when-picker";
 
 // When the meeting is. Organisers press the time to pick another on the same day, or the
-// day to pick another day first.
+// day to pick another day first. On a phone the picker is a dialog.
 export const WhenCell = ({
   canManage,
   event,
@@ -28,6 +38,7 @@ export const WhenCell = ({
   name: string;
   suggested: Date[];
 }) => {
+  const wide = useWideTimetable();
   const move = useMoveMeeting(meeting);
   const [open, setOpen] = useState(false);
   const [startWithTimes, setStartWithTimes] = useState(true);
@@ -52,27 +63,47 @@ export const WhenCell = ({
     move.request({ startsAt, roomId: meeting.room?.id ?? null });
   };
 
+  const triggerProps = {
+    "aria-label": `When, ${name}`,
+    children: <MeetingSlot meeting={meeting} timeZone={event.timeZone} />,
+    className:
+      "focus-visible:ring-ring/50 hover:bg-muted -mx-2 rounded-md px-2 outline-none focus-visible:ring-3 disabled:opacity-50",
+    disabled: move.pending,
+    onClick: choosePart,
+  };
+  const picker = (
+    <WhenPicker
+      event={event}
+      meeting={meeting}
+      onPick={pick}
+      startWithTimes={startWithTimes}
+      suggested={suggested}
+    />
+  );
+
   return (
     <>
-      <Popover onOpenChange={setOpen} open={open}>
-        <PopoverTrigger
-          aria-label={`When, ${name}`}
-          className="focus-visible:ring-ring/50 hover:bg-muted -mx-2 rounded-md px-2 outline-none focus-visible:ring-3 disabled:opacity-50"
-          disabled={move.pending}
-          onClick={choosePart}
-        >
-          <MeetingSlot meeting={meeting} timeZone={event.timeZone} />
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto gap-0 p-0">
-          <WhenPicker
-            event={event}
-            meeting={meeting}
-            onPick={pick}
-            startWithTimes={startWithTimes}
-            suggested={suggested}
-          />
-        </PopoverContent>
-      </Popover>
+      {wide ? (
+        <Popover onOpenChange={setOpen} open={open}>
+          <PopoverTrigger {...triggerProps} />
+          <PopoverContent align="start" className="w-auto gap-0 p-0">
+            {picker}
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <Dialog onOpenChange={setOpen} open={open}>
+          <DialogTrigger {...triggerProps} />
+          <DialogContent className="max-h-11/12 gap-4 overflow-y-auto p-4">
+            <DialogHeader className="min-w-0 pr-8">
+              <DialogTitle>Move meeting</DialogTitle>
+              <DialogDescription className="tabular-nums">
+                {name}. Times are in {event.timeZone}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-w-0">{picker}</div>
+          </DialogContent>
+        </Dialog>
+      )}
       <MoveMeetingDialog
         onConfirm={move.confirm}
         onOpenChange={move.changeConfirming}

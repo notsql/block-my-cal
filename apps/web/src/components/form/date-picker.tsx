@@ -1,5 +1,4 @@
 import { buttonVariants } from "@bmc/ui/components/button";
-import { Calendar } from "@bmc/ui/components/calendar";
 import {
   Popover,
   PopoverContent,
@@ -9,7 +8,9 @@ import { cn } from "@bmc/ui/lib/utils";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 
+import { DateCalendar } from "@/components/date-calendar";
 import { useFormat } from "@/components/use-format";
+import { calendarRange } from "@/lib/calendar-range";
 import { fromIsoDate, toIsoDate } from "@/lib/iso-date";
 
 interface DatePickerProps {
@@ -32,6 +33,11 @@ export const DatePicker = ({
   const { formatDate, weekStartsOn } = useFormat();
   const [open, setOpen] = useState(false);
   const selected = value === "" ? undefined : fromIsoDate(value);
+  const { endMonth, startMonth } = calendarRange({
+    from,
+    now: new Date(),
+    value,
+  });
   const handleSelect = (day: Date | undefined) => {
     if (day === undefined) {
       return;
@@ -56,16 +62,18 @@ export const DatePicker = ({
         {value === "" ? "Pick a date" : formatDate(value)}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-0">
-        <Calendar
+        <DateCalendar
           defaultMonth={
             selected ?? (from === undefined ? undefined : fromIsoDate(from))
           }
           disabled={
             from === undefined ? undefined : { before: fromIsoDate(from) }
           }
+          endMonth={endMonth}
           mode="single"
           onSelect={handleSelect}
           selected={selected}
+          startMonth={startMonth}
           weekStartsOn={weekStartsOn}
         />
       </PopoverContent>

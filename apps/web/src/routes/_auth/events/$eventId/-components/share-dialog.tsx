@@ -1,13 +1,13 @@
 import { EventAccess, EventStatus } from "@bmc/models/event";
 import { Button } from "@bmc/ui/components/button";
 import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@bmc/ui/components/popover";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@bmc/ui/components/dialog";
 import { Separator } from "@bmc/ui/components/separator";
 import { Share2Icon } from "lucide-react";
 
@@ -28,34 +28,29 @@ const STATUS_NOTE: Record<EventStatus, string> = {
 };
 
 // The booking link and whether it takes bookings, in one place.
-export const SharePopover = ({ event }: { event: EventDetail }) => {
+export const ShareDialog = ({ event }: { event: EventDetail }) => {
   const status = useStatusAction(event);
 
   return (
-    <>
-      <Popover>
-        {/* A phone keeps only the icon, leaving the bar's width to the event's name. */}
-        <PopoverTrigger
-          aria-label="Share"
-          render={<Button className="max-sm:size-9 max-sm:px-0" />}
-        >
-          <Share2Icon aria-hidden="true" />
-          <span className="max-sm:hidden">Share</span>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 gap-0 p-0 sm:w-96">
-          <div className="flex flex-col gap-3 p-4">
-            <PopoverHeader>
-              <PopoverTitle className="text-base font-semibold tracking-tight">
-                Share
-              </PopoverTitle>
-              <PopoverDescription>
-                {WHO_CAN_BOOK[event.access]}
-              </PopoverDescription>
-            </PopoverHeader>
-            <BookingLink event={event} />
-          </div>
+    <Dialog>
+      {/* A phone keeps only the icon, leaving the bar's width to the event's name. */}
+      <DialogTrigger
+        aria-label="Share"
+        render={<Button className="max-sm:size-9 max-sm:px-0" />}
+      >
+        <Share2Icon aria-hidden="true" />
+        <span className="max-sm:hidden">Share</span>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Share</DialogTitle>
+          <DialogDescription>{WHO_CAN_BOOK[event.access]}</DialogDescription>
+        </DialogHeader>
+        {/* Lets a long link shorten instead of widening the dialog on a phone. */}
+        <div className="flex min-w-0 flex-col gap-6">
+          <BookingLink event={event} />
           <Separator />
-          <div className="flex items-center justify-between gap-3 p-4">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <p className="text-sm font-medium">Bookings</p>
               <p className="text-muted-foreground text-sm">
@@ -71,9 +66,10 @@ export const SharePopover = ({ event }: { event: EventDetail }) => {
               {status.label}
             </Button>
           </div>
-        </PopoverContent>
-      </Popover>
-      <OpenAnywayDialog {...status.confirm} />
-    </>
+        </div>
+        {/* Inside, so answering it leaves this dialog open. */}
+        <OpenAnywayDialog {...status.confirm} />
+      </DialogContent>
+    </Dialog>
   );
 };

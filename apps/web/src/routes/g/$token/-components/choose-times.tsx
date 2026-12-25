@@ -7,6 +7,11 @@ import { ChangeTimesForm } from "./change-times-form";
 import type { GuestBooking } from "./guest-booking-types";
 import { StatusPanel } from "./status-panel";
 
+const invitedGreeting = (name: string): string =>
+  name === ""
+    ? "Pick who you'd like to meet and every time that works for you."
+    : `Hi ${name}, pick who you'd like to meet and every time that works for you.`;
+
 // An invited guest's first choices, or new ones after no meeting fitted.
 export const ChooseTimes = ({
   booking,
@@ -27,7 +32,7 @@ export const ChooseTimes = ({
         actions={<CancelBookingButton hasMeeting={false} token={token} />}
         description={
           isInvited
-            ? `Hi ${booking.name}, pick who you'd like to meet and every time that works for you.`
+            ? invitedGreeting(booking.name)
             : "We couldn't fit a meeting into the times you picked. Pick the times that work for you now."
         }
         title={isInvited ? "Choose your times" : "Choose new times"}

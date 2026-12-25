@@ -3,6 +3,7 @@ import { DateFormat, TimeFormat, WeekStart } from "@bmc/models/user";
 
 import { minutesOfDay, toZonedClockTime } from "./zoned-clock-time";
 
+const MINUTES_PER_HOUR = 60;
 const MS_PER_MINUTE = 60_000;
 const HOURS_PER_HALF_DAY = 12;
 const SATURDAY = 6;
@@ -120,6 +121,15 @@ export const createFormat = ({
       : time;
   };
 
+  // An hour alone, as a list of hours names it: "09", or "9 am".
+  const formatHour = (hour: number): string => {
+    const clock = toClock(hour * MINUTES_PER_HOUR);
+
+    return timeFormat === TimeFormat.TwelveHour
+      ? toTwelveHour(clock).replace(":00", "")
+      : clock.replace(":00", "");
+  };
+
   // A stored moment shown in the event's zone: "08/01/2027 18:05".
   const formatDateTime = (instant: Date, timeZone: string): string => {
     const [date = "", clock = ""] = toZonedClockTime(instant, timeZone).split(
@@ -149,6 +159,7 @@ export const createFormat = ({
     formatDateRange,
     formatDateTime,
     formatDayHeading,
+    formatHour,
     formatMeetingTime,
     formatRowTime,
     formatTime,

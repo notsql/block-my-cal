@@ -11,6 +11,7 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { NewRoomDialog } from "../../settings/rooms/-components/new-room-dialog";
+import type { RoomEvent } from "../../settings/rooms/-components/room-types";
 
 import { BusyLabel } from "./busy-label";
 import { CURRENT_ITEM, CurrentChoice } from "./current-choice";
@@ -50,6 +51,7 @@ const RoomLabel = ({
 export const RoomCell = ({
   busy,
   canManage,
+  event,
   free,
   meeting,
   name,
@@ -58,6 +60,7 @@ export const RoomCell = ({
   // The meeting's own room is taken at its time.
   busy: boolean;
   canManage: boolean;
+  event: RoomEvent;
   // Rooms free at the meeting's time; undefined until known.
   free: string[] | undefined;
   meeting: Meeting;
@@ -167,7 +170,7 @@ export const RoomCell = ({
         </Select>
       </span>
       <NewRoomDialog
-        eventId={meeting.eventId}
+        event={event}
         onAdded={added}
         onOpenChange={setAdding}
         open={adding}

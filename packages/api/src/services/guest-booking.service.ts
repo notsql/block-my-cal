@@ -20,6 +20,7 @@ import {
   guestNotFound,
   insertGuest,
   invalidGuestLink,
+  setGuestName,
   setGuestStatus,
 } from "./guest.service";
 import type { Choices } from "./guest-slot.service";
@@ -137,12 +138,14 @@ export const submitBooking = async (
   });
 };
 
-// Through the guest's own link. An invited guest's first choices also come through here.
+// Through the guest's own link. An invited guest's first choices also come through here,
+// with their name if they were invited without one.
 export const changeChoices = async (
   db: Database,
   request: Choices & {
     eventId: string;
     guestId: string;
+    name?: string;
     now: Date;
     token: string;
     webUrl: string;
@@ -168,16 +171,23 @@ export const changeChoices = async (
       );
     }
 
+    const newName = current.name === "" ? request.name : undefined;
+
+    if (current.name === "" && !newName) {
+      throw moduleError(MODULE, "BAD_REQUEST", "Enter your name");
+    }
+
     await placeChoices(tx, current.event.id, request.guestId, request);
 
-    // The booking read does not touch the email queue, so it is sent alongside.
-    const [, booking] = await Promise.all([
+    // The booking read does not touch the email queue, so it is sent alongside, behind the name.
+    const [, , booking] = await Promise.all([
       sendChoicesEmail(
         tx,
         current.event,
         request.guestId,
         guestLink(request.webUrl, request.token)
       ),
+      newName ? setGuestName(tx, request.guestId, newName) : undefined,
       getBooking(tx, request.guestId),
     ]);
 

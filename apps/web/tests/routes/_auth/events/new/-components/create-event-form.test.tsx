@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateEventForm } from "@/routes/_auth/events/new/-components/create-event-form";
 
 import {
+  enabledMonths,
+  firstWeekday,
+  years,
+} from "../../../../../calendar-lists";
+import {
   openSelect,
   pickSelectOption,
   selectedOption,
@@ -46,15 +51,6 @@ const pickDay = async (field: string, day: number) => {
   }
 
   fireEvent.click(button);
-};
-
-// The first cell of the calendar for January 2027, which starts on a Friday.
-const firstCell = async () => {
-  const [cell] = within(await screen.findByRole("grid")).getAllByRole(
-    "gridcell"
-  );
-
-  return cell?.textContent;
 };
 
 describe("CreateEventForm", () => {
@@ -121,6 +117,28 @@ describe("CreateEventForm", () => {
       startsOn: "2027-01-20",
       endsOn: "2027-01-24",
     });
+  });
+
+  it("picks the month and year of the dates from lists in the calendar", async () => {
+    renderWithRouter(<CreateEventForm />);
+    const tenYears = Array.from({ length: 11 }, (_, index) =>
+      String(2027 + index)
+    );
+
+    // A range, then a single day.
+    fireEvent.click(await screen.findByRole("button", { name: "Dates" }));
+    expect(await enabledMonths()).toHaveLength(12);
+    expect(await years()).toEqual(tenYears);
+    await pickDay("Dates", 20);
+    await pickDay("Dates", 24);
+    await waitFor(() => {
+      expect(screen.queryByRole("grid")).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dates" }));
+    expect(await enabledMonths()).toHaveLength(12);
+    expect(await years()).toEqual(tenYears);
   });
 
   it("only offers other lengths in steps of 5 minutes", async () => {
@@ -235,8 +253,8 @@ describe("CreateEventForm", () => {
   });
 
   it.each([
-    { weekStart: "monday", first: "28" },
-    { weekStart: "sunday", first: "27" },
+    { weekStart: "monday", first: "Monday" },
+    { weekStart: "sunday", first: "Sunday" },
   ] as const)(
     "starts every calendar's weeks on $weekStart when that is chosen",
     async ({ first, weekStart }) => {
@@ -244,7 +262,7 @@ describe("CreateEventForm", () => {
 
       // A range, a single day, then the deadline's own calendar.
       fireEvent.click(await screen.findByRole("button", { name: "Dates" }));
-      expect(await firstCell()).toBe(first);
+      expect(await firstWeekday()).toBe(first);
       await pickDay("Dates", 20);
       await waitFor(() => {
         expect(screen.queryByRole("grid")).toBeNull();
@@ -252,7 +270,7 @@ describe("CreateEventForm", () => {
 
       fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
       fireEvent.click(screen.getByRole("button", { name: "Dates" }));
-      expect(await firstCell()).toBe(first);
+      expect(await firstWeekday()).toBe(first);
       await pickDay("Dates", 21);
       await waitFor(() => {
         expect(screen.queryByRole("grid")).toBeNull();
@@ -262,7 +280,7 @@ describe("CreateEventForm", () => {
       fireEvent.click(
         await screen.findByRole("button", { name: "Bookings close on" })
       );
-      expect(await firstCell()).toBe(first);
+      expect(await firstWeekday()).toBe(first);
     }
   );
 

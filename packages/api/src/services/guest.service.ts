@@ -90,10 +90,12 @@ export const findEventGuest = async (
 export const findGuestWithEvent = async (
   db: Database,
   guestId: string
-): Promise<{ event: BookableEvent; status: GuestStatus } | undefined> =>
+): Promise<
+  { event: BookableEvent; name: string; status: GuestStatus } | undefined
+> =>
   await db.query.guest.findFirst({
     where: { id: guestId },
-    columns: { status: true },
+    columns: { name: true, status: true },
     with: { event: { columns: bookableColumns } },
   });
 
@@ -266,6 +268,14 @@ export const setGuestStatus = async (
   status: GuestStatus
 ): Promise<void> => {
   await db.update(guest).set({ status }).where(eq(guest.id, guestId));
+};
+
+export const setGuestName = async (
+  db: Database,
+  guestId: string,
+  name: string
+): Promise<void> => {
+  await db.update(guest).set({ name }).where(eq(guest.id, guestId));
 };
 
 // Replaces the guest's teams and times, and records when they made them.

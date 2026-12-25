@@ -6,6 +6,7 @@ import { useFormat } from "@/components/use-format";
 import type { EventDetail } from "../event-detail";
 import type { Member, Team } from "../people-types";
 import { meetingName, needsAttention } from "./filter-meetings";
+import { GuestActionsMenu } from "./guest-actions-menu";
 import { GuestCell } from "./guest-cell";
 import { GuestSelect } from "./guest-select";
 import { GuestStatusBadge } from "./guest-status-badge";
@@ -123,6 +124,7 @@ export const ScheduleRow = ({
             <RoomCell
               busy={roomBusy}
               canManage={canManage}
+              event={event}
               free={options?.roomIds}
               meeting={meeting}
               name={name}
@@ -139,11 +141,13 @@ export const ScheduleRow = ({
       </TableCell>
       {canManage ? (
         <TableCell className="w-px">
-          {meeting === null || name === null ? null : (
-            <span className="flex justify-end">
+          <span className="flex justify-end">
+            {meeting === null || name === null ? (
+              <GuestActionsMenu guest={guest} />
+            ) : (
               <MeetingActionsMenu meeting={meeting} name={name} />
-            </span>
-          )}
+            )}
+          </span>
         </TableCell>
       ) : null}
     </TableRow>

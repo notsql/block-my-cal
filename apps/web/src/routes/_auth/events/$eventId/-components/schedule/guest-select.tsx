@@ -1,5 +1,6 @@
 import { Checkbox } from "@bmc/ui/components/checkbox";
 
+import { guestLabel } from "./guest-label";
 import type { Guest } from "./guest-types";
 
 // Ticks a guest for the selection bar: sending their meeting, or removing them.
@@ -18,7 +19,7 @@ export const GuestSelect = ({
 
   return (
     <Checkbox
-      aria-label={`Select ${guest.name}`}
+      aria-label={`Select ${guestLabel(guest)}`}
       checked={selected}
       className="mt-0.5"
       onCheckedChange={handleChange}

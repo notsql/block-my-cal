@@ -62,7 +62,7 @@ export const MemberRoleSelect = ({
       onValueChange={change}
       value={member.role}
     >
-      <SelectTrigger aria-label={`Role for ${member.email}`} size="sm">
+      <SelectTrigger aria-label={`Role for ${member.email}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

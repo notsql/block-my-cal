@@ -1,7 +1,7 @@
 import { Button } from "@bmc/ui/components/button";
 
 import type { Guest } from "./guest-types";
-import { RemoveGuestsDialog } from "./remove-guests-dialog";
+import { RemoveGuestsButton } from "./remove-guests-button";
 import { SendMeetingsDialog } from "./send-meetings-dialog";
 
 // Takes the toolbar's place once guests are ticked, so each action names what it does to
@@ -28,7 +28,7 @@ export const SendBar = ({
       </Button>
     </div>
     <div className="flex items-center gap-2">
-      <RemoveGuestsDialog guests={selectedGuests} onRemoved={onClear} />
+      <RemoveGuestsButton guests={selectedGuests} onRemoved={onClear} />
       {sendIds.length > 0 ? (
         <SendMeetingsDialog
           eventId={eventId}

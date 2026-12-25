@@ -68,5 +68,22 @@ describe("guest controller", () => {
       expect(keys).toEqual([alice.id]);
       expect(await db.query.guest.findMany()).toEqual([]);
     });
+
+    it("needs only an email, leaving the name empty until the guest gives it", async () => {
+      const invited = await call(
+        appRouter.guest.invite,
+        { eventId, email: "gina@example.com" },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(invited).toMatchObject({
+        email: "gina@example.com",
+        name: "",
+        status: "invited",
+      });
+      expect(await db.query.guest.findMany()).toMatchObject([
+        { email: "gina@example.com", name: "" },
+      ]);
+    });
   });
 });

@@ -19,12 +19,18 @@ export const guestController = {
         await listGuests(context.db, context.member.eventId)
     ),
   invite: inviteProcedure
-    .input(eventIdInput.extend({ name: guestNameSchema, email: emailSchema }))
+    .input(
+      eventIdInput.extend({
+        // Guests invited by email alone give their name with their first choices.
+        name: guestNameSchema.optional(),
+        email: emailSchema,
+      })
+    )
     .handler(
       async ({ context, input }) =>
         await inviteGuest(context.db, {
           eventId: context.member.eventId,
-          name: input.name,
+          name: input.name ?? "",
           email: input.email,
           inviter: {
             memberId: context.member.id,

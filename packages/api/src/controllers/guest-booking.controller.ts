@@ -57,12 +57,15 @@ export const guestBookingController = {
     ),
   changeSlots: guestProcedure
     .use(syncsGuestSheet)
-    .input(tokenInput.extend(choicesShape))
+    .input(
+      tokenInput.extend({ ...choicesShape, name: guestNameSchema.optional() })
+    )
     .handler(
       async ({ context, input }) =>
         await changeChoices(context.db, {
           eventId: context.guest.eventId,
           guestId: context.guest.id,
+          name: input.name,
           token: input.token,
           teamIds: input.teamIds,
           slotStarts: input.slotStarts,

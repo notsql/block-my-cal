@@ -154,22 +154,17 @@ export const ScheduleSection = ({
 
   return (
     <section aria-labelledby="schedule-heading" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="flex flex-col gap-1">
-          {/* A phone's tab already names the page, so the heading is left to screen readers. */}
-          <h2
-            className="text-lg font-semibold max-sm:sr-only"
-            id="schedule-heading"
-          >
-            Schedule
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            {canManage
-              ? "Guests and hosts hear about a meeting only once it is sent."
-              : "The guests on your meetings."}{" "}
-            Times are in {event.timeZone}.
-          </p>
-        </div>
+      {/* The tab already names the page, so the heading is left to screen readers. */}
+      <h2 className="sr-only" id="schedule-heading">
+        Schedule
+      </h2>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p className="text-muted-foreground text-sm">
+          {canManage
+            ? "Guests and hosts hear about a meeting only once it is sent."
+            : "The guests on your meetings."}{" "}
+          Times are in {event.timeZone}.
+        </p>
         {canManage ? (
           <div className="flex flex-wrap gap-2">
             <InviteGuestDialog eventId={event.id} />

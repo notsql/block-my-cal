@@ -130,6 +130,90 @@ describe("GuestBookingView", () => {
     });
   });
 
+  describe("invited by email only", () => {
+    const nameless = bookingFixture({
+      name: "",
+      slotStarts: [TEN],
+      status: "invited",
+    });
+
+    const save = async () => {
+      // The picked time counts once the times on offer have loaded.
+      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" });
+      fireEvent.click(screen.getByRole("button", { name: "Save times" }));
+    };
+
+    it("asks for the guest's name above the choices", async () => {
+      renderView(nameless);
+
+      const name = await screen.findByRole("textbox", { name: "Your name" });
+      expect(name.getAttribute("autocomplete")).toBe("name");
+      expect(
+        name.compareDocumentPosition(
+          screen.getByRole("checkbox", { name: "Software" })
+        )
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      screen.getByText(
+        "Pick who you'd like to meet and every time that works for you."
+      );
+    });
+
+    it("sends the name, trimmed, with the times", async () => {
+      renderView(nameless);
+
+      fireEvent.change(
+        await screen.findByRole("textbox", { name: "Your name" }),
+        { target: { value: "  Grace Hopper " } }
+      );
+      await save();
+
+      await waitFor(() => {
+        expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
+          token: TOKEN,
+          name: "Grace Hopper",
+          teamIds: [SOFTWARE],
+          slotStarts: [TEN],
+        });
+      });
+    });
+
+    it.each([
+      ["no name", ""],
+      ["a blank name", "   "],
+    ])("sends nothing with %s", async (_case, value) => {
+      renderView(nameless);
+
+      fireEvent.change(
+        await screen.findByRole("textbox", { name: "Your name" }),
+        { target: { value } }
+      );
+      await save();
+
+      await screen.findByText("Enter your name");
+      expect(calls.changeSlots).not.toHaveBeenCalled();
+    });
+  });
+
+  it("does not ask an invited guest whose name is known for it", async () => {
+    renderView(
+      bookingFixture({ name: "Grace", slotStarts: [TEN], status: "invited" })
+    );
+
+    await screen.findByText(
+      "Hi Grace, pick who you'd like to meet and every time that works for you."
+    );
+    expect(screen.queryByRole("textbox", { name: "Your name" })).toBeNull();
+    await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" });
+    fireEvent.click(screen.getByRole("button", { name: "Save times" }));
+
+    await waitFor(() => {
+      expect(calls.changeSlots).toHaveBeenCalledOnce();
+    });
+    expect(Object.keys(calls.changeSlots.mock.calls[0]?.[0])).not.toContain(
+      "name"
+    );
+  });
+
   it("changes the times of an event with no teams", async () => {
     const event = publicEventFixture({ teams: [] });
     renderView(bookingFixture({ event, teamIds: [] }), event);

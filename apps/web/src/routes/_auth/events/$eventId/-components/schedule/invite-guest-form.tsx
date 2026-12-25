@@ -13,7 +13,6 @@ import { useRefreshGuests } from "./use-refresh-guests";
 const COULD_NOT_INVITE = "We couldn't send the invite. Try again.";
 
 const inviteSchema = z.object({
-  name: z.string().trim().min(1, "Enter their name"),
   email: z.email("Enter an email address like name@example.com"),
 });
 
@@ -30,13 +29,12 @@ export const InviteGuestForm = ({
   );
 
   const form = useAppForm({
-    defaultValues: { name: "", email: "" },
+    defaultValues: { email: "" },
     validators: { onSubmit: inviteSchema },
     onSubmit: async ({ value, formApi }) => {
       await invite
         .mutateAsync({
           eventId,
-          name: value.name.trim(),
           email: value.email.trim(),
         })
         .then(() => {
@@ -57,9 +55,6 @@ export const InviteGuestForm = ({
     <form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
         <FieldGroup className="gap-4">
-          <form.AppField name="name">
-            {(field) => <field.TextField autoComplete="off" label="Name" />}
-          </form.AppField>
           <form.AppField name="email">
             {(field) => (
               <field.TextField

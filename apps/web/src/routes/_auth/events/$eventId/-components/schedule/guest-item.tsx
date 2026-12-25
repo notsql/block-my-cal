@@ -7,6 +7,7 @@ import { useFormat } from "@/components/use-format";
 import type { EventDetail } from "../event-detail";
 import type { Member, Team } from "../people-types";
 import { meetingName, needsAttention } from "./filter-meetings";
+import { GuestActionsMenu } from "./guest-actions-menu";
 import { GuestStatusBadge } from "./guest-status-badge";
 import { GuestSummary } from "./guest-summary";
 import { MeetingActionsMenu } from "./meeting-actions-menu";
@@ -99,7 +100,9 @@ export const GuestItem = ({
         </span>
         {canManage ? (
           <span className="-mr-2 flex w-8 justify-end md:mr-0">
-            {meeting === null || name === null ? null : (
+            {meeting === null || name === null ? (
+              <GuestActionsMenu guest={guest} />
+            ) : (
               <MeetingActionsMenu meeting={meeting} name={name} />
             )}
           </span>
@@ -123,6 +126,7 @@ export const GuestItem = ({
               <RoomCell
                 busy={roomBusy}
                 canManage={canManage}
+                event={event}
                 free={options?.roomIds}
                 meeting={meeting}
                 name={name}

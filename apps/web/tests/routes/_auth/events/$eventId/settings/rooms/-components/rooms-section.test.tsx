@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { EventDetail } from "@/routes/_auth/events/$eventId/-components/event-detail";
 import { RoomsSection } from "@/routes/_auth/events/$eventId/settings/rooms/-components/rooms-section";
 
 import {
@@ -8,12 +9,33 @@ import {
   neverSettles,
   refusedLater,
 } from "../../../../../../../cached-list";
+import {
+  clockInput,
+  clockOptions,
+  clockValue,
+  leaveClock,
+  openClock,
+  optionNamesIn,
+  pickClock,
+  pressEnter,
+  typeClock,
+} from "../../../../../../../clock-combobox";
+import { renderWithPreferences } from "../../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../../stub-phone";
+import { eventFixture } from "../../../-components/event-fixture";
 
 const { calls } = vi.hoisted(() => ({
-  calls: { create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  calls: {
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    setBlocks: vi.fn(),
+  },
 }));
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
 vi.mock("@/utils/orpc", () => {
   const mutation = (fn: unknown) => ({
@@ -28,6 +50,11 @@ vi.mock("@/utils/orpc", () => {
         delete: mutation(calls.delete),
         list: { key: () => ["room", "list"] },
       },
+      availabilityBlock: {
+        set: mutation(calls.setBlocks),
+        list: { key: () => ["availabilityBlock", "list"] },
+      },
+      meetingEdit: { options: { key: () => ["meetingEdit", "options"] } },
       event: { dashboard: { key: () => ["event", "dashboard"] } },
     },
   };
@@ -44,19 +71,83 @@ const room = {
 const renderSection = (
   rooms = [room],
   requireRoom = false,
-  queryClient = cachedList(["room", "list"], rooms).queryClient
+  queryClient = cachedList(["room", "list"], rooms).queryClient,
+  event: EventDetail = eventFixture()
 ) =>
   renderWithRouter(
-    <RoomsSection eventId={EVENT_ID} requireRoom={requireRoom} rooms={rooms} />,
+    <RoomsSection event={event} requireRoom={requireRoom} rooms={rooms} />,
     "/",
     queryClient
   );
 
+const lab = {
+  eventId: EVENT_ID,
+  id: "room_01jh0000000000000000000002",
+  name: "Lab 2",
+};
+
+const openAddRoom = async (): Promise<HTMLElement> => {
+  fireEvent.click(await screen.findByRole("button", { name: "Add room" }));
+
+  return await screen.findByRole("dialog", { name: "Add a room" });
+};
+
+const submitRoom = (dialog: HTMLElement, name = "Lab 2") => {
+  fireEvent.change(within(dialog).getByLabelText("Room name"), {
+    target: { value: name },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add room" }));
+};
+
+const daysGroup = (dialog: HTMLElement): HTMLElement =>
+  within(dialog).getByRole("group", { name: "Days" });
+
+const dayTexts = (dialog: HTMLElement): (string | null)[] =>
+  within(daysGroup(dialog))
+    .getAllByRole("button")
+    .map((day) => day.textContent);
+
+const pressedDays = (dialog: HTMLElement): (string | null)[] =>
+  within(daysGroup(dialog))
+    .queryAllByRole("button", { pressed: true })
+    .map((day) => day.textContent);
+
+const pressDays = (dialog: HTMLElement, days: string[]) => {
+  for (const name of days) {
+    fireEvent.click(within(daysGroup(dialog)).getByRole("button", { name }));
+  }
+};
+
+// The blocks sent, once they have been.
+const sentBlocks = async (): Promise<{ endsAt: Date; startsAt: Date }[]> => {
+  await waitFor(() => {
+    expect(calls.setBlocks).toHaveBeenCalledOnce();
+  });
+
+  return calls.setBlocks.mock.calls[0]?.[0].blocks;
+};
+
+const blockOn = (day: string, from = "09:00", to = "17:00") => ({
+  startsAt: new Date(`${day}T${from}:00+08:00`),
+  endsAt: new Date(`${day}T${to}:00+08:00`),
+});
+
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WORKING_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const HOURS_IN_DAY = 24;
+const MAX_BLOCKS = 500;
+const NOTE = "Times are in Asia/Singapore. You can fine-tune them later.";
+const NEVER_BOOKED = "A room with no time marked is never booked.";
+const COULD_NOT_SAVE_TIMES =
+  "Room added, but we couldn't save its availability. Set it from the room's page.";
+
 describe("RoomsSection", () => {
   beforeEach(() => {
+    toastError.mockReset();
     for (const fn of Object.values(calls)) {
       fn.mockReset().mockResolvedValue({});
     }
+    calls.create.mockResolvedValue(lab);
   });
 
   it("says there are no rooms yet", async () => {
@@ -89,6 +180,424 @@ describe("RoomsSection", () => {
     });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  describe("a new room's availability", () => {
+    it("starts as 09:00 to 17:00, Monday to Friday", async () => {
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+
+      const choice = within(dialog).getByRole("radiogroup", {
+        name: "Availability",
+      });
+      within(choice).getByRole("radio", {
+        name: "Same hours each day",
+        checked: true,
+      });
+      within(choice).getByRole("radio", { name: "Set later", checked: false });
+      expect(await clockValue("From hour")).toBe("09");
+      expect(await clockValue("From minute")).toBe("00");
+      expect(await clockValue("To hour")).toBe("17");
+      expect(await clockValue("To minute")).toBe("00");
+      expect(dayTexts(dialog)).toEqual(WEEK);
+      expect(pressedDays(dialog)).toEqual(WEEK.slice(0, 5));
+      within(daysGroup(dialog)).getByRole("button", { name: "Monday" });
+      within(dialog).getByText(NOTE);
+    });
+
+    it("saves those hours on each chosen day of the event", async () => {
+      renderSection([]);
+
+      submitRoom(await openAddRoom());
+
+      await sentBlocks();
+      expect(calls.create.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        name: "Lab 2",
+      });
+      expect(calls.setBlocks.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        owner: { roomId: lab.id },
+        blocks: [
+          "2027-01-11",
+          "2027-01-12",
+          "2027-01-13",
+          "2027-01-14",
+          "2027-01-15",
+          "2027-01-18",
+          "2027-01-19",
+          "2027-01-20",
+          "2027-01-21",
+          "2027-01-22",
+        ].map((day) => blockOn(day)),
+      });
+    });
+
+    it("saves the hours and days picked", async () => {
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+      await pickClock("From hour", "13");
+      await pickClock("From minute", "15");
+      await pickClock("To hour", "18");
+      await pickClock("To minute", "45");
+      pressDays(dialog, [...WORKING_WEEK, "Sunday"]);
+      submitRoom(dialog);
+
+      expect(await sentBlocks()).toEqual([
+        blockOn("2027-01-10", "13:15", "18:45"),
+        blockOn("2027-01-17", "13:15", "18:45"),
+      ]);
+    });
+
+    it("offers every hour, in quarter hours", async () => {
+      renderSection([]);
+
+      await openAddRoom();
+
+      const hours = await clockOptions("From hour");
+      expect(hours).toHaveLength(HOURS_IN_DAY);
+      expect([hours.at(0), hours.at(-1)]).toEqual(["00", "23"]);
+      expect(await clockOptions("To minute")).toEqual(["00", "15", "30", "45"]);
+    });
+
+    it("takes typed hours and minutes, without sending the form on Enter", async () => {
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+      fireEvent.change(within(dialog).getByLabelText("Room name"), {
+        target: { value: "Lab 2" },
+      });
+      await typeClock("From hour", "8");
+      await pressEnter("From hour");
+      await typeClock("From minute", "3");
+      await pressEnter("From minute");
+      await typeClock("To hour", "18");
+      await leaveClock("To hour");
+
+      expect(await clockValue("From hour")).toBe("08");
+      expect(await clockValue("From minute")).toBe("30");
+      expect(await clockValue("To hour")).toBe("18");
+      screen.getByRole("dialog", { name: "Add a room" });
+      expect(calls.create).not.toHaveBeenCalled();
+
+      submitRoom(dialog);
+      const [first] = await sentBlocks();
+      expect(first).toEqual(blockOn("2027-01-11", "08:30", "18:00"));
+    });
+
+    it.each([
+      ["1", ["01", ...Array.from({ length: 10 }, (_, i) => String(10 + i))]],
+      ["9", ["09"]],
+      ["0", Array.from({ length: 10 }, (_, i) => `0${i}`)],
+      ["2", ["02", "20", "21", "22", "23"]],
+    ])(
+      "narrows the hours to those starting with %s",
+      async (text, expected) => {
+        renderSection([]);
+
+        await openAddRoom();
+        await typeClock("From hour", text);
+
+        expect(optionNamesIn(await screen.findByRole("listbox"))).toEqual(
+          expected
+        );
+      }
+    );
+
+    it("says when nothing matches", async () => {
+      renderSection([]);
+
+      await openAddRoom();
+      await typeClock("From hour", "99");
+
+      await screen.findByText("No match.");
+      expect(screen.queryByRole("option")).toBeNull();
+    });
+
+    it.each([
+      { hours: "numeric", timeFormat: "24h" },
+      { hours: null, timeFormat: "12h" },
+    ] as const)(
+      "asks for a number keypad where only digits are needed in $timeFormat",
+      async ({ hours, timeFormat }) => {
+        renderWithPreferences(
+          <RoomsSection
+            event={eventFixture()}
+            requireRoom={false}
+            rooms={[]}
+          />,
+          { timeFormat }
+        );
+
+        await openAddRoom();
+
+        const minute = await clockInput("From minute");
+        const hour = await clockInput("From hour");
+        expect(minute.getAttribute("inputmode")).toBe("numeric");
+        expect(hour.getAttribute("inputmode") === "numeric").toBe(
+          hours === "numeric"
+        );
+      }
+    );
+
+    describe("typed in 12-hour time", () => {
+      const openInTwelveHour = async () => {
+        renderWithPreferences(
+          <RoomsSection
+            event={eventFixture()}
+            requireRoom={false}
+            rooms={[]}
+          />,
+          { timeFormat: "12h" }
+        );
+
+        return await openAddRoom();
+      };
+
+      it.each([
+        ["2pm", ["2 pm"]],
+        ["2 PM", ["2 pm"]],
+        ["2", ["2 am", "2 pm"]],
+        ["14", ["2 pm"]],
+        ["23", ["11 pm"]],
+        ["0", ["12 am"]],
+        ["00", ["12 am"]],
+      ])("finds the hours for %s", async (text, expected) => {
+        await openInTwelveHour();
+        await typeClock("From hour", text);
+
+        expect(optionNamesIn(await screen.findByRole("listbox"))).toEqual(
+          expected
+        );
+      });
+
+      it.each([
+        ["14", "2 pm"],
+        ["2pm", "2 pm"],
+        ["0", "12 am"],
+        // Both 2 am and 2 pm are on offer, so the last choice stays.
+        ["2", "9 am"],
+      ])("leaves %s as %s", async (text, expected) => {
+        await openInTwelveHour();
+        await typeClock("From hour", text);
+        await leaveClock("From hour");
+
+        await waitFor(async () => {
+          expect(await clockValue("From hour")).toBe(expected);
+        });
+      });
+    });
+
+    it("lists every hour again once one is chosen by typing", async () => {
+      renderSection([]);
+
+      await openAddRoom();
+      await typeClock("From hour", "13");
+      await pressEnter("From hour");
+
+      expect(optionNamesIn(await openClock("From hour"))).toHaveLength(
+        HOURS_IN_DAY
+      );
+    });
+
+    it("takes a To of 00:00 as the end of the day", async () => {
+      renderSection(
+        [],
+        false,
+        undefined,
+        eventFixture({ endsOn: "2027-01-11" })
+      );
+
+      const dialog = await openAddRoom();
+      await pickClock("To hour", "00");
+      submitRoom(dialog);
+
+      expect(await sentBlocks()).toEqual([
+        {
+          startsAt: new Date("2027-01-11T09:00:00+08:00"),
+          endsAt: new Date("2027-01-12T00:00:00+08:00"),
+        },
+      ]);
+    });
+
+    it("offers only the weekdays the event has, all pressed when none is a working day", async () => {
+      renderSection(
+        [],
+        false,
+        undefined,
+        eventFixture({ endsOn: "2027-01-10" })
+      );
+
+      const dialog = await openAddRoom();
+
+      expect(dayTexts(dialog)).toEqual(["Sat", "Sun"]);
+      expect(pressedDays(dialog)).toEqual(["Sat", "Sun"]);
+    });
+
+    it("follows the person's week order and 12-hour time", async () => {
+      renderWithPreferences(
+        <RoomsSection event={eventFixture()} requireRoom={false} rooms={[]} />,
+        { timeFormat: "12h", weekStart: "sunday" }
+      );
+
+      const dialog = await openAddRoom();
+
+      expect(dayTexts(dialog)).toEqual(["Sun", ...WEEK.slice(0, 6)]);
+      expect(await clockValue("From hour")).toBe("9 am");
+      expect(await clockValue("To hour")).toBe("5 pm");
+    });
+
+    it("covers 28 days of an event with no end date", async () => {
+      renderSection([], false, undefined, eventFixture({ endsOn: null }));
+
+      const dialog = await openAddRoom();
+      pressDays(dialog, ["Saturday", "Sunday"]);
+      submitRoom(dialog);
+
+      const blocks = await sentBlocks();
+      expect(blocks).toHaveLength(28);
+      expect(blocks.at(-1)).toEqual(blockOn("2027-02-05"));
+    });
+
+    it("sends the first 500 days of a longer event", async () => {
+      renderSection(
+        [],
+        false,
+        undefined,
+        eventFixture({ endsOn: "2029-01-09" })
+      );
+
+      const dialog = await openAddRoom();
+      pressDays(dialog, ["Saturday", "Sunday"]);
+      submitRoom(dialog);
+
+      const blocks = await sentBlocks();
+      expect(blocks).toHaveLength(MAX_BLOCKS);
+      expect(blocks[0]).toEqual(blockOn("2027-01-09"));
+      expect(blocks.at(-1)).toEqual(blockOn("2028-05-22"));
+    });
+
+    it("can be left for later", async () => {
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+      fireEvent.click(within(dialog).getByRole("radio", { name: "Set later" }));
+
+      within(dialog).getByText(NEVER_BOOKED);
+      expect(within(dialog).queryByRole("combobox")).toBeNull();
+      expect(within(dialog).queryByRole("group", { name: "Days" })).toBeNull();
+      expect(within(dialog).queryByText(NOTE)).toBeNull();
+      submitRoom(dialog);
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      expect(calls.create).toHaveBeenCalledOnce();
+      expect(calls.setBlocks).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["the same as", "09"],
+      ["before", "08"],
+    ])("refuses an end time %s the start", async (_case, hour) => {
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+      await pickClock("To hour", hour);
+      submitRoom(dialog);
+
+      await within(dialog).findByText("Choose an end time after the start.");
+      expect(calls.create).not.toHaveBeenCalled();
+      expect(calls.setBlocks).not.toHaveBeenCalled();
+    });
+
+    it("refuses no days at all", async () => {
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+      pressDays(dialog, WORKING_WEEK);
+      submitRoom(dialog);
+
+      await within(dialog).findByText("Choose at least one day.");
+      expect(calls.create).not.toHaveBeenCalled();
+      expect(calls.setBlocks).not.toHaveBeenCalled();
+    });
+
+    it("keeps the dialog open until the availability is saved", async () => {
+      let finish = (): void => undefined;
+      calls.setBlocks.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = () => {
+              resolve([]);
+            };
+          })
+      );
+      renderSection([]);
+
+      submitRoom(await openAddRoom());
+      await sentBlocks();
+      screen.getByRole("dialog", { name: "Add a room" });
+      finish();
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+    });
+
+    it("refreshes the rooms, their blocks and what meetings could change to", async () => {
+      const { queryClient } = cachedList(["room", "list"], []);
+      const keys = [
+        ["room", "list"],
+        ["availabilityBlock", "list"],
+        ["meetingEdit", "options"],
+      ];
+      for (const key of keys) {
+        queryClient.setQueryData(key, []);
+      }
+      renderSection([], false, queryClient);
+
+      submitRoom(await openAddRoom());
+
+      await waitFor(() => {
+        expect(
+          keys.map((key) => queryClient.getQueryState(key)?.isInvalidated)
+        ).toEqual([true, true, true]);
+      });
+    });
+
+    it("keeps the room, and says so, when its availability is not saved", async () => {
+      calls.setBlocks.mockRejectedValue(new Error("Refused"));
+      renderSection([]);
+
+      submitRoom(await openAddRoom());
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(COULD_NOT_SAVE_TIMES);
+      expect(calls.create).toHaveBeenCalledOnce();
+    });
+
+    it("saves no availability for a room that was not added, until a retry works", async () => {
+      calls.create.mockRejectedValueOnce(
+        new Error("[room] This event already has a room with that name")
+      );
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+      submitRoom(dialog);
+      await within(dialog).findByText(
+        "This event already has a room with that name"
+      );
+      expect(calls.setBlocks).not.toHaveBeenCalled();
+
+      submitRoom(dialog, "Lab 3");
+      await sentBlocks();
+      expect(calls.create).toHaveBeenCalledTimes(2);
     });
   });
 

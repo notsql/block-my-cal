@@ -8,18 +8,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@bmc/ui/components/alert-dialog";
-import { Button } from "@bmc/ui/components/button";
 import { Spinner } from "@bmc/ui/components/spinner";
 import { useMutation } from "@tanstack/react-query";
-import { UserMinusIcon } from "lucide-react";
-import { useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
+import { guestCount } from "./guest-count";
 import type { Guest } from "./guest-types";
 import { useRefreshGuests } from "./use-refresh-guests";
 
@@ -27,20 +24,18 @@ import { useRefreshGuests } from "./use-refresh-guests";
 const hasSentMeeting = (guest: Guest): boolean =>
   guest.status === GuestStatus.Sent || guest.status === GuestStatus.Accepted;
 
-const plural = new Intl.PluralRules("en-GB");
-
-const guestCount = (count: number): string =>
-  plural.select(count) === "one" ? "1 guest" : `${count} guests`;
-
-// Removes the ticked guests, each with their own request, after one confirmation.
+// Removes the guests, each with their own request, after one confirmation.
 export const RemoveGuestsDialog = ({
   guests,
+  onOpenChange,
   onRemoved,
+  open,
 }: {
   guests: Guest[];
-  onRemoved: () => void;
+  onOpenChange: (open: boolean) => void;
+  onRemoved?: () => void;
+  open: boolean;
 }) => {
-  const [open, setOpen] = useState(false);
   const refresh = useRefreshGuests();
   const count = guestCount(guests.length);
   const removeGuest = useMutation(orpc.guest.remove.mutationOptions());
@@ -53,8 +48,8 @@ export const RemoveGuestsDialog = ({
         )
       ),
     onSuccess: () => {
-      setOpen(false);
-      onRemoved();
+      onOpenChange(false);
+      onRemoved?.();
       toast.success(`${count} removed`);
     },
     onError: (error) => {
@@ -70,13 +65,7 @@ export const RemoveGuestsDialog = ({
   };
 
   return (
-    <AlertDialog onOpenChange={setOpen} open={open}>
-      <AlertDialogTrigger
-        render={<Button disabled={guests.length === 0} variant="outline" />}
-      >
-        <UserMinusIcon aria-hidden="true" />
-        {guests.length === 0 ? "Remove guests" : `Remove ${count}`}
-      </AlertDialogTrigger>
+    <AlertDialog onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Remove {count}?</AlertDialogTitle>

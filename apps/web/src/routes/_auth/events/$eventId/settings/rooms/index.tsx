@@ -17,7 +17,7 @@ const RoomsPage = () => {
 
   return (
     <RoomsSection
-      eventId={eventId}
+      event={event.data}
       requireRoom={event.data.requireRoom}
       rooms={rooms.data}
     />

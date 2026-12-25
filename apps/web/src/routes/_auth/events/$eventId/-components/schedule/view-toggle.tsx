@@ -1,4 +1,4 @@
-import { ToggleGroup, ToggleGroupItem } from "@bmc/ui/components/toggle-group";
+import { Tabs, TabsList, TabsTrigger } from "@bmc/ui/components/tabs";
 import { CalendarDaysIcon, ListIcon } from "lucide-react";
 
 import { ScheduleView } from "./schedule-view";
@@ -19,10 +19,7 @@ export const ViewToggle = ({
 }) => {
   const tableLabel = compact ? "List" : "Table";
 
-  // Pressing the shown view again would unpress it; keep one view always on.
-  const handleChange = (values: unknown[]) => {
-    const [picked] = values;
-
+  const handleChange = (picked: unknown) => {
     if (!isView(picked)) {
       return;
     }
@@ -31,26 +28,23 @@ export const ViewToggle = ({
   };
 
   return (
-    <ToggleGroup
-      aria-label="View"
-      onValueChange={handleChange}
-      value={[value]}
-      variant="outline"
-    >
-      <ToggleGroupItem
-        aria-label={compact ? tableLabel : undefined}
-        value={ScheduleView.Table}
-      >
-        <ListIcon aria-hidden="true" />
-        {compact ? null : <span>{tableLabel}</span>}
-      </ToggleGroupItem>
-      <ToggleGroupItem
-        aria-label={compact ? "Calendar" : undefined}
-        value={ScheduleView.Calendar}
-      >
-        <CalendarDaysIcon aria-hidden="true" />
-        {compact ? null : <span>Calendar</span>}
-      </ToggleGroupItem>
-    </ToggleGroup>
+    <Tabs onValueChange={handleChange} value={value}>
+      <TabsList aria-label="View">
+        <TabsTrigger
+          aria-label={compact ? tableLabel : undefined}
+          value={ScheduleView.Table}
+        >
+          <ListIcon aria-hidden="true" />
+          {compact ? null : <span>{tableLabel}</span>}
+        </TabsTrigger>
+        <TabsTrigger
+          aria-label={compact ? "Calendar" : undefined}
+          value={ScheduleView.Calendar}
+        >
+          <CalendarDaysIcon aria-hidden="true" />
+          {compact ? null : <span>Calendar</span>}
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 };

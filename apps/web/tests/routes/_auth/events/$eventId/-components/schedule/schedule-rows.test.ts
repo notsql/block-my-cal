@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
-import { openSeats } from "@/routes/_auth/events/$eventId/-components/schedule/schedule-rows";
+import {
+  openSeats,
+  scheduleRows,
+  sortRows,
+} from "@/routes/_auth/events/$eventId/-components/schedule/schedule-rows";
 
+import { guestFixture } from "./guest-fixture";
 import { EVENT_ID, meetingFixture } from "./meeting-fixture";
 
 const HOST_ID = "mbr_01jh0000000000000000000001";
@@ -35,6 +40,36 @@ describe("openSeats", () => {
   it("leaves an All meeting's seat open with no host", () => {
     expect(openSeats(meetingFixture({ teamIds: [], hosts: [] }), [], 1)).toBe(
       1
+    );
+  });
+});
+
+// A guest invited by email only is listed by their email, so that is where they sort.
+describe("a guest with no name", () => {
+  const guests = [
+    guestFixture({ id: "gst_1", name: "", email: "brian@example.com" }),
+    guestFixture({ id: "gst_2", name: "Ada Lovelace" }),
+    guestFixture({ id: "gst_3", name: "Grace Hopper" }),
+  ];
+  const idsOf = (rows: ReturnType<typeof scheduleRows>) =>
+    rows.map(({ guest }) => guest.id);
+
+  it("waits in line by their email", () => {
+    expect(idsOf(scheduleRows(guests, [], true))).toEqual([
+      "gst_2",
+      "gst_1",
+      "gst_3",
+    ]);
+  });
+
+  it.each([
+    ["ascending", ["gst_2", "gst_1", "gst_3"]],
+    ["descending", ["gst_3", "gst_1", "gst_2"]],
+  ] as const)("sorts by their email, %s", (direction, expected) => {
+    const rows = guests.map((guest) => ({ guest, meeting: null }));
+
+    expect(idsOf(sortRows(rows, { column: "guest", direction }))).toEqual(
+      expected
     );
   });
 });

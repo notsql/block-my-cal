@@ -179,6 +179,42 @@ describe("guest booking controller", () => {
       expect(accepted.status).toBe("accepted");
     });
 
+    describe("changing times when invited by email only", () => {
+      const inviteByEmail = async (): Promise<string> => {
+        await call(
+          appRouter.guest.invite,
+          { eventId, email: "gina@example.com" },
+          { context: contextFor(db, alice) }
+        );
+
+        return await emailedToken();
+      };
+
+      it("takes the guest's name, trimmed, with their times", async () => {
+        const token = await inviteByEmail();
+
+        const booked = await call(
+          appRouter.guestBooking.changeSlots,
+          { token, name: "  Gina  ", teamIds: [techId], slotStarts: [START] },
+          { context: contextFor(db, null) }
+        );
+
+        expect(booked).toMatchObject({ name: "Gina", status: "drafted" });
+      });
+
+      it("refuses a blank name", async () => {
+        const token = await inviteByEmail();
+
+        await expect(
+          call(
+            appRouter.guestBooking.changeSlots,
+            { token, name: " ", teamIds: [techId], slotStarts: [START] },
+            { context: contextFor(db, null) }
+          )
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      });
+    });
+
     it("refuses a token that matches no guest", async () => {
       await expect(
         call(

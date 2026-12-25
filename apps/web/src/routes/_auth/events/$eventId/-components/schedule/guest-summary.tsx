@@ -5,6 +5,7 @@ import {
 } from "@bmc/ui/components/item";
 
 import type { Team } from "../people-types";
+import { guestLabel } from "./guest-label";
 import type { Guest } from "./guest-types";
 import type { Meeting } from "./meeting-types";
 import { TeamDots } from "./team-dots";
@@ -24,11 +25,13 @@ export const GuestSummary = ({
 }) => (
   <ItemContent className="min-w-0 gap-0.5">
     <ItemTitle className="gap-1">
-      <span id={nameId}>{guest.name}</span>
+      <span id={nameId}>{guestLabel(guest)}</span>
       <TeamDots teamIds={meeting?.teamIds ?? guest.teamIds} teams={teams} />
     </ItemTitle>
-    <ItemDescription className="truncate text-xs">
-      {guest.email}
-    </ItemDescription>
+    {guest.name === "" ? null : (
+      <ItemDescription className="truncate text-xs">
+        {guest.email}
+      </ItemDescription>
+    )}
   </ItemContent>
 );

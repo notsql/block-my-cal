@@ -3,14 +3,15 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { NewRoomDialog } from "./new-room-dialog";
+import type { RoomEvent } from "./room-types";
 
 // Asked for as a row, it closes a phone's list of rooms instead of heading it.
 export const AddRoomDialog = ({
   asRow = false,
-  eventId,
+  event,
 }: {
   asRow?: boolean;
-  eventId: string;
+  event: RoomEvent;
 }) => {
   const [open, setOpen] = useState(false);
 
@@ -32,7 +33,7 @@ export const AddRoomDialog = ({
         Add room
       </Button>
       <NewRoomDialog
-        eventId={eventId}
+        event={event}
         onAdded={close}
         onOpenChange={setOpen}
         open={open}
