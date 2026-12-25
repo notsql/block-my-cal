@@ -90,6 +90,9 @@
   /* Half of its container's width, less a w-12 or w-16 column beside it. */
   --spacing-half-beside-12: calc((100cqi - var(--spacing) * 12) / 2);
   --spacing-half-beside-16: calc((100cqi - var(--spacing) * 16) / 2);
+  /* The screen, less an event page's bar and the space around its content. */
+  --spacing-panel: calc(100svh - var(--spacing) * 32);
+  --spacing-panel-under-heading: calc(100svh - var(--spacing) * 60);
   --color-grid-line: var(--grid-line);
   --color-team-1: var(--team-1);
   --color-team-1-tint: var(--team-1-tint);

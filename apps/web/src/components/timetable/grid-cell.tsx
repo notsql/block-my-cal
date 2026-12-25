@@ -1,6 +1,12 @@
 import { Toggle } from "@bmc/ui/components/toggle";
 import { cn } from "@bmc/ui/lib/utils";
-import type { KeyboardEvent, MouseEvent, PointerEvent, Ref } from "react";
+import type {
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  ReactNode,
+  Ref,
+} from "react";
 
 import type { Point } from "./use-drag-paint";
 
@@ -12,9 +18,11 @@ export interface CellHandlers {
 }
 
 export const GridCell = ({
+  blockTime,
   focusable,
   free,
   handlers,
+  joinsAbove = false,
   label,
   lastCol,
   lastRow,
@@ -25,9 +33,13 @@ export const GridCell = ({
   tint,
   unavailable = false,
 }: {
+  // The times of the block that starts here, drawn over the cell.
+  blockTime?: ReactNode;
   focusable: boolean;
   free: boolean;
   handlers: CellHandlers;
+  // Part of the same block as the cell above, so the line between them softens.
+  joinsAbove?: boolean;
   label: string;
   lastCol: boolean;
   lastRow: boolean;
@@ -59,12 +71,16 @@ export const GridCell = ({
       className={cn(
         "border-l-grid-line border-t border-l p-0",
         onHour ? "border-t-border" : "border-t-grid-line",
+        // The fill runs under the softened lines, which would otherwise show the white page.
+        blockTime && "border-t-primary bg-primary",
+        joinsAbove && "border-t-primary-foreground/25 bg-primary",
         lastCol && "border-r-grid-line border-r",
         lastRow && "border-b",
         // The last day has no room to its right, so it never comes to rest on the left.
         pansSideways && !lastCol && "max-sm:snap-start"
       )}
     >
+      {blockTime}
       <Toggle
         aria-disabled={unavailable || undefined}
         aria-label={label}

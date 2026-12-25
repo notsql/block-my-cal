@@ -3,8 +3,11 @@ import { cn } from "@bmc/ui/lib/utils";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useFormat } from "@/components/use-format";
-import { fromZonedClockTime } from "@/lib/zoned-clock-time";
+import { fromZonedClockTime, toZonedClockTime } from "@/lib/zoned-clock-time";
 
+import { BlockTime } from "./block-time";
+import { cellRuns } from "./cell-runs";
+import { DayMarker } from "./day-marker";
 import type { CellHandlers } from "./grid-cell";
 import { GridCell } from "./grid-cell";
 import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
@@ -18,6 +21,12 @@ import { useDragPaint } from "./use-drag-paint";
 import { useOpensAtEnd } from "./use-opens-at-end";
 
 const MINUTES_PER_HOUR = 60;
+
+// Collapsed table borders scroll away from pinned cells, so these are drawn inside them.
+const HEADING_RULE =
+  "after:border-b-border after:absolute after:inset-x-0 after:bottom-0 after:border-b";
+const COLUMN_RULE =
+  "before:border-l-grid-line before:absolute before:inset-y-0 before:left-0 before:border-l";
 
 // Picks every range in `offered`, or clears them all once they are all picked.
 const toggleAll = (
@@ -114,6 +123,7 @@ export const AvailabilityGrid = ({
   blocks,
   cell,
   days,
+  detailed = false,
   headerTop = "top-23.25",
   label,
   nextDays,
@@ -130,6 +140,8 @@ export const AvailabilityGrid = ({
   blocks: Range[];
   cell: number;
   days: string[];
+  // Day headings that mark the whole day, today picked out, and each block's times. For painting, not `offered`.
+  detailed?: boolean;
   // Where the day headings pin; the default sits under the event bar.
   headerTop?: string;
   label: string;
@@ -192,6 +204,70 @@ export const AvailabilityGrid = ({
     offered === undefined
       ? paint.preview
       : intersectRanges(paint.preview, offered);
+
+  const showsDetail = detailed && offered === undefined;
+  const runs = showsDetail
+    ? spans.map((daySpans) =>
+        cellRuns(daySpans.map((span) => isCovered(shown, span)))
+      )
+    : [];
+
+  const today = showsDetail
+    ? toZonedClockTime(new Date(), timeZone).split("T")[0]
+    : undefined;
+
+  // The times of the block that starts at a cell, if one does.
+  const blockTimeAt = (point: Point) => {
+    const run = runs[point.col]?.[point.row];
+
+    if (!run?.isFirst) {
+      return null;
+    }
+
+    const startsAt = rows[run.firstRow];
+    const lastStartsAt = rows[run.lastRow];
+
+    if (startsAt === undefined || lastStartsAt === undefined) {
+      return null;
+    }
+
+    return (
+      <BlockTime
+        oneCell={run.firstRow === run.lastRow}
+        time={`${formatTime(startsAt)} – ${formatTime(lastStartsAt + cell)}`}
+      />
+    );
+  };
+
+  const dayHeading = (day: string, col: number) => {
+    const heading = formatDayHeading(day);
+
+    if (offered !== undefined) {
+      return (
+        <DayPicker
+          blocks={blocks}
+          heading={heading}
+          offered={offeredOn(col)}
+          onChange={onChange}
+        />
+      );
+    }
+
+    if (showsDetail) {
+      return (
+        <DayMarker
+          blocks={blocks}
+          day={day}
+          heading={heading}
+          isToday={day === today}
+          onChange={onChange}
+          spans={spans[col] ?? []}
+        />
+      );
+    }
+
+    return <span className={cn(scrolls && "max-sm:sr-only")}>{heading}</span>;
+  };
 
   // Every offered time on a day, so its heading can pick or clear them all.
   const offeredOn = (col: number): Range[] => {
@@ -272,6 +348,7 @@ export const AvailabilityGrid = ({
               "bg-background sticky z-20",
               widths.time,
               headerTop,
+              showsDetail && HEADING_RULE,
               scrolls && "max-sm:relative max-sm:top-auto max-sm:p-0"
             )}
             scope="col"
@@ -280,27 +357,20 @@ export const AvailabilityGrid = ({
           </th>
           {days.map((day, col) => (
             <th
+              aria-current={day === today ? "date" : undefined}
               className={cn(
                 "text-muted-foreground bg-background sticky z-20 truncate py-2 text-xs font-medium tabular-nums",
                 headerTop,
+                // Room for the button's focus ring.
+                showsDetail &&
+                  cn("overflow-visible px-1 py-1", HEADING_RULE, COLUMN_RULE),
                 scrolls && "max-sm:relative max-sm:top-auto max-sm:p-0",
                 scrolls && daysOverflow(days) && widths.phoneDay
               )}
               key={day}
               scope="col"
             >
-              {offered === undefined ? (
-                <span className={cn(scrolls && "max-sm:sr-only")}>
-                  {formatDayHeading(day)}
-                </span>
-              ) : (
-                <DayPicker
-                  blocks={blocks}
-                  heading={formatDayHeading(day)}
-                  offered={offeredOn(col)}
-                  onChange={onChange}
-                />
-              )}
+              {dayHeading(day, col)}
             </th>
           ))}
         </tr>
@@ -308,7 +378,16 @@ export const AvailabilityGrid = ({
             It scrolls away, so the pinned headings stay compact. Picking labels rows inside them. */}
         {offered === undefined ? (
           <tr>
-            <td className="h-3 p-0" colSpan={days.length + 1} />
+            <td className="h-3 p-0" />
+            {days.map((day) => (
+              <td
+                className={cn(
+                  "p-0",
+                  showsDetail && "border-l-grid-line border-l"
+                )}
+                key={day}
+              />
+            ))}
           </tr>
         ) : null}
       </thead>
@@ -353,13 +432,16 @@ export const AvailabilityGrid = ({
               )}
               {days.map((day, col) => (
                 <GridCell
+                  blockTime={blockTimeAt({ col, row })}
                   focusable={focused.col === col && focused.row === row}
                   free={isCovered(shown, spanOf({ col, row }))}
                   handlers={handlers}
+                  joinsAbove={runs[col]?.[row]?.isFirst === false}
                   key={day}
                   label={`${formatDayHeading(day)}, ${formatTime(start)} to ${formatTime(start + cell)}`}
-                  lastCol={col === days.length - 1}
-                  lastRow={row === rows.length - 1}
+                  // The panel a detailed grid fills draws its outer edges.
+                  lastCol={!showsDetail && col === days.length - 1}
+                  lastRow={!showsDetail && row === rows.length - 1}
                   onHour={onHour}
                   pansSideways={pansSideways}
                   point={{ col, row }}

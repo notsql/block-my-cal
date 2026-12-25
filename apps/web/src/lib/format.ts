@@ -5,6 +5,7 @@ import { minutesOfDay, toZonedClockTime } from "./zoned-clock-time";
 
 const MS_PER_MINUTE = 60_000;
 const HOURS_PER_HALF_DAY = 12;
+const SATURDAY = 6;
 
 // These work in UTC: a date-only ISO string parses as UTC midnight,
 // so the viewer's own time zone can never shift the day or the time.
@@ -58,6 +59,16 @@ const toTwelveHour = (clock: string): string => {
 // Minutes after midnight → "09:30", whatever anyone prefers: for values, not for people.
 export const toClock = (minutes: number): string =>
   clockFormat.format(new Date(minutes * MS_PER_MINUTE));
+
+// "2027-01-09" → "Sat 9", as a calendar heads its days, whatever anyone prefers.
+export const toCalendarDay = (isoDate: string): string => {
+  const date = new Date(isoDate);
+
+  return `${weekdayFormat.format(date)} ${date.getUTCDate()}`;
+};
+
+export const isWeekend = (isoDate: string): boolean =>
+  new Date(isoDate).getUTCDay() % SATURDAY === 0;
 
 // Everything that writes a date or time, in one person's chosen format.
 export const createFormat = ({

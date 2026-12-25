@@ -219,7 +219,7 @@ Marketing surfaces use a 72rem centred column; signed-in app surfaces use a 56re
 
 The landing hero is centred: the headline (two lines from sm), lede, Start an event and How it works, and the who-pays line, then a large preview of the guest booking page (max 64rem) below them. Sections are separated by 96px (128px from sm) of space or by hairline rules; the "how it works" list is a definition list of three ruled columns from lg, each role headed by a tiny role mark.
 
-The working availability grid keeps its own geometry.
+The working availability grid keeps its own geometry. From sm it sits in a panel: one card in the usual column, with a mist toolbar (month and year, time zone, week arrows) on top, a mist save bar (hours switch, Discard, Save) at the foot, and the hours scrolling between them under pinned day headings, their lines running to the panel's edges and up through the headings, which a full-width rule closes. Headings read as a calendar's ("Mon 11"), weekends muted and today's date in an ink circle. The panel is never taller than the screen. On phones there is no panel and the page scrolls.
 
 Breakpoints are Tailwind's defaults: sm 640px, md 768px, lg 1024px.
 

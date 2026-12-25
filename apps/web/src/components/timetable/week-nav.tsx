@@ -10,12 +10,14 @@ export const WeekNav = ({
   hasPrevious,
   onNext,
   onPrevious,
+  showsDates = true,
 }: {
   days: string[];
   hasNext: boolean;
   hasPrevious: boolean;
   onNext: () => void;
   onPrevious: () => void;
+  showsDates?: boolean;
 }) => {
   const { formatDayHeading } = useFormat();
   const shortDate = (isoDate: string): string =>
@@ -47,7 +49,7 @@ export const WeekNav = ({
           <ChevronRightIcon />
         </Button>
       </WithTooltip>
-      {first && last ? (
+      {showsDates && first && last ? (
         <p className="ml-2 text-sm font-medium tabular-nums">
           {first === last
             ? shortDate(first)

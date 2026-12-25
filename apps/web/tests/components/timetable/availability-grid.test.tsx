@@ -9,8 +9,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
+import { rowStarts } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 
+import { blockTimes } from "../../block-times";
 import {
   cancelledSwipe,
   comeToRest,
@@ -277,6 +279,279 @@ describe("AvailabilityGrid", () => {
       fireEvent.click(screen.getByRole("button", { name: "Wed 20/01, clear" }));
 
       expect(onChange).toHaveBeenCalledWith([]);
+    });
+  });
+
+  describe("when detailed", () => {
+    const WED = "2027-01-20";
+    const THU = "2027-01-21";
+
+    const gridOf = (
+      props: Partial<Parameters<typeof AvailabilityGrid>[0]> = {}
+    ) => (
+      <AvailabilityGrid
+        blocks={[]}
+        cell={30}
+        days={[WED, THU]}
+        detailed
+        label="Your availability"
+        onChange={vi.fn()}
+        rows={[540, 570, 600]}
+        timeZone="Asia/Singapore"
+        {...props}
+      />
+    );
+    const press = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+
+    it("marks every row shown on a day from its heading, keeping other marks", () => {
+      const onChange = vi.fn();
+      render(
+        gridOf({
+          blocks: [
+            range(WED, "07:00", "07:10"),
+            range(WED, "09:30", "09:40"),
+            range(THU, "09:00", "09:10"),
+          ],
+          onChange,
+        })
+      );
+
+      expect(
+        screen.getByRole("button", { name: "Wed 20/01, mark all day" })
+          .textContent
+      ).toBe("Wed 20");
+      press("Wed 20/01, mark all day");
+
+      expect(onChange.mock.calls).toEqual([
+        [
+          [
+            range(WED, "07:00", "07:10"),
+            range(WED, "09:00", "10:30"),
+            range(THU, "09:00", "09:10"),
+          ],
+        ],
+      ]);
+    });
+
+    it("clears only the rows shown once they are all marked", () => {
+      const onChange = vi.fn();
+      render(
+        gridOf({
+          blocks: [range(WED, "08:00", "12:00"), range(THU, "09:00", "10:30")],
+          onChange,
+        })
+      );
+
+      expect(
+        screen.getByRole("button", { name: "Wed 20/01, clear all day" })
+          .textContent
+      ).toBe("Wed 20");
+      press("Wed 20/01, clear all day");
+
+      expect(onChange.mock.calls).toEqual([
+        [
+          [
+            range(WED, "08:00", "09:00"),
+            range(WED, "10:30", "12:00"),
+            range(THU, "09:00", "10:30"),
+          ],
+        ],
+      ]);
+    });
+
+    it("offers to mark a day while any row shown is unmarked or part marked", () => {
+      const { rerender } = render(
+        gridOf({ blocks: [range(WED, "09:00", "10:30")] })
+      );
+      screen.getByRole("button", { name: "Wed 20/01, clear all day" });
+
+      rerender(gridOf({ blocks: [range(WED, "09:00", "10:20")] }));
+      screen.getByRole("button", { name: "Wed 20/01, mark all day" });
+    });
+
+    it.each([
+      {
+        run: "several cells, in the first of them",
+        blocks: [range(WED, "09:00", "10:30")],
+        expected: { "Wed 20/01, 09:00 to 09:30": "09:00 – 10:30" },
+      },
+      {
+        run: "one cell",
+        blocks: [range(WED, "09:30", "10:00")],
+        expected: { "Wed 20/01, 09:30 to 10:00": "09:30 – 10:00" },
+      },
+      {
+        run: "each of two on one day",
+        blocks: [range(WED, "09:00", "09:30"), range(WED, "10:00", "10:30")],
+        expected: {
+          "Wed 20/01, 09:00 to 09:30": "09:00 – 09:30",
+          "Wed 20/01, 10:00 to 10:30": "10:00 – 10:30",
+        },
+      },
+      {
+        run: "the same time on two days",
+        blocks: [range(WED, "09:00", "10:00"), range(THU, "09:00", "10:00")],
+        expected: {
+          "Wed 20/01, 09:00 to 09:30": "09:00 – 10:00",
+          "Thu 21/01, 09:00 to 09:30": "09:00 – 10:00",
+        },
+      },
+      {
+        run: "only the cells on screen",
+        blocks: [range(WED, "08:00", "12:00")],
+        expected: { "Wed 20/01, 09:00 to 09:30": "09:00 – 10:30" },
+      },
+      {
+        run: "only the cells marked in full",
+        blocks: [range(WED, "09:10", "10:20")],
+        expected: { "Wed 20/01, 09:30 to 10:00": "09:30 – 10:00" },
+      },
+    ])("writes the times of a run: $run", ({ blocks, expected }) => {
+      render(gridOf({ blocks }));
+
+      expect(blockTimes()).toEqual(expected);
+    });
+
+    it("ends a run at midnight and starts another on the next day", () => {
+      render(
+        gridOf({
+          blocks: [
+            {
+              startsAt: at(WED, "23:00"),
+              endsAt: at(THU, "01:00"),
+            },
+          ],
+          rows: rowStarts(30, true),
+        })
+      );
+
+      expect(blockTimes()).toEqual({
+        "Wed 20/01, 23:00 to 23:30": "23:00 – 00:00",
+        "Thu 21/01, 00:00 to 00:30": "00:00 – 01:00",
+      });
+      cell("Wed 20/01, 23:30 to 00:00");
+    });
+
+    it("keeps the times from assistive tech, and the cell's name and state as they were", () => {
+      render(gridOf({ blocks: [range(WED, "09:00", "10:00")] }));
+
+      expect(isInaccessible(screen.getByText("09:00 – 10:00"))).toBe(true);
+      expect(
+        cell("Wed 20/01, 09:00 to 09:30").getAttribute("aria-pressed")
+      ).toBe("true");
+      expect(
+        cell("Wed 20/01, 10:00 to 10:30").getAttribute("aria-pressed")
+      ).toBe("false");
+    });
+
+    it("updates the times during a drag that marks", () => {
+      const onChange = vi.fn();
+      render(gridOf({ onChange }));
+
+      fireEvent.pointerDown(cell("Wed 20/01, 09:00 to 09:30"), {
+        button: 0,
+        pointerType: "mouse",
+      });
+      expect(blockTimes()).toEqual({
+        "Wed 20/01, 09:00 to 09:30": "09:00 – 09:30",
+      });
+
+      fireEvent.pointerEnter(cell("Wed 20/01, 10:00 to 10:30"), {
+        pointerType: "mouse",
+      });
+      expect(blockTimes()).toEqual({
+        "Wed 20/01, 09:00 to 09:30": "09:00 – 10:30",
+      });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("splits the times during a drag that clears", () => {
+      render(gridOf({ blocks: [range(WED, "09:00", "10:30")] }));
+
+      fireEvent.pointerDown(cell("Wed 20/01, 09:30 to 10:00"), {
+        button: 0,
+        pointerType: "mouse",
+      });
+
+      expect(blockTimes()).toEqual({
+        "Wed 20/01, 09:00 to 09:30": "09:00 – 09:30",
+        "Wed 20/01, 10:00 to 10:30": "10:00 – 10:30",
+      });
+    });
+
+    describe("on a known day", () => {
+      const days = ["2027-01-09", "2027-01-10", "2027-01-11"];
+      const todays = () =>
+        screen
+          .getAllByRole("columnheader")
+          .filter((heading) => heading.getAttribute("aria-current") === "date")
+          .map((heading) => heading.textContent);
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2027-01-09T17:00:00Z"));
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      // One moment, two dates: whatever zone the tests run in, one of these differs from it.
+      it.each([
+        { timeZone: "Asia/Singapore", today: "Sun 10" },
+        { timeZone: "America/New_York", today: "Sat 9" },
+      ])("marks only $today as today in $timeZone", ({ timeZone, today }) => {
+        render(gridOf({ days, timeZone }));
+
+        expect(todays()).toEqual([today]);
+      });
+
+      it("marks no day when today is not shown, or without the detail", () => {
+        const { rerender } = render(gridOf({ days }));
+        expect(todays()).toHaveLength(1);
+
+        rerender(gridOf({ days: [WED, THU] }));
+        expect(todays()).toEqual([]);
+
+        rerender(gridOf({ days, detailed: undefined }));
+        expect(todays()).toEqual([]);
+
+        rerender(gridOf({ days, offered: [] }));
+        expect(todays()).toEqual([]);
+      });
+    });
+
+    it("has plain headings and no times unless asked", () => {
+      const blocks = [range(WED, "09:00", "10:00")];
+      const { rerender } = render(gridOf({ blocks }));
+      screen.getByRole("button", { name: "Wed 20/01, mark all day" });
+      expect(Object.keys(blockTimes())).toHaveLength(1);
+
+      rerender(gridOf({ blocks, detailed: undefined }));
+
+      const heading = screen.getByRole("columnheader", { name: "Wed 20/01" });
+      expect(within(heading).queryByRole("button")).toBeNull();
+      expect(blockTimes()).toEqual({});
+    });
+
+    it("changes nothing when picking from offered times", () => {
+      const blocks = [range(WED, "09:00", "10:00")];
+      const { rerender } = render(gridOf({ blocks }));
+      screen.getByRole("button", { name: "Wed 20/01, mark all day" });
+      expect(Object.keys(blockTimes())).toHaveLength(1);
+
+      rerender(
+        gridOf({
+          blocks,
+          offered: [...blocks, range(THU, "09:00", "10:00")],
+        })
+      );
+
+      screen.getByRole("button", { name: "Wed 20/01, clear" });
+      screen.getByRole("button", { name: "Thu 21/01, pick all" });
+      expect(blockTimes()).toEqual({});
     });
   });
 

@@ -31,7 +31,6 @@ export const RoomAvailability = ({
         <p className="text-muted-foreground text-sm">
           Mark when this room can hold meetings; a room with no time marked is
           never booked.
-          <span className="max-sm:hidden"> Times are in {event.timeZone}.</span>
         </p>
       </div>
     </div>
@@ -39,6 +38,7 @@ export const RoomAvailability = ({
       event={event}
       label={`Availability for ${room.name}`}
       owner={{ roomId: room.id }}
+      underHeading
     />
   </section>
 );

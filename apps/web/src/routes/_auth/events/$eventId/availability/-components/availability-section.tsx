@@ -13,13 +13,12 @@ export const AvailabilitySection = ({
     // A phone starts the calendar right under the event bar.
     className="flex flex-col gap-6 max-sm:-mt-6"
   >
-    <div className="flex flex-col gap-1 max-sm:sr-only">
-      <h2 className="text-lg font-semibold" id="availability-heading">
-        Availability
-      </h2>
-      <p className="text-muted-foreground text-sm">
+    {/* The tab already names the page, so only screen readers need this. */}
+    <div className="sr-only">
+      <h2 id="availability-heading">Availability</h2>
+      <p>
         Drag across the grid to mark when you're free; drag from a filled cell
-        to clear it. Times are in {event.timeZone}.
+        to clear it.
       </p>
     </div>
     <AvailabilityEditor
