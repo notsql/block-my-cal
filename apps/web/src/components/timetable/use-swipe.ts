@@ -37,7 +37,12 @@ export const useSwipe = ({
   const onTouchStart = (event: TouchEvent) => {
     const [touch] = Array.from(event.touches);
 
-    if (event.touches.length > 1 || touch === undefined) {
+    // React also sends touches on popovers opened from inside, which sit elsewhere on the page.
+    const isInside =
+      event.target instanceof Node &&
+      event.currentTarget.contains(event.target);
+
+    if (event.touches.length > 1 || touch === undefined || !isInside) {
       forget();
       return;
     }

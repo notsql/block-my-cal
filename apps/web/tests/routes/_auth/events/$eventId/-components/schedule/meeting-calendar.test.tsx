@@ -1,11 +1,13 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MeetingCalendar } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-calendar";
 import type { Meeting } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-types";
 
 import { renderWithPreferences } from "../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../render-with-router";
+import { stubPhone } from "../../../../../../stub-phone";
+import { fakeSidewaysScroll, slidePages, swipe } from "../../../../../../swipe";
 import { eventFixture } from "../event-fixture";
 import { meetingFixture, teams } from "./meeting-fixture";
 
@@ -31,6 +33,27 @@ vi.mock("@/utils/orpc", () => {
 const NAME = "Sat 09/01 10:00–10:30";
 const ALAN = /Alan Turing/u;
 const ANY_ACTIONS = /Meeting actions/u;
+const OLD_DATE_RANGE = /\d{2}\/\d{2} – \d{2}\/\d{2}/u;
+const FIRST_WEEK = [
+  "Sat 9",
+  "Sun 10",
+  "Mon 11",
+  "Tue 12",
+  "Wed 13",
+  "Thu 14",
+  "Fri 15",
+];
+const SECOND_WEEK = [
+  "Sat 16",
+  "Sun 17",
+  "Mon 18",
+  "Tue 19",
+  "Wed 20",
+  "Thu 21",
+  "Fri 22",
+];
+// The event ends on 23/01/2027, so its third week is one day long.
+const LAST_WEEK = ["Sat 23"];
 
 // 18/01/2027, in the event's second week.
 const later = meetingFixture({
@@ -55,26 +78,76 @@ const renderCalendar = (
     <MeetingCalendar event={event} meetings={meetings} teams={teams} />
   );
 
+const findGrid = () =>
+  screen.findByRole("table", { name: "Meetings by day and time" });
+
+// The days across the top, after the time column's own heading.
+const daysShown = () =>
+  screen
+    .getAllByRole("columnheader")
+    .slice(1)
+    .map((heading) => heading.textContent);
+
+const timesShown = () =>
+  screen.getAllByRole("rowheader").map((heading) => heading.textContent);
+
+// The day and time heading the cell a meeting is in.
+const placeOf = (block: HTMLElement) => {
+  const row = block.closest("tr");
+  const column = [...(row?.children ?? [])].indexOf(
+    block.closest("td") as Element
+  );
+
+  return {
+    day: screen.getAllByRole("columnheader")[column]?.textContent,
+    time: row?.querySelector("th")?.textContent,
+  };
+};
+
+const press = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+};
+
+const isDisabled = (name: string) =>
+  screen.getByRole<HTMLButtonElement>("button", { name }).disabled;
+
 describe("MeetingCalendar", () => {
   it("puts each meeting in its day's column on its time's row", async () => {
     renderCalendar();
 
-    const grid = await screen.findByRole("table", {
-      name: "Meetings by day and time",
-    });
+    const grid = await findGrid();
     const block = within(grid).getByRole("button", {
       name: `Grace Hopper, ${NAME}`,
     });
-    const row = block.closest("tr");
-    const cells = [...(row?.children ?? [])];
-    const headings = within(grid)
-      .getAllByRole("columnheader")
-      .map((heading) => heading.textContent);
 
-    expect(row?.querySelector("th")?.textContent).toBe("10:00");
-    expect(headings[cells.indexOf(block.closest("td") as Element)]).toBe(
-      "Sat 09/01"
-    );
+    expect(placeOf(block)).toEqual({ day: "Sat 9", time: "10:00" });
+  });
+
+  it("shows every meeting that starts at the same time", async () => {
+    const [guest] = later.guests;
+    const together = meetingFixture({
+      id: "mtg_01jh0000000000000000000003",
+      guests: guest ? [guest] : [],
+    });
+    renderCalendar([meetingFixture(), together]);
+
+    await findGrid();
+    for (const name of [`Grace Hopper, ${NAME}`, `Alan Turing, ${NAME}`]) {
+      expect(placeOf(screen.getByRole("button", { name }))).toEqual({
+        day: "Sat 9",
+        time: "10:00",
+      });
+    }
+  });
+
+  it("has no buttons in the table but its meetings", async () => {
+    renderCalendar();
+
+    const grid = await findGrid();
+    expect(daysShown()).toEqual(FIRST_WEEK);
+    expect(within(grid).getAllByRole("button")).toEqual([
+      within(grid).getByRole("button", { name: `Grace Hopper, ${NAME}` }),
+    ]);
   });
 
   it("pages through the event a week at a time", async () => {
@@ -85,9 +158,88 @@ describe("MeetingCalendar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Next days" }));
 
-    await screen.findByRole("button", {
+    const block = await screen.findByRole("button", {
       name: "Alan Turing, Mon 18/01 14:00–14:30",
     });
+    expect(placeOf(block)).toEqual({ day: "Mon 18", time: "14:00" });
+    expect(daysShown()).toEqual(SECOND_WEEK);
+  });
+
+  it("goes no further than the event's first and last days", async () => {
+    renderCalendar();
+
+    await findGrid();
+    expect(daysShown()).toEqual(FIRST_WEEK);
+    expect(isDisabled("Previous days")).toBe(true);
+    expect(isDisabled("Next days")).toBe(false);
+
+    press("Next days");
+    expect(isDisabled("Previous days")).toBe(false);
+    expect(isDisabled("Next days")).toBe(false);
+
+    press("Next days");
+    expect(daysShown()).toEqual(LAST_WEEK);
+    expect(isDisabled("Previous days")).toBe(false);
+    expect(isDisabled("Next days")).toBe(true);
+
+    press("Previous days");
+    expect(daysShown()).toEqual(SECOND_WEEK);
+  });
+
+  it("names the month of the days shown, not their dates", async () => {
+    renderCalendar();
+
+    await findGrid();
+    screen.getByText("January 2027");
+    expect(screen.queryByText(OLD_DATE_RANGE)).toBeNull();
+  });
+
+  it("names both months when the days run from one into the next", async () => {
+    renderCalendar(
+      [],
+      eventFixture({ startsOn: "2027-01-28", endsOn: "2027-02-10" })
+    );
+
+    await findGrid();
+    screen.getByText("January – February 2027");
+
+    press("Next days");
+    screen.getByText("February 2027");
+  });
+
+  describe("on a known day", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2027-01-09T17:00:00Z"));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // One moment, two dates: whatever zone the tests run in, one of these differs from it.
+    it.each([
+      { timeZone: "Asia/Singapore", today: "Sun 10" },
+      { timeZone: "America/New_York", today: "Sat 9" },
+    ])(
+      "marks only $today as today in $timeZone",
+      async ({ timeZone, today }) => {
+        renderCalendar([], eventFixture({ timeZone }));
+
+        await findGrid();
+        const todays = () =>
+          screen
+            .getAllByRole("columnheader")
+            .filter(
+              (heading) => heading.getAttribute("aria-current") === "date"
+            )
+            .map((heading) => heading.textContent);
+        expect(todays()).toEqual([today]);
+
+        press("Next days");
+        expect(todays()).toEqual([]);
+      }
+    );
   });
 
   it("opens a meeting's details and actions", async () => {
@@ -129,9 +281,47 @@ describe("MeetingCalendar", () => {
     await screen.findByRole("button", {
       name: "Grace Hopper, Sat 01/09 10:00 am–10:30 am",
     });
-    screen.getByRole("columnheader", { name: "Sat 01/09" });
-    screen.getByRole("rowheader", { name: "10:00 am" });
-    screen.getByText("01/09 – 01/15");
+    expect(daysShown()).toEqual(FIRST_WEEK);
+    screen.getByRole("rowheader", { name: "10 am" });
+    // Half hours keep a label for screen readers.
+    screen.getByRole("rowheader", { name: "10:30 am" });
+  });
+
+  it("shows working hours, or every hour once a meeting falls outside them", async () => {
+    const early = meetingFixture({
+      startsAt: new Date("2027-01-08T22:00:00Z"),
+      endsAt: new Date("2027-01-08T22:30:00Z"),
+    });
+    const calendarOf = (meeting: Meeting) => (
+      <MeetingCalendar
+        event={eventFixture()}
+        meetings={[meeting]}
+        teams={teams}
+      />
+    );
+    const { unmount } = renderWithPreferences(calendarOf(meetingFixture()), {
+      timeFormat: "12h",
+    });
+
+    await findGrid();
+    expect(timesShown()).toHaveLength(24);
+    expect(timesShown()[0]).toBe("8 am");
+    expect(timesShown().at(-1)).toBe("7:30 pm");
+    unmount();
+
+    renderWithPreferences(calendarOf(early), { timeFormat: "12h" });
+
+    await findGrid();
+    expect(timesShown()).toHaveLength(48);
+    expect(timesShown()[0]).toBe("12 am");
+    expect(timesShown().at(-1)).toBe("11:30 pm");
+    expect(
+      placeOf(
+        screen.getByRole("button", {
+          name: "Grace Hopper, Sat 09/01 6:00 am–6:30 am",
+        })
+      )
+    ).toEqual({ day: "Sat 9", time: "6 am" });
   });
 
   // Paging starts on the event's first day, a Saturday here, whatever day weeks start on.
@@ -147,6 +337,115 @@ describe("MeetingCalendar", () => {
 
     const [, firstDay] = await screen.findAllByRole("columnheader");
 
-    expect(firstDay?.textContent).toBe("Sat 09/01");
+    expect(firstDay?.textContent).toBe("Sat 9");
+  });
+
+  describe("on a phone", () => {
+    const LEFT = -120;
+    const RIGHT = 120;
+
+    const dayRow = () => screen.getByRole("group", { name: "Days" });
+    // Any cell of the days shown will do.
+    const swipeGrid = (x: number) => {
+      const [touched] = screen.getAllByRole("cell").slice(-1);
+
+      swipe(touched as Element, x);
+    };
+    // jsdom has no layout. This makes everything 700px wide in a 300px window, `left` along.
+    const scrolledTo = (left: number) => {
+      vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(700);
+      vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+      vi.spyOn(Element.prototype, "scrollLeft", "get").mockReturnValue(left);
+    };
+
+    beforeEach(() => {
+      stubPhone();
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("still shows seven days, with a row of buttons to reach them", async () => {
+      renderCalendar();
+
+      await findGrid();
+      expect(daysShown()).toEqual(FIRST_WEEK);
+      expect(
+        within(dayRow())
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label"))
+      ).toEqual([
+        "Show Sat 09/01",
+        "Show Sun 10/01",
+        "Show Mon 11/01",
+        "Show Tue 12/01",
+        "Show Wed 13/01",
+        "Show Thu 14/01",
+        "Show Fri 15/01",
+      ]);
+    });
+
+    it("swipes to the weeks either side, and no further than the event", async () => {
+      renderCalendar();
+      await findGrid();
+
+      swipeGrid(RIGHT);
+      expect(daysShown()).toEqual(FIRST_WEEK);
+
+      swipeGrid(LEFT);
+      expect(daysShown()).toEqual(SECOND_WEEK);
+
+      swipeGrid(LEFT);
+      expect(daysShown()).toEqual(LAST_WEEK);
+
+      swipeGrid(LEFT);
+      expect(daysShown()).toEqual(LAST_WEEK);
+
+      swipeGrid(RIGHT);
+      expect(daysShown()).toEqual(SECOND_WEEK);
+    });
+
+    it("swipes from a meeting as from an empty cell", async () => {
+      renderCalendar();
+
+      swipe(
+        await screen.findByRole("button", { name: `Grace Hopper, ${NAME}` }),
+        LEFT
+      );
+
+      expect(daysShown()).toEqual(SECOND_WEEK);
+    });
+
+    it("stays on this week until a swipe goes past its last day", async () => {
+      renderCalendar();
+      await findGrid();
+
+      scrolledTo(200);
+      swipeGrid(LEFT);
+      expect(daysShown()).toEqual(FIRST_WEEK);
+
+      scrolledTo(400);
+      swipeGrid(LEFT);
+      expect(daysShown()).toEqual(SECOND_WEEK);
+    });
+
+    it("slides the row of days to the next week", async () => {
+      const layout = fakeSidewaysScroll(390);
+
+      try {
+        renderCalendar();
+        await findGrid();
+
+        slidePages(dayRow(), 1);
+
+        await waitFor(() => {
+          expect(daysShown()).toEqual(SECOND_WEEK);
+        });
+      } finally {
+        layout.restore();
+      }
+    });
   });
 });

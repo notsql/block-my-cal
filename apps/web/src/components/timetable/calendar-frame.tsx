@@ -1,0 +1,208 @@
+import { cn } from "@bmc/ui/lib/utils";
+import type { ReactNode } from "react";
+import { Fragment } from "react";
+
+import { useFormat } from "@/components/use-format";
+import { toZonedClockTime } from "@/lib/zoned-clock-time";
+
+import type { CellLines } from "./cell-lines";
+import type { DayStates } from "./day-state";
+import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
+import { GridScroller } from "./grid-scroller";
+import { TimeLabel } from "./time-label";
+import { useOpensAtEnd } from "./use-opens-at-end";
+
+const MINUTES_PER_HOUR = 60;
+
+// Collapsed table borders scroll away from pinned cells, so the lines are drawn inside them.
+// A phone pins a copy of the headings instead, so the grid's own take no room there.
+const HEADING_CLASS =
+  "bg-background sm:after:border-b-border sticky z-20 p-1 whitespace-nowrap max-sm:relative max-sm:top-auto max-sm:p-0 sm:after:absolute sm:after:inset-x-0 sm:after:bottom-0 sm:after:border-b";
+const COLUMN_RULE =
+  "sm:before:border-l-grid-line sm:before:absolute sm:before:inset-y-0 sm:before:left-0 sm:before:border-l";
+
+export interface FrameDay {
+  col: number;
+  day: string;
+  // The copy of the headings a phone pins, hidden from assistive tech.
+  isPinnedCopy: boolean;
+  isToday: boolean;
+}
+
+export interface FrameRow {
+  row: number;
+  // Short cells label the hours only.
+  shown: boolean;
+  time: string;
+}
+
+export interface FrameCell {
+  col: number;
+  day: string;
+  lines: CellLines;
+  row: number;
+  start: number;
+}
+
+// A calendar's days across and hours down, whatever its cells hold. It fills its container,
+// which draws the outer edges from sm up; a phone shows two days at a time.
+export const CalendarFrame = ({
+  cell,
+  days,
+  dayStates,
+  headerTop,
+  label,
+  nextDays,
+  onNextDays,
+  onPreviousDays,
+  previousDays,
+  renderCell,
+  renderDay,
+  renderTime = TimeLabel,
+  rows,
+  timeZone,
+}: {
+  cell: number;
+  days: string[];
+  // Dots for the week row a phone shows, by day.
+  dayStates?: DayStates;
+  // Where the day headings pin.
+  headerTop: string;
+  label: string;
+  // The days `onNextDays` moves to, to see while sliding there.
+  nextDays?: string[];
+  // Moves to the days after or before these, when there are any. On a phone, a swipe past
+  // the last or first day does so.
+  onNextDays?: () => void;
+  onPreviousDays?: () => void;
+  previousDays?: string[];
+  // Draws the whole table cell, with `cellLinesClass` for its lines.
+  renderCell: (place: FrameCell) => ReactNode;
+  renderDay: (heading: FrameDay) => ReactNode;
+  renderTime?: (heading: FrameRow) => ReactNode;
+  rows: number[];
+  timeZone: string;
+}) => {
+  const { formatRowTime, timeFormat } = useFormat();
+  const { opensAtEnd, swipeBack } = useOpensAtEnd(days[0]);
+
+  const [today] = toZonedClockTime(new Date(), timeZone).split("T");
+  // Short cells label the hours only; the rest keep their time for screen readers.
+  const hourly = MINUTES_PER_HOUR % cell === 0;
+  const widths = columnWidths(hourly, timeFormat);
+  const pansSideways = daysSwipe(days, { onNextDays, onPreviousDays });
+
+  const pinnedDay = (day: string, col: number) =>
+    renderDay({ col, day, isPinnedCopy: true, isToday: day === today });
+
+  const showPreviousDays =
+    onPreviousDays === undefined
+      ? undefined
+      : () => {
+          swipeBack();
+          onPreviousDays();
+        };
+
+  // Keyed by its first day, so another week starts afresh rather than scrolled part way.
+  return (
+    <GridScroller
+      dayHeading={pinnedDay}
+      dayStates={dayStates}
+      days={days}
+      headerTop={headerTop}
+      key={days[0]}
+      nextDays={nextDays}
+      onNextDays={onNextDays}
+      onPreviousDays={showPreviousDays}
+      opensAtEnd={opensAtEnd}
+      previousDays={previousDays}
+      widths={widths}
+    >
+      <table
+        aria-label={label}
+        className="w-full table-fixed border-collapse select-none"
+      >
+        <thead>
+          <tr>
+            <th
+              className={cn(HEADING_CLASS, headerTop, widths.time)}
+              scope="col"
+            >
+              <span className="sr-only">Time</span>
+            </th>
+            {days.map((day, col) => (
+              <th
+                aria-current={day === today ? "date" : undefined}
+                className={cn(
+                  HEADING_CLASS,
+                  COLUMN_RULE,
+                  headerTop,
+                  daysOverflow(days) && widths.phoneDay
+                )}
+                key={day}
+                scope="col"
+              >
+                <div className="flex h-8 items-center justify-center max-sm:not-focus-within:sr-only">
+                  {renderDay({
+                    col,
+                    day,
+                    isPinnedCopy: false,
+                    isToday: day === today,
+                  })}
+                </div>
+              </th>
+            ))}
+          </tr>
+          {/* Room for the first time label, which sits on its line half above the row.
+              It scrolls away, so the pinned headings stay compact. */}
+          <tr>
+            <td className="h-3 p-0 max-sm:h-2" />
+            {days.map((day) => (
+              <td
+                className="border-l-grid-line max-sm:last:border-r-grid-line border-l p-0 max-sm:last:border-r"
+                key={day}
+              />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((start, row) => {
+            const onHour = start % MINUTES_PER_HOUR === 0;
+
+            return (
+              <tr key={start}>
+                <th
+                  // On a phone the background covers the days as they pass under it.
+                  className="text-muted-foreground max-sm:bg-background relative p-0 text-right align-top text-xs font-normal tabular-nums max-sm:sticky max-sm:left-0 max-sm:z-20"
+                  scope="row"
+                >
+                  {renderTime({
+                    row,
+                    shown: !hourly || onHour,
+                    time: formatRowTime(start),
+                  })}
+                </th>
+                {days.map((day, col) => (
+                  <Fragment key={day}>
+                    {renderCell({
+                      col,
+                      day,
+                      lines: {
+                        lastCol: col === days.length - 1,
+                        lastRow: row === rows.length - 1,
+                        onHour,
+                        pansSideways,
+                      },
+                      row,
+                      start,
+                    })}
+                  </Fragment>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </GridScroller>
+  );
+};

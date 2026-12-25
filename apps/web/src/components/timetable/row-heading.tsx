@@ -2,9 +2,7 @@ import { Button } from "@bmc/ui/components/button";
 
 import type { Range } from "./ranges";
 import { isCovered, toggleRanges } from "./ranges";
-
-// Up beside the line the row starts on.
-const ON_LINE = "relative -top-2";
+import { TimeLabel } from "./time-label";
 
 // A row's time label. Given times on offer, it is a button filling the row that picks them
 // on every day shown, or clears them.
@@ -23,9 +21,7 @@ export const RowHeading = ({
   time: string;
 }) => {
   if (offered.length === 0) {
-    return (
-      <span className={shown ? `${ON_LINE} pr-1` : "sr-only"}>{time}</span>
-    );
+    return <TimeLabel shown={shown} time={time} />;
   }
 
   const allPicked = offered.every((range) => isCovered(blocks, range));
@@ -42,7 +38,7 @@ export const RowHeading = ({
       size="sm"
       variant="ghost"
     >
-      {shown ? <span className={ON_LINE}>{time}</span> : null}
+      {shown ? <span className="relative -top-2">{time}</span> : null}
     </Button>
   );
 };

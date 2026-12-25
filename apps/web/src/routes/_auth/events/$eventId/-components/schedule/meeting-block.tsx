@@ -56,7 +56,8 @@ export const MeetingBlock = ({
       <PopoverTrigger
         aria-label={`${guestNames || "No guests"}, ${name}`}
         className={cn(
-          "focus-visible:ring-ring/50 flex w-full min-w-0 flex-col gap-1 rounded-sm px-1.5 py-1 text-left text-xs transition-colors outline-none focus-visible:ring-3",
+          // The margin keeps a focused meeting clear of the headings a phone pins.
+          "focus-visible:ring-ring/50 flex w-full min-w-0 flex-col gap-1 rounded-sm px-1.5 py-1 text-left text-xs transition-colors outline-none focus-visible:ring-3 max-sm:scroll-mt-48",
           LOOK[meeting.status]
         )}
       >

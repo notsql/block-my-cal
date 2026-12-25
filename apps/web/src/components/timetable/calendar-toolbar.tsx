@@ -36,12 +36,10 @@ export const CalendarToolbar = ({
       ) : null}
       <div className="ml-auto">
         <WeekNav
-          days={days}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           onNext={onNext}
           onPrevious={onPrevious}
-          showsDates={false}
         />
       </div>
     </div>

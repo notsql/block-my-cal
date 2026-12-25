@@ -8,6 +8,8 @@ import type {
   Ref,
 } from "react";
 
+import type { CellLines } from "./cell-lines";
+import { cellLinesClass } from "./cell-lines";
 import type { Point } from "./use-drag-paint";
 
 export interface CellHandlers {
@@ -24,10 +26,7 @@ export const GridCell = ({
   handlers,
   joinsAbove = false,
   label,
-  lastCol,
-  lastRow,
-  onHour,
-  pansSideways = false,
+  lines,
   point,
   ref,
   tint,
@@ -41,11 +40,8 @@ export const GridCell = ({
   // Part of the same block as the cell above, so the line between them softens.
   joinsAbove?: boolean;
   label: string;
-  lastCol: boolean;
-  lastRow: boolean;
-  onHour: boolean;
-  // On a phone, a sideways swipe scrolls the days instead of painting.
-  pansSideways?: boolean;
+  // Where these pan sideways, a swipe on a phone scrolls the days instead of painting.
+  lines: CellLines;
   point: Point;
   ref: Ref<HTMLButtonElement>;
   // The resting fill of a cell that can be picked.
@@ -69,16 +65,11 @@ export const GridCell = ({
   return (
     <td
       className={cn(
-        "border-l-grid-line border-t border-l p-0",
-        onHour ? "border-t-border" : "border-t-grid-line",
+        cellLinesClass(lines),
+        "p-0",
         // The fill runs under the softened lines, which would otherwise show the white page.
         blockTime && "border-t-primary bg-primary",
-        joinsAbove && "border-t-primary-foreground/25 bg-primary",
-        // From sm up the box around the grid draws its outer edges.
-        lastCol && "max-sm:border-r-grid-line max-sm:border-r",
-        lastRow && "max-sm:border-b",
-        // The last day has no room to its right, so it never comes to rest on the left.
-        pansSideways && !lastCol && "max-sm:snap-start"
+        joinsAbove && "border-t-primary-foreground/25 bg-primary"
       )}
     >
       {blockTime}
@@ -88,7 +79,7 @@ export const GridCell = ({
         className={cn(
           "aria-pressed:bg-primary aria-pressed:hover:bg-primary aria-disabled:bg-foreground/10 aria-disabled:hover:bg-foreground/10 flex h-6 w-full min-w-0 touch-none rounded-none px-0 transition-none focus-visible:relative focus-visible:z-10 aria-disabled:cursor-not-allowed pointer-coarse:h-9",
           // The margins keep a focused cell clear of the pinned headings and the save bar.
-          pansSideways &&
+          lines.pansSideways &&
             "max-sm:touch-pan-x max-sm:scroll-mt-48 max-sm:scroll-mb-20",
           tint
         )}
