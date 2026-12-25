@@ -30,6 +30,7 @@ export const ScheduleGuests = ({
           onPageChange={onPageChange}
           page={page}
           pages={pageCount(shown)}
+          timeZone={props.event.timeZone}
           total={shown.length}
         />
       </>
@@ -45,7 +46,12 @@ export const ScheduleGuests = ({
   return (
     <>
       <ScheduleList {...props} rows={rows} />
-      <ShowMore onMore={more} shown={rows.length} total={shown.length} />
+      <ShowMore
+        onMore={more}
+        shown={rows.length}
+        timeZone={props.event.timeZone}
+        total={shown.length}
+      />
     </>
   );
 };

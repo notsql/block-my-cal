@@ -226,6 +226,8 @@ The working availability grid keeps its own geometry. From sm it sits in a panel
 
 The schedule's calendar view is the same panel, toolbar, headings and phone layout with no save bar, and taller rows that hold each meeting as a block in the cell it starts in.
 
+From lg the schedule has one toolbar row, stuck under the event bar on plain paper: search, status and the view on the left, actions on the right. No intro line sits above it, and the time zone goes in the footer beside the guest count, or below the calendar. Ticking guests swaps only the actions, for the count, a clear button, Remove, and either Schedule, when every ticked guest is waiting, or Send, when every one has a draft ready. The search box gives way first, and the row never wraps or changes height.
+
 The guest booking calendar is the same grid, toolbar and headings, filled with the teams' tint where a time is free and mist-grey where it isn't. From sm it is a rounded box in the guest card with every date in a strip above it, and the page scrolls. On phones the strip's dots (ring for free, filled for picked) move into the week row. Its headings read "Mon 11" too; dates written out in text stay DD/MM.
 
 Breakpoints are Tailwind's defaults: sm 640px, md 768px, lg 1024px.

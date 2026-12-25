@@ -6,7 +6,7 @@ import { guestCount } from "./guest-count";
 import type { Guest } from "./guest-types";
 import { RemoveGuestsDialog } from "./remove-guests-dialog";
 
-// Removes the ticked guests from the selection bar.
+// Removes the ticked guests from the toolbar, where the count beside it says how many.
 export const RemoveGuestsButton = ({
   guests,
   onRemoved,
@@ -22,11 +22,13 @@ export const RemoveGuestsButton = ({
 
   return (
     <>
-      <Button disabled={guests.length === 0} onClick={ask} variant="outline">
+      <Button
+        aria-label={`Remove ${guestCount(guests.length)}`}
+        onClick={ask}
+        variant="outline"
+      >
         <UserMinusIcon aria-hidden="true" />
-        {guests.length === 0
-          ? "Remove guests"
-          : `Remove ${guestCount(guests.length)}`}
+        Remove
       </Button>
       <RemoveGuestsDialog
         guests={guests}

@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
@@ -163,9 +164,10 @@ describe("guest slot service", () => {
         .set({ submittedAt: new Date("2027-01-09T00:00:00Z") })
         .where(eq(guestTable.id, guestId));
     };
-    const schedule = async (now = NOW) =>
+    const schedule = async (now = NOW, guestIds?: string[]) =>
       await scheduleWaitingGuests(db, {
         eventId,
+        guestIds,
         now,
         replyToId: host.id,
         webUrl: WEB_URL,
@@ -342,6 +344,124 @@ describe("guest slot service", () => {
         unplaced: 1,
       });
       expect(await statusOf(gina.id)).toBe("unassigned");
+    });
+
+    describe("for given guests only", () => {
+      const guestRow = async (guestId: string) =>
+        await db.query.guest.findFirst({ where: { id: guestId } });
+      const guestsMet = async () =>
+        (await meetingsOf(db, eventId)).flatMap(({ meetingGuests }) =>
+          meetingGuests.map(({ guestId }) => guestId)
+        );
+
+      it("drafts meetings for them, leaving other waiting guests as they were", async () => {
+        const gina = await submit("gina@example.com", [slot("01:00")]);
+        const hal = await submit("hal@example.com", [slot("01:00")]);
+        const ivy = await submit("ivy@example.com", [slot("02:00")]);
+        // First in line for the time Hal wants, had she been given too.
+        await submittedFirst(gina.id);
+        await db
+          .update(guestTable)
+          .set({ status: "unassigned" })
+          .where(eq(guestTable.id, ivy.id));
+        const before = [await guestRow(gina.id), await guestRow(ivy.id)];
+        const emailed = (await emailsSent(db)).length;
+
+        expect(await schedule(NOW, [hal.id])).toEqual({
+          scheduled: 1,
+          unplaced: 0,
+        });
+
+        expect(await guestsMet()).toEqual([hal.id]);
+        expect(await statusOf(hal.id)).toBe("drafted");
+        expect([await guestRow(gina.id), await guestRow(ivy.id)]).toEqual(
+          before
+        );
+        expect(await emailsSent(db)).toHaveLength(emailed);
+      });
+
+      it("emails a new link only to a given guest it newly cannot place", async () => {
+        // Choices are still open once the slots have started, so a link is sent.
+        await db
+          .update(event)
+          .set({ bulkDeadline: new Date("2027-01-11T12:00:00Z") })
+          .where(eq(event.id, eventId));
+        const gina = await submit("gina@example.com", [slot("01:00")]);
+        const hal = await submit("hal@example.com", [slot("01:00")]);
+        const ivy = await submit("ivy@example.com", [slot("01:00")]);
+        await db
+          .update(guestTable)
+          .set({ status: "unassigned" })
+          .where(eq(guestTable.id, ivy.id));
+        const others = [await guestRow(gina.id), await guestRow(ivy.id)];
+        const emailed = (await emailsSent(db)).length;
+
+        // Everybody's only time has started.
+        expect(await schedule(slot("01:15"), [hal.id, ivy.id])).toEqual({
+          scheduled: 0,
+          unplaced: 2,
+        });
+
+        expect(await statusOf(hal.id)).toBe("unassigned");
+        expect((await emailRecipients(db)).slice(emailed)).toEqual([
+          { guestId: hal.id, replyToId: host.id },
+        ]);
+        expect((await lastEmailedGuest(db)).id).toBe(hal.id);
+        expect([await guestRow(gina.id), await guestRow(ivy.id)]).toEqual(
+          others
+        );
+      });
+
+      it.each(["invited", "drafted", "sent", "accepted", "cancelled"] as const)(
+        "ignores a given guest who is %s, without counting them",
+        async (status) => {
+          const gina = await submit("gina@example.com", [slot("01:00")]);
+          const hal = await submit("hal@example.com", [slot("01:30")]);
+          const notGiven = await submit("ivy@example.com", [slot("02:00")]);
+          await db
+            .update(guestTable)
+            .set({ status })
+            .where(eq(guestTable.id, gina.id));
+          const before = await guestRow(gina.id);
+          const emailed = (await emailsSent(db)).length;
+
+          expect(await schedule(NOW, [gina.id, hal.id])).toEqual({
+            scheduled: 1,
+            unplaced: 0,
+          });
+
+          expect(await guestsMet()).toEqual([hal.id]);
+          expect(await guestRow(gina.id)).toEqual(before);
+          expect(await statusOf(notGiven.id)).toBe("submitted");
+          expect(await emailsSent(db)).toHaveLength(emailed);
+        }
+      );
+
+      it("ignores guests of another event and ones that do not exist", async () => {
+        const gina = await submit("gina@example.com", [slot("01:00")]);
+        const notGiven = await submit("ivy@example.com", [slot("02:00")]);
+        const otherEvent = await insertEvent(db);
+        const stranger = await insertGuest(db, { eventId: otherEvent.id });
+        const before = await guestRow(stranger.id);
+        const emailed = (await emailsSent(db)).length;
+
+        expect(
+          await schedule(NOW, [stranger.id, newId("gst"), gina.id])
+        ).toEqual({ scheduled: 1, unplaced: 0 });
+
+        expect(await guestsMet()).toEqual([gina.id]);
+        expect(await statusOf(notGiven.id)).toBe("submitted");
+        expect(await guestRow(stranger.id)).toEqual(before);
+        expect(await meetingsOf(db, otherEvent.id)).toEqual([]);
+        expect(await emailsSent(db)).toHaveLength(emailed);
+      });
+
+      it("schedules nobody when given nobody", async () => {
+        const gina = await submit("gina@example.com", [slot("01:00")]);
+
+        expect(await schedule(NOW, [])).toEqual({ scheduled: 0, unplaced: 0 });
+        expect(await statusOf(gina.id)).toBe("submitted");
+      });
     });
   });
 });

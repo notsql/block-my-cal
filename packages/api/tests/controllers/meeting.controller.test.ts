@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -8,6 +9,7 @@ import {
   contextFor,
   createTestDb,
   createUser,
+  insertGuest,
   insertMember,
 } from "../helpers/db";
 import {
@@ -159,5 +161,82 @@ describe("meeting controller", () => {
         { context: contextFor(db, alice) }
       )
     ).toEqual({ scheduled: 0, unplaced: 0 });
+  });
+
+  describe("scheduleGuests", () => {
+    it("is only for organisers", async () => {
+      const waiting = await insertGuest(db, {
+        eventId,
+        email: "hal@example.com",
+      });
+      const bob = await createUser(db, "bob");
+      const input = { eventId, guestIds: [waiting.id] };
+
+      await expect(
+        call(appRouter.meeting.scheduleGuests, input, {
+          context: contextFor(db, bob),
+        })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "host",
+        status: "active",
+      });
+      await expect(
+        call(appRouter.meeting.scheduleGuests, input, {
+          context: contextFor(db, bob),
+        })
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(
+        (await db.query.guest.findFirst({ where: { id: waiting.id } }))?.status
+      ).toBe("submitted");
+    });
+
+    it("schedules only the guests given", async () => {
+      // Neither has chosen a time, so neither can be placed.
+      const hal = await insertGuest(db, { eventId, email: "hal@example.com" });
+      const ivy = await insertGuest(db, { eventId, email: "ivy@example.com" });
+
+      expect(
+        await call(
+          appRouter.meeting.scheduleGuests,
+          { eventId, guestIds: [hal.id] },
+          { context: contextFor(db, alice) }
+        )
+      ).toEqual({ scheduled: 0, unplaced: 1 });
+
+      const statusOf = async (id: string) =>
+        (await db.query.guest.findFirst({ where: { id } }))?.status;
+      expect(await statusOf(hal.id)).toBe("unassigned");
+      expect(await statusOf(ivy.id)).toBe("submitted");
+    });
+
+    it("takes up to 200 guests", async () => {
+      expect(
+        await call(
+          appRouter.meeting.scheduleGuests,
+          {
+            eventId,
+            guestIds: Array.from({ length: 200 }, () => newId("gst")),
+          },
+          { context: contextFor(db, alice) }
+        )
+      ).toEqual({ scheduled: 0, unplaced: 0 });
+    });
+
+    it.each<[string, () => string[]]>([
+      ["no guests", () => []],
+      ["201 guests", () => Array.from({ length: 201 }, () => newId("gst"))],
+      ["an ID that is not a guest's", () => [newId("mtg")]],
+    ])("refuses %s", async (_case, guestIds) => {
+      await expect(
+        call(
+          appRouter.meeting.scheduleGuests,
+          { eventId, guestIds: guestIds() },
+          { context: contextFor(db, alice) }
+        )
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
   });
 });

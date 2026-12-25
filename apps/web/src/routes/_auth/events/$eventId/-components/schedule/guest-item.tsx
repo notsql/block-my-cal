@@ -109,7 +109,10 @@ export const GuestItem = ({
         ) : null}
       </ItemActions>
       {meeting === null || name === null ? (
-        <WaitingSlot picked={guest.slotStarts.length} />
+        // On a line of its own, where a meeting's time would be; gone when nothing is picked.
+        <div className="basis-full empty:hidden">
+          <WaitingSlot picked={guest.slotStarts.length} />
+        </div>
       ) : (
         // The meeting under the guest: when and where on one line, the panel on the next.
         <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">

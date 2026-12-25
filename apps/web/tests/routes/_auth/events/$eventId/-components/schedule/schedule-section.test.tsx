@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
 import type { Guest } from "@/routes/_auth/events/$eventId/-components/schedule/guest-types";
@@ -24,7 +25,7 @@ import { eventFixture } from "../event-fixture";
 import { guestFixture } from "./guest-fixture";
 import { EVENT_ID, meetingFixture, teams } from "./meeting-fixture";
 
-const { calls } = vi.hoisted(() => ({
+const { calls, toast } = vi.hoisted(() => ({
   calls: {
     cancel: vi.fn(),
     clearHost: vi.fn(),
@@ -37,11 +38,15 @@ const { calls } = vi.hoisted(() => ({
     release: vi.fn(),
     remove: vi.fn(),
     scheduleAll: vi.fn(),
+    scheduleGuests: vi.fn(),
     send: vi.fn(),
     setBlocks: vi.fn(),
     swapHost: vi.fn(),
   },
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
+
+vi.mock("sonner", () => ({ toast }));
 
 vi.mock("@/utils/orpc", () => {
   const mutation = (fn: unknown) => ({
@@ -54,6 +59,7 @@ vi.mock("@/utils/orpc", () => {
         cancel: mutation(calls.cancel),
         release: mutation(calls.release),
         scheduleAll: mutation(calls.scheduleAll),
+        scheduleGuests: mutation(calls.scheduleGuests),
         send: mutation(calls.send),
         list: { key: () => ["meeting", "list"] },
         listMine: { key: () => ["meeting", "listMine"] },
@@ -94,7 +100,12 @@ vi.mock("@/utils/orpc", () => {
   };
 });
 
-const TIME_ZONE_NOTE = /Times are in Asia\/Singapore\./u;
+const ORGANISER_INTRO = "Drafts stay private until you send them.";
+const HOST_INTRO = "The guests on your meetings.";
+const TIME_ZONE_NOTE = "Times in Asia/Singapore";
+const DIALOG_TIME_ZONE_NOTE = "Times are in Asia/Singapore.";
+// Either wording, so a leftover note counts as a second one.
+const ANY_TIME_ZONE_NOTE = /Times (?:are )?in /u;
 const HOSTS_TOLD = /hosts/u;
 const CANCELLED_EMAIL = /email them that it is cancelled/u;
 const ANY_ACTIONS = /(?:Guest|Meeting) actions/u;
@@ -102,7 +113,6 @@ const DRAFT_NAME = "Sat 09/01 10:00–10:30";
 const SENT_NAME = "Sun 10/01 09:00–09:30";
 // Any accessible name at all: a guest's list item has one, a panel seat's has none.
 const NAMED = /./u;
-const WAITING = /waiting/u;
 const EDITABLE = /^(?:Interviewer|Room)/u;
 const WHEN = /^When, /u;
 const JAN_9 = /January 9th/u;
@@ -111,6 +121,7 @@ const JAN_11 = /January 11th/u;
 const SHOW_ALL = /^Show all/u;
 const REMOVE = /^Remove/u;
 const SEND = /^Send/u;
+const SCHEDULE = /^Schedule/u;
 const INTERVIEWER = /^Interviewer/u;
 
 const draft = meetingFixture();
@@ -259,6 +270,13 @@ const members: Member[] = [
     teamIds: [MECHANICAL],
   }),
 ];
+
+const barbara = guestFixture({
+  email: "barbara@example.com",
+  id: "gst_01jh0000000000000000000006",
+  name: "Barbara Liskov",
+  status: "unassigned",
+});
 
 const invited = guestFixture({
   email: "brian@example.com",
@@ -432,10 +450,72 @@ const chooseAction = async (meetingName: string, action: string) => {
   fireEvent.click(await screen.findByRole("menuitem", { name: action }));
 };
 
+// The section as its page holds it, so pressing a view tab really changes the view.
+const SwitchingSection = () => {
+  const [view, setView] = useState<ScheduleView>("table");
+
+  return (
+    <ScheduleSection
+      event={eventFixture({ format: "hybrid" })}
+      guests={[grace, alan, ada, linus]}
+      meetings={[draft, flagged, sent]}
+      members={members}
+      onViewChange={setView}
+      rooms={rooms}
+      teams={teams}
+      view={view}
+    />
+  );
+};
+
+const findToolbar = async (): Promise<HTMLElement> =>
+  await screen.findByRole("toolbar", { name: "Schedule actions" });
+
+const tick = async (guest: Guest) => {
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: `Select ${guest.name}` })
+  );
+};
+
+// Schedules one guest from the menu on their row.
+const scheduleFromMenu = async (guest: Guest) => {
+  fireEvent.click(
+    await screen.findByRole("button", { name: `Guest actions, ${guest.name}` })
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Schedule guest" })
+  );
+};
+
+// No text introduces the schedule, for organisers or hosts.
+const expectNoIntro = () => {
+  expect(screen.queryByText(ORGANISER_INTRO)).toBeNull();
+  expect(screen.queryByText(HOST_INTRO)).toBeNull();
+};
+
+const expectInOrder = (elements: HTMLElement[]) => {
+  const inPage = elements.toSorted((a, b) =>
+    a.compareDocumentPosition(b) === Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+  );
+
+  expect(elements).toEqual(inPage);
+};
+
+// The one time zone note on the screen, wherever it sits.
+const onlyZoneNote = (): HTMLElement => {
+  const note = screen.getByText(TIME_ZONE_NOTE);
+  expect(screen.getAllByText(ANY_TIME_ZONE_NOTE)).toEqual([note]);
+
+  return note;
+};
+
 describe("ScheduleSection", () => {
   beforeEach(() => {
     for (const fn of Object.values(calls)) {
       fn.mockReset().mockResolvedValue({});
+    }
+    for (const fn of Object.values(toast)) {
+      fn.mockReset();
     }
     calls.reassign.mockResolvedValue({ warnings: [] });
     calls.move.mockResolvedValue({ warnings: [] });
@@ -444,7 +524,7 @@ describe("ScheduleSection", () => {
       async ({ meetingId }: { meetingId: string }) =>
         await Promise.resolve(availableTimes[meetingId] ?? [])
     );
-    calls.scheduleAll.mockResolvedValue({ scheduled: 1, unplaced: 0 });
+    calls.scheduleGuests.mockResolvedValue({ scheduled: 1, unplaced: 0 });
     calls.send.mockResolvedValue([]);
   });
 
@@ -796,24 +876,223 @@ describe("ScheduleSection", () => {
     ).toBeNull();
   });
 
-  it("swaps the search, status and view controls for the selection actions while guests are ticked", async () => {
-    renderSection();
+  describe("the toolbar", () => {
+    it("holds search, status, the view, then only Invite guest, each once", async () => {
+      renderSection();
 
-    fireEvent.click(
-      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
-    );
+      const toolbar = within(await findToolbar());
+      const invite = toolbar.getByRole("button", { name: "Invite guest" });
+      const search = toolbar.getByRole("button", { name: "Search guests" });
+      expectInOrder([
+        search,
+        toolbar.getByRole("combobox", { name: "Status" }),
+        toolbar.getByRole("tablist", { name: "View" }),
+        invite,
+      ]);
+      expect(toolbar.getAllByRole("button")).toEqual([search, invite]);
+      expect(
+        screen.getAllByRole("button", { name: "Invite guest" })
+      ).toHaveLength(1);
+      expect(screen.getAllByRole("tablist", { name: "View" })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+    });
 
-    screen.getByText("1 selected");
-    screen.getByRole("button", { name: "Send 1 meeting" });
-    expect(screen.queryByRole("button", { name: "Search guests" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
-    expect(screen.queryByRole("tablist", { name: "View" })).toBeNull();
+    it("swaps only the actions while guests are ticked, until the selection is cleared", async () => {
+      renderSection();
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+      await tick(grace);
 
-    screen.getByRole("button", { name: "Search guests" });
-    screen.getByRole("combobox", { name: "Status" });
-    screen.getByRole("tablist", { name: "View" });
+      const toolbar = within(await findToolbar());
+      const view = toolbar.getByRole("tablist", { name: "View" });
+      expectInOrder([
+        toolbar.getByRole("button", { name: "Search guests" }),
+        toolbar.getByRole("combobox", { name: "Status" }),
+        view,
+      ]);
+      for (const name of [
+        "Clear selection",
+        "Remove 1 guest",
+        "Send 1 meeting",
+      ]) {
+        expectInOrder([view, toolbar.getByRole("button", { name })]);
+      }
+      expect(screen.queryByRole("button", { name: "Invite guest" })).toBeNull();
+      expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+
+      fireEvent.click(toolbar.getByRole("button", { name: "Clear selection" }));
+
+      toolbar.getByRole("button", { name: "Invite guest" });
+      expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+      expect(screen.queryByText("1 selected")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Clear selection" })
+      ).toBeNull();
+      expect(screen.queryByRole("button", { name: REMOVE })).toBeNull();
+      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    });
+
+    it("announces how many guests are ticked", async () => {
+      renderSection();
+
+      await tick(grace);
+      expect(within(await findToolbar()).getByRole("status").textContent).toBe(
+        "1 selected"
+      );
+
+      await tick(alan);
+      expect(within(await findToolbar()).getByRole("status").textContent).toBe(
+        "2 selected"
+      );
+    });
+
+    it("keeps the search and status in force when a guest is ticked and cleared", async () => {
+      renderSection();
+      await pickOption("Status", "Scheduled (2)");
+      await searchFor("grace");
+
+      const toolbar = within(await findToolbar());
+      const expectKept = () => {
+        expect(
+          toolbar.getByRole("searchbox", { name: "Search guests" })
+        ).toHaveProperty("value", "grace");
+        expect(
+          toolbar.getByRole("combobox", { name: "Status" }).textContent
+        ).toContain("Scheduled (2)");
+        expect(guestCells()).toEqual([cell(grace)]);
+      };
+
+      await tick(grace);
+      toolbar.getByText("1 selected");
+      expectKept();
+
+      fireEvent.click(toolbar.getByRole("button", { name: "Clear selection" }));
+      expectKept();
+    });
+
+    it("keeps guests ticked, and acts on them, once a search hides them", async () => {
+      renderSection();
+      await tick(grace);
+      await tick(ada);
+
+      await searchFor("ada");
+
+      expect(guestCells()).toEqual([cell(ada)]);
+      const toolbar = within(await findToolbar());
+      toolbar.getByText("2 selected");
+      fireEvent.click(toolbar.getByRole("button", { name: "Remove 2 guests" }));
+      fireEvent.click(
+        within(
+          await screen.findByRole("alertdialog", { name: "Remove 2 guests?" })
+        ).getByRole("button", { name: "Remove guests" })
+      );
+
+      await waitFor(() => {
+        expect(
+          calls.remove.mock.calls.map(([input]) => input.guestId).toSorted()
+        ).toEqual([grace.id, ada.id].toSorted());
+      });
+    });
+
+    it("keeps guests ticked, and sends to them, once a status hides them", async () => {
+      renderSection();
+      await tick(grace);
+
+      await pickOption("Status", "Confirmed (1)");
+
+      await waitFor(() => {
+        expect(guestCells()).toEqual([cell(ada)]);
+      });
+      const toolbar = within(await findToolbar());
+      toolbar.getByText("1 selected");
+      fireEvent.click(toolbar.getByRole("button", { name: "Send 1 meeting" }));
+      fireEvent.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", {
+          name: "Send",
+        })
+      );
+
+      await waitFor(() => {
+        expect(calls.send.mock.calls[0]?.[0]).toEqual({
+          eventId: EVENT_ID,
+          meetingIds: [draft.id],
+        });
+      });
+    });
+
+    it("puts the ticks aside on the calendar and brings them back on the table", async () => {
+      renderWithRouter(<SwitchingSection />);
+      await tick(grace);
+
+      const toolbar = within(await findToolbar());
+      fireEvent.click(screen.getByRole("tab", { name: "Calendar" }));
+
+      await toolbar.findByRole("button", { name: "Invite guest" });
+      expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+      expect(screen.queryByText("1 selected")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Clear selection" })
+      ).toBeNull();
+      expect(screen.queryByRole("button", { name: REMOVE })).toBeNull();
+      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+
+      fireEvent.click(screen.getByRole("tab", { name: "Table" }));
+
+      await toolbar.findByText("1 selected");
+      toolbar.getByRole("button", { name: "Remove 1 guest" });
+      expect(
+        screen
+          .getByRole("checkbox", { name: "Select Grace Hopper" })
+          .getAttribute("aria-checked")
+      ).toBe("true");
+      expect(screen.queryByRole("button", { name: "Invite guest" })).toBeNull();
+    });
+
+    it("holds only Invite guest when there are no guests", async () => {
+      renderSection({ guests: [], meetings: [] });
+
+      const toolbar = within(await findToolbar());
+      expect(toolbar.getAllByRole("button")).toEqual([
+        toolbar.getByRole("button", { name: "Invite guest" }),
+      ]);
+      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
+      expect(screen.queryByRole("tablist", { name: "View" })).toBeNull();
+      screen.getByText("No guests yet.");
+    });
+
+    it("stays complete above the message when nothing matches", async () => {
+      renderSection();
+
+      await searchFor("nobody");
+
+      const row = await findToolbar();
+      const toolbar = within(row);
+      toolbar.getByRole("searchbox", { name: "Search guests" });
+      toolbar.getByRole("combobox", { name: "Status" });
+      toolbar.getByRole("button", { name: "Invite guest" });
+      expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+      toolbar.getByRole("tablist", { name: "View" });
+      expectInOrder([row, screen.getByText("No guests match.")]);
+    });
+
+    it("gives hosts search, status and the view, but no actions or ticks", async () => {
+      renderSection({
+        event: eventFixture({ role: "host" }),
+        meetings: [draft],
+      });
+
+      const toolbar = within(await findToolbar());
+      const search = toolbar.getByRole("button", { name: "Search guests" });
+      expect(toolbar.getAllByRole("button")).toEqual([search]);
+      expectInOrder([
+        search,
+        toolbar.getByRole("combobox", { name: "Status" }),
+        toolbar.getByRole("tablist", { name: "View" }),
+      ]);
+      expect(screen.queryByRole("button", { name: "Invite guest" })).toBeNull();
+      expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+    });
   });
 
   it("shows the search box only once the search button is pressed", async () => {
@@ -939,61 +1218,64 @@ describe("ScheduleSection", () => {
   });
 
   describe.each([
-    ["invited", "Linus Torvalds"],
-    ["submitted", "Linus Torvalds"],
-    ["unassigned", "Linus Torvalds"],
-    ["cancelled", "Linus Torvalds"],
-    ["invited", ""],
-  ] as const)("a guest with no meeting (%s, named %j)", (status, name) => {
-    const guest = { ...linus, name, status };
-    const label = name === "" ? linus.email : name;
+    ["invited", "Linus Torvalds", ["Remove guest"]],
+    ["submitted", "Linus Torvalds", ["Schedule guest", "Remove guest"]],
+    ["unassigned", "Linus Torvalds", ["Schedule guest", "Remove guest"]],
+    ["cancelled", "Linus Torvalds", ["Remove guest"]],
+    ["invited", "", ["Remove guest"]],
+  ] as const)(
+    "a guest with no meeting (%s, named %j)",
+    (status, name, items) => {
+      const guest = { ...linus, name, status };
+      const label = name === "" ? linus.email : name;
 
-    const askToRemove = async (): Promise<HTMLElement> => {
-      renderSection({ guests: [guest], meetings: [] });
-      fireEvent.click(
-        await screen.findByRole("button", { name: `Guest actions, ${label}` })
-      );
-      const menu = await screen.findByRole("menu");
-      expect(
-        within(menu)
-          .getAllByRole("menuitem")
-          .map((item) => item.textContent)
-      ).toEqual(["Remove guest"]);
-      fireEvent.click(
-        within(menu).getByRole("menuitem", { name: "Remove guest" })
-      );
+      const askToRemove = async (): Promise<HTMLElement> => {
+        renderSection({ guests: [guest], meetings: [] });
+        fireEvent.click(
+          await screen.findByRole("button", { name: `Guest actions, ${label}` })
+        );
+        const menu = await screen.findByRole("menu");
+        expect(
+          within(menu)
+            .getAllByRole("menuitem")
+            .map((item) => item.textContent)
+        ).toEqual(items);
+        fireEvent.click(
+          within(menu).getByRole("menuitem", { name: "Remove guest" })
+        );
 
-      return await screen.findByRole("alertdialog", {
-        name: "Remove 1 guest?",
+        return await screen.findByRole("alertdialog", {
+          name: "Remove 1 guest?",
+        });
+      };
+
+      it("can be removed from a menu on their row", async () => {
+        const dialog = await askToRemove();
+        expect(calls.remove).not.toHaveBeenCalled();
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Remove guest" })
+        );
+
+        await waitFor(() => {
+          expect(calls.remove.mock.calls.map(([input]) => input)).toEqual([
+            { eventId: EVENT_ID, guestId: guest.id },
+          ]);
+        });
       });
-    };
 
-    it("can be removed from a menu on their row", async () => {
-      const dialog = await askToRemove();
-      expect(calls.remove).not.toHaveBeenCalled();
-      fireEvent.click(
-        within(dialog).getByRole("button", { name: "Remove guest" })
-      );
+      it("can be kept after all", async () => {
+        const dialog = await askToRemove();
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Keep guest" })
+        );
 
-      await waitFor(() => {
-        expect(calls.remove.mock.calls.map(([input]) => input)).toEqual([
-          { eventId: EVENT_ID, guestId: guest.id },
-        ]);
+        await waitFor(() => {
+          expect(screen.queryByRole("alertdialog")).toBeNull();
+        });
+        expect(calls.remove).not.toHaveBeenCalled();
       });
-    });
-
-    it("can be kept after all", async () => {
-      const dialog = await askToRemove();
-      fireEvent.click(
-        within(dialog).getByRole("button", { name: "Keep guest" })
-      );
-
-      await waitFor(() => {
-        expect(screen.queryByRole("alertdialog")).toBeNull();
-      });
-      expect(calls.remove).not.toHaveBeenCalled();
-    });
-  });
+    }
+  );
 
   it("gives guests with a meeting only the meeting's menu", async () => {
     renderSection({ guests: [grace, linus], meetings: [draft] });
@@ -1105,12 +1387,74 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("keeps a Schedule heading for screen readers, and the time zone in sight", async () => {
+  it("keeps a Schedule heading for screen readers", async () => {
     renderSection();
 
     await screen.findByRole("heading", { level: 2, name: "Schedule" });
-    screen.getByText(TIME_ZONE_NOTE);
   });
+
+  it.each(["organiser", "host"] as const)(
+    "has no intro for the %s",
+    async (role) => {
+      renderSection({ event: eventFixture({ role }), meetings: [draft] });
+
+      await rowOf("Grace Hopper");
+      expectNoIntro();
+    }
+  );
+
+  it.each(["organiser", "host"] as const)(
+    "shows the %s only that there are no guests, leaving out the time zone",
+    async (role) => {
+      renderSection({
+        event: eventFixture({ role }),
+        guests: [],
+        meetings: [],
+      });
+
+      await screen.findByText("No guests yet.");
+      expectNoIntro();
+      expect(screen.queryByRole("tablist", { name: "View" })).toBeNull();
+      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
+    }
+  );
+
+  it("notes the time zone once, below the table with the page controls", async () => {
+    const many = Array.from({ length: 30 }, (_, index) => waitingGuest(index));
+    renderSection({ guests: many, meetings: [] });
+
+    const table = await screen.findByRole("table");
+    expectInOrder([table, onlyZoneNote()]);
+    expectInOrder([table, screen.getByText("Showing 1–25 of 30")]);
+    screen.getByText("Page 1 of 2");
+  });
+
+  it("notes the time zone once, below the calendar", async () => {
+    renderSection({ view: "calendar" });
+
+    const calendar = await screen.findByRole("table", {
+      name: "Meetings by day and time",
+    });
+    expectInOrder([calendar, onlyZoneNote()]);
+  });
+
+  it("names the event's own time zone", async () => {
+    renderSection({ event: eventFixture({ timeZone: "Europe/London" }) });
+
+    await screen.findByText("Times in Europe/London");
+  });
+
+  it.each(["table", "calendar"] as const)(
+    "leaves out the time zone when no guests match in the %s view",
+    async (view) => {
+      renderSection({ view });
+
+      await searchFor("nobody");
+
+      screen.getByText("No guests match.");
+      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
+    }
+  );
 
   it("switches between the table and the calendar", async () => {
     const onViewChange = vi.fn();
@@ -1394,35 +1738,240 @@ describe("ScheduleSection", () => {
     screen.getByText("Showing 1–25 of 30");
   });
 
-  it("schedules every guest still waiting in one go", async () => {
-    renderSection();
+  describe("scheduling the ticked guests", () => {
+    const guests = [grace, alan, ada, linus, barbara, invited];
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Schedule 1 waiting guest" })
+    const scheduleTicked = async (name: string) => {
+      fireEvent.click(await screen.findByRole("button", { name }));
+      await waitFor(() => {
+        expect(calls.scheduleGuests).toHaveBeenCalledOnce();
+      });
+    };
+
+    it("offers it beside the other actions when every ticked guest is waiting", async () => {
+      renderSection({ guests });
+
+      await tick(linus);
+
+      const toolbar = within(await findToolbar());
+      const view = toolbar.getByRole("tablist", { name: "View" });
+      toolbar.getByText("1 selected");
+      for (const name of [
+        "Clear selection",
+        "Remove 1 guest",
+        "Schedule 1 guest",
+      ]) {
+        expectInOrder([view, toolbar.getByRole("button", { name })]);
+      }
+      expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+
+      await tick(barbara);
+
+      toolbar.getByRole("button", { name: "Schedule 2 guests" });
+    });
+
+    it.each([
+      ["has a draft", grace],
+      ["has accepted", ada],
+      ["has not chosen times", { ...invited, name: "Brian Kernighan" }],
+      ["has cancelled", { ...invited, name: "Brian K", status: "cancelled" }],
+    ] as const)(
+      "stops offering it once a ticked guest %s",
+      async (_case, other) => {
+        renderSection({
+          guests: [
+            linus,
+            ...guests.filter(({ id }) => id !== linus.id && id !== other.id),
+            other,
+          ],
+        });
+
+        await tick(linus);
+        screen.getByRole("button", { name: "Schedule 1 guest" });
+        await tick(other);
+
+        screen.getByRole("button", { name: "Remove 2 guests" });
+        expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+        expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+      }
     );
 
-    await waitFor(() => {
-      expect(calls.scheduleAll.mock.calls[0]?.[0]).toEqual({
-        eventId: EVENT_ID,
+    it("schedules only the ticked guests, then refreshes and clears the selection", async () => {
+      const { queryClient } = cachedList(["guest", "list"], guests);
+      renderSection({ guests, queryClient });
+      await tick(linus);
+      await waitFor(() => {
+        expect(calls.options).toHaveBeenCalledOnce();
       });
+
+      await scheduleTicked("Schedule 1 guest");
+
+      expect(calls.scheduleGuests.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        guestIds: [linus.id],
+      });
+      await screen.findByRole("button", { name: "Invite guest" });
+      expect(screen.queryByText("1 selected")).toBeNull();
+      expect(calls.scheduleAll).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(calls.options).toHaveBeenCalledTimes(2);
+        expect(
+          queryClient.getQueryState(["guest", "list", { input: {} }])
+            ?.isInvalidated
+        ).toBe(true);
+      });
+    });
+
+    it("schedules ticked guests a search has hidden", async () => {
+      renderSection({ guests });
+      await tick(linus);
+      await tick(barbara);
+      await searchFor("linus");
+      expect(guestCells()).toEqual([cell(linus)]);
+
+      await scheduleTicked("Schedule 2 guests");
+
+      const [input] = calls.scheduleGuests.mock.calls[0] ?? [];
+      expect(input.guestIds.toSorted()).toEqual([linus.id, barbara.id]);
+    });
+
+    it("schedules ticked guests a status has hidden", async () => {
+      renderSection({ guests });
+      await tick(linus);
+      await pickOption("Status", "Confirmed (1)");
+      await waitFor(() => {
+        expect(guestCells()).toEqual([cell(ada)]);
+      });
+
+      await scheduleTicked("Schedule 1 guest");
+
+      expect(calls.scheduleGuests.mock.calls[0]?.[0]).toEqual({
+        eventId: EVENT_ID,
+        guestIds: [linus.id],
+      });
+    });
+
+    it("cannot be pressed again while it is under way", async () => {
+      calls.scheduleGuests.mockImplementation(neverSettles);
+      renderSection({ guests });
+      await tick(linus);
+
+      await scheduleTicked("Schedule 1 guest");
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole("button", { name: "Schedule 1 guest" })
+        ).toHaveProperty("disabled", true);
+      });
+    });
+
+    it("says why it failed and keeps the selection", async () => {
+      calls.scheduleGuests.mockRejectedValue(new Error("The event is gone"));
+      renderSection({ guests });
+      await tick(linus);
+
+      await scheduleTicked("Schedule 1 guest");
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+          "The event is gone"
+        );
+      });
+      screen.getByText("1 selected");
+      screen.getByRole("button", { name: "Schedule 1 guest" });
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.warning).not.toHaveBeenCalled();
     });
   });
 
-  it("offers no scheduling when every guest has a meeting", async () => {
-    renderSection({ guests: [grace, alan, ada] });
+  describe.each([
+    {
+      name: "the toolbar",
+      press: async () => {
+        await tick(linus);
+        fireEvent.click(
+          screen.getByRole("button", { name: "Schedule 1 guest" })
+        );
+      },
+    },
+    {
+      name: "a guest's own menu",
+      press: async () => {
+        await scheduleFromMenu(linus);
+      },
+    },
+  ])("the outcome of scheduling from $name", ({ press: pressSchedule }) => {
+    it.each([
+      {
+        description: "Check them, then send.",
+        kind: "success",
+        result: { scheduled: 2, unplaced: 0 },
+        title: "Drafted meetings for 2 guests",
+      },
+      {
+        description:
+          "2 guests couldn't be placed: none of their times are free any more. We email each guest once when this happens.",
+        kind: "warning",
+        result: { scheduled: 1, unplaced: 2 },
+        title: "Drafted meetings for 1 guest",
+      },
+      {
+        description:
+          "1 guest couldn't be placed: none of their times are free any more. We email each guest once when this happens.",
+        kind: "warning",
+        result: { scheduled: 0, unplaced: 1 },
+        title: "No one could be placed",
+      },
+    ] as const)(
+      "is told for $result.scheduled placed and $result.unplaced not",
+      async ({ description, kind, result, title }) => {
+        calls.scheduleGuests.mockResolvedValue(result);
+        renderSection();
 
-    await rowOf("Grace Hopper");
-    expect(screen.queryByRole("button", { name: WAITING })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "No guests waiting" })
-    ).toBeNull();
+        await pressSchedule();
+
+        await waitFor(() => {
+          expect(toast[kind]).toHaveBeenCalledExactlyOnceWith(title, {
+            description,
+          });
+        });
+        expect(toast.error).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  it.each([linus, barbara])(
+    "schedules one waiting guest ($status) from their own menu, whoever is ticked",
+    async (guest) => {
+      renderSection({ guests: [grace, linus, barbara] });
+      await tick(grace);
+
+      await scheduleFromMenu(guest);
+
+      await waitFor(() => {
+        expect(calls.scheduleGuests.mock.calls.map(([input]) => input)).toEqual(
+          [{ eventId: EVENT_ID, guestIds: [guest.id] }]
+        );
+      });
+    }
+  );
+
+  it("says why scheduling from a guest's own menu failed", async () => {
+    calls.scheduleGuests.mockRejectedValue(new Error("The event is gone"));
+    renderSection();
+
+    await scheduleFromMenu(linus);
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith("The event is gone");
+    });
   });
 
   it("leaves scheduling to organisers", async () => {
     renderSection({ event: eventFixture({ role: "host" }), meetings: [draft] });
 
     await rowOf("Grace Hopper");
-    expect(screen.queryByRole("button", { name: WAITING })).toBeNull();
+    expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
     expect(screen.queryByRole("combobox", { name: EDITABLE })).toBeNull();
     expect(screen.queryByRole("button", { name: WHEN })).toBeNull();
   });
@@ -1824,7 +2373,7 @@ describe("ScheduleSection", () => {
             .map((id) => document.querySelector(`[id="${id}"]`)?.textContent)
             .join(" ");
           expect(description).toContain(guest);
-          expect(description).toMatch(TIME_ZONE_NOTE);
+          expect(description).toContain(DIALOG_TIME_ZONE_NOTE);
           within(dialog).getByRole("button", { name: "Close" });
           if (part === "day") {
             await within(dialog).findByRole("grid");
@@ -1894,6 +2443,102 @@ describe("ScheduleSection", () => {
           });
         });
       });
+    });
+
+    it("puts Invite guest first, above the search and menus, with no toolbar", async () => {
+      renderSection();
+
+      await itemOf("Grace Hopper");
+      expectInOrder([
+        screen.getByRole("button", { name: "Invite guest" }),
+        screen.getByRole("searchbox", { name: "Search guests" }),
+        screen.getByRole("button", { name: "Filter" }),
+        screen.getByRole("button", { name: "Sort" }),
+        screen.getByRole("tablist", { name: "View" }),
+      ]);
+      expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
+      expect(screen.queryByRole("toolbar")).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+    });
+
+    it.each(["organiser", "host"] as const)(
+      "has no intro for the %s",
+      async (role) => {
+        renderSection({ event: eventFixture({ role }), meetings: [draft] });
+
+        await itemOf("Grace Hopper");
+        expectNoIntro();
+      }
+    );
+
+    it("schedules a waiting guest from their own menu", async () => {
+      renderSection();
+
+      const menu = await openMenu("Guest actions, Linus Torvalds");
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent)
+      ).toEqual(["Schedule guest", "Remove guest"]);
+      fireEvent.click(
+        within(menu).getByRole("menuitem", { name: "Schedule guest" })
+      );
+
+      await waitFor(() => {
+        expect(calls.scheduleGuests.mock.calls[0]?.[0]).toEqual({
+          eventId: EVENT_ID,
+          guestIds: [linus.id],
+        });
+        expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+          "Drafted meetings for 1 guest",
+          { description: "Check them, then send." }
+        );
+      });
+    });
+
+    it("notes the time zone once, at the foot of the list", async () => {
+      const many = Array.from({ length: 30 }, (_, index) =>
+        waitingGuest(index)
+      );
+      renderSection({ guests: many, meetings: [] });
+
+      await itemOf("Guest 00");
+      const list = screen.getByRole("list", { name: "Guests" });
+      expectInOrder([list, onlyZoneNote()]);
+      expectInOrder([list, screen.getByText("Showing 25 of 30")]);
+    });
+
+    it("notes the time zone once, below the calendar", async () => {
+      renderSection({ view: "calendar" });
+
+      const meeting = await screen.findByRole("button", {
+        name: `Grace Hopper, ${DRAFT_NAME}`,
+      });
+      expectInOrder([meeting, onlyZoneNote()]);
+    });
+
+    it("has only Invite guest, with no intro or time zone, when there are no guests", async () => {
+      renderSection({ guests: [], meetings: [] });
+
+      await screen.findByText("No guests yet.");
+      expect(screen.getAllByRole("button")).toEqual([
+        screen.getByRole("button", { name: "Invite guest" }),
+      ]);
+      expectNoIntro();
+      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
+    });
+
+    it("leaves out the time zone when no guests match", async () => {
+      renderSection();
+
+      await itemOf("Grace Hopper");
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Search guests" }),
+        { target: { value: "nobody" } }
+      );
+
+      await screen.findByText("No guests match.");
+      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
     });
 
     it("leaves out the checkboxes", async () => {

@@ -12,6 +12,7 @@ import {
   createUser,
   idTokenWith,
   insertAccount,
+  insertGuest,
   insertMember,
 } from "../helpers/db";
 import type { BookableEvent } from "../helpers/guest";
@@ -120,6 +121,19 @@ describe("Google Sheets procedures", () => {
       await call(
         appRouter.team.update,
         { eventId, teamId: setUp.techId, name: "Engineering" },
+        asAlice()
+      );
+
+      expect(await sheetJobs()).toHaveLength(1);
+    });
+
+    it("queues a sync after scheduling picked guests", async () => {
+      await linkDirectly();
+      const waiting = await insertGuest(db, { eventId });
+
+      await call(
+        appRouter.meeting.scheduleGuests,
+        { eventId, guestIds: [waiting.id] },
         asAlice()
       );
 

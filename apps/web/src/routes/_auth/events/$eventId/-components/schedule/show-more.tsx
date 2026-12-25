@@ -1,15 +1,19 @@
 import { Button } from "@bmc/ui/components/button";
 import { useEffect, useRef } from "react";
 
-// The foot of the phone's list: how many guests are showing, and a button for the next
+import { ScheduleNote } from "./schedule-note";
+
+// The foot of the phone's list: how many guests are showing, the time zone, and a button for the next
 // lot that also presses itself once scrolled into view, so the list just keeps going.
 export const ShowMore = ({
   onMore,
   shown,
+  timeZone,
   total,
 }: {
   onMore: () => void;
   shown: number;
+  timeZone: string;
   total: number;
 }) => {
   const button = useRef<HTMLButtonElement>(null);
@@ -40,12 +44,14 @@ export const ShowMore = ({
 
   return (
     <div className="flex items-center justify-between gap-3">
-      <p
-        aria-live="polite"
-        className="text-muted-foreground text-sm tabular-nums"
-      >
-        Showing {shown} of {total}
-      </p>
+      <ScheduleNote
+        count={
+          <span aria-live="polite" className="tabular-nums">
+            Showing {shown} of {total}
+          </span>
+        }
+        timeZone={timeZone}
+      />
       {hasMore ? (
         <Button onClick={onMore} ref={button} size="sm" variant="ghost">
           Show more

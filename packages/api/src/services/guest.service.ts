@@ -6,7 +6,7 @@ import { guestTeam } from "@bmc/db/schema/guest-team";
 import type { Booking, BookingWithEvent, GuestView } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
-import { count, eq, inArray, sql } from "drizzle-orm";
+import { count, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import { guestInvitationEmail } from "../emails/guest-invitation";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
@@ -383,7 +383,8 @@ export const countGuestsByStatus = async (
 // Guests with choices but no meeting, in the order they made their choices.
 export const listWaitingGuests = async (
   db: Database,
-  eventId: string
+  eventId: string,
+  guestIds?: string[]
 ): Promise<
   {
     id: string;
@@ -395,6 +396,7 @@ export const listWaitingGuests = async (
   const waiting = await db.query.guest.findMany({
     where: {
       eventId,
+      id: guestIds === undefined ? EmptyFilter : { in: guestIds },
       status: { in: [GuestStatus.Submitted, GuestStatus.Unassigned] },
     },
     columns: { id: true, status: true },

@@ -223,10 +223,17 @@ export const placeChoices = async (
 // Drafts a meeting for every guest still waiting for one, hardest to place first (step 5).
 // Nothing is sent: the organiser reviews the drafts first. Guests none of whose times fit
 // become unassigned, and those newly so are emailed; while the event still takes choices,
-// with a new link to choose again.
+// with a new link to choose again. Given `guestIds`, it touches only those of them who are
+// waiting.
 export const scheduleWaitingGuests = async (
   db: Database,
-  request: { eventId: string; now: Date; replyToId: string; webUrl: string }
+  request: {
+    eventId: string;
+    guestIds?: string[];
+    now: Date;
+    replyToId: string;
+    webUrl: string;
+  }
 ): Promise<ScheduleResult> =>
   await db.transaction(async (tx) => {
     const from = request.now.getTime();
@@ -235,7 +242,7 @@ export const scheduleWaitingGuests = async (
     const [, found, waiting, snapshot] = await Promise.all([
       lockForAssignment(tx, request.eventId),
       findEvent(tx, request.eventId),
-      listWaitingGuests(tx, request.eventId),
+      listWaitingGuests(tx, request.eventId, request.guestIds),
       loadSnapshot(tx, request.eventId),
     ]);
 

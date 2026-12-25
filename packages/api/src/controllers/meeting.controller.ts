@@ -11,6 +11,7 @@ import {
 } from "../services/meeting-status.service";
 
 const MAX_SEND = 200;
+const MAX_SCHEDULE = 200;
 
 const eventIdInput = z.object({ eventId: idSchema("evt") });
 
@@ -29,6 +30,7 @@ export const meetingController = {
         hostMemberId: context.member.id,
       })
   ),
+  // Kept for the deployed web app, which still calls it; newer ones use scheduleGuests.
   scheduleAll: organiserProcedure
     .use(syncsEventSheet)
     .input(eventIdInput)
@@ -36,6 +38,23 @@ export const meetingController = {
       async ({ context }) =>
         await scheduleWaitingGuests(context.db, {
           eventId: context.member.eventId,
+          now: new Date(),
+          replyToId: context.member.id,
+          webUrl: context.webUrl,
+        })
+    ),
+  scheduleGuests: organiserProcedure
+    .use(syncsEventSheet)
+    .input(
+      eventIdInput.extend({
+        guestIds: z.array(idSchema("gst")).min(1).max(MAX_SCHEDULE),
+      })
+    )
+    .handler(
+      async ({ context, input }) =>
+        await scheduleWaitingGuests(context.db, {
+          eventId: context.member.eventId,
+          guestIds: input.guestIds,
           now: new Date(),
           replyToId: context.member.id,
           webUrl: context.webUrl,
