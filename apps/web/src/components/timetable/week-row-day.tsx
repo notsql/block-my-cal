@@ -3,6 +3,8 @@ import { cn } from "@bmc/ui/lib/utils";
 
 import { useFormat } from "@/components/use-format";
 
+import type { DayState } from "./day-state";
+import { DAY_STATE_LABEL } from "./day-state";
 import { WeekDayFace } from "./week-day-face";
 import { WEEK_DAY_CLASS } from "./week-row-classes";
 
@@ -13,6 +15,7 @@ export const WeekRowDay = ({
   pillEnd,
   pillStart,
   shown,
+  state,
 }: {
   day: string;
   index: number;
@@ -21,8 +24,11 @@ export const WeekRowDay = ({
   pillEnd: boolean;
   pillStart: boolean;
   shown: boolean;
+  state?: DayState;
 }) => {
   const { formatDayHeading } = useFormat();
+
+  const name = `Show ${formatDayHeading(day)}`;
 
   const show = () => {
     onShow(index);
@@ -31,7 +37,7 @@ export const WeekRowDay = ({
   return (
     <Button
       aria-current={shown ? "true" : undefined}
-      aria-label={`Show ${formatDayHeading(day)}`}
+      aria-label={state ? `${name}, ${DAY_STATE_LABEL[state]}` : name}
       className={cn(
         WEEK_DAY_CLASS,
         shown && !pillEnd && "rounded-r-none",
@@ -41,7 +47,7 @@ export const WeekRowDay = ({
       type="button"
       variant={shown ? "secondary" : "ghost"}
     >
-      <WeekDayFace day={day} />
+      <WeekDayFace day={day} state={state} />
     </Button>
   );
 };

@@ -63,6 +63,20 @@ export const isCovered = (ranges: Range[], span: Range): boolean =>
     (range) => range.startsAt <= span.startsAt && span.endsAt <= range.endsAt
   );
 
+// Adds every one of `spans`, or removes them all once they are all covered.
+export const toggleRanges = (ranges: Range[], spans: Range[]): Range[] => {
+  const change = spans.every((span) => isCovered(ranges, span))
+    ? removeRange
+    : addRange;
+  let next = ranges;
+
+  for (const span of spans) {
+    next = change(next, span);
+  }
+
+  return next;
+};
+
 export const sameRanges = (a: Range[], b: Range[]): boolean => {
   const left = merge(a);
   const right = merge(b);

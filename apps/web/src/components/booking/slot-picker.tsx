@@ -3,27 +3,19 @@ import { FieldError } from "@bmc/ui/components/field";
 import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useState } from "react";
 
-import { AvailabilityGrid } from "@/components/timetable/availability-grid";
-import {
-  addDays,
-  cellMinutes,
-  hasNextPage,
-  pageDays,
-} from "@/components/timetable/grid-geometry";
+import { cellMinutes } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 import { isCovered } from "@/components/timetable/ranges";
-import { useDaysPerPage } from "@/components/timetable/use-days-per-page";
-import { WeekNav } from "@/components/timetable/week-nav";
 import { useFormat } from "@/components/use-format";
 
 import { errorMessage } from "@/lib/error-message";
 import type { Format } from "@/lib/format";
 import { zoneName } from "@/lib/zone-name";
 
-import { DayStrip } from "./day-strip";
 import { GridLegend } from "./grid-legend";
 import { PickedTimes } from "./picked-times";
-import { groupSlotsByDay, slotRange, slotRanges, slotSpan } from "./slot-days";
+import { SlotCalendar } from "./slot-calendar";
+import { slotRange, slotRanges, slotSpan, statesByDay } from "./slot-days";
 import { StepHeading } from "./step-heading";
 import { ZoneSwitch } from "./zone-switch";
 
@@ -32,22 +24,6 @@ const plural = new Intl.PluralRules("en-GB");
 const EMPTY_CLASS =
   "text-muted-foreground rounded-xl border border-dashed px-4 py-6 text-center text-sm";
 
-// The page asked for, or the last one there is.
-const lastPageAtMost = (
-  firstDay: string,
-  lastDay: string,
-  page: number,
-  perPage: number
-): number => {
-  let shown = 0;
-
-  while (shown < page && hasNextPage(firstDay, lastDay, shown, perPage)) {
-    shown += 1;
-  }
-
-  return shown;
-};
-
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 // "Showing times when Mechanical and Software are both free."
@@ -55,17 +31,6 @@ const sharedNote = (teamNames: string[]): string => {
   const together = teamNames.length === 2 ? "both" : "all";
 
   return `Showing times when ${list.format(teamNames)} are ${together} free.`;
-};
-
-// Every day from the first to the last, free or not.
-const daysBetween = (firstDay: string, lastDay: string): string[] => {
-  const days: string[] = [];
-
-  for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
-    days.push(day);
-  }
-
-  return days;
 };
 
 // Why the timetable ends short of the event's dates, so a disabled arrow isn't a mystery.
@@ -140,7 +105,6 @@ export const SlotPicker = ({
 }) => {
   const format = useFormat();
   const [page, setPage] = useState(0);
-  const perPage = useDaysPerPage();
   const shownZone = inEventZone ? eventTimeZone : localTimeZone;
   const offeredStarts = slots ?? [];
   const cell = cellMinutes(slotMinutes);
@@ -150,16 +114,6 @@ export const SlotPicker = ({
     picked.has(start.toISOString())
   );
   const blocks = slotRanges(pickedStarts, slotMinutes);
-
-  // Fewer days after a change of teams or zone: stay on a page that still exists.
-  const shownPage =
-    span === null
-      ? 0
-      : lastPageAtMost(span.firstDay, span.lastDay, page, perPage);
-  const days =
-    span === null
-      ? []
-      : pageDays(span.firstDay, span.lastDay, shownPage, perPage);
 
   // The grid speaks in ranges; picks are slot starts. Picks off this list stay put.
   const changeBlocks = (next: Range[]) => {
@@ -174,22 +128,6 @@ export const SlotPicker = ({
 
       return new Set([...kept, ...nowPicked]);
     });
-  };
-
-  const showDay = (day: string) => {
-    if (span === null) {
-      return;
-    }
-
-    const index = daysBetween(span.firstDay, day).length - 1;
-    setPage(Math.floor(index / perPage));
-  };
-
-  const showNext = () => {
-    setPage(shownPage + 1);
-  };
-  const showPrevious = () => {
-    setPage(shownPage - 1);
   };
 
   const body = () => {
@@ -231,16 +169,13 @@ export const SlotPicker = ({
       );
     }
 
-    const allDays = daysBetween(span.firstDay, span.lastDay);
     const edge = edgeNote(span, startsOn, endsOn, format);
-    const daysOf = (starts: Date[]) =>
-      new Set(groupSlotsByDay(starts, shownZone, format).map(({ day }) => day));
-
     return (
       <div className="flex flex-col gap-3">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-          Tap or drag across every time you could make. The more you pick, the
-          sooner we can find you a meeting. Times are in {zoneName(shownZone)}.
+          Tap or drag across every time you could make, or tap a date to pick
+          its whole day. The more you pick, the sooner we can find you a
+          meeting. Times are in {zoneName(shownZone)}.
         </p>
         {teamNames.length > 1 ? (
           <p className="text-sm">{sharedNote(teamNames)}</p>
@@ -254,40 +189,15 @@ export const SlotPicker = ({
           </Alert>
         )}
         <GridLegend tint={tint} />
-        {allDays.length > perPage ? (
-          <DayStrip
-            days={allDays}
-            freeDays={daysOf(offeredStarts)}
-            onPick={showDay}
-            pickedDays={daysOf(pickedStarts)}
-            shownDays={days}
-          />
-        ) : null}
-        {/* Pinned with the day headings from sm up, so paging stays in reach down a long day.
-            A phone has the day strip for that, and keeps the height for the grid. */}
-        <div className="bg-card py-1.5 sm:sticky sm:top-0 sm:z-30">
-          <WeekNav
-            days={days}
-            hasNext={hasNextPage(
-              span.firstDay,
-              span.lastDay,
-              shownPage,
-              perPage
-            )}
-            hasPrevious={shownPage > 0}
-            onNext={showNext}
-            onPrevious={showPrevious}
-          />
-        </div>
-        <AvailabilityGrid
+        <SlotCalendar
           blocks={blocks}
           cell={cell}
-          days={days}
-          headerTop="top-0 sm:top-12"
-          label="Times you can meet"
+          dayStates={statesByDay(offeredStarts, pickedStarts, shownZone)}
           offered={offered}
           onChange={changeBlocks}
-          rows={span.rows}
+          onPageChange={setPage}
+          page={page}
+          span={span}
           timeZone={shownZone}
           tint={tint}
         />

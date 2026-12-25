@@ -7,16 +7,16 @@ import { useBlocker } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
+import { CalendarToolbar } from "@/components/timetable/calendar-toolbar";
 import {
   cellMinutes,
+  DAYS_PER_PAGE,
   hasNextPage,
   pageDays,
   rowStarts,
 } from "@/components/timetable/grid-geometry";
-import { monthRange } from "@/components/timetable/month-range";
 import type { Range } from "@/components/timetable/ranges";
 import { sameRanges } from "@/components/timetable/ranges";
-import { WeekNav } from "@/components/timetable/week-nav";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 import type { EventDetail } from "../../-components/event-detail";
@@ -24,8 +24,6 @@ import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
 import { HoursSwitch } from "./hours-switch";
 import { SaveBar } from "./save-bar";
 
-// A phone gets the full week too, and scrolls sideways through it.
-const DAYS_PER_PAGE = 7;
 const COULD_NOT_SAVE =
   "We couldn't save this availability. Check your connection and try again.";
 const UNSAVED = "The time marked since you last saved will be lost.";
@@ -79,8 +77,6 @@ export const AvailabilityEditor = ({
   const daysOn = (at: number): string[] =>
     pageDays(event.startsOn, event.endsOn, at, DAYS_PER_PAGE);
   const days = daysOn(page);
-  const [firstDay] = days;
-  const lastDay = days.at(-1);
   const hasNext = hasNextPage(
     event.startsOn,
     event.endsOn,
@@ -116,29 +112,15 @@ export const AvailabilityEditor = ({
           underHeading ? "sm:max-h-panel-under-heading" : "sm:max-h-panel"
         )}
       >
-        <div className="flex flex-col sm:min-h-0">
-          <div
-            className={cn(
-              "bg-muted/50 -mx-5 flex items-center gap-3 border-b px-5 py-3 sm:mx-0 sm:px-6",
-              underHeading && "max-sm:border-t"
-            )}
-          >
-            {firstDay && lastDay ? (
-              <p className="text-base font-semibold tracking-tight sm:text-xl">
-                {monthRange(firstDay, lastDay)}
-              </p>
-            ) : null}
-            <div className="ml-auto">
-              <WeekNav
-                days={days}
-                hasNext={hasNext}
-                hasPrevious={hasPrevious}
-                onNext={showNext}
-                onPrevious={showPrevious}
-                showsDates={false}
-              />
-            </div>
-          </div>
+        <div className="flex flex-col max-sm:-mx-5 sm:min-h-0">
+          <CalendarToolbar
+            className={cn(underHeading && "max-sm:border-t")}
+            days={days}
+            hasNext={hasNext}
+            hasPrevious={hasPrevious}
+            onNext={showNext}
+            onPrevious={showPrevious}
+          />
 
           <div className="max-sm:contents sm:min-h-0 sm:scroll-pt-10 sm:overflow-y-auto">
             <AvailabilityGrid

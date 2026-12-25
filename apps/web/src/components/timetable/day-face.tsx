@@ -2,7 +2,7 @@ import { cn } from "@bmc/ui/lib/utils";
 
 import { isWeekend, toCalendarDay } from "@/lib/format";
 
-// A day as a painting grid heads it: "Sat 9", with weekends muted and today's date circled.
+// A day as the timetable heads it: "Sat 9", with weekends muted and today's date circled.
 export const DayFace = ({
   day,
   isToday,

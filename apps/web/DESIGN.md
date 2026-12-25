@@ -221,6 +221,8 @@ The landing hero is centred: the headline (two lines from sm), lede, Start an ev
 
 The working availability grid keeps its own geometry. From sm it sits in a panel: one card in the usual column, with a mist toolbar (month and year, week arrows) on top, a mist save bar (hours switch over the time zone, Discard, Save) at the foot, and the hours scrolling between them under pinned day headings, their lines running to the panel's edges and up through the headings, which a full-width rule closes. Headings read as a calendar's ("Mon 11"), weekends muted and today's date in an ink circle. The panel is never taller than the screen. On phones the same toolbar, headings, grid and save bar run edge to edge with no panel around them: the page scrolls, and two days show at a time under a swipeable week row. Hour labels follow the person's clock ("09:00" or "9 am"), and each marked block carries its times.
 
+The guest booking calendar is the same grid, toolbar and headings, filled with the teams' tint where a time is free and mist-grey where it isn't. From sm it is a rounded box in the guest card with every date in a strip above it, and the page scrolls. On phones the strip's dots (ring for free, filled for picked) move into the week row. Its headings read "Mon 11" too; dates written out in text stay DD/MM.
+
 Breakpoints are Tailwind's defaults: sm 640px, md 768px, lg 1024px.
 
 ## Elevation & Depth

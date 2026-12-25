@@ -1,3 +1,5 @@
+import type { DayStates } from "./day-state";
+import { stateOn } from "./day-state";
 import { DAYS_ON_SCREEN } from "./grid-columns";
 import { useWeekSlide } from "./use-week-slide";
 import { WeekCopy } from "./week-copy";
@@ -8,6 +10,7 @@ import { WeekRowDay } from "./week-row-day";
 // and the row slides sideways to the weeks either side.
 export const WeekRow = ({
   days,
+  dayStates,
   firstShown,
   nextDays,
   onNextDays,
@@ -16,6 +19,8 @@ export const WeekRow = ({
   previousDays,
 }: {
   days: string[];
+  // Marks each day with a dot, where there is something to say.
+  dayStates?: DayStates;
   firstShown: number;
   nextDays?: string[];
   onNextDays?: () => void;
@@ -39,7 +44,9 @@ export const WeekRow = ({
       role="group"
       {...handlers}
     >
-      {previousDays ? <WeekCopy days={previousDays} /> : null}
+      {previousDays ? (
+        <WeekCopy dayStates={dayStates} days={previousDays} />
+      ) : null}
       <div className={WEEK_PAGE_CLASS}>
         {days.map((day, index) => (
           <WeekRowDay
@@ -50,10 +57,11 @@ export const WeekRow = ({
             pillEnd={index === lastShown}
             pillStart={index === firstShown}
             shown={index >= firstShown && index <= lastShown}
+            state={dayStates && stateOn(dayStates, day)}
           />
         ))}
       </div>
-      {nextDays ? <WeekCopy days={nextDays} /> : null}
+      {nextDays ? <WeekCopy dayStates={dayStates} days={nextDays} /> : null}
     </div>
   );
 };

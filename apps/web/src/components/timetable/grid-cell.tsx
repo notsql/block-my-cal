@@ -74,8 +74,9 @@ export const GridCell = ({
         // The fill runs under the softened lines, which would otherwise show the white page.
         blockTime && "border-t-primary bg-primary",
         joinsAbove && "border-t-primary-foreground/25 bg-primary",
-        lastCol && "border-r-grid-line border-r",
-        lastRow && "border-b",
+        // From sm up the box around the grid draws its outer edges.
+        lastCol && "max-sm:border-r-grid-line max-sm:border-r",
+        lastRow && "max-sm:border-b",
         // The last day has no room to its right, so it never comes to rest on the left.
         pansSideways && !lastCol && "max-sm:snap-start"
       )}

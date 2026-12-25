@@ -2,29 +2,33 @@ import { cn } from "@bmc/ui/lib/utils";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 
-import { DayFace } from "./day-face";
+import type { DayStates } from "./day-state";
 import type { ColumnWidths } from "./grid-columns";
 import { daysOverflow, daysSwipe } from "./grid-columns";
 import { useShownDays } from "./use-shown-days";
 import { useSwipe } from "./use-swipe";
 import { WeekRow } from "./week-row";
 
-// On a phone, runs the grid edge to edge, two days at a time. Headings inside a sideways
+// On a phone, shows the grid two days at a time, as wide as its container. Headings inside a sideways
 // scroller can't pin to the page, so a copy of them pins above it, under the week's days.
 export const GridScroller = ({
   children,
+  dayHeading,
   days,
+  dayStates,
   headerTop,
   nextDays,
   onNextDays,
   onPreviousDays,
   opensAtEnd,
   previousDays,
-  today,
   widths,
 }: {
   children: ReactNode;
+  // What the pinned copy shows for a day.
+  dayHeading: (day: string, col: number) => ReactNode;
   days: string[];
+  dayStates?: DayStates;
   headerTop: string;
   nextDays?: string[];
   onNextDays?: () => void;
@@ -32,7 +36,6 @@ export const GridScroller = ({
   // Starts at the last days instead of the first.
   opensAtEnd: boolean;
   previousDays?: string[];
-  today?: string;
   // The grid's own, so the pinned copy lines up with it.
   widths: ColumnWidths;
 }) => {
@@ -61,13 +64,14 @@ export const GridScroller = ({
   const hasWeekRow = daysSwipe(days, { onNextDays, onPreviousDays });
 
   return (
-    <div className="max-sm:@container max-sm:-mx-5">
+    <div className="max-sm:@container">
       <div
         className={cn("bg-background sticky z-20 sm:hidden", headerTop)}
         ref={pinned}
       >
         {hasWeekRow ? (
           <WeekRow
+            dayStates={dayStates}
             days={days}
             firstShown={firstShown}
             nextDays={nextDays}
@@ -101,7 +105,7 @@ export const GridScroller = ({
                     )}
                     key={day}
                   >
-                    <DayFace day={day} isToday={day === today} />
+                    {dayHeading(day, col)}
                   </td>
                 ))}
               </tr>

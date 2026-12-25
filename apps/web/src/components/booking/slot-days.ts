@@ -1,4 +1,6 @@
 import { EventMode, EventStatus } from "@bmc/models/event";
+import type { DayStates } from "@/components/timetable/day-state";
+import { DayState } from "@/components/timetable/day-state";
 import type { Range } from "@/components/timetable/ranges";
 import { addRange } from "@/components/timetable/ranges";
 import type { Format } from "@/lib/format";
@@ -53,6 +55,21 @@ export const slotRanges = (starts: Date[], slotMinutes: number): Range[] => {
   }
 
   return ranges;
+};
+
+// Which days have times on offer, and which have some picked.
+export const statesByDay = (
+  offered: Date[],
+  picked: Date[],
+  timeZone: string
+): DayStates => {
+  const dayOf = (start: Date): string =>
+    toZonedClockTime(start, timeZone).split("T")[0] ?? "";
+
+  return new Map([
+    ...offered.map((start) => [dayOf(start), DayState.Free] as const),
+    ...picked.map((start) => [dayOf(start), DayState.Picked] as const),
+  ]);
 };
 
 // The first and last day with a slot, and the cell rows from the earliest slot to the latest.

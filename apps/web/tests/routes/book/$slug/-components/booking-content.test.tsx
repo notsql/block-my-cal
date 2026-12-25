@@ -16,6 +16,8 @@ import {
   SOFTWARE,
 } from "../../../../components/booking/public-event-fixture";
 import { renderWithRouter } from "../../../../render-with-router";
+import { stubPhone } from "../../../../stub-phone";
+import { fakeSidewaysScroll, slidePages } from "../../../../swipe";
 
 const { calls, toast } = vi.hoisted(() => ({
   calls: { slots: vi.fn(), submit: vi.fn() },
@@ -52,7 +54,10 @@ const SLOTS = [
 const MONDAY = new Date("2027-01-11T03:00:00Z");
 const MONDAY_TEN = new Date("2027-01-11T02:00:00Z");
 const NEXT_TUESDAY = new Date("2027-01-19T02:00:00Z");
-const HOW_TO_PICK = /Tap or drag across every time/u;
+const FEBRUARY = new Date("2027-02-02T02:00:00Z");
+const HOW_TO_PICK =
+  "Tap or drag across every time you could make, or tap a date to pick its whole day. The more you pick, the sooner we can find you a meeting. Times are in Singapore Standard Time.";
+const DATE_RANGE = /^\d{2}\/\d{2} – \d{2}\/\d{2}$/u;
 const ALREADY_BOOKED = /already booked/u;
 const NOT_TAKING = /not taking bookings/u;
 const INVITATION = /link in your invitation/u;
@@ -469,6 +474,142 @@ describe("BookingContent", () => {
     ).toBeNull();
   });
 
+  describe.each(["wide", "phone"])("paging on a %s screen", (size) => {
+    let layout: ReturnType<typeof fakeSidewaysScroll>;
+
+    beforeEach(() => {
+      layout = fakeSidewaysScroll(390);
+
+      if (size === "phone") {
+        stubPhone();
+      }
+    });
+
+    afterEach(() => {
+      layout.restore();
+    });
+
+    it("moves seven days at a time under the month's name, without the dates", async () => {
+      calls.slots.mockResolvedValue([...SLOTS, NEXT_TUESDAY, FEBRUARY]);
+      renderContent();
+      await pickSoftware();
+      await slot(TEN);
+      const headings = () =>
+        screen
+          .getAllByRole("columnheader")
+          .map((heading) => heading.textContent);
+
+      expect(headings()).toEqual([
+        "Time",
+        "Sat 9",
+        "Sun 10",
+        "Mon 11",
+        "Tue 12",
+        "Wed 13",
+        "Thu 14",
+        "Fri 15",
+      ]);
+      // Finding one by text also means there is no second copy.
+      screen.getByText("January 2027");
+      expect(screen.queryByText(DATE_RANGE)).toBeNull();
+
+      const nextDays = screen.getByRole("button", { name: "Next days" });
+      fireEvent.click(nextDays);
+      expect(headings()[1]).toBe("Sat 16");
+      fireEvent.click(nextDays);
+      fireEvent.click(nextDays);
+
+      expect(headings()).toEqual([
+        "Time",
+        "Sat 30",
+        "Sun 31",
+        "Mon 1",
+        "Tue 2",
+      ]);
+      screen.getByText("January – February 2027");
+      expect(screen.queryByText(DATE_RANGE)).toBeNull();
+      expect(nextDays.hasAttribute("disabled")).toBe(true);
+
+      fireEvent.click(screen.getByRole("button", { name: "Previous days" }));
+      expect(headings()[1]).toBe("Sat 23");
+    });
+  });
+
+  describe("the week's days on a phone", () => {
+    let layout: ReturnType<typeof fakeSidewaysScroll>;
+    const dayRow = () => screen.getByRole("group", { name: "Days" });
+    const dayNames = () =>
+      within(dayRow())
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label"));
+
+    beforeEach(() => {
+      stubPhone();
+      layout = fakeSidewaysScroll(390);
+      calls.slots.mockResolvedValue([...SLOTS, MONDAY, NEXT_TUESDAY]);
+    });
+
+    afterEach(() => {
+      layout.restore();
+    });
+
+    it("say which have free times and which have picks, in place of the strip", async () => {
+      renderContent();
+      await pickSoftware();
+      await slot("Show Sat 09/01, has free times");
+
+      expect(dayNames()).toEqual([
+        "Show Sat 09/01, has free times",
+        "Show Sun 10/01, no free times",
+        "Show Mon 11/01, has free times",
+        "Show Tue 12/01, no free times",
+        "Show Wed 13/01, no free times",
+        "Show Thu 14/01, no free times",
+        "Show Fri 15/01, no free times",
+      ]);
+      expect(
+        screen.queryByRole("button", { name: "Sat 09/01, has free times" })
+      ).toBeNull();
+
+      fireEvent.click(await slot(TEN));
+
+      expect(dayNames().slice(0, 3)).toEqual([
+        "Show Sat 09/01, has times you picked",
+        "Show Sun 10/01, no free times",
+        "Show Mon 11/01, has free times",
+      ]);
+    });
+
+    it("can all be shown, free times or not", async () => {
+      renderContent();
+      await pickSoftware();
+
+      const sunday = await slot("Show Sun 10/01, no free times");
+
+      expect(sunday.hasAttribute("disabled")).toBe(false);
+      expect(sunday.getAttribute("aria-disabled")).not.toBe("true");
+    });
+
+    it("slide to the next week and back, keeping the picks", async () => {
+      renderContent();
+      await pickSoftware();
+      await slot("Show Sat 09/01, has free times");
+      fireEvent.click(await slot(TEN));
+
+      slidePages(dayRow(), 1);
+      expect(dayNames()).toEqual([
+        "Show Sat 16/01, no free times",
+        "Show Sun 17/01, no free times",
+        "Show Mon 18/01, no free times",
+        "Show Tue 19/01, has free times",
+      ]);
+
+      slidePages(dayRow(), -1);
+      expect(dayNames()[0]).toBe("Show Sat 09/01, has times you picked");
+      expect(isPressed(await slot(TEN))).toBe(true);
+    });
+  });
+
   it("stops at the event's team limit", async () => {
     renderContent(publicEventFixture({ maxTeams: 1 }));
 
@@ -530,7 +671,8 @@ describe("BookingContent", () => {
     renderContent();
 
     await pickSoftware();
-    await screen.findByRole("columnheader", { name: "Sun 10/01" });
+    const heading = await screen.findByRole("columnheader", { name: "Sun 10" });
+    expect(within(heading).queryByRole("button")).toBeNull();
     const sunday = await slot("Sun 10/01, 10:00 to 10:30");
     fireEvent.click(sunday);
 

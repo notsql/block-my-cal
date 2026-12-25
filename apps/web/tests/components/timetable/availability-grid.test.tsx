@@ -267,6 +267,10 @@ describe("AvailabilityGrid", () => {
       fireEvent.pointerEnter(cell("Wed 20/01, 10:00 to 10:30"), {
         pointerType: "mouse",
       });
+      expect(blockTimes()).toEqual({
+        "Wed 20/01, 09:00 to 09:30": "09:00 – 09:30",
+        "Wed 20/01, 10:00 to 10:30": "10:00 – 10:30",
+      });
       fireEvent.pointerUp(window);
 
       expect(onChange).toHaveBeenCalledWith(offered);
@@ -289,9 +293,79 @@ describe("AvailabilityGrid", () => {
 
       expect(onChange).toHaveBeenCalledWith([]);
     });
+
+    describe.each(["wide", "phone"])("on a %s screen", (size) => {
+      beforeEach(() => {
+        if (size === "phone") {
+          stubPhone();
+        }
+      });
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("has the day's button in its heading, and none on a day with nothing offered", () => {
+        const onChange = renderGrid([], offered);
+
+        const offeredDay = screen.getByRole("columnheader", { name: "Wed 20" });
+        const emptyDay = screen.getByRole("columnheader", { name: "Thu 21" });
+        expect(within(emptyDay).queryByRole("button")).toBeNull();
+
+        fireEvent.click(
+          within(offeredDay).getByRole("button", {
+            name: "Wed 20/01, pick all",
+          })
+        );
+        expect(onChange).toHaveBeenCalledWith(offered);
+      });
+    });
+
+    describe("from a phone's pinned headings", () => {
+      const tapPinned = (date: string) => {
+        fireEvent.click(within(pinnedCopy()).getByText(date));
+      };
+
+      beforeEach(() => {
+        stubPhone();
+      });
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("picks a whole day with a tap, but nothing on a day with nothing offered", () => {
+        const onChange = renderGrid([], offered);
+
+        tapPinned("21");
+        expect(onChange).not.toHaveBeenCalled();
+
+        tapPinned("20");
+        expect(onChange.mock.calls).toEqual([[offered]]);
+      });
+
+      it("clears a day whose offered times are all picked", () => {
+        const onChange = renderGrid(offered, offered);
+
+        tapPinned("20");
+
+        expect(onChange.mock.calls).toEqual([[[]]]);
+      });
+
+      it("stays hidden from assistive tech and out of the tab order", () => {
+        renderGrid([], offered);
+
+        const pinned = pinnedCopy();
+        const tabStops = [
+          ...pinned.querySelectorAll<HTMLElement>("a, button, [tabindex]"),
+        ].filter((element) => element.tabIndex >= 0);
+        expect(isInaccessible(pinned)).toBe(true);
+        expect(tabStops).toEqual([]);
+      });
+    });
   });
 
-  describe("when painting", () => {
+  describe("laying out its days, times and blocks", () => {
     const WED = "2027-01-20";
     const THU = "2027-01-21";
 
@@ -347,7 +421,6 @@ describe("AvailabilityGrid", () => {
           "13:00",
           "23:00",
         ],
-        plain: ["00:00", "08:00"],
         midnightCell: "Wed 20/01, 00:00 to 00:30",
       },
       {
@@ -363,7 +436,6 @@ describe("AvailabilityGrid", () => {
           "1 pm",
           "11 pm",
         ],
-        plain: ["12:00 am", "8:00 am"],
         midnightCell: "Wed 20/01, 12:00 am to 12:30 am",
       },
       {
@@ -379,7 +451,6 @@ describe("AvailabilityGrid", () => {
           "13:00",
           "23:00",
         ],
-        plain: ["00:00", "08:00"],
         midnightCell: "Wed 20/01, 00:00 to 00:30",
       },
       {
@@ -395,28 +466,48 @@ describe("AvailabilityGrid", () => {
           "1 pm",
           "11 pm",
         ],
-        plain: ["12:00 am", "8:00 am"],
         midnightCell: "Wed 20/01, 12:00 am to 12:30 am",
       },
     ] as const)(
-      "labels its rows by the $timeFormat clock on a $size screen, and leaves the labels alone when picking from offered times",
-      ({ size, timeFormat, painted, plain, midnightCell }) => {
+      "labels its rows by the $timeFormat clock on a $size screen",
+      ({ size, timeFormat, painted, midnightCell }) => {
         showOn(size);
-        const { rerender } = render(
+        render(
           inFormat(timeFormat, {
             rows: [0, 480, 510, 520, 720, 750, 780, 1380],
           })
         );
         expect(rowNames()).toEqual(painted);
         cell(midnightCell);
+      }
+    );
 
-        rerender(
-          inFormat(timeFormat, {
-            rows: [0, 480],
-            offered: [range(WED, "08:00", "09:00")],
-          })
-        );
-        expect(rowNames()).toEqual(plain);
+    it.each(["wide", "phone"] as const)(
+      "labels rows by the 12-hour clock when picking on a %s screen, each with a button for every day",
+      (size) => {
+        showOn(size);
+        const onChange = vi.fn();
+        const offered = [
+          range(WED, "08:00", "09:00"),
+          range(THU, "08:00", "09:00"),
+        ];
+        const props = { offered, onChange, rows: [0, 480, 510] };
+
+        const { rerender } = render(inFormat("12h", props));
+        expect(rowNames().slice(0, 2)).toEqual(["12 am", "8 am"]);
+        press("8 am, pick every day");
+        press("8:30 am, pick every day");
+        expect(onChange.mock.calls).toEqual([
+          [[range(WED, "08:00", "08:30"), range(THU, "08:00", "08:30")]],
+          [[range(WED, "08:30", "09:00"), range(THU, "08:30", "09:00")]],
+        ]);
+
+        rerender(inFormat("12h", { ...props, blocks: offered }));
+        press("8 am, clear every day");
+        expect(onChange).toHaveBeenLastCalledWith([
+          range(WED, "08:30", "09:00"),
+          range(THU, "08:30", "09:00"),
+        ]);
       }
     );
 
@@ -443,19 +534,38 @@ describe("AvailabilityGrid", () => {
       expect(pinnedWidths()).toEqual(narrow);
     });
 
-    it("keeps a wider time column for the 12-hour clock when picking from offered times", () => {
-      applyColumnStyles();
-      const offered = [range(WED, "09:00", "10:20")];
+    it.each([
+      { timeFormat: "12h", rows: "hourly", cell: 30 },
+      { timeFormat: "12h", rows: "uneven", cell: 40 },
+      { timeFormat: "24h", rows: "hourly", cell: 30 },
+      { timeFormat: "24h", rows: "uneven", cell: 40 },
+    ] as const)(
+      "has the same columns picking as painting, with $rows rows on the $timeFormat clock",
+      ({ cell: minutes, timeFormat }) => {
+        applyColumnStyles();
+        stubPhone();
+        const props = {
+          cell: minutes,
+          days: [WED, THU, "2027-01-22"],
+          rows: [540, 540 + minutes],
+        };
 
-      const { rerender } = render(inFormat("12h", { offered }));
-      const [wider] = gridWidths();
-      rerender(inFormat("24h", { cell: 40, offered, rows: [520, 560, 600] }));
+        const { rerender } = render(inFormat(timeFormat, props));
+        const painting = gridWidths();
+        rerender(
+          inFormat(timeFormat, {
+            ...props,
+            offered: [range(WED, "09:00", "10:20")],
+          })
+        );
 
-      expect(wider).toBeGreaterThan(gridWidths()[0] ?? Number.NaN);
-    });
+        expect(gridWidths()).toEqual(painting);
+        expect(pinnedWidths()).toEqual(painting);
+      }
+    );
 
     it.each(["dmy", "ymd"] as const)(
-      "heads a phone's days by weekday and day of the month for someone using %s dates, but not when picking from offered times",
+      "heads a phone's days by weekday and day of the month for someone using %s dates, painting or picking",
       (dateFormat) => {
         stubPhone();
         const inDates = (offered?: Range[]) => (
@@ -468,20 +578,18 @@ describe("AvailabilityGrid", () => {
             .getAllByRole("columnheader")
             .map((heading) => heading.textContent);
 
-        const { rerender } = render(inDates());
-        expect(headings()).toEqual(["Time", "Wed 20", "Thu 21"]);
-        expect(
+        const pinnedHeadings = () =>
           within(pinnedCopy())
             .getAllByRole("cell", { hidden: true })
-            .map((heading) => heading.textContent)
-        ).toEqual(["", "Wed 20", "Thu 21"]);
+            .map((heading) => heading.textContent);
 
-        rerender(inDates([]));
-        expect(headings()).toEqual(
-          dateFormat === "ymd"
-            ? ["Time", "Wed 01-20", "Thu 01-21"]
-            : ["Time", "Wed 20/01", "Thu 21/01"]
-        );
+        const { rerender } = render(inDates());
+        expect(headings()).toEqual(["Time", "Wed 20", "Thu 21"]);
+        expect(pinnedHeadings()).toEqual(["", "Wed 20", "Thu 21"]);
+
+        rerender(inDates([range(WED, "09:00", "10:00")]));
+        expect(headings()).toEqual(["Time", "Wed 20", "Thu 21"]);
+        expect(pinnedHeadings()).toEqual(["", "Wed 20", "Thu 21"]);
       }
     );
 
@@ -702,11 +810,13 @@ describe("AvailabilityGrid", () => {
         { size: "phone", timeZone: "Asia/Singapore", today: "Sun 10" },
         { size: "phone", timeZone: "America/New_York", today: "Sat 9" },
       ] as const)(
-        "marks only $today as today in $timeZone on a $size screen",
+        "marks only $today as today in $timeZone on a $size screen, painting or picking",
         ({ size, timeZone, today }) => {
           showOn(size);
-          render(gridOf({ days, timeZone }));
+          const { rerender } = render(gridOf({ days, timeZone }));
+          expect(todays()).toEqual([today]);
 
+          rerender(gridOf({ days, offered: [], timeZone }));
           expect(todays()).toEqual([today]);
         }
       );
@@ -727,35 +837,33 @@ describe("AvailabilityGrid", () => {
         expect(pinned.getByText("11").className).toBe(otherDay);
       });
 
-      it("marks no day when today is not shown, or when picking from offered times", () => {
+      it("marks no day when today is not shown", () => {
         const { rerender } = render(gridOf({ days }));
         expect(todays()).toHaveLength(1);
 
         rerender(gridOf({ days: [WED, THU] }));
         expect(todays()).toEqual([]);
-
-        rerender(gridOf({ days, offered: [] }));
-        expect(todays()).toEqual([]);
       });
     });
 
-    it("has no block times or whole-day marking when picking from offered times", () => {
-      const blocks = [range(WED, "09:00", "10:00")];
-      const { rerender } = render(gridOf({ blocks }));
-      screen.getByRole("button", { name: "Wed 20/01, mark all day" });
-      expect(Object.keys(blockTimes())).toHaveLength(1);
+    it.each(["wide", "phone"] as const)(
+      "writes the times of each picked block on a %s screen",
+      (size) => {
+        showOn(size);
+        const blocks = [
+          range(WED, "09:00", "10:00"),
+          range(THU, "10:00", "10:30"),
+        ];
+        render(
+          gridOf({ blocks, offered: [...blocks, range(THU, "09:00", "09:30")] })
+        );
 
-      rerender(
-        gridOf({
-          blocks,
-          offered: [...blocks, range(THU, "09:00", "10:00")],
-        })
-      );
-
-      screen.getByRole("button", { name: "Wed 20/01, clear" });
-      screen.getByRole("button", { name: "Thu 21/01, pick all" });
-      expect(blockTimes()).toEqual({});
-    });
+        expect(blockTimes()).toEqual({
+          "Wed 20/01, 09:00 to 09:30": "09:00 – 10:00",
+          "Thu 21/01, 10:00 to 10:30": "10:00 – 10:30",
+        });
+      }
+    );
   });
 
   describe("the row of days above a painting grid on a phone", () => {
@@ -842,7 +950,7 @@ describe("AvailabilityGrid", () => {
     });
   });
 
-  describe("swiping a painting grid to other days on a phone", () => {
+  describe("swiping the grid to other days on a phone", () => {
     const threeDays = ["2027-01-20", "2027-01-21", "2027-01-22"];
     const LEFT = -120;
     const RIGHT = 120;
@@ -1047,21 +1155,29 @@ describe("AvailabilityGrid", () => {
       }
     );
 
-    it("ignores swipes and leaves the row out when picking from offered times", () => {
-      const calls = { onNextDays: vi.fn(), onPreviousDays: vi.fn() };
-      const { rerender } = render(gridOf(calls));
-      swipeCell(cell("Wed 20/01, 09:00 to 09:30"), LEFT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-
-      rerender(
+    it("shows two days at a time and changes days with a swipe when picking too", () => {
+      const calls = {
+        onChange: vi.fn(),
+        onNextDays: vi.fn(),
+        onPreviousDays: vi.fn(),
+      };
+      render(
         gridOf({ ...calls, offered: [range("2027-01-20", "09:00", "10:30")] })
       );
-      swipeCell(cell("Wed 20/01, 09:00 to 09:30"), LEFT);
-      swipeCell(cell("Wed 20/01, 09:00 to 09:30"), RIGHT);
+      expect(
+        within(dayRow())
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-current"))
+      ).toEqual(["true", "true", null]);
 
-      expect(screen.queryByRole("group", { name: "Days" })).toBeNull();
+      swipeCell(firstCell(), LEFT);
       expect(calls.onNextDays).toHaveBeenCalledOnce();
       expect(calls.onPreviousDays).not.toHaveBeenCalled();
+
+      swipeCell(firstCell(), RIGHT);
+      expect(calls.onNextDays).toHaveBeenCalledOnce();
+      expect(calls.onPreviousDays).toHaveBeenCalledOnce();
+      expect(calls.onChange).not.toHaveBeenCalled();
     });
   });
 
@@ -1076,7 +1192,15 @@ describe("AvailabilityGrid", () => {
     let layout: ReturnType<typeof fakeSidewaysScroll>;
     const scrollEnd = Object.getOwnPropertyDescriptor(window, "onscrollend");
 
-    const renderRow = ({ next = true, previous = true } = {}) => {
+    const renderRow = ({
+      next = true,
+      offered,
+      previous = true,
+    }: {
+      next?: boolean;
+      offered?: Range[];
+      previous?: boolean;
+    } = {}) => {
       const calls = {
         onChange: vi.fn(),
         onNextDays: vi.fn(),
@@ -1089,6 +1213,7 @@ describe("AvailabilityGrid", () => {
           days={days}
           label="Your availability"
           nextDays={next ? nextDays : undefined}
+          offered={offered}
           onChange={calls.onChange}
           onNextDays={next ? calls.onNextDays : undefined}
           onPreviousDays={previous ? calls.onPreviousDays : undefined}
@@ -1210,6 +1335,23 @@ describe("AvailabilityGrid", () => {
         expect(calls.onChange).not.toHaveBeenCalled();
       }
     );
+
+    it("slides to the weeks either side when picking too", () => {
+      const calls = renderRow({
+        offered: [range("2027-01-20", "09:00", "10:30")],
+      });
+      within(dayRow()).getByText("13");
+      within(dayRow()).getByText("27");
+
+      scrollSideways(dayRow(), 2 * WIDTH);
+      comeToRest(dayRow());
+      expect(calls.onNextDays).toHaveBeenCalledOnce();
+
+      scrollSideways(dayRow(), 0);
+      comeToRest(dayRow());
+      expect(calls.onPreviousDays).toHaveBeenCalledOnce();
+      expect(calls.onChange).not.toHaveBeenCalled();
+    });
 
     it("stays on this week when it comes back to rest on it", () => {
       const calls = renderRow({ next: false });

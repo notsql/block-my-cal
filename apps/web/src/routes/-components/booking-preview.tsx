@@ -1,9 +1,13 @@
 import { CardContent } from "@bmc/ui/components/card";
-
 import { BookingHeader } from "@/components/booking/booking-header";
+import { CalendarBox } from "@/components/booking/calendar-box";
 import { GridLegend } from "@/components/booking/grid-legend";
 import { GuestCard } from "@/components/booking/guest-card";
-import { slotRanges, slotSpan } from "@/components/booking/slot-days";
+import {
+  slotRanges,
+  slotSpan,
+  statesByDay,
+} from "@/components/booking/slot-days";
 import { freeTintClass } from "@/components/event/team-hue";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
 import { cellMinutes } from "@/components/timetable/grid-geometry";
@@ -20,10 +24,11 @@ const tint = freeTintClass([0, 1]);
 const cell = cellMinutes(SAMPLE_EVENT.slotMinutes);
 const rows = slotSpan(SAMPLE_SLOTS, SAMPLE_EVENT.timeZone, cell)?.rows ?? [];
 const offered = slotRanges(SAMPLE_SLOTS, SAMPLE_EVENT.slotMinutes);
-const blocks = slotRanges(
-  SAMPLE_SLOTS.filter((start) => SAMPLE_PICKED.has(start.toISOString())),
-  SAMPLE_EVENT.slotMinutes
+const picked = SAMPLE_SLOTS.filter((start) =>
+  SAMPLE_PICKED.has(start.toISOString())
 );
+const blocks = slotRanges(picked, SAMPLE_EVENT.slotMinutes);
+const dayStates = statesByDay(SAMPLE_SLOTS, picked, SAMPLE_EVENT.timeZone);
 
 // The real booking page's header and grid, drawn with a sample event inside a plain browser frame.
 export const BookingPreview = () => (
@@ -51,18 +56,21 @@ export const BookingPreview = () => (
           <BookingHeader event={SAMPLE_EVENT} titleAs="p" />
           <CardContent className="flex flex-col gap-3 px-4 sm:px-8">
             <GridLegend tint={tint} />
-            <AvailabilityGrid
-              blocks={blocks}
-              cell={cell}
-              days={SAMPLE_DAYS}
-              headerTop="top-0"
-              label="Times you can meet"
-              offered={offered}
-              onChange={ignore}
-              rows={rows}
-              timeZone={SAMPLE_EVENT.timeZone}
-              tint={tint}
-            />
+            <CalendarBox>
+              <AvailabilityGrid
+                blocks={blocks}
+                cell={cell}
+                dayStates={dayStates}
+                days={SAMPLE_DAYS}
+                headerTop="top-0"
+                label="Times you can meet"
+                offered={offered}
+                onChange={ignore}
+                rows={rows}
+                timeZone={SAMPLE_EVENT.timeZone}
+                tint={tint}
+              />
+            </CalendarBox>
           </CardContent>
         </GuestCard>
       </div>

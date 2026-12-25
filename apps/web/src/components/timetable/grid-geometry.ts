@@ -4,6 +4,9 @@ const DAY_STARTS = 480;
 const DAY_ENDS = 1200;
 const MS_PER_DAY = 86_400_000;
 
+// A week at a time; a phone scrolls sideways through it.
+export const DAYS_PER_PAGE = 7;
+
 // One cell per interview slot, so a filled cell is a slot guests can book. Very short
 // slots are grouped, or the grid would run to hundreds of rows a day.
 export const cellMinutes = (slotMinutes: number): number =>

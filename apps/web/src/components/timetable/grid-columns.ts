@@ -23,7 +23,7 @@ export interface ColumnWidths {
 
 // "12 pm" and "12:40" need less room than "12:40 pm". On a phone, each day takes half of what
 // the times leave.
-export const paintingWidths = (
+export const columnWidths = (
   hoursOnly: boolean,
   timeFormat: TimeFormat
 ): ColumnWidths => {
@@ -41,6 +41,3 @@ export const paintingWidths = (
     time: "w-15",
   };
 };
-
-export const pickingTimeWidth = (timeFormat: TimeFormat): string =>
-  timeFormat === TimeFormat.TwelveHour ? "w-16" : "w-12";
