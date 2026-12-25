@@ -2,9 +2,9 @@ import { cn } from "@bmc/ui/lib/utils";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 
-import { useFormat } from "@/components/use-format";
-
-import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
+import { DayFace } from "./day-face";
+import type { ColumnWidths } from "./grid-columns";
+import { daysOverflow, daysSwipe } from "./grid-columns";
 import { useShownDays } from "./use-shown-days";
 import { useSwipe } from "./use-swipe";
 import { WeekRow } from "./week-row";
@@ -20,6 +20,8 @@ export const GridScroller = ({
   onPreviousDays,
   opensAtEnd,
   previousDays,
+  today,
+  widths,
 }: {
   children: ReactNode;
   days: string[];
@@ -30,8 +32,10 @@ export const GridScroller = ({
   // Starts at the last days instead of the first.
   opensAtEnd: boolean;
   previousDays?: string[];
+  today?: string;
+  // The grid's own, so the pinned copy lines up with it.
+  widths: ColumnWidths;
 }) => {
-  const { formatDayHeading, timeFormat } = useFormat();
   const { edges, firstShown, grid, headings, onScroll, showDay } = useShownDays(
     days.length,
     opensAtEnd
@@ -55,7 +59,6 @@ export const GridScroller = ({
   });
   const overflows = daysOverflow(days);
   const hasWeekRow = daysSwipe(days, { onNextDays, onPreviousDays });
-  const widths = columnWidths(timeFormat);
 
   return (
     <div className="max-sm:@container max-sm:-mx-5">
@@ -74,7 +77,11 @@ export const GridScroller = ({
             previousDays={previousDays}
           />
         ) : null}
-        <div aria-hidden="true" className="overflow-x-hidden" ref={headings}>
+        <div
+          aria-hidden="true"
+          className="overflow-x-hidden border-b"
+          ref={headings}
+        >
           {/* A table laid out like the grid's, so the columns and lines meet exactly. */}
           <table className="w-full table-fixed border-collapse select-none">
             <tbody>
@@ -88,13 +95,13 @@ export const GridScroller = ({
                 {days.map((day, col) => (
                   <td
                     className={cn(
-                      "text-muted-foreground border-l-grid-line truncate border-l py-2 text-center text-xs font-medium tabular-nums",
+                      "border-l-grid-line h-10 truncate border-l p-0 text-center",
                       overflows && widths.phoneDay,
                       col === days.length - 1 && "border-r-grid-line border-r"
                     )}
                     key={day}
                   >
-                    {formatDayHeading(day)}
+                    <DayFace day={day} isToday={day === today} />
                   </td>
                 ))}
               </tr>

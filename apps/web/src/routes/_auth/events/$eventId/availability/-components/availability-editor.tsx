@@ -16,7 +16,6 @@ import {
 import { monthRange } from "@/components/timetable/month-range";
 import type { Range } from "@/components/timetable/ranges";
 import { sameRanges } from "@/components/timetable/ranges";
-import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
 import { WeekNav } from "@/components/timetable/week-nav";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
@@ -50,7 +49,6 @@ export const AvailabilityEditor = ({
   const [draft, setDraft] = useState<Range[] | null>(null);
   const [page, setPage] = useState(0);
   const [allHours, setAllHours] = useState(false);
-  const wide = useWideTimetable();
 
   const saved = useQuery(
     orpc.availabilityBlock.list.queryOptions({
@@ -111,32 +109,33 @@ export const AvailabilityEditor = ({
   return (
     <div className="flex flex-col gap-6">
       {/* The calendar's panel: its toolbar and save bar stay put while the hours scroll
-          between them. A phone has no panel; the page itself scrolls. */}
+          between them. A phone has no panel; the page itself scrolls, toolbar and all. */}
       <Card
         className={cn(
           "gap-0 py-0 max-sm:contents sm:min-h-96",
           underHeading ? "sm:max-h-panel-under-heading" : "sm:max-h-panel"
         )}
       >
-        <div className="flex flex-col gap-4 sm:min-h-0 sm:gap-0">
-          <div className="bg-muted/50 flex items-center gap-3 border-b px-6 py-3 max-sm:contents">
-            {wide && firstDay && lastDay ? (
-              <p className="text-xl font-semibold tracking-tight">
+        <div className="flex flex-col sm:min-h-0">
+          <div
+            className={cn(
+              "bg-muted/50 -mx-5 flex items-center gap-3 border-b px-5 py-3 sm:mx-0 sm:px-6",
+              underHeading && "max-sm:border-t"
+            )}
+          >
+            {firstDay && lastDay ? (
+              <p className="text-base font-semibold tracking-tight sm:text-xl">
                 {monthRange(firstDay, lastDay)}
               </p>
             ) : null}
-            <p className="text-muted-foreground text-sm max-sm:hidden">
-              Times are in {event.timeZone}.
-            </p>
-            {/* A phone swipes between weeks, so the arrows only appear there when focused. */}
-            <div className="max-sm:not-focus-within:sr-only sm:ml-auto">
+            <div className="ml-auto">
               <WeekNav
                 days={days}
                 hasNext={hasNext}
                 hasPrevious={hasPrevious}
                 onNext={showNext}
                 onPrevious={showPrevious}
-                showsDates={!wide}
+                showsDates={false}
               />
             </div>
           </div>
@@ -146,8 +145,7 @@ export const AvailabilityEditor = ({
               blocks={draft ?? savedBlocks}
               cell={cell}
               days={days}
-              detailed={wide}
-              headerTop={wide ? "top-0" : undefined}
+              headerTop="top-23.25 sm:top-0"
               label={label}
               nextDays={hasNext ? daysOn(page + 1) : undefined}
               onChange={setDraft}
@@ -155,7 +153,6 @@ export const AvailabilityEditor = ({
               onPreviousDays={hasPrevious ? showPrevious : undefined}
               previousDays={hasPrevious ? daysOn(page - 1) : undefined}
               rows={rowStarts(cell, allHours)}
-              scrolls
               timeZone={event.timeZone}
             />
           </div>
@@ -174,7 +171,7 @@ export const AvailabilityEditor = ({
           leading={
             <HoursSwitch checked={allHours} onCheckedChange={setAllHours} />
           }
-          note={wide ? undefined : `Times are in ${event.timeZone}.`}
+          note={`Times are in ${event.timeZone}.`}
           onDiscard={discard}
           onSave={submit}
           saving={save.isPending}

@@ -1,3 +1,4 @@
+import { DEFAULT_PREFERENCES } from "@bmc/models/user";
 import {
   act,
   fireEvent,
@@ -8,11 +9,19 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FormatProvider } from "@/components/format-provider";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
 import { rowStarts } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 
 import { blockTimes } from "../../block-times";
+import {
+  applyColumnStyles,
+  gridWidths,
+  pinnedCopy,
+  pinnedWidths,
+} from "../../column-widths";
+import { stubPhone } from "../../stub-phone";
 import {
   cancelledSwipe,
   comeToRest,
@@ -58,7 +67,7 @@ describe("AvailabilityGrid", () => {
     renderGrid([range("2027-01-20", "09:00", "09:30")]);
 
     screen.getByRole("table", { name: "Your availability" });
-    screen.getByRole("columnheader", { name: "Wed 20/01" });
+    screen.getByRole("columnheader", { name: "Wed 20" });
     screen.getByRole("rowheader", { name: "09:30" });
     expect(cell("Wed 20/01, 09:00 to 09:30").getAttribute("aria-pressed")).toBe(
       "true"
@@ -282,7 +291,7 @@ describe("AvailabilityGrid", () => {
     });
   });
 
-  describe("when detailed", () => {
+  describe("when painting", () => {
     const WED = "2027-01-20";
     const THU = "2027-01-21";
 
@@ -293,7 +302,6 @@ describe("AvailabilityGrid", () => {
         blocks={[]}
         cell={30}
         days={[WED, THU]}
-        detailed
         label="Your availability"
         onChange={vi.fn()}
         rows={[540, 570, 600]}
@@ -301,9 +309,181 @@ describe("AvailabilityGrid", () => {
         {...props}
       />
     );
+    const inFormat = (
+      timeFormat: "12h" | "24h",
+      props: Partial<Parameters<typeof AvailabilityGrid>[0]> = {}
+    ) => (
+      <FormatProvider preferences={{ ...DEFAULT_PREFERENCES, timeFormat }}>
+        {gridOf(props)}
+      </FormatProvider>
+    );
+    const showOn = (size: "phone" | "wide") => {
+      if (size === "phone") {
+        stubPhone();
+      }
+    };
     const press = (name: string) => {
       fireEvent.click(screen.getByRole("button", { name }));
     };
+
+    const rowNames = () =>
+      screen.getAllByRole("rowheader").map((heading) => heading.textContent);
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      {
+        size: "wide",
+        timeFormat: "24h",
+        painted: [
+          "00:00",
+          "08:00",
+          "08:30",
+          "08:40",
+          "12:00",
+          "12:30",
+          "13:00",
+          "23:00",
+        ],
+        plain: ["00:00", "08:00"],
+        midnightCell: "Wed 20/01, 00:00 to 00:30",
+      },
+      {
+        size: "wide",
+        timeFormat: "12h",
+        painted: [
+          "12 am",
+          "8 am",
+          "8:30 am",
+          "8:40 am",
+          "12 pm",
+          "12:30 pm",
+          "1 pm",
+          "11 pm",
+        ],
+        plain: ["12:00 am", "8:00 am"],
+        midnightCell: "Wed 20/01, 12:00 am to 12:30 am",
+      },
+      {
+        size: "phone",
+        timeFormat: "24h",
+        painted: [
+          "00:00",
+          "08:00",
+          "08:30",
+          "08:40",
+          "12:00",
+          "12:30",
+          "13:00",
+          "23:00",
+        ],
+        plain: ["00:00", "08:00"],
+        midnightCell: "Wed 20/01, 00:00 to 00:30",
+      },
+      {
+        size: "phone",
+        timeFormat: "12h",
+        painted: [
+          "12 am",
+          "8 am",
+          "8:30 am",
+          "8:40 am",
+          "12 pm",
+          "12:30 pm",
+          "1 pm",
+          "11 pm",
+        ],
+        plain: ["12:00 am", "8:00 am"],
+        midnightCell: "Wed 20/01, 12:00 am to 12:30 am",
+      },
+    ] as const)(
+      "labels its rows by the $timeFormat clock on a $size screen, and leaves the labels alone when picking from offered times",
+      ({ size, timeFormat, painted, plain, midnightCell }) => {
+        showOn(size);
+        const { rerender } = render(
+          inFormat(timeFormat, {
+            rows: [0, 480, 510, 520, 720, 750, 780, 1380],
+          })
+        );
+        expect(rowNames()).toEqual(painted);
+        cell(midnightCell);
+
+        rerender(
+          inFormat(timeFormat, {
+            rows: [0, 480],
+            offered: [range(WED, "08:00", "09:00")],
+          })
+        );
+        expect(rowNames()).toEqual(plain);
+      }
+    );
+
+    it("widens the time column only for 12-hour times off the hour, pinned headings included", () => {
+      applyColumnStyles();
+      stubPhone();
+      const days = [WED, THU, "2027-01-22"];
+      const uneven = { cell: 40, days, rows: [520, 560, 600] };
+
+      const { rerender } = render(inFormat("24h", { days }));
+      const narrow = gridWidths();
+      expect(pinnedWidths()).toEqual(narrow);
+
+      rerender(inFormat("12h", { days }));
+      expect(gridWidths()).toEqual(narrow);
+      expect(pinnedWidths()).toEqual(narrow);
+
+      rerender(inFormat("12h", uneven));
+      expect(gridWidths()[0]).toBeGreaterThan(narrow[0] ?? Number.NaN);
+      expect(pinnedWidths()).toEqual(gridWidths());
+
+      rerender(inFormat("24h", uneven));
+      expect(gridWidths()).toEqual(narrow);
+      expect(pinnedWidths()).toEqual(narrow);
+    });
+
+    it("keeps a wider time column for the 12-hour clock when picking from offered times", () => {
+      applyColumnStyles();
+      const offered = [range(WED, "09:00", "10:20")];
+
+      const { rerender } = render(inFormat("12h", { offered }));
+      const [wider] = gridWidths();
+      rerender(inFormat("24h", { cell: 40, offered, rows: [520, 560, 600] }));
+
+      expect(wider).toBeGreaterThan(gridWidths()[0] ?? Number.NaN);
+    });
+
+    it.each(["dmy", "ymd"] as const)(
+      "heads a phone's days by weekday and day of the month for someone using %s dates, but not when picking from offered times",
+      (dateFormat) => {
+        stubPhone();
+        const inDates = (offered?: Range[]) => (
+          <FormatProvider preferences={{ ...DEFAULT_PREFERENCES, dateFormat }}>
+            {gridOf({ offered })}
+          </FormatProvider>
+        );
+        const headings = () =>
+          screen
+            .getAllByRole("columnheader")
+            .map((heading) => heading.textContent);
+
+        const { rerender } = render(inDates());
+        expect(headings()).toEqual(["Time", "Wed 20", "Thu 21"]);
+        expect(
+          within(pinnedCopy())
+            .getAllByRole("cell", { hidden: true })
+            .map((heading) => heading.textContent)
+        ).toEqual(["", "Wed 20", "Thu 21"]);
+
+        rerender(inDates([]));
+        expect(headings()).toEqual(
+          dateFormat === "ymd"
+            ? ["Time", "Wed 01-20", "Thu 01-21"]
+            : ["Time", "Wed 20/01", "Thu 21/01"]
+        );
+      }
+    );
 
     it("marks every row shown on a day from its heading, keeping other marks", () => {
       const onChange = vi.fn();
@@ -446,26 +626,43 @@ describe("AvailabilityGrid", () => {
       ).toBe("false");
     });
 
-    it("updates the times during a drag that marks", () => {
-      const onChange = vi.fn();
-      render(gridOf({ onChange }));
+    it.each([
+      {
+        size: "wide",
+        timeFormat: "24h",
+        first: "Wed 20/01, 09:00 to 09:30",
+        last: "Wed 20/01, 10:00 to 10:30",
+        times: ["09:00 – 09:30", "09:00 – 10:30"],
+      },
+      {
+        size: "phone",
+        timeFormat: "24h",
+        first: "Wed 20/01, 09:00 to 09:30",
+        last: "Wed 20/01, 10:00 to 10:30",
+        times: ["09:00 – 09:30", "09:00 – 10:30"],
+      },
+      {
+        size: "phone",
+        timeFormat: "12h",
+        first: "Wed 20/01, 9:00 am to 9:30 am",
+        last: "Wed 20/01, 10:00 am to 10:30 am",
+        times: ["9:00 am – 9:30 am", "9:00 am – 10:30 am"],
+      },
+    ] as const)(
+      "updates the times during a drag that marks, on a $size screen and the $timeFormat clock",
+      ({ first, last, size, timeFormat, times }) => {
+        showOn(size);
+        const onChange = vi.fn();
+        render(inFormat(timeFormat, { onChange }));
 
-      fireEvent.pointerDown(cell("Wed 20/01, 09:00 to 09:30"), {
-        button: 0,
-        pointerType: "mouse",
-      });
-      expect(blockTimes()).toEqual({
-        "Wed 20/01, 09:00 to 09:30": "09:00 – 09:30",
-      });
+        fireEvent.pointerDown(cell(first), { button: 0, pointerType: "mouse" });
+        expect(blockTimes()).toEqual({ [first]: times[0] });
 
-      fireEvent.pointerEnter(cell("Wed 20/01, 10:00 to 10:30"), {
-        pointerType: "mouse",
-      });
-      expect(blockTimes()).toEqual({
-        "Wed 20/01, 09:00 to 09:30": "09:00 – 10:30",
-      });
-      expect(onChange).not.toHaveBeenCalled();
-    });
+        fireEvent.pointerEnter(cell(last), { pointerType: "mouse" });
+        expect(blockTimes()).toEqual({ [first]: times[1] });
+        expect(onChange).not.toHaveBeenCalled();
+      }
+    );
 
     it("splits the times during a drag that clears", () => {
       render(gridOf({ blocks: [range(WED, "09:00", "10:30")] }));
@@ -500,22 +697,41 @@ describe("AvailabilityGrid", () => {
 
       // One moment, two dates: whatever zone the tests run in, one of these differs from it.
       it.each([
-        { timeZone: "Asia/Singapore", today: "Sun 10" },
-        { timeZone: "America/New_York", today: "Sat 9" },
-      ])("marks only $today as today in $timeZone", ({ timeZone, today }) => {
-        render(gridOf({ days, timeZone }));
+        { size: "wide", timeZone: "Asia/Singapore", today: "Sun 10" },
+        { size: "wide", timeZone: "America/New_York", today: "Sat 9" },
+        { size: "phone", timeZone: "Asia/Singapore", today: "Sun 10" },
+        { size: "phone", timeZone: "America/New_York", today: "Sat 9" },
+      ] as const)(
+        "marks only $today as today in $timeZone on a $size screen",
+        ({ size, timeZone, today }) => {
+          showOn(size);
+          render(gridOf({ days, timeZone }));
 
-        expect(todays()).toEqual([today]);
+          expect(todays()).toEqual([today]);
+        }
+      );
+
+      it("picks out today's date in a phone's pinned headings as a wide screen does", () => {
+        const { unmount } = render(gridOf({ days }));
+        const wide = within(screen.getByRole("table"));
+        const today = wide.getByText("10").className;
+        const otherDay = wide.getByText("11").className;
+        expect(today).not.toBe(otherDay);
+        unmount();
+
+        stubPhone();
+        render(gridOf({ days }));
+
+        const pinned = within(pinnedCopy());
+        expect(pinned.getByText("10").className).toBe(today);
+        expect(pinned.getByText("11").className).toBe(otherDay);
       });
 
-      it("marks no day when today is not shown, or without the detail", () => {
+      it("marks no day when today is not shown, or when picking from offered times", () => {
         const { rerender } = render(gridOf({ days }));
         expect(todays()).toHaveLength(1);
 
         rerender(gridOf({ days: [WED, THU] }));
-        expect(todays()).toEqual([]);
-
-        rerender(gridOf({ days, detailed: undefined }));
         expect(todays()).toEqual([]);
 
         rerender(gridOf({ days, offered: [] }));
@@ -523,20 +739,7 @@ describe("AvailabilityGrid", () => {
       });
     });
 
-    it("has plain headings and no times unless asked", () => {
-      const blocks = [range(WED, "09:00", "10:00")];
-      const { rerender } = render(gridOf({ blocks }));
-      screen.getByRole("button", { name: "Wed 20/01, mark all day" });
-      expect(Object.keys(blockTimes())).toHaveLength(1);
-
-      rerender(gridOf({ blocks, detailed: undefined }));
-
-      const heading = screen.getByRole("columnheader", { name: "Wed 20/01" });
-      expect(within(heading).queryByRole("button")).toBeNull();
-      expect(blockTimes()).toEqual({});
-    });
-
-    it("changes nothing when picking from offered times", () => {
+    it("has no block times or whole-day marking when picking from offered times", () => {
       const blocks = [range(WED, "09:00", "10:00")];
       const { rerender } = render(gridOf({ blocks }));
       screen.getByRole("button", { name: "Wed 20/01, mark all day" });
@@ -555,13 +758,10 @@ describe("AvailabilityGrid", () => {
     });
   });
 
-  describe("the row of days above a scrolling grid", () => {
+  describe("the row of days above a painting grid on a phone", () => {
     const threeDays = ["2027-01-20", "2027-01-21", "2027-01-22"];
 
-    const gridOf = (
-      days: string[],
-      { onChange = vi.fn(), scrolls = true } = {}
-    ) => (
+    const gridOf = (days: string[], { onChange = vi.fn() } = {}) => (
       <AvailabilityGrid
         blocks={[]}
         cell={30}
@@ -569,7 +769,6 @@ describe("AvailabilityGrid", () => {
         label="Your availability"
         onChange={onChange}
         rows={[540, 570, 600]}
-        scrolls={scrolls}
         timeZone="Asia/Singapore"
       />
     );
@@ -577,6 +776,8 @@ describe("AvailabilityGrid", () => {
 
     // jsdom has no layout, so it leaves these scrolling methods out.
     beforeEach(() => {
+      stubPhone();
+
       for (const method of ["scrollIntoView", "scrollTo", "scrollBy"]) {
         Object.defineProperty(Element.prototype, method, {
           configurable: true,
@@ -586,6 +787,8 @@ describe("AvailabilityGrid", () => {
     });
 
     afterEach(() => {
+      vi.unstubAllGlobals();
+
       for (const method of ["scrollIntoView", "scrollTo", "scrollBy"]) {
         Reflect.deleteProperty(Element.prototype, method);
       }
@@ -626,15 +829,6 @@ describe("AvailabilityGrid", () => {
       expect(screen.queryByRole("group", { name: "Days" })).toBeNull();
     });
 
-    it("is left out when the grid does not scroll", () => {
-      const { rerender } = render(gridOf(threeDays));
-      dayRow();
-
-      rerender(gridOf(threeDays, { scrolls: false }));
-
-      expect(screen.queryByRole("group", { name: "Days" })).toBeNull();
-    });
-
     it("leaves the marked time alone when a day is pressed", () => {
       const onChange = vi.fn();
       render(gridOf(threeDays, { onChange }));
@@ -648,7 +842,7 @@ describe("AvailabilityGrid", () => {
     });
   });
 
-  describe("swiping a scrolling grid to other days", () => {
+  describe("swiping a painting grid to other days on a phone", () => {
     const threeDays = ["2027-01-20", "2027-01-21", "2027-01-22"];
     const LEFT = -120;
     const RIGHT = 120;
@@ -663,7 +857,6 @@ describe("AvailabilityGrid", () => {
         label="Your availability"
         onChange={vi.fn()}
         rows={[540, 570, 600]}
-        scrolls
         timeZone="Asia/Singapore"
         {...props}
       />
@@ -688,7 +881,12 @@ describe("AvailabilityGrid", () => {
       vi.spyOn(Element.prototype, "scrollLeft", "get").mockReturnValue(left);
     };
 
+    beforeEach(() => {
+      stubPhone();
+    });
+
     afterEach(() => {
+      vi.unstubAllGlobals();
       vi.restoreAllMocks();
     });
 
@@ -849,13 +1047,15 @@ describe("AvailabilityGrid", () => {
       }
     );
 
-    it("ignores swipes and leaves the row out when the grid does not scroll", () => {
+    it("ignores swipes and leaves the row out when picking from offered times", () => {
       const calls = { onNextDays: vi.fn(), onPreviousDays: vi.fn() };
       const { rerender } = render(gridOf(calls));
       swipeCell(cell("Wed 20/01, 09:00 to 09:30"), LEFT);
       expect(calls.onNextDays).toHaveBeenCalledOnce();
 
-      rerender(gridOf({ ...calls, scrolls: false }));
+      rerender(
+        gridOf({ ...calls, offered: [range("2027-01-20", "09:00", "10:30")] })
+      );
       swipeCell(cell("Wed 20/01, 09:00 to 09:30"), LEFT);
       swipeCell(cell("Wed 20/01, 09:00 to 09:30"), RIGHT);
 
@@ -865,7 +1065,7 @@ describe("AvailabilityGrid", () => {
     });
   });
 
-  describe("sliding the row of days to another week", () => {
+  describe("sliding the row of days to another week on a phone", () => {
     const WIDTH = 390;
     // Longer than any pause that could still count as part of one scroll.
     const LONG_AFTER = 2000;
@@ -894,7 +1094,6 @@ describe("AvailabilityGrid", () => {
           onPreviousDays={previous ? calls.onPreviousDays : undefined}
           previousDays={previous ? previousDays : undefined}
           rows={[540, 570, 600]}
-          scrolls
           timeZone="Asia/Singapore"
         />
       );
@@ -920,12 +1119,14 @@ describe("AvailabilityGrid", () => {
     };
 
     beforeEach(() => {
+      stubPhone();
       vi.useFakeTimers();
       layout = fakeSidewaysScroll(WIDTH);
       setScrollEndSupport(true);
     });
 
     afterEach(() => {
+      vi.unstubAllGlobals();
       vi.useRealTimers();
       layout.restore();
       Reflect.deleteProperty(window, "onscrollend");

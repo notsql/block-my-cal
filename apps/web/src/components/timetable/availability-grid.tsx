@@ -3,6 +3,7 @@ import { cn } from "@bmc/ui/lib/utils";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useFormat } from "@/components/use-format";
+import { toCalendarDay } from "@/lib/format";
 import { fromZonedClockTime, toZonedClockTime } from "@/lib/zoned-clock-time";
 
 import { BlockTime } from "./block-time";
@@ -10,7 +11,12 @@ import { cellRuns } from "./cell-runs";
 import { DayMarker } from "./day-marker";
 import type { CellHandlers } from "./grid-cell";
 import { GridCell } from "./grid-cell";
-import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
+import {
+  daysOverflow,
+  daysSwipe,
+  paintingWidths,
+  pickingTimeWidth,
+} from "./grid-columns";
 import { movedPoint } from "./grid-keys";
 import { GridScroller } from "./grid-scroller";
 import type { Range } from "./ranges";
@@ -19,6 +25,7 @@ import { revealCell } from "./reveal-cell";
 import type { Point } from "./use-drag-paint";
 import { useDragPaint } from "./use-drag-paint";
 import { useOpensAtEnd } from "./use-opens-at-end";
+import { useWideTimetable } from "./use-wide-timetable";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -27,6 +34,8 @@ const HEADING_RULE =
   "after:border-b-border after:absolute after:inset-x-0 after:bottom-0 after:border-b";
 const COLUMN_RULE =
   "before:border-l-grid-line before:absolute before:inset-y-0 before:left-0 before:border-l";
+// A phone pins a copy of the headings instead, so the grid's own take no room there.
+const PHONE_HEADING = "relative top-auto p-0";
 
 // Picks every range in `offered`, or clears them all once they are all picked.
 const toggleAll = (
@@ -118,12 +127,12 @@ const RowPicker = ({
 
 const pointKey = (point: Point): string => `${point.col}:${point.row}`;
 
-// Paints any time free by default; given `offered`, picks only from those times.
+// Paints any time free by default, on a phone edge to edge and two days at a time; given
+// `offered`, picks only from those times.
 export const AvailabilityGrid = ({
   blocks,
   cell,
   days,
-  detailed = false,
   headerTop = "top-23.25",
   label,
   nextDays,
@@ -133,15 +142,12 @@ export const AvailabilityGrid = ({
   onPreviousDays,
   previousDays,
   rows,
-  scrolls = false,
   timeZone,
   tint,
 }: {
   blocks: Range[];
   cell: number;
   days: string[];
-  // Day headings that mark the whole day, today picked out, and each block's times. For painting, not `offered`.
-  detailed?: boolean;
   // Where the day headings pin; the default sits under the event bar.
   headerTop?: string;
   label: string;
@@ -149,19 +155,19 @@ export const AvailabilityGrid = ({
   nextDays?: string[];
   offered?: Range[];
   onChange: (blocks: Range[]) => void;
-  // Moves to the days after or before these, when there are any. With `scrolls`, a swipe
-  // past the last or first day does so.
+  // Moves to the days after or before these, when there are any. When painting on a phone,
+  // a swipe past the last or first day does so.
   onNextDays?: () => void;
   onPreviousDays?: () => void;
   previousDays?: string[];
   rows: number[];
-  // On a phone, runs edge to edge and scrolls sideways, two days at a time. For painting, not `offered`.
-  scrolls?: boolean;
   timeZone: string;
   // The resting fill of cells that can be picked.
   tint?: string;
 }) => {
-  const { formatDayHeading, formatTime, timeFormat } = useFormat();
+  const { formatDayHeading, formatRowTime, formatTime, timeFormat } =
+    useFormat();
+  const wide = useWideTimetable();
   const { opensAtEnd, swipeBack } = useOpensAtEnd(days[0]);
   const [focused, setFocused] = useState<Point>({ col: 0, row: 0 });
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -205,14 +211,14 @@ export const AvailabilityGrid = ({
       ? paint.preview
       : intersectRanges(paint.preview, offered);
 
-  const showsDetail = detailed && offered === undefined;
-  const runs = showsDetail
+  const painting = offered === undefined;
+  const runs = painting
     ? spans.map((daySpans) =>
         cellRuns(daySpans.map((span) => isCovered(shown, span)))
       )
     : [];
 
-  const today = showsDetail
+  const today = painting
     ? toZonedClockTime(new Date(), timeZone).split("T")[0]
     : undefined;
 
@@ -253,7 +259,7 @@ export const AvailabilityGrid = ({
       );
     }
 
-    if (showsDetail) {
+    if (wide) {
       return (
         <DayMarker
           blocks={blocks}
@@ -266,7 +272,7 @@ export const AvailabilityGrid = ({
       );
     }
 
-    return <span className={cn(scrolls && "max-sm:sr-only")}>{heading}</span>;
+    return <span className="sr-only">{toCalendarDay(day)}</span>;
   };
 
   // Every offered time on a day, so its heading can pick or clear them all.
@@ -311,7 +317,7 @@ export const AvailabilityGrid = ({
       setFocused(to);
       buttons.current.get(pointKey(to))?.focus();
 
-      if (scrolls) {
+      if (painting) {
         revealCell(buttons.current.get(pointKey(to)));
       }
     },
@@ -331,9 +337,11 @@ export const AvailabilityGrid = ({
 
   // Short cells label the hours only; the rest keep their time for screen readers.
   const hourly = MINUTES_PER_HOUR % cell === 0;
-  const widths = columnWidths(timeFormat);
+  const widths = paintingWidths(hourly, timeFormat);
+  // On a wide screen, the panel a painting grid fills draws its outer edges.
+  const drawsEdges = !(painting && wide);
   const pansSideways =
-    scrolls && daysSwipe(days, { onNextDays, onPreviousDays });
+    painting && daysSwipe(days, { onNextDays, onPreviousDays });
 
   const table = (
     <table
@@ -346,10 +354,9 @@ export const AvailabilityGrid = ({
           <th
             className={cn(
               "bg-background sticky z-20",
-              widths.time,
+              painting ? widths.time : pickingTimeWidth(timeFormat),
               headerTop,
-              showsDetail && HEADING_RULE,
-              scrolls && "max-sm:relative max-sm:top-auto max-sm:p-0"
+              painting && (wide ? HEADING_RULE : PHONE_HEADING)
             )}
             scope="col"
           >
@@ -361,11 +368,16 @@ export const AvailabilityGrid = ({
               className={cn(
                 "text-muted-foreground bg-background sticky z-20 truncate py-2 text-xs font-medium tabular-nums",
                 headerTop,
-                // Room for the button's focus ring.
-                showsDetail &&
-                  cn("overflow-visible px-1 py-1", HEADING_RULE, COLUMN_RULE),
-                scrolls && "max-sm:relative max-sm:top-auto max-sm:p-0",
-                scrolls && daysOverflow(days) && widths.phoneDay
+                painting &&
+                  (wide
+                    ? // Room for the button's focus ring.
+                      cn(
+                        "overflow-visible px-1 py-1",
+                        HEADING_RULE,
+                        COLUMN_RULE
+                      )
+                    : PHONE_HEADING),
+                painting && daysOverflow(days) && widths.phoneDay
               )}
               key={day}
               scope="col"
@@ -376,15 +388,12 @@ export const AvailabilityGrid = ({
         </tr>
         {/* Room for the first time label, which sits on its line half above the row.
             It scrolls away, so the pinned headings stay compact. Picking labels rows inside them. */}
-        {offered === undefined ? (
+        {painting ? (
           <tr>
-            <td className="h-3 p-0" />
+            <td className="h-3 p-0 max-sm:h-2" />
             {days.map((day) => (
               <td
-                className={cn(
-                  "p-0",
-                  showsDetail && "border-l-grid-line border-l"
-                )}
+                className="border-l-grid-line max-sm:last:border-r-grid-line border-l p-0 max-sm:last:border-r"
                 key={day}
               />
             ))}
@@ -397,25 +406,21 @@ export const AvailabilityGrid = ({
 
           return (
             <tr key={start}>
-              {offered === undefined ? (
+              {painting ? (
                 <th
-                  className={cn(
-                    "text-muted-foreground -translate-y-2 pr-2 text-right align-top text-xs font-normal tabular-nums",
-                    // The label moves up inside its cell instead, so the background still
-                    // covers the whole row as the days pass under it.
-                    scrolls &&
-                      "max-sm:bg-background max-sm:sticky max-sm:left-0 max-sm:z-20 max-sm:translate-y-0"
-                  )}
+                  // On a phone the label moves up inside its cell instead, so the background
+                  // still covers the whole row as the days pass under it.
+                  className="text-muted-foreground max-sm:bg-background -translate-y-2 pr-1 text-right align-top text-xs font-normal tabular-nums max-sm:sticky max-sm:left-0 max-sm:z-20 max-sm:translate-y-0"
                   scope="row"
                 >
                   <span
                     className={cn(
                       hourly && !onHour
                         ? "sr-only"
-                        : scrolls && "max-sm:relative max-sm:-top-2"
+                        : "max-sm:relative max-sm:-top-2"
                     )}
                   >
-                    {formatTime(start)}
+                    {formatRowTime(start)}
                   </span>
                 </th>
               ) : (
@@ -439,9 +444,8 @@ export const AvailabilityGrid = ({
                   joinsAbove={runs[col]?.[row]?.isFirst === false}
                   key={day}
                   label={`${formatDayHeading(day)}, ${formatTime(start)} to ${formatTime(start + cell)}`}
-                  // The panel a detailed grid fills draws its outer edges.
-                  lastCol={!showsDetail && col === days.length - 1}
-                  lastRow={!showsDetail && row === rows.length - 1}
+                  lastCol={drawsEdges && col === days.length - 1}
+                  lastRow={drawsEdges && row === rows.length - 1}
                   onHour={onHour}
                   pansSideways={pansSideways}
                   point={{ col, row }}
@@ -457,7 +461,7 @@ export const AvailabilityGrid = ({
     </table>
   );
 
-  if (!scrolls) {
+  if (!painting) {
     return table;
   }
 
@@ -480,6 +484,8 @@ export const AvailabilityGrid = ({
       onPreviousDays={showPreviousDays}
       opensAtEnd={opensAtEnd}
       previousDays={previousDays}
+      today={today}
+      widths={widths}
     >
       {table}
     </GridScroller>

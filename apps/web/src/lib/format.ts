@@ -111,6 +111,15 @@ export const createFormat = ({
     return timeFormat === TimeFormat.TwelveHour ? toTwelveHour(clock) : clock;
   };
 
+  // Minutes after midnight → "09:00", or "9 am" and "9:30 am", as a calendar labels its rows.
+  const formatRowTime = (minutes: number): string => {
+    const time = formatTime(minutes);
+
+    return timeFormat === TimeFormat.TwelveHour
+      ? time.replace(":00", "")
+      : time;
+  };
+
   // A stored moment shown in the event's zone: "08/01/2027 18:05".
   const formatDateTime = (instant: Date, timeZone: string): string => {
     const [date = "", clock = ""] = toZonedClockTime(instant, timeZone).split(
@@ -141,6 +150,7 @@ export const createFormat = ({
     formatDateTime,
     formatDayHeading,
     formatMeetingTime,
+    formatRowTime,
     formatTime,
     // 12-hour times are longer, so narrow columns make room for them.
     timeFormat,

@@ -213,7 +213,7 @@ describe("AvailabilityEditor", () => {
     );
 
     await screen.findByRole("button", { name: "Sat 01-09, mark all day" });
-    screen.getByRole("rowheader", { name: "8:00 am" });
+    screen.getByRole("rowheader", { name: "8 am" });
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Sat 01-09, 10:00 am to 10:30 am",
@@ -421,8 +421,40 @@ describe("AvailabilityEditor", () => {
       const discard = screen.getByRole("button", { name: "Discard changes" });
       expect(follows(screen.getByRole("table"), hours)).toBe(true);
       expect(follows(hours, discard)).toBe(true);
+      expect(
+        follows(hours, screen.getByText("Times are in Asia/Singapore."))
+      ).toBe(true);
       screen.getByText("Unsaved changes");
     });
+
+    it.each([
+      { whose: "a member", owner: { memberId: MEMBER_ID } },
+      {
+        whose: "a room",
+        owner: { roomId: "room_01jh0000000000000000000001" },
+      },
+    ])(
+      "names the time zone once, below the timetable and before the save buttons, for $whose",
+      async ({ owner }) => {
+        renderWithRouter(
+          <AvailabilityEditor
+            event={event}
+            label="Availability"
+            owner={owner}
+          />
+        );
+        await loaded();
+        await press("Sat 09/01, 10:00 to 10:30");
+
+        // Finding one by text also means the toolbar has no second note.
+        const zone = screen.getByText("Times are in Asia/Singapore.");
+        expect(follows(screen.getByRole("table"), zone)).toBe(true);
+        expect(follows(zone, screen.getByText("Unsaved changes"))).toBe(true);
+        expect(
+          follows(zone, screen.getByRole("button", { name: "Discard changes" }))
+        ).toBe(true);
+      }
+    );
 
     it("says there are unsaved changes until they are undone by hand", async () => {
       renderEditor();
@@ -480,6 +512,7 @@ describe("AvailabilityEditor", () => {
       });
       screen.getByText("Unsaved changes");
       expect(headings()[1]).toBe("Sat 9");
+      screen.getByRole("rowheader", { name: "08:00" });
       screen.getByText("January 2027");
       expect(
         follows(
@@ -511,19 +544,25 @@ describe("AvailabilityEditor", () => {
       expect(screen.getAllByRole("table")).toHaveLength(1);
       expect(headings()).toEqual([
         "Time",
-        "Sat 09/01",
-        "Sun 10/01",
-        "Mon 11/01",
-        "Tue 12/01",
-        "Wed 13/01",
-        "Thu 14/01",
-        "Fri 15/01",
+        "Sat 9",
+        "Sun 10",
+        "Mon 11",
+        "Tue 12",
+        "Wed 13",
+        "Thu 14",
+        "Fri 15",
       ]);
       screen.getByRole("button", { name: "Fri 15/01, 10:00 to 10:30" });
     });
 
-    it("leaves out the wide screen's day buttons, block times and unsaved note", async () => {
+    it("leaves out the wide screen's day buttons and unsaved note, but keeps its block times and hour labels", async () => {
       const markTen = async () => {
+        const saved = await screen.findByRole("button", {
+          name: "Sat 09/01, 09:00 to 09:30",
+        });
+        await waitFor(() => {
+          expect(saved.getAttribute("aria-pressed")).toBe("true");
+        });
         fireEvent.click(
           await screen.findByRole("button", {
             name: "Sat 09/01, 10:00 to 10:30",
@@ -543,6 +582,7 @@ describe("AvailabilityEditor", () => {
       screen.getByRole("button", { name: "Sat 09/01, mark all day" });
       expect(Object.keys(blockTimes())).toHaveLength(1);
       screen.getByText("Unsaved changes");
+      screen.getByRole("rowheader", { name: "08:00" });
       unmount();
 
       stubPhone();
@@ -552,28 +592,52 @@ describe("AvailabilityEditor", () => {
       for (const heading of screen.getAllByRole("columnheader")) {
         expect(within(heading).queryByRole("button")).toBeNull();
       }
-      expect(headings()[1]).toBe("Sat 09/01");
-      expect(blockTimes()).toEqual({});
+      expect(headings()[1]).toBe("Sat 9");
+      expect(blockTimes()).toEqual({
+        "Sat 09/01, 09:00 to 09:30": "09:00 – 10:30",
+      });
       expect(screen.queryByText("Unsaved changes")).toBeNull();
+      screen.getByRole("rowheader", { name: "08:00" });
+      screen.getByText("Times are in Asia/Singapore.");
     });
 
-    it("keeps its dates by the week buttons and marks no heading as today", async () => {
+    it("names the month once, not the dates, and marks today, as a wide screen does", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(at("12:00"));
-      vi.unstubAllGlobals();
-      const { unmount } = renderEditor();
-      await screen.findByRole("table", { name: "Your availability" });
-      expect(todays()).toHaveLength(1);
-      screen.getByText("January 2027");
-      unmount();
-
-      stubPhone();
       renderEditor();
       await screen.findByRole("table", { name: "Your availability" });
 
-      expect(todays()).toEqual([]);
-      screen.getByText("09/01 – 15/01");
-      expect(screen.queryByText("January 2027")).toBeNull();
+      expect(todays().map((heading) => heading.textContent)).toEqual(["Sat 9"]);
+      // Finding one by text also means there is no second copy.
+      screen.getByText("January 2027");
+      screen.getByRole("button", { name: "Previous days" });
+      screen.getByRole("button", { name: "Next days" });
+      expect(screen.queryByText("09/01 – 15/01")).toBeNull();
+    });
+
+    it("names both years when the days run into a new one", async () => {
+      renderWithRouter(
+        <AvailabilityEditor
+          event={eventFixture({ startsOn: "2026-12-28", endsOn: "2027-01-10" })}
+          label="Your availability"
+          owner={{ memberId: MEMBER_ID }}
+        />
+      );
+
+      await screen.findByText("December 2026 – January 2027");
+    });
+
+    it("runs its save bar from the hours switch to the time zone, Discard and Save", async () => {
+      renderEditor();
+      await screen.findByRole("table", { name: "Your availability" });
+
+      const hours = screen.getByRole("switch", { name: "Show all hours" });
+      const zone = screen.getByText("Times are in Asia/Singapore.");
+      const discard = screen.getByRole("button", { name: "Discard changes" });
+      const save = screen.getByRole("button", { name: "Save availability" });
+      expect(follows(hours, zone)).toBe(true);
+      expect(follows(zone, discard)).toBe(true);
+      expect(follows(discard, save)).toBe(true);
     });
 
     it("moves a week at a time, ending on the days that are left", async () => {
@@ -586,21 +650,21 @@ describe("AvailabilityEditor", () => {
       fireEvent.click(next);
       expect(headings()).toEqual([
         "Time",
-        "Sat 16/01",
-        "Sun 17/01",
-        "Mon 18/01",
-        "Tue 19/01",
-        "Wed 20/01",
-        "Thu 21/01",
-        "Fri 22/01",
+        "Sat 16",
+        "Sun 17",
+        "Mon 18",
+        "Tue 19",
+        "Wed 20",
+        "Thu 21",
+        "Fri 22",
       ]);
 
       fireEvent.click(next);
-      expect(headings()).toEqual(["Time", "Sat 23/01"]);
+      expect(headings()).toEqual(["Time", "Sat 23"]);
       expect(next.hasAttribute("disabled")).toBe(true);
 
       fireEvent.click(previous);
-      expect(headings()[1]).toBe("Sat 16/01");
+      expect(headings()[1]).toBe("Sat 16");
     });
 
     it("leaves nothing to save when a touch turns into a scroll", async () => {
@@ -694,12 +758,12 @@ describe("AvailabilityEditor", () => {
 
         goOn();
         expect(headings()).toHaveLength(8);
-        expect(headings()[1]).toBe("Sat 16/01");
+        expect(headings()[1]).toBe("Sat 16");
         expect(currentDays()).toEqual(FIRST_TWO);
 
         goBack();
         expect(headings()).toHaveLength(8);
-        expect(headings()[1]).toBe("Sat 09/01");
+        expect(headings()[1]).toBe("Sat 9");
         expect(currentDays()).toEqual(LAST_TWO);
       }
     );
@@ -709,21 +773,21 @@ describe("AvailabilityEditor", () => {
       await screen.findByRole("button", { name: "Show Sat 09/01" });
 
       swipeGrid(RIGHT);
-      expect(headings()[1]).toBe("Sat 09/01");
+      expect(headings()[1]).toBe("Sat 9");
       expect(within(dayRow()).queryByText("8")).toBeNull();
       expect(currentDays()).toEqual(FIRST_TWO);
 
       slideToNextWeek();
       slideToNextWeek();
-      expect(headings()).toEqual(["Time", "Sat 23/01"]);
+      expect(headings()).toEqual(["Time", "Sat 23"]);
       expect(currentDays()).toEqual(["true"]);
 
       swipeGrid(LEFT);
-      expect(headings()).toEqual(["Time", "Sat 23/01"]);
+      expect(headings()).toEqual(["Time", "Sat 23"]);
       expect(within(dayRow()).queryByText("24")).toBeNull();
 
       slideToPreviousWeek();
-      expect(headings()[1]).toBe("Sat 16/01");
+      expect(headings()[1]).toBe("Sat 16");
       expect(currentDays()).toEqual(LAST_TWO);
     });
 
@@ -734,7 +798,7 @@ describe("AvailabilityEditor", () => {
       );
 
       slideToNextWeek();
-      expect(headings()[1]).toBe("Sat 16/01");
+      expect(headings()[1]).toBe("Sat 16");
       slideToPreviousWeek();
 
       expect(
@@ -757,11 +821,11 @@ describe("AvailabilityEditor", () => {
       expect(currentDays()).toEqual(LAST_TWO);
 
       fireEvent.click(screen.getByRole("button", { name: "Next days" }));
-      expect(headings()[1]).toBe("Sat 16/01");
+      expect(headings()[1]).toBe("Sat 16");
       expect(currentDays()).toEqual(FIRST_TWO);
 
       fireEvent.click(screen.getByRole("button", { name: "Previous days" }));
-      expect(headings()[1]).toBe("Sat 09/01");
+      expect(headings()[1]).toBe("Sat 9");
       expect(currentDays()).toEqual(FIRST_TWO);
     });
   });

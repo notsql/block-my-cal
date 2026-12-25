@@ -15,21 +15,32 @@ export const daysSwipe = (
   beyond.onNextDays !== undefined ||
   beyond.onPreviousDays !== undefined;
 
-// 12-hour times are longer. On a phone, each day takes half of what the times leave.
-export const columnWidths = (
+export interface ColumnWidths {
+  phoneDay: string;
+  phoneScrollPadding: string;
+  time: string;
+}
+
+// "12 pm" and "12:40" need less room than "12:40 pm". On a phone, each day takes half of what
+// the times leave.
+export const paintingWidths = (
+  hoursOnly: boolean,
   timeFormat: TimeFormat
-): { phoneDay: string; phoneScrollPadding: string; time: string } => {
-  if (timeFormat === TimeFormat.TwelveHour) {
+): ColumnWidths => {
+  if (hoursOnly || timeFormat === TimeFormat.TwentyFourHour) {
     return {
-      phoneDay: "max-sm:w-half-beside-16",
-      phoneScrollPadding: "max-sm:scroll-pl-16",
-      time: "w-16",
+      phoneDay: "max-sm:w-half-beside-10",
+      phoneScrollPadding: "max-sm:scroll-pl-10",
+      time: "w-10",
     };
   }
 
   return {
-    phoneDay: "max-sm:w-half-beside-12",
-    phoneScrollPadding: "max-sm:scroll-pl-12",
-    time: "w-12",
+    phoneDay: "max-sm:w-half-beside-15",
+    phoneScrollPadding: "max-sm:scroll-pl-15",
+    time: "w-15",
   };
 };
+
+export const pickingTimeWidth = (timeFormat: TimeFormat): string =>
+  timeFormat === TimeFormat.TwelveHour ? "w-16" : "w-12";

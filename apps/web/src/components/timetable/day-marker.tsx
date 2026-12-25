@@ -1,8 +1,6 @@
 import { Button } from "@bmc/ui/components/button";
-import { cn } from "@bmc/ui/lib/utils";
 
-import { isWeekend, toCalendarDay } from "@/lib/format";
-
+import { DayFace } from "./day-face";
 import type { Range } from "./ranges";
 import { addRange, isCovered, removeRange } from "./ranges";
 
@@ -24,7 +22,6 @@ export const DayMarker = ({
   // The day's rows, top to bottom.
   spans: Range[];
 }) => {
-  const [weekday, date] = toCalendarDay(day).split(" ");
   const allMarked = spans.every((span) => isCovered(blocks, span));
 
   const toggleDay = () => {
@@ -40,25 +37,12 @@ export const DayMarker = ({
   return (
     <Button
       aria-label={`${heading}, ${allMarked ? "clear" : "mark"} all day`}
-      className={cn(
-        "w-full gap-0 px-0 text-sm font-normal tabular-nums",
-        isWeekend(day) ? "text-muted-foreground" : "text-foreground"
-      )}
+      className="w-full px-0"
       onClick={toggleDay}
       size="sm"
       variant="ghost"
     >
-      <span>
-        {weekday}{" "}
-        <span
-          className={cn(
-            isToday &&
-              "bg-foreground text-background inline-flex size-6 items-center justify-center rounded-full font-medium"
-          )}
-        >
-          {date}
-        </span>
-      </span>
+      <DayFace day={day} isToday={isToday} />
     </Button>
   );
 };
