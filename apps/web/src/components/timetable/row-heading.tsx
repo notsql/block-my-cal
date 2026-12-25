@@ -33,7 +33,7 @@ export const RowHeading = ({
   return (
     <Button
       aria-label={`${time}, ${allPicked ? "clear" : "pick"} every day`}
-      className="flex h-6 w-full items-start justify-end rounded-sm border-0 px-0 pr-1 text-xs font-normal tabular-nums focus-visible:ring-inset pointer-coarse:h-9"
+      className="flex h-9 w-full items-start justify-end rounded-sm border-0 px-0 pr-1 text-xs font-normal tabular-nums focus-visible:ring-inset"
       onClick={toggleRow}
       size="sm"
       variant="ghost"

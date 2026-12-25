@@ -1,11 +1,13 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EventBar } from "@/routes/_auth/events/$eventId/-components/event-bar";
 
 import { applyPhoneStyles } from "../../../../../phone-styles";
 import { renderWithRouter } from "../../../../../render-with-router";
 import { eventFixture } from "./event-fixture";
+
+const { members } = vi.hoisted(() => ({ members: vi.fn() }));
 
 vi.mock("@/components/user-menu", () => ({
   default: ({ compact = false }: { compact?: boolean }) => (
@@ -35,6 +37,15 @@ vi.mock("@/utils/orpc", () => ({
         key: () => ["eventMember", "list"],
         queryOptions: () => ({
           queryKey: ["eventMember", "list"],
+          queryFn: () => members(),
+        }),
+      },
+    },
+    availabilityBlock: {
+      list: {
+        key: () => ["availabilityBlock", "list"],
+        queryOptions: ({ input }: { input: unknown }) => ({
+          queryKey: ["availabilityBlock", "list", input],
           queryFn: () => [],
         }),
       },
@@ -43,6 +54,10 @@ vi.mock("@/utils/orpc", () => ({
 }));
 
 describe("EventBar", () => {
+  beforeEach(() => {
+    members.mockReset().mockResolvedValue([]);
+  });
+
   it("names the event in the bar, with a way back, sharing and collaborators", async () => {
     renderWithRouter(<EventBar event={eventFixture()} userId="usr_1" />);
 
@@ -65,5 +80,17 @@ describe("EventBar", () => {
 
     // Hidden elements have no role, so this also fails when the bar hides the menu.
     await screen.findByRole("button", { name: "Compact account menu" });
+  });
+
+  it("marks the availability tab for the signed-in host who has set none", async () => {
+    members.mockResolvedValue([
+      { id: "mbr_1", userId: "usr_1", role: "host", status: "active" },
+    ]);
+
+    renderWithRouter(
+      <EventBar event={eventFixture({ role: "host" })} userId="usr_1" />
+    );
+
+    await screen.findByRole("tab", { name: "Availability, not set" });
   });
 });

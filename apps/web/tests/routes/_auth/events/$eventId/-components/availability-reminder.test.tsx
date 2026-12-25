@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvailabilityReminder } from "@/routes/_auth/events/$eventId/-components/availability-reminder";
@@ -32,14 +32,18 @@ vi.mock("@/utils/orpc", () => ({
 }));
 
 const EVENT_ID = "evt_01jh0000000000000000000000";
+const OTHER_EVENT_ID = "evt_01jh0000000000000000000009";
 const MEMBER_ID = "mbr_01jh0000000000000000000001";
+const OTHER_MEMBER_ID = "mbr_01jh0000000000000000000002";
 const USER_ID = "user_1";
 
-const member = (role: "host" | "organiser") => ({
-  id: MEMBER_ID,
+type Role = "host" | "organiser";
+
+const member = (id: string, userId: string, role: Role) => ({
+  id,
   eventId: EVENT_ID,
-  userId: USER_ID,
-  email: "host@example.com",
+  userId,
+  email: `${userId}@example.com`,
   role,
   status: "active",
   allTeams: false,
@@ -47,57 +51,116 @@ const member = (role: "host" | "organiser") => ({
   name: "Hana Host",
 });
 
-const renderReminder = (role: "host" | "organiser") =>
-  renderWithRouter(
-    <AvailabilityReminder event={eventFixture({ role })} userId={USER_ID} />
-  );
+const block = {
+  id: "blk_1",
+  startsAt: new Date("2027-01-09T01:00:00Z"),
+  endsAt: new Date("2027-01-09T02:00:00Z"),
+};
+
+// Someone else comes first, so taking any member but the user's own is wrong.
+const membersWithOwn = (role: Role) => [
+  member(OTHER_MEMBER_ID, "user_2", "host"),
+  member(MEMBER_ID, USER_ID, role),
+];
 
 describe("AvailabilityReminder", () => {
   beforeEach(() => {
-    calls.members.mockReset().mockResolvedValue([member("host")]);
+    calls.members.mockReset();
     calls.blocks.mockReset().mockResolvedValue([]);
   });
 
-  it("asks a host with no availability to set it", async () => {
-    renderReminder("host");
+  it.each(["host", "organiser"] as const)(
+    "asks a member with no availability to set it, as %s",
+    async (role) => {
+      calls.members.mockResolvedValue(membersWithOwn(role));
 
-    const link = await screen.findByRole("link", { name: "Set availability" });
+      renderWithRouter(
+        <AvailabilityReminder event={eventFixture({ role })} userId={USER_ID} />
+      );
 
-    expect(link.getAttribute("href")).toBe(`/events/${EVENT_ID}/availability`);
-    expect(calls.blocks).toHaveBeenCalledWith({
-      eventId: EVENT_ID,
-      owner: { memberId: MEMBER_ID },
-    });
-  });
+      const link = await screen.findByRole("link", {
+        name: "Set availability",
+      });
 
-  it("says nothing once the host has marked time free", async () => {
-    calls.blocks.mockResolvedValue([
-      {
-        id: "blk_1",
-        startsAt: new Date("2027-01-09T01:00:00Z"),
-        endsAt: new Date("2027-01-09T02:00:00Z"),
-      },
-    ]);
+      expect(link.getAttribute("href")).toBe(
+        `/events/${EVENT_ID}/availability`
+      );
+      expect(calls.blocks.mock.calls).toEqual([
+        [{ eventId: EVENT_ID, owner: { memberId: MEMBER_ID } }],
+      ]);
+    }
+  );
 
-    renderReminder("host");
+  it.each(["host", "organiser"] as const)(
+    "says nothing about an event where the member has marked time free, as %s",
+    async (role) => {
+      calls.members.mockResolvedValue(membersWithOwn(role));
+      calls.blocks.mockImplementation(({ eventId }: { eventId: string }) =>
+        Promise.resolve(eventId === EVENT_ID ? [block] : [])
+      );
 
-    await waitFor(() => {
-      expect(calls.blocks).toHaveBeenCalled();
-    });
-    expect(screen.queryByRole("link", { name: "Set availability" })).toBe(null);
-  });
+      renderWithRouter(
+        <>
+          <AvailabilityReminder
+            event={eventFixture({ role })}
+            userId={USER_ID}
+          />
+          <AvailabilityReminder
+            event={eventFixture({ id: OTHER_EVENT_ID, role })}
+            userId={USER_ID}
+          />
+        </>
+      );
 
-  it("says nothing to an organiser, who is never booked", async () => {
-    calls.members.mockResolvedValue([member("organiser")]);
+      // Once the other event's reminder shows, this one's would have too.
+      await screen.findAllByRole("link", { name: "Set availability" });
 
-    const { router } = renderReminder("organiser");
+      expect(
+        screen
+          .getAllByRole("link", { name: "Set availability" })
+          .map((link) => link.getAttribute("href"))
+      ).toEqual([`/events/${OTHER_EVENT_ID}/availability`]);
+      expect(calls.blocks).toHaveBeenCalledWith({
+        eventId: EVENT_ID,
+        owner: { memberId: MEMBER_ID },
+      });
+    }
+  );
 
-    // Nothing is fetched for an organiser, so nothing can arrive later to show.
-    await waitFor(() => {
-      expect(router.state.status).toBe("idle");
-    });
-    expect(calls.members).not.toHaveBeenCalled();
-    expect(calls.blocks).not.toHaveBeenCalled();
-    expect(screen.queryByRole("link", { name: "Set availability" })).toBe(null);
-  });
+  it.each(["host", "organiser"] as const)(
+    "says nothing and fetches no blocks when the user is not among the members, as %s",
+    async (role) => {
+      calls.members.mockImplementation(({ eventId }: { eventId: string }) =>
+        Promise.resolve(
+          eventId === EVENT_ID
+            ? [member(OTHER_MEMBER_ID, "user_2", role)]
+            : membersWithOwn(role)
+        )
+      );
+
+      renderWithRouter(
+        <>
+          <AvailabilityReminder
+            event={eventFixture({ role })}
+            userId={USER_ID}
+          />
+          <AvailabilityReminder
+            event={eventFixture({ id: OTHER_EVENT_ID, role })}
+            userId={USER_ID}
+          />
+        </>
+      );
+
+      await screen.findAllByRole("link", { name: "Set availability" });
+
+      expect(
+        screen
+          .getAllByRole("link", { name: "Set availability" })
+          .map((link) => link.getAttribute("href"))
+      ).toEqual([`/events/${OTHER_EVENT_ID}/availability`]);
+      expect(calls.blocks.mock.calls).toEqual([
+        [{ eventId: OTHER_EVENT_ID, owner: { memberId: MEMBER_ID } }],
+      ]);
+    }
+  );
 });

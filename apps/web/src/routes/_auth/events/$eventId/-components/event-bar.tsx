@@ -48,7 +48,7 @@ export const EventBar = ({
         </div>
       </div>
       <div className="order-last w-full md:order-none md:w-auto">
-        <EventTabs event={event} />
+        <EventTabs event={event} userId={userId} />
       </div>
       <div className="flex h-14 items-center justify-end gap-2 md:flex-1">
         <CollaboratorsDialog eventId={event.id} userId={userId} />

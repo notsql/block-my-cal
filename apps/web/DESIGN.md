@@ -13,6 +13,8 @@ colors:
   grid-line: "oklch(0.94 0.005 260)"
   selection: "oklch(0.9 0.06 258)"
   destructive: "oklch(0.55 0.21 27)"
+  warning: "oklch(0.67 0.14 92)"
+  warning-tint: "oklch(0.965 0.06 98)"
   team-1: "oklch(0.58 0.15 145)"
   team-1-tint: "oklch(0.95 0.045 145)"
   team-2: "oklch(0.66 0.15 60)"
@@ -183,10 +185,11 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 - **Grid Line** (`grid-line`): the hour ruling inside timetable figures (the availability and booking grids). Never a page background.
 - **Selection** (`selection`): text selection fill.
 - **Destructive Red** (`destructive`): form errors and destructive alerts only, applied at 10% fill with red text.
+- **Warning Yellow** (`warning`, `warning-tint`): something the person still has to set up, such as a member's missing availability. The tint fills the banner behind ink text; the full colour is only its border and the 8px dot on the matching tab. It is yellower than Amber Lane so it never reads as a team.
 
 ### Named Rules
 
-**The Team Colour Rule.** Apart from cobalt, colour only ever means a team. Cobalt means "act here" or "bookable"; status, emphasis and decoration are ink, cobalt, slate or mist; any other hue appearing outside a team is a bug.
+**The Team Colour Rule.** Apart from cobalt, destructive red and warning yellow, colour only ever means a team. Cobalt means "act here" or "bookable"; other status, emphasis and decoration are ink, cobalt, slate or mist; any other hue appearing outside a team is a bug.
 
 **The Cobalt Slot Rule.** A bookable or sent slot is a solid cobalt block with a white tabular time. Drafts are dashed outlines; unpicked options are hairline outlines. Slots are never tinted a team colour.
 
@@ -258,7 +261,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 - **Badges:** 20px pills, 12px label. Status reads by fill, never team hue: cobalt for "Taking bookings", outline for "Not open yet" and roles, mist for "Closed".
 - **Team toggles:** outline toggles in a multi-select group, each with a 10px team swatch. Unpressed: slate text, swatch at 30%. Pressed: the team's tint fill, ink text, border ink at 40%.
 - **Team dots and interviewer tags:** in the schedule, a guest's teams are 10px swatch dots beside their name, named on hover. Each interviewer is a rounded tag in the tint of the team they cover (mist for All or past four teams); an empty seat is a blank tag with a dashed outline. Rooms and times are plain text.
-- **Warnings:** a busy room shows a small destructive-red triangle icon inside its chip and turns the chip's text red; a busy interviewer's team dot becomes a destructive-red clock and their name turns red. Never amber: amber is a team.
+- **Warnings:** a busy room shows a small destructive-red triangle icon inside its chip and turns the chip's text red; a busy interviewer's team dot becomes a destructive-red clock and their name turns red. Setup still to do uses warning yellow, never amber: amber is a team.
 
 ### Cards / Containers
 
