@@ -183,7 +183,7 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 - **Hairline** (`hairline`): every border and divider.
 - **Input Stroke** (`input-stroke`): input and outline-toggle borders, a step darker than hairline.
 - **Grid Line** (`grid-line`): the hour ruling inside timetable figures (the availability and booking grids). Never a page background.
-- **Selection** (`selection`): text selection fill.
+- **Selection** (`selection`): text selection fill, and selected guests in the phone's schedule list.
 - **Destructive Red** (`destructive`): form errors and destructive alerts only, applied at 10% fill with red text.
 - **Warning Yellow** (`warning`, `warning-tint`): something the person still has to set up, such as a member's missing availability. The tint fills the banner behind ink text; the full colour is only its border and the 8px dot on the matching tab. It is yellower than Amber Lane so it never reads as a team.
 
@@ -227,6 +227,8 @@ The working availability grid keeps its own geometry. From sm it sits in a panel
 The schedule's calendar view is the same panel, toolbar, headings and phone layout with no save bar, and taller rows that hold each meeting as a block in the cell it starts in.
 
 From lg the schedule has one toolbar row, stuck under the event bar on plain paper: search, status and the view on the left, actions on the right. No intro line sits above it, and the time zone goes in the footer beside the guest count, or below the calendar. Ticking guests swaps only the actions, for the count, a clear button, Remove, and either Schedule, when every ticked guest is waiting, or Send, when every one has a draft ready. The search box gives way first, and the row never wraps or changes height.
+
+Below lg, search sits above the list, with Filter and Sort as icon buttons and the view beneath it. Organisers' buttons sit in one plain paper bar with a top hairline, fixed to the bottom of the screen: Select (outline, list only) and Invite guest (primary). Select, or a guest's own menu, starts a mode where the whole row is the control: no checkbox shows, a selected row is filled edge to edge with `selection`, its fields become plain text, and nothing on it moves. The bottom bar then holds Select all, the count and Done, with Remove and Schedule or Send in a second row once someone is selected; the page always leaves room for both rows, so the list never moves.
 
 The guest booking calendar is the same grid, toolbar and headings, filled with the teams' tint where a time is free and mist-grey where it isn't. From sm it is a rounded box in the guest card with every date in a strip above it, and the page scrolls. On phones the strip's dots (ring for free, filled for picked) move into the week row. Its headings read "Mon 11" too; dates written out in text stay DD/MM.
 

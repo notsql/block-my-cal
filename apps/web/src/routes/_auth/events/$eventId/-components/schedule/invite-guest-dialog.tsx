@@ -8,18 +8,11 @@ import {
   DialogTrigger,
 } from "@bmc/ui/components/dialog";
 import { PlusIcon } from "lucide-react";
-import type { ComponentProps } from "react";
 import { useState } from "react";
 
 import { InviteGuestForm } from "./invite-guest-form";
 
-export const InviteGuestDialog = ({
-  eventId,
-  variant = "outline",
-}: {
-  eventId: string;
-  variant?: ComponentProps<typeof Button>["variant"];
-}) => {
+export const InviteGuestDialog = ({ eventId }: { eventId: string }) => {
   const [open, setOpen] = useState(false);
 
   const close = () => {
@@ -28,7 +21,7 @@ export const InviteGuestDialog = ({
 
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger render={<Button variant={variant} />}>
+      <DialogTrigger render={<Button />}>
         <PlusIcon aria-hidden="true" />
         Invite guest
       </DialogTrigger>

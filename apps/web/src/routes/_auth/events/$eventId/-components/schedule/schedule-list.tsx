@@ -13,24 +13,32 @@ export const ScheduleList = ({
   canManage,
   event,
   members,
+  onSelect,
+  onSelectedChange,
   options,
   rooms,
   rows,
+  selected,
+  selecting,
   showRoom,
   teams,
 }: {
   canManage: boolean;
   event: EventDetail;
   members: Member[];
+  onSelect: (guestId: string) => void;
+  onSelectedChange: (guestId: string, selected: boolean) => void;
   options: Map<string, MeetingOptions>;
   rooms: Room[];
   rows: Row[];
+  selected: Set<string>;
+  selecting: boolean;
   showRoom: boolean;
   teams: Team[];
 }) => (
   <ItemGroup
     aria-label="Guests"
-    className="-mx-5 w-auto gap-0 border-y sm:-mx-8 md:mx-0"
+    className="-mx-5 w-auto gap-0 border-y has-data-[size=sm]:gap-0 sm:-mx-8"
   >
     {rows.map((row) => (
       <GuestItem
@@ -38,9 +46,13 @@ export const ScheduleList = ({
         event={event}
         key={row.guest.id}
         members={members}
+        onSelect={onSelect}
+        onSelectedChange={onSelectedChange}
         options={row.meeting === null ? undefined : options.get(row.meeting.id)}
         rooms={rooms}
         row={row}
+        selected={selected.has(row.guest.id)}
+        selecting={selecting}
         showRoom={showRoom}
         teams={teams}
       />

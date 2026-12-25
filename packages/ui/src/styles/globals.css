@@ -28,6 +28,7 @@
   --input: oklch(0.87 0.008 260);
   --ring: oklch(0.5 0.19 258);
   --grid-line: oklch(0.94 0.005 260);
+  --selection: oklch(0.9 0.06 258);
   --team-1: oklch(0.58 0.15 145);
   --team-1-tint: oklch(0.95 0.045 145);
   --team-2: oklch(0.66 0.15 60);
@@ -103,7 +104,14 @@
   /* The screen, less an event page's bar and the space around its content. */
   --spacing-panel: calc(100svh - var(--spacing) * 32);
   --spacing-panel-under-heading: calc(100svh - var(--spacing) * 60);
+  /* Under a bar at the bottom of the screen: its padding, clear of the iPhone home indicator. */
+  --spacing-bar-bottom: calc(
+    var(--spacing) *
+    3 +
+    env(safe-area-inset-bottom, 0px)
+  );
   --color-grid-line: var(--grid-line);
+  --color-selection: var(--selection);
   --color-team-1: var(--team-1);
   --color-team-1-tint: var(--team-1-tint);
   --color-team-2: var(--team-2);
@@ -183,7 +191,7 @@
   /* biome-ignore lint/suspicious/useBaseline: ::selection is supported by every browser we target. */
   ::selection {
     color: var(--foreground);
-    background: oklch(0.9 0.06 258);
+    background: var(--selection);
   }
   html {
     @apply font-sans;

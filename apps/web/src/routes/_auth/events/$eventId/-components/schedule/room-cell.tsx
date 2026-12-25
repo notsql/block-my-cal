@@ -19,6 +19,7 @@ import { CHIP_TRIGGER, PLAIN } from "./inline-trigger";
 import { MeetingPlace } from "./meeting-place";
 import type { Meeting } from "./meeting-types";
 import { MoveMeetingDialog } from "./move-meeting-dialog";
+import { RoomText } from "./room-text";
 import type { Room } from "./room-types";
 import { ShowAllItem } from "./show-all-item";
 import { useMoveMeeting } from "./use-move-meeting";
@@ -56,6 +57,7 @@ export const RoomCell = ({
   meeting,
   name,
   rooms,
+  selecting = false,
 }: {
   // The meeting's own room is taken at its time.
   busy: boolean;
@@ -66,6 +68,8 @@ export const RoomCell = ({
   meeting: Meeting;
   name: string;
   rooms: Room[];
+  // Plain text while the phone's guests are being selected.
+  selecting?: boolean;
 }) => {
   const move = useMoveMeeting(meeting);
   const [showAll, setShowAll] = useState(false);
@@ -73,6 +77,10 @@ export const RoomCell = ({
 
   if (!canManage || meeting.format === MeetingFormat.Online) {
     return <MeetingPlace format={meeting.format} room={meeting.room} />;
+  }
+
+  if (selecting) {
+    return <RoomText busy={busy} room={meeting.room} />;
   }
 
   // The meeting's own room is never busy with itself.

@@ -18,14 +18,18 @@ import type { Meeting, MeetingGuest } from "./meeting-types";
 import { ReassignMeetingDialog } from "./reassign-meeting-dialog";
 import { ReleaseGuestDialog } from "./release-guest-dialog";
 import { ReleaseGuestItem } from "./release-guest-item";
+import { SelectGuestItem } from "./select-guest-item";
 import { useReassignMeeting } from "./use-reassign-meeting";
 
 export const MeetingActionsMenu = ({
   meeting,
   name,
+  onSelect,
 }: {
   meeting: Meeting;
   name: string;
+  // Starts selecting with the row's guest; only the phone's list has it.
+  onSelect?: () => void;
 }) => {
   const reassign = useReassignMeeting(meeting);
   const [reassigning, setReassigning] = useState(false);
@@ -70,6 +74,7 @@ export const MeetingActionsMenu = ({
         </WithTooltip>
         <DropdownMenuContent align="end" className="min-w-52">
           <DropdownMenuGroup>
+            <SelectGuestItem onSelect={onSelect} />
             <DropdownMenuItem
               disabled={reassign.pending}
               onClick={askToReassign}

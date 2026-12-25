@@ -14,10 +14,18 @@ import { guestLabel } from "./guest-label";
 import type { Guest } from "./guest-types";
 import { isWaiting } from "./is-waiting";
 import { RemoveGuestsDialog } from "./remove-guests-dialog";
+import { SelectGuestItem } from "./select-guest-item";
 import { useScheduleGuests } from "./use-schedule-guests";
 
 // For a guest with no meeting; one with a meeting has MeetingActionsMenu.
-export const GuestActionsMenu = ({ guest }: { guest: Guest }) => {
+export const GuestActionsMenu = ({
+  guest,
+  onSelect,
+}: {
+  guest: Guest;
+  // Starts selecting with this guest; only the phone's list has it.
+  onSelect?: () => void;
+}) => {
   const [removing, setRemoving] = useState(false);
   const { run } = useScheduleGuests(guest.eventId);
 
@@ -45,6 +53,7 @@ export const GuestActionsMenu = ({ guest }: { guest: Guest }) => {
           </DropdownMenuTrigger>
         </WithTooltip>
         <DropdownMenuContent align="end" className="min-w-52">
+          <SelectGuestItem onSelect={onSelect} />
           {isWaiting(guest) ? (
             <DropdownMenuItem onClick={schedule}>
               Schedule guest

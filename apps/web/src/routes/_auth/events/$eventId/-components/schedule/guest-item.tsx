@@ -1,5 +1,6 @@
 import { isInAll } from "@bmc/models/event-member";
 import { Item, ItemActions } from "@bmc/ui/components/item";
+import { cn } from "@bmc/ui/lib/utils";
 import { useId } from "react";
 
 import { useFormat } from "@/components/use-format";
@@ -7,10 +8,10 @@ import { useFormat } from "@/components/use-format";
 import type { EventDetail } from "../event-detail";
 import type { Member, Team } from "../people-types";
 import { meetingName, needsAttention } from "./filter-meetings";
-import { GuestActionsMenu } from "./guest-actions-menu";
+import { GuestItemMenu } from "./guest-item-menu";
+import { GuestRowSelect } from "./guest-row-select";
 import { GuestStatusBadge } from "./guest-status-badge";
 import { GuestSummary } from "./guest-summary";
-import { MeetingActionsMenu } from "./meeting-actions-menu";
 import type { MeetingOptions } from "./meeting-types";
 import { Middot } from "./middot";
 import { PanelCell } from "./panel-cell";
@@ -23,24 +24,33 @@ import { WarningIcon } from "./warning-icon";
 import { WhenCell } from "./when-cell";
 
 // A guest as a row of the phone's list: who they are and their status on top, their
-// meeting under them as one flowing line.
+// meeting under them as one flowing line. While selecting, the row is one control and
+// everything on it plain text, laid out exactly as before.
 export const GuestItem = ({
   canManage,
   event,
   members,
+  onSelect,
+  onSelectedChange,
   options,
   rooms,
   row,
+  selected,
+  selecting,
   showRoom,
   teams,
 }: {
   canManage: boolean;
   event: EventDetail;
   members: Member[];
+  onSelect: (guestId: string) => void;
+  onSelectedChange: (guestId: string, selected: boolean) => void;
   // What the meeting could change to; undefined until loaded, or for hosts.
   options: MeetingOptions | undefined;
   rooms: Room[];
   row: Row;
+  selected: boolean;
+  selecting: boolean;
   showRoom: boolean;
   teams: Team[];
 }) => {
@@ -82,7 +92,12 @@ export const GuestItem = ({
   return (
     <Item
       aria-labelledby={nameId}
-      className="border-b-border flex-wrap items-start gap-x-3 gap-y-1 rounded-none border-x-0 border-t-0 px-5 py-3 last:border-b-0 sm:px-8 md:px-0"
+      className={cn(
+        "border-b-border relative flex-wrap items-start gap-x-3 gap-y-1 rounded-none border-x-0 border-t-0 px-5 py-4 last:border-b-0 sm:px-8",
+        selecting && selected
+          ? "border-b-foreground/10 bg-selection"
+          : undefined
+      )}
       data-meeting={meeting?.id}
       role="listitem"
       size="sm"
@@ -99,11 +114,10 @@ export const GuestItem = ({
           {unexplained ? <WarningIcon label="Needs attention" /> : null}
         </span>
         {canManage ? (
-          <span className="-mr-2 flex w-8 justify-end md:mr-0">
-            {meeting === null || name === null ? (
-              <GuestActionsMenu guest={guest} />
-            ) : (
-              <MeetingActionsMenu meeting={meeting} name={name} />
+          // Sized for the menu's button, so its space stays when it goes.
+          <span className="-mr-2 flex h-9 w-8 justify-end md:mr-0">
+            {selecting ? null : (
+              <GuestItemMenu name={name} onSelect={onSelect} row={row} />
             )}
           </span>
         ) : null}
@@ -117,7 +131,7 @@ export const GuestItem = ({
         // The meeting under the guest: when and where on one line, the panel on the next.
         <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
           <WhenCell
-            canManage={canManage}
+            canManage={canManage && !selecting}
             event={event}
             meeting={meeting}
             name={name}
@@ -134,6 +148,7 @@ export const GuestItem = ({
                 meeting={meeting}
                 name={name}
                 rooms={rooms}
+                selecting={selecting}
               />
             </>
           ) : null}
@@ -146,11 +161,19 @@ export const GuestItem = ({
               members={members}
               name={name}
               options={options}
+              selecting={selecting}
               teams={teams}
             />
           </div>
         </div>
       )}
+      {selecting ? (
+        <GuestRowSelect
+          guest={guest}
+          onSelectedChange={onSelectedChange}
+          selected={selected}
+        />
+      ) : null}
     </Item>
   );
 };

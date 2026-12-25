@@ -11,6 +11,8 @@ import {
 } from "@bmc/ui/components/dropdown-menu";
 import { ArrowUpDownIcon } from "lucide-react";
 
+import { WithTooltip } from "@/components/with-tooltip";
+
 import type { RowSort } from "./schedule-rows";
 import { SortColumn, SortDirection } from "./schedule-rows";
 
@@ -59,17 +61,19 @@ export const SortMenu = ({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            aria-label="Sort"
-            variant={sort === null ? "outline" : "secondary"}
-          />
-        }
-      >
-        <ArrowUpDownIcon aria-hidden="true" />
-        Sort
-      </DropdownMenuTrigger>
+      <WithTooltip label="Sort">
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label="Sort"
+              size="icon"
+              variant={sort === null ? "outline" : "secondary"}
+            />
+          }
+        >
+          <ArrowUpDownIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+      </WithTooltip>
       <DropdownMenuContent align="start" className="w-44">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Sort by</DropdownMenuLabel>

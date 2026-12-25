@@ -57,6 +57,7 @@ export const PanelCell = ({
   members,
   name,
   options,
+  selecting,
   teams,
 }: {
   canManage: boolean;
@@ -66,6 +67,8 @@ export const PanelCell = ({
   members: Member[];
   name: string;
   options: MeetingOptions | undefined;
+  // Plain text while the phone's guests are being selected.
+  selecting?: boolean;
   teams: Team[];
 }) => {
   const seatCount = meeting.hosts.length + empty;
@@ -87,6 +90,7 @@ export const PanelCell = ({
             meeting={meeting}
             meetingName={name}
             members={members}
+            selecting={selecting}
             teamIndex={seatTeam(host, meeting.teamIds, members, teams)}
             teamName={seatTeamName(host, meeting.teamIds, members, teams)}
             teams={teams}

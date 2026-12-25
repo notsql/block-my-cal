@@ -22,6 +22,7 @@ import { EMPTY_TAG, TAG_TRIGGER, TAG_VALUE } from "./inline-trigger";
 import type { Meeting } from "./meeting-types";
 import { eligibleHosts, otherTeamHosts } from "./schedule-rows";
 import { SeatDot } from "./seat-dot";
+import { SeatText } from "./seat-text";
 import { ShowAllItem } from "./show-all-item";
 import { SwapHostDialog } from "./swap-host-dialog";
 import { useClearHost } from "./use-clear-host";
@@ -268,8 +269,24 @@ const ManagedSeat = ({
 
 export const InterviewerCell = ({
   canManage,
+  selecting = false,
   ...seat
-}: SeatProps & { canManage: boolean }) => {
+}: SeatProps & {
+  canManage: boolean;
+  // Plain text while the phone's guests are being selected.
+  selecting?: boolean;
+}) => {
+  if (selecting) {
+    return (
+      <SeatText
+        busy={seat.busy}
+        host={seat.host}
+        teamIndex={seat.teamIndex}
+        teamName={seat.teamName}
+      />
+    );
+  }
+
   if (canManage) {
     return <ManagedSeat {...seat} />;
   }

@@ -11,6 +11,7 @@ import { sendableIds } from "./filter-meetings";
 import type { Guest } from "./guest-types";
 import { MeetingCalendar } from "./meeting-calendar";
 import type { Meeting } from "./meeting-types";
+import { PhoneActions } from "./phone-actions";
 import type { Room } from "./room-types";
 import { ScheduleActions } from "./schedule-actions";
 import { ScheduleFilters } from "./schedule-filters";
@@ -30,6 +31,7 @@ import {
 import { ScheduleToolbar } from "./schedule-toolbar";
 import { ScheduleTools } from "./schedule-tools";
 import { ScheduleView } from "./schedule-view";
+import { useGuestSelection } from "./use-guest-selection";
 import { useWideSchedule } from "./use-wide-schedule";
 
 const EMPTY_CLASS =
@@ -57,7 +59,6 @@ export const ScheduleSection = ({
 }) => {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RowFilter>(RowFilter.All);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<RowSort | null>(null);
   const [page, setPage] = useState(1);
 
@@ -71,47 +72,23 @@ export const ScheduleSection = ({
     (options.data ?? []).map((found) => [found.meetingId, found])
   );
   const rows = scheduleRows(guests, meetings, canManage);
+  // Only the phone's list has select mode.
+  const selection = useGuestSelection(
+    canManage && !wide && view === ScheduleView.Table && rows.length > 0
+  );
   const shown = sortRows(filterRows(rows, query, filter), sort);
   const pages = pageCount(shown);
   // A page past the end, after rows went away, shows the last one instead.
   const shownPage = Math.min(page, pages);
-  // Ticks live in the table, so the calendar sets them aside. A guest gone since they were
-  // ticked drops out of the selection.
+  // Guests are selected in the table or list, so the calendar sets them aside. A
+  // guest gone since they were selected drops out of the selection.
   const selectedGuests =
     view === ScheduleView.Table
-      ? guests.filter(({ id }) => selected.has(id))
+      ? guests.filter(({ id }) => selection.selected.has(id))
       : [];
 
-  const changeSelected = (guestId: string, isSelected: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current);
-
-      if (isSelected) {
-        next.add(guestId);
-      } else {
-        next.delete(guestId);
-      }
-
-      return next;
-    });
-  };
-  const selectPage = (guestIds: string[], isSelected: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current);
-
-      for (const id of guestIds) {
-        if (isSelected) {
-          next.add(id);
-        } else {
-          next.delete(id);
-        }
-      }
-
-      return next;
-    });
-  };
-  const clear = () => {
-    setSelected(new Set());
+  const selectOne = (guestId: string) => {
+    selection.start([guestId]);
   };
   // Narrowing or reordering the rows starts again from the first page.
   const search = (next: string) => {
@@ -160,7 +137,7 @@ export const ScheduleSection = ({
           {canManage ? (
             <ScheduleActions
               eventId={event.id}
-              onClear={clear}
+              onClear={selection.end}
               selectedGuests={selectedGuests}
               sendable={sendableIds(meetings)}
             />
@@ -169,9 +146,7 @@ export const ScheduleSection = ({
       ) : null}
       {wide ? null : (
         <ScheduleTools
-          canManage={canManage}
           counts={filterCounts(rows)}
-          eventId={event.id}
           filter={filter}
           hasGuests={rows.length > 0}
           onFilterChange={changeFilter}
@@ -179,6 +154,7 @@ export const ScheduleSection = ({
           onSortChange={changeSort}
           onViewChange={onViewChange}
           query={query}
+          selection={selection}
           sort={sort}
           view={view}
         />
@@ -206,13 +182,15 @@ export const ScheduleSection = ({
               event={event}
               members={members}
               onPageChange={setPage}
-              onSelectedChange={changeSelected}
-              onSelectPage={selectPage}
+              onSelect={selectOne}
+              onSelectedChange={selection.change}
+              onSelectPage={selection.changeMany}
               onSort={sortBy}
               options={optionsByMeeting}
               page={shownPage}
               rooms={rooms}
-              selected={selected}
+              selected={selection.selected}
+              selecting={selection.selecting}
               shown={shown}
               showRoom={event.format !== EventFormat.Online}
               sort={sort}
@@ -222,6 +200,14 @@ export const ScheduleSection = ({
           ) : null}
         </>
       )}
+      <PhoneActions
+        canManage={canManage}
+        eventId={event.id}
+        matchingIds={shown.map(({ guest }) => guest.id)}
+        selectedGuests={selectedGuests}
+        selection={selection}
+        sendable={sendableIds(meetings)}
+      />
     </section>
   );
 };
