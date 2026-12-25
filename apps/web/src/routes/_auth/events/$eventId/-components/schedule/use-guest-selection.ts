@@ -25,15 +25,12 @@ export const useGuestSelection = (hasMode: boolean) => {
   const change = (guestId: string, isSelected: boolean) => {
     changeMany([guestId], isSelected);
   };
-  const clear = () => {
-    setSelected(new Set());
-  };
   const start = (guestIds: string[]) => {
     setSelected(new Set(guestIds));
     setStarted(true);
   };
   const end = () => {
-    clear();
+    setSelected(new Set());
     setStarted(false);
   };
 
@@ -41,7 +38,6 @@ export const useGuestSelection = (hasMode: boolean) => {
     canStart: hasMode && !started,
     change,
     changeMany,
-    clear,
     end,
     selected,
     selecting,

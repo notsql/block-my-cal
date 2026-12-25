@@ -154,6 +154,7 @@ export const ScheduleSection = ({
           onSortChange={changeSort}
           onViewChange={onViewChange}
           query={query}
+          selectedCount={selectedGuests.length}
           selection={selection}
           sort={sort}
           view={view}
@@ -203,7 +204,6 @@ export const ScheduleSection = ({
       <PhoneActions
         canManage={canManage}
         eventId={event.id}
-        matchingIds={shown.map(({ guest }) => guest.id)}
         selectedGuests={selectedGuests}
         selection={selection}
         sendable={sendableIds(meetings)}

@@ -16,6 +16,7 @@ export const SelectedGuestsButtons = ({
   scheduling,
   selectedGuests,
   sendable,
+  short = false,
 }: {
   eventId: string;
   onDone: () => void;
@@ -24,6 +25,8 @@ export const SelectedGuestsButtons = ({
   selectedGuests: Guest[];
   // Every meeting ready to be sent, selected or not.
   sendable: string[];
+  // One-word buttons for the phone, still named in full to screen readers.
+  short?: boolean;
 }) => {
   const { pending, run } = scheduling;
   // Scheduling is offered only when every selected guest is waiting. It stays while under
@@ -39,6 +42,9 @@ export const SelectedGuestsButtons = ({
       )
     : [];
 
+  const scheduleLabel = `Schedule ${guestCount(selectedGuests.length)}`;
+  const scheduleText = short ? "Schedule" : scheduleLabel;
+
   const schedule = () => {
     run(selectedGuests.map(({ id }) => id));
   };
@@ -47,13 +53,17 @@ export const SelectedGuestsButtons = ({
     <>
       <RemoveGuestsButton guests={selectedGuests} onRemoved={onDone} />
       {canSchedule ? (
-        <Button disabled={pending} onClick={schedule}>
+        <Button
+          aria-label={short ? scheduleLabel : undefined}
+          disabled={pending}
+          onClick={schedule}
+        >
           {pending ? (
             <Spinner aria-hidden="true" />
           ) : (
             <CalendarCheckIcon aria-hidden="true" />
           )}
-          Schedule {guestCount(selectedGuests.length)}
+          {scheduleText}
         </Button>
       ) : null}
       {!canSchedule && sendIds.length > 0 ? (
@@ -61,6 +71,7 @@ export const SelectedGuestsButtons = ({
           eventId={eventId}
           meetingIds={sendIds}
           onSent={onDone}
+          short={short}
         />
       ) : null}
     </>

@@ -834,6 +834,23 @@ describe("ScheduleSection", () => {
     });
   });
 
+  it.each([
+    { guest: linus, texts: ["Remove", "Schedule 1 guest"] },
+    { guest: grace, texts: ["Remove", "Send 1 meeting"] },
+  ])(
+    "keeps the full action text on the wide toolbar for $guest.name",
+    async ({ guest, texts }) => {
+      renderSection();
+
+      await tick(guest);
+
+      const toolbar = within(await findToolbar());
+      for (const text of texts) {
+        toolbar.getByText(text);
+      }
+    }
+  );
+
   it("gives every guest a checkbox", async () => {
     renderSection();
 
@@ -2733,31 +2750,24 @@ describe("ScheduleSection", () => {
     });
 
     describe("selecting guests", () => {
-      const TAP_TO_SELECT = "Tap guests to select";
-
       const startSelecting = async (): Promise<HTMLElement> => {
         fireEvent.click(await screen.findByRole("button", { name: "Select" }));
 
-        return await screen.findByRole("toolbar", { name: "Select guests" });
+        return await screen.findByRole("toolbar", {
+          name: "Selection actions",
+        });
       };
 
-      const selectBar = (): HTMLElement =>
-        screen.getByRole("toolbar", { name: "Select guests" });
-
-      const selectionActions = async () =>
-        within(
-          await screen.findByRole("toolbar", { name: "Selection actions" })
-        );
+      const selectionBar = (): HTMLElement =>
+        screen.getByRole("toolbar", { name: "Selection actions" });
 
       const pressInBar = (name: string) => {
-        fireEvent.click(within(selectBar()).getByRole("button", { name }));
+        fireEvent.click(within(selectionBar()).getByRole("button", { name }));
       };
 
       const expectStatus = async (text: string) => {
         await waitFor(() => {
-          expect(within(selectBar()).getByRole("status").textContent).toBe(
-            text
-          );
+          expect(screen.getByRole("status").textContent).toBe(text);
         });
       };
 
@@ -2794,6 +2804,7 @@ describe("ScheduleSection", () => {
       const expectNotSelecting = async () => {
         await expectActions(["Select", "Invite guest"]);
         expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(screen.queryByRole("status")).toBeNull();
         screen.getByRole("button", { name: `Meeting actions, ${DRAFT_NAME}` });
       };
 
@@ -2829,13 +2840,10 @@ describe("ScheduleSection", () => {
 
           await startSelecting();
 
-          await expectStatus(TAP_TO_SELECT);
+          await expectStatus("0 selected");
           for (const guest of [grace, alan, ada, linus]) {
             expect(isChecked(guest)).toBe("false");
           }
-          expect(
-            screen.queryByRole("toolbar", { name: "Selection actions" })
-          ).toBeNull();
         });
 
         it.each([
@@ -2854,7 +2862,7 @@ describe("ScheduleSection", () => {
               within(menu).getByRole("menuitem", { name: "Select guest" })
             );
 
-            await screen.findByRole("toolbar", { name: "Select guests" });
+            await screen.findByRole("toolbar", { name: "Selection actions" });
             await expectStatus("1 selected");
             for (const other of [grace, alan, ada, linus]) {
               expect(isChecked(other)).toBe(String(other.id === guest.id));
@@ -2880,7 +2888,7 @@ describe("ScheduleSection", () => {
             await screen.findByRole("menuitem", { name: "Select guest" })
           );
 
-          await screen.findByRole("toolbar", { name: "Select guests" });
+          await screen.findByRole("toolbar", { name: "Selection actions" });
           await expectStatus("1 selected");
           expect(isChecked(alan)).toBe("true");
           expect(isChecked(grace)).toBe("false");
@@ -2888,29 +2896,43 @@ describe("ScheduleSection", () => {
       });
 
       describe("while selecting", () => {
-        it("puts only the selection toolbar after the list, in place of Select and Invite guest", async () => {
+        it("puts only the selection toolbar after the list, holding just Cancel", async () => {
           renderSection();
 
           const bar = await startSelecting();
 
-          const all = within(bar).getByRole("button", { name: "Select all" });
-          const done = within(bar).getByRole("button", { name: "Done" });
-          expect(within(bar).getAllByRole("button")).toEqual([all, done]);
+          expect(within(bar).getAllByRole("button")).toEqual([
+            within(bar).getByRole("button", { name: "Cancel" }),
+          ]);
           expect(screen.getAllByRole("toolbar")).toEqual([bar]);
+          expectInOrder([screen.getByRole("list", { name: "Guests" }), bar]);
+          for (const name of [
+            "Select",
+            "Invite guest",
+            "Select all",
+            "Clear all",
+            "Done",
+          ]) {
+            expect(screen.queryByRole("button", { name })).toBeNull();
+          }
+        });
+
+        it("counts the selected between Sort and the view, only while selecting", async () => {
+          renderSection();
+          await itemOf("Grace Hopper");
+          expect(screen.queryByRole("status")).toBeNull();
+
+          await startSelecting();
+
+          await expectStatus("0 selected");
           expectInOrder([
             screen.getByRole("searchbox", { name: "Search guests" }),
             screen.getByRole("button", { name: "Filter" }),
             screen.getByRole("button", { name: "Sort" }),
+            screen.getByRole("status"),
             screen.getByRole("tablist", { name: "View" }),
             screen.getByRole("list", { name: "Guests" }),
-            all,
-            within(bar).getByRole("status"),
-            done,
           ]);
-          expect(
-            screen.queryByRole("button", { name: "Invite guest" })
-          ).toBeNull();
-          expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
         });
 
         it("gives each guest's item one checkbox, named for them", async () => {
@@ -2948,7 +2970,7 @@ describe("ScheduleSection", () => {
           expect(isChecked(grace)).toBe("false");
 
           await tick(linus);
-          await expectStatus(TAP_TO_SELECT);
+          await expectStatus("0 selected");
         });
 
         it("selects and deselects a guest with Space", async () => {
@@ -3019,176 +3041,84 @@ describe("ScheduleSection", () => {
         });
       });
 
-      describe("Select all", () => {
-        it("selects guests not loaded into the list yet, then clears everyone", async () => {
-          const many = Array.from({ length: 30 }, (_, index) =>
-            waitingGuest(index)
-          );
-          renderSection({ guests: many, meetings: [] });
-          await startSelecting();
-          expect(guestNames()).toHaveLength(25);
-
-          pressInBar("Select all");
-
-          await expectStatus("30 selected");
-          expect(
-            within(selectBar()).queryByRole("button", { name: "Select all" })
-          ).toBeNull();
-          (await selectionActions()).getByRole("button", {
-            name: "Schedule 30 guests",
-          });
-
-          pressInBar("Clear all");
-
-          await expectStatus(TAP_TO_SELECT);
-          within(selectBar()).getByRole("button", { name: "Select all" });
-          expect(
-            screen.queryByRole("toolbar", { name: "Selection actions" })
-          ).toBeNull();
-        });
-
-        it("adds the guests matching the search, and clears the hidden ones too", async () => {
-          renderSection();
-          await startSelecting();
-          await tick(linus);
-          searchList("ada");
-          await waitFor(() => {
-            expect(guestNames()).toEqual(["Ada Lovelace"]);
-          });
-
-          pressInBar("Select all");
-          await expectStatus("2 selected");
-
-          pressInBar("Clear all");
-          await expectStatus(TAP_TO_SELECT);
-          searchList("");
-          await itemOf("Linus Torvalds");
-          expect(isChecked(linus)).toBe("false");
-          expect(isChecked(ada)).toBe("false");
-        });
-
-        it("selects only the guests matching the filter", async () => {
-          renderSection();
-          await startSelecting();
-          await filterBy("Scheduled (2)");
-          await waitFor(() => {
-            expect(guestNames()).toEqual(["Grace Hopper", "Alan Turing"]);
-          });
-
-          // The filter's menu may still be closing over the page.
-          fireEvent.click(
-            await screen.findByRole("button", { name: "Select all" })
-          );
-
-          await expectStatus("2 selected");
-          within(selectBar()).getByRole("button", { name: "Clear all" });
-        });
-
-        it("reads Clear all only while every matching guest is selected", async () => {
-          renderSection();
-          await startSelecting();
-
-          for (const guest of [grace, alan, ada]) {
-            pressGuest(guest);
-          }
-          within(selectBar()).getByRole("button", { name: "Select all" });
-
-          await tick(linus);
-          within(selectBar()).getByRole("button", { name: "Clear all" });
-
-          await tick(linus);
-          within(selectBar()).getByRole("button", { name: "Select all" });
-        });
-
-        it("is disabled when no guests match", async () => {
-          renderSection();
-          await startSelecting();
-          expect(
-            within(selectBar()).getByRole("button", { name: "Select all" })
-          ).toHaveProperty("disabled", false);
-
-          searchList("nobody");
-
-          const message = await screen.findByText("No guests match.");
-          expectInOrder([message, selectBar()]);
-          expect(
-            within(selectBar()).getByRole("button", { name: "Select all" })
-          ).toHaveProperty("disabled", true);
-        });
-      });
-
       describe("acting on the selected guests", () => {
         const guests = [grace, alan, ada, linus, barbara, invited];
 
-        it("shows the actions after the selection toolbar only while someone is selected", async () => {
+        it("offers actions only while someone is selected", async () => {
           renderSection();
           await startSelecting();
-
-          await tick(grace);
-          const actions = await screen.findByRole("toolbar", {
-            name: "Selection actions",
-          });
-          expectInOrder([
-            screen.getByRole("list", { name: "Guests" }),
-            selectBar(),
-            actions,
-          ]);
-          expect(screen.getAllByRole("toolbar")).toEqual([
-            selectBar(),
-            actions,
-          ]);
+          const buttonCount = () =>
+            within(selectionBar()).getAllByRole("button").length;
+          expect(buttonCount()).toBe(1);
 
           await tick(grace);
           await waitFor(() => {
-            expect(
-              screen.queryByRole("toolbar", { name: "Selection actions" })
-            ).toBeNull();
+            expect(buttonCount()).toBe(3);
           });
-          selectBar();
+          expect(screen.getAllByRole("toolbar")).toEqual([selectionBar()]);
+
+          await tick(grace);
+          await waitFor(() => {
+            expect(buttonCount()).toBe(1);
+          });
+          within(selectionBar()).getByRole("button", { name: "Cancel" });
         });
 
         it.each([
           {
             case: "waiting guests",
             chosen: [linus, barbara],
-            names: ["Remove 2 guests", "Schedule 2 guests"],
+            actions: [
+              ["Remove", "Remove 2 guests"],
+              ["Schedule", "Schedule 2 guests"],
+            ],
           },
           {
             case: "a guest with a draft ready",
             chosen: [grace],
-            names: ["Remove 1 guest", "Send 1 meeting"],
+            actions: [
+              ["Remove", "Remove 1 guest"],
+              ["Send", "Send 1 meeting"],
+            ],
           },
           {
             case: "a draft needing attention",
             chosen: [grace, alan],
-            names: ["Remove 2 guests"],
+            actions: [["Remove", "Remove 2 guests"]],
           },
           {
             case: "a waiting guest and a draft",
             chosen: [linus, grace],
-            names: ["Remove 2 guests"],
+            actions: [["Remove", "Remove 2 guests"]],
           },
           {
             case: "a confirmed guest",
             chosen: [ada],
-            names: ["Remove 1 guest"],
+            actions: [["Remove", "Remove 1 guest"]],
           },
-        ])("offers only what applies to $case", async ({ chosen, names }) => {
-          renderSection({ guests });
-          await startSelecting();
+        ])(
+          "offers $case only what applies, in short words with full names",
+          async ({ actions, chosen }) => {
+            renderSection({ guests });
+            await startSelecting();
 
-          for (const guest of chosen) {
-            pressGuest(guest);
+            for (const guest of chosen) {
+              pressGuest(guest);
+            }
+
+            const bar = within(selectionBar());
+            const buttons = [["Cancel", "Cancel"], ...actions].map(
+              ([text = "", name = ""]) => {
+                const button = bar.getByRole("button", { name });
+                // Exact, so a longer visible label does not count.
+                expect(bar.getByText(text).closest("button")).toBe(button);
+
+                return button;
+              }
+            );
+            expect(bar.getAllByRole("button")).toEqual(buttons);
           }
-
-          const actions = await selectionActions();
-          const buttons = names.map((name) =>
-            actions.getByRole("button", { name })
-          );
-          expect(new Set(actions.getAllByRole("button"))).toEqual(
-            new Set(buttons)
-          );
-        });
+        );
 
         it("keeps guests selected, and acts on them, once a search hides everyone", async () => {
           renderSection();
@@ -3199,13 +3129,9 @@ describe("ScheduleSection", () => {
           searchList("nobody");
           const message = await screen.findByText("No guests match.");
           await expectStatus("2 selected");
-          expectInOrder([
-            message,
-            selectBar(),
-            screen.getByRole("toolbar", { name: "Selection actions" }),
-          ]);
+          expectInOrder([message, selectionBar()]);
           fireEvent.click(
-            (await selectionActions()).getByRole("button", {
+            within(selectionBar()).getByRole("button", {
               name: "Remove 2 guests",
             })
           );
@@ -3218,6 +3144,28 @@ describe("ScheduleSection", () => {
           });
         });
 
+        it("keeps guests selected once a status hides them", async () => {
+          renderSection();
+          await startSelecting();
+          await tick(linus);
+
+          await filterBy("Confirmed (1)");
+          await waitFor(() => {
+            expect(guestNames()).toEqual(["Ada Lovelace"]);
+          });
+
+          await expectStatus("1 selected");
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Schedule 1 guest" })
+          );
+          await waitFor(() => {
+            expect(calls.scheduleGuests.mock.calls[0]?.[0]).toEqual({
+              eventId: EVENT_ID,
+              guestIds: [linus.id],
+            });
+          });
+        });
+
         it("cannot schedule again while it is under way", async () => {
           calls.scheduleGuests.mockImplementation(neverSettles);
           renderSection();
@@ -3225,9 +3173,7 @@ describe("ScheduleSection", () => {
           await tick(linus);
 
           const name = "Schedule 1 guest";
-          fireEvent.click(
-            (await selectionActions()).getByRole("button", { name })
-          );
+          fireEvent.click(within(selectionBar()).getByRole("button", { name }));
 
           await waitFor(() => {
             expect(screen.getByRole("button", { name })).toHaveProperty(
@@ -3244,27 +3190,26 @@ describe("ScheduleSection", () => {
           await startSelecting();
           await tick(guest);
           fireEvent.click(
-            (await selectionActions()).getByRole("button", { name: action })
+            within(selectionBar()).getByRole("button", { name: action })
           );
         };
 
         const expectStillSelected = async (guest: Guest) => {
-          await screen.findByRole("toolbar", { name: "Select guests" });
+          await screen.findByRole("toolbar", { name: "Selection actions" });
           await expectStatus("1 selected");
           expect(isChecked(guest)).toBe("true");
-          await selectionActions();
         };
 
-        it("ends with Done, forgetting who was selected", async () => {
+        it("ends with Cancel, forgetting who was selected", async () => {
           renderSection();
           await startSelecting();
           await tick(grace);
 
-          pressInBar("Done");
+          pressInBar("Cancel");
 
           await expectNotSelecting();
           await startSelecting();
-          await expectStatus(TAP_TO_SELECT);
+          await expectStatus("0 selected");
           expect(isChecked(grace)).toBe("false");
         });
 
@@ -3280,7 +3225,7 @@ describe("ScheduleSection", () => {
           await itemOf("Grace Hopper");
           await expectNotSelecting();
           await startSelecting();
-          await expectStatus(TAP_TO_SELECT);
+          await expectStatus("0 selected");
         });
 
         it("ends once the guests are removed", async () => {
@@ -3366,7 +3311,7 @@ describe("ScheduleSection", () => {
             expect(call).not.toHaveBeenCalled();
 
             fireEvent.click(
-              (await selectionActions()).getByRole("button", { name: action })
+              within(selectionBar()).getByRole("button", { name: action })
             );
             await confirmIn(`${action}?`, confirm);
             await waitFor(() => {

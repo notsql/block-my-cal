@@ -28,10 +28,13 @@ export const SendMeetingsDialog = ({
   eventId,
   meetingIds,
   onSent,
+  short = false,
 }: {
   eventId: string;
   meetingIds: string[];
   onSent: () => void;
+  // Just "Send" on the button, still named in full to screen readers.
+  short?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
   const refresh = useRefreshMeetings();
@@ -57,6 +60,9 @@ export const SendMeetingsDialog = ({
       onSettled: refresh,
     })
   );
+  const label = meetingIds.length === 0 ? "Send meetings" : `Send ${count}`;
+  const text = short ? "Send" : label;
+
   const confirm = () => {
     send.mutate({ eventId, meetingIds });
   };
@@ -64,10 +70,15 @@ export const SendMeetingsDialog = ({
   return (
     <AlertDialog onOpenChange={setOpen} open={open}>
       <AlertDialogTrigger
-        render={<Button disabled={meetingIds.length === 0} />}
+        render={
+          <Button
+            aria-label={short ? label : undefined}
+            disabled={meetingIds.length === 0}
+          />
+        }
       >
         <SendIcon aria-hidden="true" />
-        {meetingIds.length === 0 ? "Send meetings" : `Send ${count}`}
+        {text}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

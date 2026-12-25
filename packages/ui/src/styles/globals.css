@@ -176,6 +176,12 @@
   }
 }
 
+/* Toasts sit 12px above the phone's bottom bar: its 61px, clear of the iPhone home indicator.
+   Unlayered and more specific, to win over sonner's own unlayered styles. */
+body:has([data-phone-bar]) [data-sonner-toaster][data-y-position="bottom"] {
+  bottom: calc(var(--spacing) * 18.25 + env(safe-area-inset-bottom, 0px));
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
