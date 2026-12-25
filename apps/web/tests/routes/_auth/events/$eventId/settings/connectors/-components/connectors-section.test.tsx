@@ -5,6 +5,7 @@ import { authClient } from "@/lib/auth-client";
 import { ConnectorsSection } from "@/routes/_auth/events/$eventId/settings/connectors/-components/connectors-section";
 
 import { renderWithRouter } from "../../../../../../../render-with-router";
+import { visibleText } from "../../../../../../../visible-text";
 import { eventFixture } from "../../../-components/event-fixture";
 
 const { list } = vi.hoisted(() => ({ list: vi.fn() }));
@@ -75,8 +76,6 @@ const services = [
     logo: "microsoft-excel",
     menuItem: "Create new workbook",
   },
-  { title: "Google Meet", provider: "Google", logo: "google-meet" },
-  { title: "Microsoft Teams", provider: "Microsoft", logo: "microsoft-teams" },
 ];
 
 const brokenEvent = eventFixture({
@@ -87,17 +86,14 @@ const brokenEvent = eventFixture({
   spreadsheetId: "picked-1",
 });
 
-const brokenConnections = [
-  "outlook-calendar",
-  "microsoft-excel",
-  "google-meet",
-  "microsoft-teams",
-].map((kind) => ({
-  kind,
-  accountEmail: "alex@contoso.com",
-  brokenAt: BROKEN_AT,
-  settings: { workbookId: "book-1", worksheetId: "{1}", webUrl: null },
-}));
+const brokenConnections = ["outlook-calendar", "microsoft-excel"].map(
+  (kind) => ({
+    kind,
+    accountEmail: "alex@contoso.com",
+    brokenAt: BROKEN_AT,
+    settings: { workbookId: "book-1", worksheetId: "{1}", webUrl: null },
+  })
+);
 
 const findRow = async (title: string): Promise<HTMLElement> => {
   await screen.findByRole("heading", { name: title });
@@ -110,16 +106,6 @@ const findRow = async (title: string): Promise<HTMLElement> => {
   }
 
   return row;
-};
-
-// What is seen, without any text kept for screen readers.
-const visibleText = (element: HTMLElement): string => {
-  const copy = element.cloneNode(true) as HTMLElement;
-  for (const hidden of copy.querySelectorAll(".sr-only")) {
-    hidden.remove();
-  }
-
-  return copy.textContent.trim();
 };
 
 describe("ConnectorsSection", () => {

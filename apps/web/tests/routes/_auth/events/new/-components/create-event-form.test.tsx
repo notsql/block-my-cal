@@ -9,7 +9,6 @@ import {
   years,
 } from "../../../../../calendar-lists";
 import {
-  openSelect,
   pickSelectOption,
   selectedOption,
 } from "../../../../../pick-select-option";
@@ -141,18 +140,25 @@ describe("CreateEventForm", () => {
     expect(await years()).toEqual(tenYears);
   });
 
-  it("only offers other lengths in steps of 5 minutes", async () => {
+  it("creates the event with another length rounded to the nearest 5 minutes", async () => {
     renderWithRouter(<CreateEventForm />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Other" }));
-    const minutes = await openSelect("Minutes per interview");
-    const values = within(minutes)
-      .getAllByRole("option")
-      .map((option) => Number.parseInt(option.textContent ?? "", 10));
+    fireEvent.change(await screen.findByLabelText("Event name"), {
+      target: { value: "Robotics" },
+    });
+    await pickDay("Dates", 20);
+    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Other" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: "Minutes per interview" }),
+      { target: { value: "48" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
 
-    expect(values.every((value) => value % 5 === 0)).toBe(true);
-    expect(values.at(0)).toBe(5);
-    expect(values.at(-1)).toBe(480);
+    await waitFor(() => {
+      expect(create).toHaveBeenCalled();
+    });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ slotMinutes: 50 });
   });
 
   it("still asks for the deadline when bulk mode is picked after a failed try", async () => {

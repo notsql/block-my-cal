@@ -1,6 +1,9 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
+import { availabilityBlock } from "@bmc/db/schema/availability-block";
+import type { Event } from "@bmc/db/schema/event";
 import { team } from "@bmc/db/schema/team";
+import type { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -15,17 +18,30 @@ import {
 } from "../../src/services/event.service";
 import type { TestUser } from "../helpers/db";
 import {
-  createTestDb,
+  createTestDbWithClient,
   createUser,
   eventSettings,
+  insertBlock,
   insertEvent,
   insertMember,
+  insertRoom,
   insertTeam,
 } from "../helpers/db";
+import { changeMemberAsLockIsTaken } from "../helpers/event-lock";
 
 const PUBLIC_SLUG = /^[0-9a-hjkmnp-tv-z]{10}$/u;
+const HOURS = {
+  startsAt: "2027-01-11T01:00:00Z",
+  endsAt: "2027-01-11T04:00:00Z",
+};
+const NEEDS_AVAILABILITY = {
+  code: "BAD_REQUEST",
+  message:
+    "[event] At least one person needs to set their availability before you can open bookings.",
+};
 
 describe("event service", () => {
+  let client: PGlite;
   let db: Database;
   let alice: TestUser;
 
@@ -54,8 +70,28 @@ describe("event service", () => {
     });
   let bob: TestUser;
 
+  // Someone on the event who has set their availability.
+  const addAvailableMember = async (
+    eventId: string,
+    values: {
+      role?: "host" | "organiser";
+      status?: "active" | "invited" | "removed";
+    } = {}
+  ) => {
+    const member = await insertMember(db, {
+      eventId,
+      user: bob,
+      role: "host",
+      status: "active",
+      ...values,
+    });
+    await insertBlock(db, { eventId, memberId: member.id, ...HOURS });
+
+    return member;
+  };
+
   beforeEach(async () => {
-    db = await createTestDb();
+    ({ client, db } = await createTestDbWithClient());
     alice = await createUser(db, "alice");
     bob = await createUser(db, "bob");
   });
@@ -190,6 +226,7 @@ describe("event service", () => {
   describe("openEvent and closeEvent", () => {
     it("takes the event lock, so a booking in progress finishes first", async () => {
       const { id } = await insertEvent(db, { status: "open" });
+      await addAvailableMember(id);
 
       expect(await takesEventLock(id, (tx) => closeEvent(tx, id))).toBe(true);
       expect(await takesEventLock(id, (tx) => openEvent(tx, id))).toBe(true);
@@ -197,19 +234,128 @@ describe("event service", () => {
 
     it("opens a draft, closes it, then opens it again", async () => {
       const { id } = await createEvent(db, alice, eventSettings);
+      await addAvailableMember(id);
 
       expect((await openEvent(db, id)).status).toBe("open");
       expect((await closeEvent(db, id)).status).toBe("closed");
       expect((await openEvent(db, id)).status).toBe("open");
     });
 
-    it("refuses to open an event that is already open", async () => {
-      const { id } = await insertEvent(db, { status: "open" });
+    it.each(["organiser", "host"] as const)(
+      "opens when the only availability is a member's who is %s",
+      async (role) => {
+        const { id } = await insertEvent(db);
+        await addAvailableMember(id, { role });
 
-      await expect(openEvent(db, id)).rejects.toMatchObject({
-        code: "CONFLICT",
-        message: "[event] Cannot change an event from open to open",
+        expect((await openEvent(db, id)).status).toBe("open");
+      }
+    );
+
+    it.each(["draft", "closed"] as const)(
+      "refuses to open a %s event when nobody has set availability",
+      async (status) => {
+        const { id } = await insertEvent(db, { status });
+        await insertMember(db, {
+          eventId: id,
+          user: alice,
+          role: "organiser",
+          status: "active",
+        });
+        await insertMember(db, {
+          eventId: id,
+          user: bob,
+          role: "host",
+          status: "active",
+        });
+
+        await expect(openEvent(db, id)).rejects.toMatchObject(
+          NEEDS_AVAILABILITY
+        );
+        expect((await getEvent(db, id)).status).toBe(status);
+      }
+    );
+
+    const doesNotCount: [
+      string,
+      (created: Event, other: Event) => Promise<unknown>,
+    ][] = [
+      [
+        "a room's",
+        async ({ id }) => {
+          const room = await insertRoom(db, id, "Room 1");
+          await insertBlock(db, { eventId: id, roomId: room.id, ...HOURS });
+        },
+      ],
+      [
+        "an invited member's",
+        ({ id }) => addAvailableMember(id, { status: "invited" }),
+      ],
+      [
+        "a removed member's",
+        ({ id }) => addAvailableMember(id, { status: "removed" }),
+      ],
+      [
+        "another event's member's",
+        (_created, { id }) => addAvailableMember(id),
+      ],
+    ];
+
+    it.each(doesNotCount)(
+      "refuses to open when the only availability is %s",
+      async (_whose, addAvailability) => {
+        const created = await createEvent(db, alice, eventSettings);
+        const other = await insertEvent(db);
+        await addAvailability(created, other);
+
+        await expect(openEvent(db, created.id)).rejects.toMatchObject(
+          NEEDS_AVAILABILITY
+        );
+        expect((await getEvent(db, created.id)).status).toBe("draft");
+      }
+    );
+
+    it("checks availability once it holds the event lock", async () => {
+      const { id } = await insertEvent(db);
+      const member = await addAvailableMember(id);
+      changeMemberAsLockIsTaken(client, id, {
+        memberId: member.id,
+        set: "status = 'removed'",
       });
+
+      await expect(openEvent(db, id)).rejects.toMatchObject(NEEDS_AVAILABILITY);
+    });
+
+    it.each([true, false])(
+      "refuses to open an event that is already open (with availability: %s)",
+      async (available) => {
+        const { id } = await insertEvent(db, { status: "open" });
+        if (available) {
+          await addAvailableMember(id);
+        }
+
+        await expect(openEvent(db, id)).rejects.toMatchObject({
+          code: "CONFLICT",
+          message: "[event] Cannot change an event from open to open",
+        });
+      }
+    );
+
+    it("throws NOT_FOUND when opening an unknown event", async () => {
+      await expect(openEvent(db, newId("evt"))).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: "[event] Event not found",
+      });
+    });
+
+    it("keeps an open event open when its availability goes, and still closes it", async () => {
+      const { id } = await insertEvent(db);
+      await addAvailableMember(id);
+      await openEvent(db, id);
+
+      await db.delete(availabilityBlock);
+
+      expect((await getEvent(db, id)).status).toBe("open");
+      expect((await closeEvent(db, id)).status).toBe("closed");
     });
 
     it.each(["draft", "closed"] as const)(

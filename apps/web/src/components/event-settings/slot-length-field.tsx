@@ -1,16 +1,4 @@
-import {
-  Field,
-  FieldError,
-  FieldLegend,
-  FieldSet,
-} from "@bmc/ui/components/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@bmc/ui/components/select";
+import { FieldError, FieldLegend, FieldSet } from "@bmc/ui/components/field";
 import { ToggleGroup, ToggleGroupItem } from "@bmc/ui/components/toggle-group";
 import { useState } from "react";
 
@@ -18,23 +6,15 @@ import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
 
 import { SLOT_PRESETS } from "./event-form-options";
+import { SlotMinutesInput } from "./slot-minutes-input";
 
 const OTHER = "other";
-const STEP = 5;
-const LONGEST = 480;
-// 5, 10 … 480: every length the API accepts, so no wrong value can be picked.
-const LENGTHS = Array.from(
-  { length: LONGEST / STEP },
-  (_, index) => (index + 1) * STEP
-);
-const LENGTH_ITEMS = LENGTHS.map((minutes) => ({
-  value: minutes,
-  label: `${minutes} min`,
-}));
 
 export const SlotLengthField = () => {
   const field = useFieldContext<number>();
-  const [other, setOther] = useState(!SLOT_PRESETS.includes(field.state.value));
+  const [picksOther, setPicksOther] = useState(false);
+  // Discarding changes can bring back a length no preset covers, so the value counts too.
+  const other = picksOther || !SLOT_PRESETS.includes(field.state.value);
   const messages = fieldMessages(field.state.meta.errors);
   const pressed = other ? OTHER : String(field.state.value);
   const handlePick = (values: unknown[]) => {
@@ -45,19 +25,17 @@ export const SlotLengthField = () => {
     }
 
     if (picked === OTHER) {
-      setOther(true);
+      setPicksOther(true);
       return;
     }
 
-    setOther(false);
+    setPicksOther(false);
     field.handleChange(Number(picked));
   };
-  const handleMinutes = (picked: unknown) => {
-    if (typeof picked !== "number") {
-      return;
-    }
-
-    field.handleChange(picked);
+  const handleMinutes = (minutes: number) => {
+    // Typing a preset's length must not swap the box for that preset's button.
+    setPicksOther(true);
+    field.handleChange(minutes);
   };
 
   return (
@@ -87,28 +65,11 @@ export const SlotLengthField = () => {
         </ToggleGroupItem>
       </ToggleGroup>
       {other ? (
-        <Field className="w-40">
-          <Select
-            items={LENGTH_ITEMS}
-            onValueChange={handleMinutes}
-            value={field.state.value}
-          >
-            <SelectTrigger
-              aria-label="Minutes per interview"
-              className="w-full tabular-nums"
-              onBlur={field.handleBlur}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {LENGTH_ITEMS.map(({ label, value }) => (
-                <SelectItem className="tabular-nums" key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <SlotMinutesInput
+          minutes={field.state.value}
+          onBlur={field.handleBlur}
+          onChange={handleMinutes}
+        />
       ) : null}
       <FieldError errors={messages} />
     </FieldSet>

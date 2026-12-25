@@ -106,6 +106,64 @@ describe("SettingsForm", () => {
     );
   });
 
+  it("offers Save while another interview length is still being typed", async () => {
+    renderWithRouter(<SettingsForm event={eventFixture()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Other" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: "Minutes per interview" }),
+      { target: { value: "48" } }
+    );
+
+    const save = screen.getByRole("button", { name: "Save changes" });
+    await waitFor(() => {
+      expect(save).toHaveProperty("disabled", false);
+    });
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(update).toHaveBeenCalled();
+    });
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ slotMinutes: 50 });
+  });
+
+  it("puts the saved length back in the box when changes are discarded", async () => {
+    renderWithRouter(
+      <SettingsForm event={eventFixture({ slotMinutes: 50 })} />
+    );
+
+    const minutes = await screen.findByRole("spinbutton", {
+      name: "Minutes per interview",
+    });
+    expect(minutes).toHaveProperty("value", "50");
+    fireEvent.change(minutes, { target: { value: "72" } });
+    fireEvent.blur(minutes);
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("spinbutton", { name: "Minutes per interview" })
+      ).toHaveProperty("value", "50");
+    });
+  });
+
+  it("brings the box back when a preset picked over a saved length is discarded", async () => {
+    renderWithRouter(
+      <SettingsForm event={eventFixture({ slotMinutes: 50 })} />
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "45 min" }));
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Minutes per interview")).toBeNull();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    const minutes = await screen.findByRole("spinbutton", {
+      name: "Minutes per interview",
+    });
+    expect(minutes).toHaveProperty("value", "50");
+    screen.getByRole("button", { name: "Other", pressed: true });
+  });
+
   it("asks before leaving with unsaved changes", async () => {
     const { router } = renderWithRouter(
       <SettingsForm event={eventFixture()} />

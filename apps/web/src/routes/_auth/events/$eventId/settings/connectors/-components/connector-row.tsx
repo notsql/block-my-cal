@@ -1,24 +1,20 @@
 import type { ConnectorKind } from "@bmc/models/connector";
 import { connectors } from "@bmc/models/connector";
 import { Badge } from "@bmc/ui/components/badge";
-import { Button } from "@bmc/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@bmc/ui/components/dropdown-menu";
 import {
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemMedia,
   ItemTitle,
 } from "@bmc/ui/components/item";
 import { Spinner } from "@bmc/ui/components/spinner";
-import { cn } from "@bmc/ui/lib/utils";
-import { CheckIcon, EllipsisIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
+
+import { ConnectorLogo } from "./connector-logo";
+import { ConnectorMenu } from "./connector-menu";
+import { NeedsReconnectingBadge } from "./needs-reconnecting-badge";
 
 export const ConnectorState = {
   Broken: "broken",
@@ -47,12 +43,7 @@ const StateBadge = ({
   }
 
   if (state === ConnectorState.Broken) {
-    return (
-      <Badge variant="destructive">
-        <TriangleAlertIcon aria-hidden="true" data-icon="inline-start" />
-        Needs reconnecting
-      </Badge>
-    );
+    return <NeedsReconnectingBadge />;
   }
 
   if (state === ConnectorState.Pending) {
@@ -73,7 +64,6 @@ const StateBadge = ({
 export const ConnectorRow = ({
   actions,
   description,
-  disabled = false,
   kind,
   menu,
   pendingLabel = "Setting up",
@@ -81,8 +71,6 @@ export const ConnectorRow = ({
 }: {
   actions: ReactNode;
   description: string;
-  // Greys the row out; its options menu still works.
-  disabled?: boolean;
   kind: ConnectorKind;
   menu?: ReactNode;
   pendingLabel?: string;
@@ -96,21 +84,8 @@ export const ConnectorRow = ({
       render={<li />}
       variant="outline"
     >
-      <ItemMedia
-        className={cn(
-          "size-9 rounded-md border bg-white",
-          disabled && "opacity-50"
-        )}
-      >
-        <img
-          alt=""
-          className="size-5 object-contain"
-          height={20}
-          src={`/connectors/${kind}.svg`}
-          width={20}
-        />
-      </ItemMedia>
-      <ItemContent className={cn("min-w-0", disabled && "opacity-50")}>
+      <ConnectorLogo kind={kind} />
+      <ItemContent className="min-w-0">
         <ItemTitle className="flex-wrap">
           <h3 className="font-semibold tracking-tight">{title}</h3>
           <StateBadge pendingLabel={pendingLabel} state={state} />
@@ -122,22 +97,7 @@ export const ConnectorRow = ({
       <ItemActions className="basis-full justify-end md:basis-auto">
         <div className="flex flex-1 flex-wrap justify-end gap-2">{actions}</div>
         {menu === undefined ? null : (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  aria-label={`${title} options`}
-                  size="icon"
-                  variant="ghost"
-                />
-              }
-            >
-              <EllipsisIcon aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              {menu}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ConnectorMenu title={title}>{menu}</ConnectorMenu>
         )}
       </ItemActions>
     </Item>

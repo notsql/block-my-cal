@@ -16,7 +16,9 @@ export const cachedList = (
 export const neverSettles = (): Promise<never> => new Promise(() => undefined);
 
 // A server call left waiting, to be refused when the test chooses.
-export const refusedLater = (): {
+export const refusedLater = (
+  error = new Error("Refused")
+): {
   call: () => Promise<never>;
   refuse: () => void;
 } => {
@@ -24,7 +26,7 @@ export const refusedLater = (): {
   const call = () =>
     new Promise<never>((_resolve, reject) => {
       refuse = () => {
-        reject(new Error("Refused"));
+        reject(error);
       };
     });
 

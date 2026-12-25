@@ -1,4 +1,6 @@
+import { ORPCError } from "@orpc/client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShareDialog } from "@/routes/_auth/events/$eventId/-components/share-dialog";
@@ -11,26 +13,20 @@ import {
 import { renderWithRouter } from "../../../../../render-with-router";
 import { eventFixture } from "./event-fixture";
 
-const { close, mutation, open, setup } = vi.hoisted(() => ({
+const { close, listMembers, listTeams, mutation, open } = vi.hoisted(() => ({
   close: vi.fn(),
+  listMembers: vi.fn(),
+  listTeams: vi.fn(),
   mutation: (fn: unknown) => ({
     mutationOptions: (options: object) => ({ ...options, mutationFn: fn }),
   }),
   open: vi.fn(),
-  setup: { teams: [] as object[], members: [] as object[] },
 }));
 
-const TEAM = { eventId: "evt_1", id: "team_1", name: "Mechanical" };
-const HOST = {
-  allTeams: true,
-  email: "ada@example.com",
-  eventId: "evt_1",
-  id: "mbr_2",
-  role: "host",
-  status: "active",
-  teamIds: [],
-  userId: "usr_2",
-};
+const NEEDS_AVAILABILITY =
+  "At least one person needs to set their availability before you can open bookings.";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("@/utils/orpc", () => ({
   orpc: {
@@ -44,7 +40,7 @@ vi.mock("@/utils/orpc", () => ({
       list: {
         queryOptions: () => ({
           queryKey: ["team", "list"],
-          queryFn: () => setup.teams,
+          queryFn: listTeams,
         }),
       },
     },
@@ -52,7 +48,7 @@ vi.mock("@/utils/orpc", () => ({
       list: {
         queryOptions: () => ({
           queryKey: ["eventMember", "list"],
-          queryFn: () => setup.members,
+          queryFn: listMembers,
         }),
       },
     },
@@ -65,24 +61,16 @@ const openShare = async () => {
   return await screen.findByRole("dialog", { name: "Share" });
 };
 
-// A draft's button waits until the setup check has loaded.
-const readyButton = async (name: string) => {
-  const panel = await openShare();
-  const button = await within(panel).findByRole("button", { name });
-
-  await waitFor(() => {
-    expect(button.hasAttribute("disabled")).toBe(false);
-  });
-
-  return button;
-};
+const statusButton = async (name: string) =>
+  within(await openShare()).getByRole("button", { name });
 
 describe("ShareDialog", () => {
   beforeEach(() => {
     close.mockReset().mockResolvedValue({});
     open.mockReset().mockResolvedValue({});
-    setup.teams = [TEAM];
-    setup.members = [HOST];
+    listMembers.mockReset().mockResolvedValue([]);
+    listTeams.mockReset().mockResolvedValue([]);
+    vi.mocked(toast.error).mockReset();
   });
 
   it("shares the booking link and the booking status", async () => {
@@ -121,7 +109,7 @@ describe("ShareDialog", () => {
     const event = eventFixture({ status: "draft" });
     renderWithRouter(<ShareDialog event={event} />);
 
-    fireEvent.click(await readyButton("Open for bookings"));
+    fireEvent.click(await statusButton("Open for bookings"));
 
     await waitFor(() => {
       expect(open).toHaveBeenCalled();
@@ -135,7 +123,7 @@ describe("ShareDialog", () => {
     const { list, queryClient } = cachedList(["event", "get"], event);
     renderWithRouter(<ShareDialog event={event} />, "/", queryClient);
 
-    fireEvent.click(await readyButton("Open for bookings"));
+    fireEvent.click(await statusButton("Open for bookings"));
 
     await waitFor(() => {
       expect(list()).toMatchObject({ status: "open" });
@@ -149,7 +137,7 @@ describe("ShareDialog", () => {
     const { list, queryClient } = cachedList(["event", "get"], event);
     renderWithRouter(<ShareDialog event={event} />, "/", queryClient);
 
-    fireEvent.click(await readyButton("Close bookings"));
+    fireEvent.click(await statusButton("Close bookings"));
 
     await waitFor(() => {
       expect(list()).toMatchObject({ status: "closed" });
@@ -190,37 +178,50 @@ describe("ShareDialog", () => {
     });
   });
 
-  it("asks first when the event has no hosts yet, but not about teams", async () => {
-    setup.teams = [];
-    setup.members = [];
+  it("opens a draft straight away, without looking at its members or teams", async () => {
+    // Were they asked for, these would never arrive.
+    listMembers.mockImplementation(neverSettles);
+    listTeams.mockImplementation(neverSettles);
     renderWithRouter(<ShareDialog event={eventFixture({ status: "draft" })} />);
 
-    fireEvent.click(await readyButton("Open for bookings"));
-
-    const dialog = await screen.findByRole("alertdialog");
-    // Guests book with All while there are no teams.
-    expect(dialog.textContent).not.toContain("No teams yet");
-    expect(dialog.textContent).toContain("No hosts yet");
-    expect(open).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
+    const button = await statusButton("Open for bookings");
+    expect(button.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(button);
 
     await waitFor(() => {
-      expect(open).toHaveBeenCalled();
+      expect(open).toHaveBeenCalledOnce();
     });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(listMembers).not.toHaveBeenCalled();
+    expect(listTeams).not.toHaveBeenCalled();
   });
 
-  it("lets you go back to setting up instead", async () => {
-    setup.members = [];
-    renderWithRouter(<ShareDialog event={eventFixture({ status: "draft" })} />);
+  it.each([
+    ["draft", "Open for bookings"],
+    ["closed", "Reopen bookings"],
+  ] as const)(
+    "says why the server would not open a %s event, and shows its old status again",
+    async (status, name) => {
+      const server = refusedLater(
+        new ORPCError("BAD_REQUEST", {
+          message: `[event] ${NEEDS_AVAILABILITY}`,
+        })
+      );
+      open.mockImplementation(server.call);
+      const event = eventFixture({ status });
+      const { list, queryClient } = cachedList(["event", "get"], event);
+      renderWithRouter(<ShareDialog event={event} />, "/", queryClient);
 
-    fireEvent.click(await readyButton("Open for bookings"));
-    await screen.findByRole("alertdialog");
-    fireEvent.click(screen.getByRole("button", { name: "Keep setting up" }));
+      fireEvent.click(await statusButton(name));
+      await waitFor(() => {
+        expect(list()).toMatchObject({ status: "open" });
+      });
+      server.refuse();
 
-    await waitFor(() => {
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-    });
-    expect(open).not.toHaveBeenCalled();
-  });
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(NEEDS_AVAILABILITY);
+      });
+      expect(list()).toMatchObject({ status });
+    }
+  );
 });

@@ -1,6 +1,5 @@
 import { EventStatus } from "@bmc/models/event";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { toast } from "sonner";
 
 import { editCache } from "@/lib/edit-cache";
@@ -9,7 +8,6 @@ import { orpc } from "@/utils/orpc";
 
 import type { EventListItem } from "../../-components/event-list-item";
 import type { EventDetail } from "./event-detail";
-import { useSetupGaps } from "./use-setup-gaps";
 
 const LABEL: Record<EventStatus, string> = {
   [EventStatus.Draft]: "Open for bookings",
@@ -20,20 +18,13 @@ const LABEL: Record<EventStatus, string> = {
 const TRY_AGAIN = "Something went wrong. Try again.";
 
 export interface StatusAction {
-  confirm: {
-    gaps: string[];
-    onOpenAnyway: () => void;
-    onOpenChange: (open: boolean) => void;
-    open: boolean;
-  };
-  disabled: boolean;
   isOpen: boolean;
   label: string;
   pending: boolean;
   run: () => void;
 }
 
-// Opening, closing or reopening bookings; a draft with setup gaps asks first.
+// Opening, closing or reopening bookings.
 export const useStatusAction = (event: EventDetail): StatusAction => {
   const queryClient = useQueryClient();
   const refresh = async () => {
@@ -90,36 +81,18 @@ export const useStatusAction = (event: EventDetail): StatusAction => {
     })
   );
   const isOpen = event.status === EventStatus.Open;
-  const isDraft = event.status === EventStatus.Draft;
-  const gaps = useSetupGaps(event.id, isDraft);
-  const [confirming, setConfirming] = useState(false);
   const pending = openEvent.isPending || closeEvent.isPending;
 
-  const openNow = () => {
-    openEvent.mutate({ eventId: event.id });
-  };
   const run = () => {
     if (isOpen) {
       closeEvent.mutate({ eventId: event.id });
       return;
     }
 
-    if (isDraft && gaps !== undefined && gaps.length > 0) {
-      setConfirming(true);
-      return;
-    }
-
-    openNow();
+    openEvent.mutate({ eventId: event.id });
   };
 
   return {
-    confirm: {
-      gaps: gaps ?? [],
-      onOpenAnyway: openNow,
-      onOpenChange: setConfirming,
-      open: confirming,
-    },
-    disabled: pending || (isDraft && gaps === undefined),
     isOpen,
     label: LABEL[event.status],
     pending,

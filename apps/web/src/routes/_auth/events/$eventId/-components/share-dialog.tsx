@@ -13,7 +13,6 @@ import { Share2Icon } from "lucide-react";
 
 import { BookingLink } from "./booking-link";
 import type { EventDetail } from "./event-detail";
-import { OpenAnywayDialog } from "./open-anyway-dialog";
 import { useStatusAction } from "./use-status-action";
 
 const WHO_CAN_BOOK: Record<EventAccess, string> = {
@@ -59,7 +58,7 @@ export const ShareDialog = ({ event }: { event: EventDetail }) => {
             </div>
             <Button
               className="shrink-0"
-              disabled={status.disabled}
+              disabled={status.pending}
               onClick={status.run}
               variant={status.isOpen ? "outline" : "default"}
             >
@@ -67,8 +66,6 @@ export const ShareDialog = ({ event }: { event: EventDetail }) => {
             </Button>
           </div>
         </div>
-        {/* Inside, so answering it leaves this dialog open. */}
-        <OpenAnywayDialog {...status.confirm} />
       </DialogContent>
     </Dialog>
   );

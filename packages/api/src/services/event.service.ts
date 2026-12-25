@@ -331,13 +331,42 @@ const moveStatus = async (
     );
   });
 
+// Only active members count, whatever their role; a room's availability does not.
+const hasMemberAvailability = async (
+  db: Database,
+  eventId: string
+): Promise<boolean> => {
+  const found = await db.query.event.findFirst({
+    where: {
+      id: eventId,
+      members: { status: MemberStatus.Active, blocks: true },
+    },
+    columns: { id: true },
+  });
+
+  return found !== undefined;
+};
+
 export const openEvent = async (db: Database, eventId: string) =>
-  await moveStatus(
-    db,
-    eventId,
-    [EventStatus.Draft, EventStatus.Closed],
-    EventStatus.Open
-  );
+  await db.transaction(async (tx) => {
+    // Moved first, as that takes the event lock; the refusal below undoes it.
+    const opened = await moveStatus(
+      tx,
+      eventId,
+      [EventStatus.Draft, EventStatus.Closed],
+      EventStatus.Open
+    );
+
+    if (!(await hasMemberAvailability(tx, eventId))) {
+      throw moduleError(
+        "event",
+        "BAD_REQUEST",
+        "At least one person needs to set their availability before you can open bookings."
+      );
+    }
+
+    return opened;
+  });
 
 export const closeEvent = async (db: Database, eventId: string) =>
   await moveStatus(db, eventId, [EventStatus.Open], EventStatus.Closed);
