@@ -237,7 +237,7 @@ Near-flat. Depth comes from hairline borders and the 1px ink-at-10% ring on card
 
 ## Shapes
 
-Gently curved, from a 10px base radius: 6px on slot blocks, 8px on buttons, inputs, toggles and list rows, 14px on cards and the empty state. Team lanes, swatches and badges are fully rounded. The logo mark is an ink tile (6.5px corners on 24px) holding two white slots: a faint open one above a solid blocked one.
+Gently curved, from a 10px base radius: 6px on slot blocks, 8px on buttons, inputs, toggles and list rows, 14px on cards and the empty state. Where the browser supports `corner-shape`, corners are Apple-style squircles instead, from a 20px base (12px, 16px and 28px in place of 6px, 8px and 14px), because a squircle looks sharper than a circular corner of the same radius. Both are set in `globals.css`. Team lanes, swatches and badges are fully rounded and stay truly round. The logo mark is an ink tile (6.5px corners on 24px) holding two white slots: a faint open one above a solid blocked one.
 
 ## Components
 
