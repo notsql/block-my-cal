@@ -9,17 +9,25 @@ import { eventFixture } from "../../-components/event-fixture";
 const EVENT_ID = "evt_01jh0000000000000000000000";
 
 describe("SettingsNav", () => {
-  it("links to general settings, teams, rooms and connectors", async () => {
+  it("links to general, interviews, booking, teams, rooms and connectors", async () => {
     renderWithRouter(
       <SettingsNav event={eventFixture({ format: "in_person" })} />
     );
 
     const nav = await screen.findByRole("navigation", { name: "Settings" });
 
-    expect(nav.textContent).toBe("GeneralTeamsRoomsConnectors");
+    expect(nav.textContent).toBe(
+      "GeneralInterviewsBookingTeamsRoomsConnectors"
+    );
     expect(
       screen.getByRole("link", { name: "General" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/settings`);
+    expect(
+      screen.getByRole("link", { name: "Interviews" }).getAttribute("href")
+    ).toBe(`/events/${EVENT_ID}/settings/interviews`);
+    expect(
+      screen.getByRole("link", { name: "Booking" }).getAttribute("href")
+    ).toBe(`/events/${EVENT_ID}/settings/booking`);
     expect(
       screen.getByRole("link", { name: "Teams" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/settings/teams`);
@@ -30,6 +38,37 @@ describe("SettingsNav", () => {
       screen.getByRole("link", { name: "Connectors" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/settings/connectors`);
   });
+
+  it("shows a host interviews and booking, but not rooms or connectors", async () => {
+    renderWithRouter(
+      <SettingsNav
+        event={eventFixture({ format: "in_person", role: "host" })}
+      />
+    );
+
+    const nav = await screen.findByRole("navigation", { name: "Settings" });
+
+    expect(nav.textContent).toBe("GeneralInterviewsBookingTeams");
+  });
+
+  it.each(["Interviews", "Booking"])(
+    "marks %s, and only it, while you are on its page",
+    async (name) => {
+      renderWithRouter(
+        <SettingsNav event={eventFixture()} />,
+        `/events/${EVENT_ID}/settings/${name.toLowerCase()}`
+      );
+
+      await screen.findByRole("link", { name });
+
+      expect(
+        screen
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("aria-current") === "page")
+          .map((link) => link.textContent)
+      ).toEqual([name]);
+    }
+  );
 
   it("hides connectors from a host", async () => {
     renderWithRouter(<SettingsNav event={eventFixture({ role: "host" })} />);

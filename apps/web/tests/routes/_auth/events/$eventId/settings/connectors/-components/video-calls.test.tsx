@@ -483,7 +483,7 @@ describe("VideoCalls", () => {
       screen
         .getByRole("link", { name: "Change the format" })
         .getAttribute("href")
-    ).toBe(`/events/${eventFixture().id}/settings/general`);
+    ).toBe(`/events/${eventFixture().id}/settings/interviews`);
   });
 
   it("still lets an in-person event disconnect a service", async () => {

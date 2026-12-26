@@ -10,7 +10,6 @@ import {
   settingsFormSchema,
   settingsToSave,
 } from "@/components/event-settings/email-rules";
-import { EventSettingsFields } from "@/components/event-settings/event-settings-fields";
 import { ActionBar } from "@/components/form/action-bar";
 import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
@@ -18,8 +17,12 @@ import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../-components/event-detail";
 import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
+import { BookingFields } from "./booking-fields";
 import { DeleteEvent } from "./delete-event";
 import { eventToSettings } from "./event-to-settings";
+import { GeneralFields } from "./general-fields";
+import { InterviewsFields } from "./interviews-fields";
+import type { SettingsFormPage } from "./settings-form-pages";
 
 // The blocker's handlers only exist while a navigation is held.
 const doNothing = () => undefined;
@@ -27,7 +30,14 @@ const doNothing = () => undefined;
 const COULD_NOT_SAVE =
   "We couldn't save your changes. Check your connection and try again.";
 
-export const SettingsForm = ({ event }: { event: EventDetail }) => {
+// One page's fields, but the form holds and saves every setting.
+export const SettingsForm = ({
+  event,
+  page,
+}: {
+  event: EventDetail;
+  page: SettingsFormPage;
+}) => {
   const queryClient = useQueryClient();
   const updateEvent = useMutation(
     orpc.event.update.mutationOptions({
@@ -75,11 +85,14 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
   return (
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
-        <EventSettingsFields
-          form={form}
-          panelsEnd={<DeleteEvent event={event} />}
-          showAll
-        />
+        {page === "general" ? (
+          <>
+            <GeneralFields form={form} />
+            <DeleteEvent event={event} />
+          </>
+        ) : null}
+        {page === "interviews" ? <InterviewsFields form={form} /> : null}
+        {page === "booking" ? <BookingFields form={form} /> : null}
 
         {updateEvent.isError ? (
           <Alert variant="destructive">

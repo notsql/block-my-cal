@@ -8,11 +8,12 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 
 import { eventDefaults } from "@/components/event-settings/event-form-options";
-import { EventSettingsFields } from "@/components/event-settings/event-settings-fields";
 import { ActionBar } from "@/components/form/action-bar";
 import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
+
+import { CreateEventFields } from "./create-event-fields";
 
 const COULD_NOT_CREATE =
   "We couldn't create the event. Check your connection and try again.";
@@ -55,7 +56,7 @@ export const CreateEventForm = () => {
   return (
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
-        <EventSettingsFields form={form} panelsEnd={null} showAll={false} />
+        <CreateEventFields form={form} />
 
         {createEvent.isError ? (
           <Alert variant="destructive">

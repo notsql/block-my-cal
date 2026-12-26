@@ -50,8 +50,12 @@ const save = () => {
 const renderSettings = async (
   overrides: Parameters<typeof eventFixture>[0] = {}
 ) => {
-  renderWithRouter(<SettingsForm event={eventFixture(overrides)} />);
-  await screen.findByRole("textbox", { name: "Event name" });
+  renderWithRouter(
+    <SettingsForm event={eventFixture(overrides)} page="booking" />
+  );
+  await screen.findByRole("button", { name: "Save changes" });
+  // Booking is a page of its own, without the event's name.
+  expect(screen.queryByRole("textbox", { name: "Event name" })).toBeNull();
 };
 
 const savedSettings = async () => {

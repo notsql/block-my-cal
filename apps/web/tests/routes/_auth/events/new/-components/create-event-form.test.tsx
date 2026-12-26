@@ -8,6 +8,7 @@ import {
   firstWeekday,
   years,
 } from "../../../../../calendar-lists";
+import { follows } from "../../../../../components/booking/question-queries";
 import {
   pickSelectOption,
   selectedOption,
@@ -75,6 +76,54 @@ describe("CreateEventForm", () => {
       "value",
       timeZone
     );
+  });
+
+  it("keeps every setting on one page, with the rarer ones behind More settings", async () => {
+    renderWithRouter(<CreateEventForm />);
+    const more = await screen.findByRole("button", { name: "More settings" });
+    const inOrder = (elements: HTMLElement[]) =>
+      elements.every((element, index) => {
+        const before = elements[index - 1];
+
+        return before === undefined || follows(before, element);
+      });
+    const event = screen.getByRole("group", { name: "Event" });
+    const interviews = screen.getByRole("group", { name: "Interviews" });
+    const booking = screen.getByRole("group", { name: "Booking" });
+
+    expect(inOrder([event, interviews, booking, more])).toBe(true);
+    expect(
+      inOrder([
+        within(event).getByLabelText("Event name"),
+        within(event).getByRole("button", { name: "Dates" }),
+        within(interviews).getByRole("group", { name: "Interview length" }),
+        within(interviews).getByRole("group", { name: "Format" }),
+        within(booking).getByRole("group", { name: "Who can book" }),
+        within(booking).getByRole("group", {
+          name: "When meetings are drafted",
+        }),
+        within(booking).getByRole("combobox", { name: "Time zone" }),
+      ])
+    ).toBe(true);
+    expect(screen.queryByLabelText("Hosts per team")).toBeNull();
+    expect(screen.queryByLabelText("Allowed emails")).toBeNull();
+
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole("radio", { name: "In person" }));
+    await screen.findByRole("switch", { name: "Every meeting needs a room" });
+
+    expect(
+      inOrder([
+        more,
+        screen.getByLabelText("Hosts per team"),
+        screen.getByLabelText("Guests per meeting"),
+        screen.getByLabelText("Teams a guest can pick"),
+        screen.getByRole("switch", { name: "Every meeting needs a room" }),
+        screen.getByRole("switch", { name: "Fix meetings automatically" }),
+      ])
+    ).toBe(true);
+    expect(screen.queryByLabelText("Allowed emails")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete event" })).toBeNull();
   });
 
   it("asks for a name and a start date before creating", async () => {

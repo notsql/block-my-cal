@@ -42,7 +42,7 @@ export const VideoCalls = ({ event }: { event: EventDetail }) => {
             <Link
               className="underline underline-offset-4"
               params={{ eventId: event.id }}
-              to="/events/$eventId/settings/general"
+              to="/events/$eventId/settings/interviews"
             >
               Change the format
             </Link>{" "}

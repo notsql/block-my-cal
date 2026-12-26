@@ -28,6 +28,20 @@ export const SettingsNav = ({ event }: { event: EventDetail }) => (
     <Link
       className={LINK_CLASS}
       params={{ eventId: event.id }}
+      to="/events/$eventId/settings/interviews"
+    >
+      Interviews
+    </Link>
+    <Link
+      className={LINK_CLASS}
+      params={{ eventId: event.id }}
+      to="/events/$eventId/settings/booking"
+    >
+      Booking
+    </Link>
+    <Link
+      className={LINK_CLASS}
+      params={{ eventId: event.id }}
       to="/events/$eventId/settings/teams"
     >
       Teams

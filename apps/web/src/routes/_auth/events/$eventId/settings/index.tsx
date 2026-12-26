@@ -3,11 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { orpc } from "@/utils/orpc";
 
-import { SettingsForm } from "./-components/settings-form";
 import { SettingsMenu } from "./-components/settings-menu";
+import { SettingsPage } from "./-components/settings-page";
 import { useWideSettings } from "./-components/use-wide-settings";
 
-const SettingsPage = () => {
+const SettingsIndex = () => {
   const { eventId } = Route.useParams();
   const { data: event } = useQuery(
     orpc.event.get.queryOptions({ input: { eventId } })
@@ -23,9 +23,9 @@ const SettingsPage = () => {
     return <SettingsMenu event={event} />;
   }
 
-  return <SettingsForm event={event} />;
+  return <SettingsPage event={event} page="general" />;
 };
 
 export const Route = createFileRoute("/_auth/events/$eventId/settings/")({
-  component: SettingsPage,
+  component: SettingsIndex,
 });

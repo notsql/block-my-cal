@@ -3,8 +3,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 import { orpc } from "@/utils/orpc";
 
-import { SettingsBack } from "../-components/settings-back";
-import { SettingsForm } from "../-components/settings-form";
+import { SettingsPage } from "../-components/settings-page";
 import { useWideSettings } from "../-components/use-wide-settings";
 
 // The phone's page for general settings. Wider, they are the settings index itself.
@@ -25,18 +24,7 @@ const GeneralSettingsPage = () => {
     return null;
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <SettingsBack eventId={eventId} />
-      <div className="mb-4 flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">General</h2>
-        <p className="text-muted-foreground text-sm">
-          The event's name and dates, and how guests book.
-        </p>
-      </div>
-      <SettingsForm event={event} />
-    </div>
-  );
+  return <SettingsPage event={event} page="general" />;
 };
 
 export const Route = createFileRoute(

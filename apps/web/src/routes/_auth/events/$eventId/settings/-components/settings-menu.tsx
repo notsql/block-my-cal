@@ -17,15 +17,29 @@ interface SettingsPage {
   title: string;
   to:
     | "/events/$eventId/settings/general"
+    | "/events/$eventId/settings/interviews"
+    | "/events/$eventId/settings/booking"
     | "/events/$eventId/settings/teams"
     | "/events/$eventId/settings/rooms"
     | "/events/$eventId/settings/connectors";
 }
 
 const GENERAL: SettingsPage = {
-  description: "Name, dates, interviews and booking",
+  description: "Name, dates and time zone",
   title: "General",
   to: "/events/$eventId/settings/general",
+};
+
+const INTERVIEWS: SettingsPage = {
+  description: "Length, format and panels",
+  title: "Interviews",
+  to: "/events/$eventId/settings/interviews",
+};
+
+const BOOKING: SettingsPage = {
+  description: "Who can book, and drafting meetings",
+  title: "Booking",
+  to: "/events/$eventId/settings/booking",
 };
 
 const TEAMS: SettingsPage = {
@@ -49,14 +63,14 @@ const CONNECTORS: SettingsPage = {
 // Rooms matter only when people meet in person; organisers alone set up rooms and connectors.
 const pagesFor = (event: EventDetail): SettingsPage[] => {
   if (event.role !== MemberRole.Organiser) {
-    return [GENERAL, TEAMS];
+    return [GENERAL, INTERVIEWS, BOOKING, TEAMS];
   }
 
   if (event.format === EventFormat.Online) {
-    return [GENERAL, TEAMS, CONNECTORS];
+    return [GENERAL, INTERVIEWS, BOOKING, TEAMS, CONNECTORS];
   }
 
-  return [GENERAL, TEAMS, ROOMS, CONNECTORS];
+  return [GENERAL, INTERVIEWS, BOOKING, TEAMS, ROOMS, CONNECTORS];
 };
 
 // The phone's settings: one row per page, each opening it in full.
