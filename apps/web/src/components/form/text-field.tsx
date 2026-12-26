@@ -5,11 +5,13 @@ import {
   FieldLabel,
 } from "@bmc/ui/components/field";
 import { Input } from "@bmc/ui/components/input";
+import { cn } from "@bmc/ui/lib/utils";
 import type { ChangeEvent, ReactNode } from "react";
 import { useId } from "react";
 
 import { fieldMessages } from "./field-messages";
 import { useFieldContext } from "./form-context";
+import { INLINE_INPUT } from "./inline-input";
 
 interface TextFieldProps {
   action?: ReactNode;
@@ -17,8 +19,12 @@ interface TextFieldProps {
   // Takes the keyboard as it appears.
   autoFocus?: boolean;
   description?: string;
+  inputClassName?: string;
   inputMode?: "email" | "numeric" | "url";
+  // Reads as text edited in place: no box, and a placeholder seen instead of the label.
+  isInline?: boolean;
   label: string;
+  placeholder?: string;
   type?: "email" | "text";
 }
 
@@ -27,8 +33,11 @@ export const TextField = ({
   autoComplete,
   autoFocus,
   description,
+  inputClassName,
   inputMode,
+  isInline = false,
   label,
+  placeholder,
   type = "text",
 }: TextFieldProps) => {
   const field = useFieldContext<string>();
@@ -46,11 +55,13 @@ export const TextField = ({
       aria-invalid={invalid}
       autoComplete={autoComplete}
       autoFocus={autoFocus}
+      className={cn(isInline && INLINE_INPUT, inputClassName)}
       id={id}
       inputMode={inputMode}
       name={field.name}
       onBlur={field.handleBlur}
       onChange={handleChange}
+      placeholder={placeholder}
       type={type}
       value={field.state.value}
     />
@@ -58,7 +69,9 @@ export const TextField = ({
 
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel className={cn(isInline && "sr-only")} htmlFor={id}>
+        {label}
+      </FieldLabel>
       {action === undefined ? (
         input
       ) : (

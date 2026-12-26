@@ -1,6 +1,6 @@
 import { Button } from "@bmc/ui/components/button";
 import { FieldError, FieldLegend, FieldSet } from "@bmc/ui/components/field";
-import { PlusIcon } from "lucide-react";
+import { CircleIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useId } from "react";
 
 import { useFocusRequest } from "@/components/booking/use-focus-request";
@@ -9,7 +9,11 @@ import { useFieldContext } from "@/components/form/form-context";
 
 import { OptionInput } from "./option-input";
 
-export const OptionsField = () => {
+export const OptionsField = ({
+  isSingleChoice,
+}: {
+  isSingleChoice: boolean;
+}) => {
   const field = useFieldContext<string[]>();
   const id = useId();
   const requestFocus = useFocusRequest();
@@ -37,7 +41,7 @@ export const OptionsField = () => {
 
   return (
     <FieldSet className="gap-2">
-      <FieldLegend variant="label">Options</FieldLegend>
+      <FieldLegend className="sr-only">Options</FieldLegend>
       {options.map((option, index) => {
         const number = index + 1;
 
@@ -47,6 +51,7 @@ export const OptionsField = () => {
             id={inputId(index)}
             invalid={invalid}
             key={number}
+            marker={isSingleChoice ? CircleIcon : SquareIcon}
             number={number}
             onAddBelow={() => addAt(number)}
             onChange={(next) => change(index, next)}
@@ -56,8 +61,9 @@ export const OptionsField = () => {
         );
       })}
       <FieldError errors={messages} id={errorId} />
+      {/* Its icon sits under the markers, and its words under the options. */}
       <Button
-        className="-ml-2.5 self-start"
+        className="text-muted-foreground -ml-2.5 gap-3 self-start"
         onClick={addLast}
         type="button"
         variant="ghost"

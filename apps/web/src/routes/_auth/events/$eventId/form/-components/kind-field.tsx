@@ -11,6 +11,7 @@ export const KindField = ({ isFixed }: { isFixed: boolean }) => (
         : undefined
     }
     disabled={isFixed}
+    isLabelHidden
     items={QUESTION_KINDS}
     label="Type"
   />

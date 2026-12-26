@@ -1,8 +1,9 @@
 import type { FormItemView } from "@bmc/models/form-item";
 import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
-
+import type { MouseEvent, RefObject } from "react";
 import { editButtonId } from "./element-ids";
+import { isClickOn } from "./is-click-on";
 import type { Builder } from "./use-form-builder";
 
 // Covers its whole row, so anywhere on it opens the editor. It comes first in the row: what
@@ -12,15 +13,18 @@ export const EditButton = ({
   className,
   describedBy,
   item,
+  subtextRef,
 }: {
   builder: Builder;
   className?: string;
   describedBy?: string;
   item: FormItemView;
+  // The text under the title, which a click opens the editor at.
+  subtextRef: RefObject<HTMLElement | null>;
 }) => {
   const editorId = editButtonId(item.id);
-  const edit = () => {
-    builder.open(editorId);
+  const edit = (event: MouseEvent) => {
+    builder.open(editorId, isClickOn(event, subtextRef.current));
   };
 
   return (

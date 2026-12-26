@@ -134,6 +134,22 @@ describe("moving on to another question or section", () => {
     expect(screen.queryByRole("textbox", { name: "Question" })).toBeNull();
   });
 
+  it.each([
+    ["Add question to Your details", "Question"],
+    ["Add section", "Section title"],
+  ])("stays at a new one with a problem (%s)", async (first, name) => {
+    await openForm(FORM);
+    press(first);
+    type(name, "  ");
+
+    press("Edit Can you drive?");
+
+    await screen.findByText("Enter a question or title");
+    await waitForFocus(() => field(name));
+    button("Edit Can you drive?");
+    expectNothingSent();
+  });
+
   it("stays at a choice without options", async () => {
     await openForm([view(year({ options: ["First"] })), view(driver())]);
     press("Edit Year of study");

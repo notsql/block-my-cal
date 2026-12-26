@@ -27,7 +27,7 @@ export const FormBuilder = ({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">Form</h2>
+        <h2 className="text-xl font-semibold">Form</h2>
         <p className="text-muted-foreground text-sm">
           What guests fill in when they book. Click a question to edit it, and
           click away to save. Changes are live straight away.
@@ -47,8 +47,9 @@ export const FormBuilder = ({
           </div>
         </FormCard>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex flex-col gap-2 py-6">
           <Button
+            className="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary h-14 w-full border-dashed text-base"
             id={ADD_SECTION_ID}
             onClick={addSection}
             type="button"
@@ -57,7 +58,7 @@ export const FormBuilder = ({
             <PlusIcon aria-hidden="true" />
             Add section
           </Button>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-center text-sm">
             Guests see each section as a new step.
           </p>
         </div>

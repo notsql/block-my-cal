@@ -2,10 +2,11 @@ import type { FormItemView } from "@bmc/models/form-item";
 import { FormItemKind, formItemSchema } from "@bmc/models/form-item";
 import { Button } from "@bmc/ui/components/button";
 import { FieldGroup } from "@bmc/ui/components/field";
+import { cn } from "@bmc/ui/lib/utils";
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
-import type { FormEvent, KeyboardEvent } from "react";
+import type { KeyboardEvent, SubmitEvent } from "react";
 import { useRef } from "react";
 
 import {
@@ -34,7 +35,7 @@ import { KindField } from "./kind-field";
 import { isChoiceKind } from "./kind-labels";
 import { OptionsField } from "./options-field";
 import { useAway } from "./use-away";
-import { useExtras } from "./use-extras";
+import { useExtra } from "./use-extra";
 import type { Builder } from "./use-form-builder";
 import { useRefreshForm } from "./use-refresh-form";
 
@@ -50,6 +51,7 @@ const doNothing = () => undefined;
 
 // What made the editor save, which decides where focus goes.
 const SaveCause = {
+  // Enter, or the button that adds a new one.
   Enter: "enter",
   // Another question or section was chosen.
   Choice: "choice",
@@ -65,8 +67,9 @@ const fieldToReturnTo = (): HTMLElement | null =>
     `#${ITEM_FORM_ID} :is(${FIRST_PROBLEM})`
   ) ?? document.querySelector<HTMLElement>(`#${ITEM_FORM_ID} input`);
 
-// Edits a question or section in its place, or adds a new one. It saves and closes once the
-// person moves on, by clicking away, Tab, Enter, or leaving the page.
+// Edits a question or section in its place, or adds a new one. It saves and closes on Enter,
+// or once the person opens another or leaves the page. One that exists also does on a click
+// away or Tab, while a new one waits for its own buttons.
 export const ItemForm = ({
   afterId,
   builder,
@@ -83,11 +86,13 @@ export const ItemForm = ({
   // The button that opened this, which gets focus back if nothing is saved.
   openerId: string;
 }) => {
-  const { close, eventId, setNews, stay } = builder;
+  const { close, eventId, setNews, startsAtSubtext, stay } = builder;
   const refresh = useRefreshForm();
   const requestFocus = useFocusRequest();
+  const isNew = item === undefined;
+  const hint = isNew ? "" : "Saves when you click away";
   const saved = item === undefined ? emptyDraft(isSection) : toDraft(item);
-  const extras = useExtras(saved);
+  const format = useExtra(saved.format !== ANY_TEXT);
   const cause = useRef<SaveCause>(SaveCause.Enter);
   // Whether the save on its way closed the editor, shared by all who ask meanwhile.
   const saving = useRef<Promise<boolean> | null>(null);
@@ -96,6 +101,7 @@ export const ItemForm = ({
   const create = useMutation(orpc.form.create.mutationOptions(saveOptions));
   const update = useMutation(orpc.form.update.mutationOptions(saveOptions));
   const { error, isPending } = item === undefined ? create : update;
+  const status = isPending ? "Saving…" : hint;
 
   const returnsFocus = (): boolean =>
     cause.current === SaveCause.Enter || cause.current === SaveCause.Choice;
@@ -154,8 +160,8 @@ export const ItemForm = ({
       return await saving.current;
     }
 
-    // Enter on an untouched new one says what is missing.
-    const asksForMore = item === undefined && newCause === SaveCause.Enter;
+    // Adding an untouched new one says what is missing.
+    const asksForMore = isNew && newCause === SaveCause.Enter;
 
     if (form.state.isDefaultValue && !asksForMore) {
       close(returnsFocus() ? openerId : undefined);
@@ -168,6 +174,11 @@ export const ItemForm = ({
   };
 
   const { forgetClick, insideProps } = useAway((toControl) => {
+    // Once a new one is being saved, this only keeps focus where the person went.
+    if (isNew && saving.current === null) {
+      return;
+    }
+
     save(toControl ? SaveCause.MovedOn : SaveCause.ClickAway);
   });
   const blocker = useBlocker({
@@ -181,16 +192,18 @@ export const ItemForm = ({
     if (value !== FormItemKind.ShortText) {
       form.setFieldValue("format", ANY_TEXT);
       form.setFieldValue("example", "");
-      extras.format.hide();
+      format.hide();
     }
   };
   const cancel = () => {
     close(openerId);
   };
-  // Only the builder submits the form, to open another editor.
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  // The builder submits the form too, without a button, to open another editor.
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    const { submitter } = event.nativeEvent;
+
     event.preventDefault();
-    save(SaveCause.Choice);
+    save(submitter === null ? SaveCause.Choice : SaveCause.Enter);
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     const { currentTarget, key, target } = event;
@@ -228,111 +241,140 @@ export const ItemForm = ({
     >
       <FieldGroup className="gap-5">
         {isSection ? (
-          <>
+          <div className="flex flex-col gap-1">
             <form.AppField name="label">
-              {(field) => <field.TextField autoFocus label="Section title" />}
+              {(field) => (
+                <field.TextField
+                  autoFocus={!startsAtSubtext}
+                  inputClassName="border-input text-lg font-semibold md:text-lg"
+                  isInline
+                  label="Section title"
+                  placeholder="Section title"
+                />
+              )}
             </form.AppField>
             <form.AppField name="description">
-              {(field) => <field.TextAreaField label="Description" />}
+              {(field) => (
+                <field.TextAreaField
+                  autoFocus={startsAtSubtext}
+                  inputClassName="text-muted-foreground"
+                  isInline
+                  label="Description"
+                  placeholder="Description (optional)"
+                />
+              )}
             </form.AppField>
-          </>
+          </div>
         ) : (
           <>
-            <div className="grid items-start gap-5 sm:grid-cols-3">
-              <div className="sm:col-span-2">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
+              <div className="flex min-w-0 flex-col gap-1 sm:flex-1">
                 <form.AppField name="label">
-                  {(field) => <field.TextField autoFocus label="Question" />}
+                  {(field) => (
+                    <field.TextField
+                      autoFocus={!startsAtSubtext}
+                      inputClassName="border-input font-medium md:text-base"
+                      isInline
+                      label="Question"
+                      placeholder="Question"
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField name="description">
+                  {(field) => (
+                    <field.TextAreaField
+                      autoFocus={startsAtSubtext}
+                      inputClassName="text-muted-foreground"
+                      isInline
+                      label="Help text"
+                      placeholder="Help text (optional)"
+                    />
+                  )}
                 </form.AppField>
               </div>
-              <form.AppField listeners={{ onChange: dropFormat }} name="kind">
-                {() => <KindField isFixed={(item?.answerCount ?? 0) > 0} />}
-              </form.AppField>
+              <div className="flex items-start gap-4">
+                <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+                  <form.AppField
+                    listeners={{ onChange: dropFormat }}
+                    name="kind"
+                  >
+                    {() => <KindField isFixed={(item?.answerCount ?? 0) > 0} />}
+                  </form.AppField>
+                </div>
+                {/* As tall as the type, to line up with it. */}
+                <div className="flex h-9 shrink-0 items-center">
+                  <form.AppField name="required">
+                    {(field) => (
+                      <field.SwitchField isCompact label="Required" />
+                    )}
+                  </form.AppField>
+                </div>
+              </div>
             </div>
             <form.Subscribe selector={selectKind}>
               {(kind) =>
                 isChoiceKind(kind) ? (
                   <form.AppField name="options">
-                    {() => <OptionsField />}
+                    {() => (
+                      <OptionsField
+                        isSingleChoice={kind === FormItemKind.SingleChoice}
+                      />
+                    )}
                   </form.AppField>
                 ) : null
               }
             </form.Subscribe>
-            {extras.format.isShown ? (
+            {format.isShown ? (
               <div className="grid items-start gap-5 sm:grid-cols-2">
                 <form.AppField name="format">
-                  {() => <FormatField autoFocus={extras.format.takesFocus} />}
+                  {() => <FormatField autoFocus={format.takesFocus} />}
                 </form.AppField>
                 <form.Subscribe selector={selectIsCustom}>
                   {(isCustom) =>
                     isCustom ? (
-                      <form.AppField name="example">
-                        {(field) => (
-                          <field.TextField
-                            description="Letters stand for any letter and digits for any digit, like A0000000A."
-                            label="Example answer"
-                          />
-                        )}
-                      </form.AppField>
+                      // Clear of the format's label, to line up with its select.
+                      <div className="sm:pt-8">
+                        <form.AppField name="example">
+                          {(field) => (
+                            <field.TextField
+                              description="Letters stand for any letter and digits for any digit, like A0000000A."
+                              isInline
+                              label="Example answer"
+                              placeholder="Example answer"
+                            />
+                          )}
+                        </form.AppField>
+                      </div>
                     ) : null
                   }
                 </form.Subscribe>
               </div>
-            ) : null}
-            {extras.helpText.isShown ? (
-              <form.AppField name="description">
-                {(field) => (
-                  <field.TextAreaField
-                    autoFocus={extras.helpText.takesFocus}
-                    label="Help text"
-                  />
-                )}
-              </form.AppField>
-            ) : null}
-            <form.Subscribe selector={selectKind}>
-              {(kind) => {
-                const canAddFormat =
-                  kind === FormItemKind.ShortText && !extras.format.isShown;
-
-                if (extras.helpText.isShown && !canAddFormat) {
-                  return null;
-                }
-
-                return (
-                  <div className="-ml-2.5 flex flex-wrap gap-1">
-                    {extras.helpText.isShown ? null : (
-                      <AddExtraButton
-                        label="Help text"
-                        name="Add help text"
-                        onAdd={extras.helpText.show}
-                      />
-                    )}
-                    {canAddFormat ? (
+            ) : (
+              <form.Subscribe selector={selectKind}>
+                {(kind) =>
+                  kind === FormItemKind.ShortText ? (
+                    <div className="-ml-2.5 flex">
                       <AddExtraButton
                         label="Answer format"
                         name="Add answer format"
-                        onAdd={extras.format.show}
+                        onAdd={format.show}
                       />
-                    ) : null}
-                  </div>
-                );
-              }}
-            </form.Subscribe>
+                    </div>
+                  ) : null
+                }
+              </form.Subscribe>
+            )}
           </>
         )}
         <FormAlert
           message={error === null ? null : errorMessage(error, COULD_NOT_SAVE)}
         />
         <div className="flex items-center gap-2 sm:gap-3">
-          {isSection ? null : (
-            <form.AppField name="required">
-              {(field) => <field.SwitchField isCompact label="Required" />}
-            </form.AppField>
-          )}
           <p className="text-muted-foreground ml-auto text-right text-xs sm:text-sm">
-            {isPending ? "Saving…" : "Saves when you click away"}
+            {status}
           </p>
           <Button
-            className="-mr-2.5"
+            className={cn(!isNew && "-mr-2.5")}
             disabled={isPending}
             onClick={cancel}
             type="button"
@@ -340,6 +382,17 @@ export const ItemForm = ({
           >
             Cancel
           </Button>
+          {isNew ? (
+            // Keeps focus while it saves, to be pressed again if that fails.
+            <Button
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              disabled={isPending}
+              focusableWhenDisabled
+              type="submit"
+            >
+              {isSection ? "Add section" : "Add question"}
+            </Button>
+          ) : null}
         </div>
       </FieldGroup>
       {/* In the form, so that a click in it is not a click away. */}

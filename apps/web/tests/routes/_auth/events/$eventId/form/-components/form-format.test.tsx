@@ -118,7 +118,6 @@ describe("a short answer's format", () => {
     expect(
       follows(screen.getByRole("combobox", { name: "Type" }), select)
     ).toBe(true);
-    expect(follows(select, button("Add help text"))).toBe(true);
 
     click(select);
     const list = await screen.findByRole("listbox");
@@ -129,20 +128,18 @@ describe("a short answer's format", () => {
     ).toEqual(["Any text", ...PRESETS, "Custom"]);
   });
 
-  it("comes before the help text, even when asked for after it", async () => {
+  it("takes the place of its button, after Required", async () => {
     await openStudentNumber();
+    const required = screen.getByRole("switch", { name: "Required" });
+    expect(follows(field("Help text"), required)).toBe(true);
+    expect(follows(required, button(ADD))).toBe(true);
 
-    press("Add help text");
     press(ADD);
 
     expect(
-      follows(
-        screen.getByRole("combobox", { name: FORMAT }),
-        field("Help text")
-      )
+      follows(required, screen.getByRole("combobox", { name: FORMAT }))
     ).toBe(true);
     expect(queryAdd()).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add help text" })).toBeNull();
   });
 
   it("changes nothing by being shown", async () => {

@@ -13,6 +13,7 @@ import {
   holdSave,
   openForm,
   press,
+  settle,
   type,
   view,
 } from "./form-page";
@@ -30,12 +31,12 @@ const UNSAVED = "Leave without saving?";
 const FORM_PATH = `/events/${EVENT_ID}/form`;
 const SETTINGS_PATH = `/events/${EVENT_ID}/settings`;
 
-const openChanged = async (label = "Matric number") => {
+const openWith = async (opener: string, label: string) => {
   const { items, router } = await openForm([
     view(studentNumber()),
     view(driver()),
   ]);
-  press("Edit Student number");
+  press(opener);
   type("Question", label);
 
   return {
@@ -48,6 +49,12 @@ const openChanged = async (label = "Matric number") => {
     path: () => router.state.location.pathname,
   };
 };
+
+const openChanged = async (label = "Matric number") =>
+  await openWith("Edit Student number", label);
+
+const openNew = async (label: string) =>
+  await openWith("Add question to Your details", label);
 
 const waitForPath = async (path: () => string, expected: string) => {
   await waitFor(() => {
@@ -102,6 +109,43 @@ describe("leaving the form while editing", () => {
     leave();
 
     await waitForPath(path, SETTINGS_PATH);
+    expectNothingSent();
+  });
+
+  it.each([
+    ["going back", () => undefined],
+    ["after a click away, which adds nothing itself", clickAway],
+  ])("adds a new question first, then goes (%s)", async (_case, before) => {
+    const { items, leave, path } = await openNew("Shoe size");
+    before();
+    await settle();
+    expectNothingSent();
+
+    leave();
+
+    await waitForPath(path, SETTINGS_PATH);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api("form.create")).toHaveBeenCalledOnce();
+    expect(items().map(({ label }) => label)).toContain("Shoe size");
+  });
+
+  it("goes straight away from an untouched new question", async () => {
+    const { leave, path } = await openNew("");
+
+    leave();
+
+    await waitForPath(path, SETTINGS_PATH);
+    expectNothingSent();
+  });
+
+  it("asks when a new question has a problem", async () => {
+    const { leave, path } = await openNew(" ");
+
+    leave();
+    await keepEditing();
+
+    expect(path()).toBe(FORM_PATH);
+    screen.getByText("Enter a question or title");
     expectNothingSent();
   });
 

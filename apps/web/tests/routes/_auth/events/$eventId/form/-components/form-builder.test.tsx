@@ -271,7 +271,7 @@ describe("the Form tab", () => {
     expect(field("Section title")).toHaveProperty("value", "About you");
   });
 
-  it("draws each Add question as a dashed box with an icon", async () => {
+  it("draws each Add button as a dashed box with an icon", async () => {
     await openForm(FORM);
 
     for (const heading of [DETAILS, "About you", "Experience"]) {
@@ -280,7 +280,7 @@ describe("the Form tab", () => {
       expect(add.querySelector("svg")).not.toBeNull();
       expect(visibleText(add)).toBe("Add question");
     }
-    expect(button("Add section").classList).not.toContain("border-dashed");
+    expect(button("Add section").classList).toContain("border-dashed");
   });
 
   it("offers each question and section its actions", async () => {

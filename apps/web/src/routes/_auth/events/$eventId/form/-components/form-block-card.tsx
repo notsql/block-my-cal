@@ -31,7 +31,7 @@ export const FormBlockCard = ({
     <section aria-label={heading} className="relative">
       <FormCard>
         {section === null ? (
-          <h3 className="px-5 py-4 text-base font-semibold sm:px-8 md:px-6">
+          <h3 className="px-5 py-4 text-lg font-semibold sm:px-8 md:px-6">
             {heading}
           </h3>
         ) : (

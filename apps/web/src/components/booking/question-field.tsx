@@ -7,6 +7,8 @@ import {
   FieldLabel,
   FieldTitle,
 } from "@bmc/ui/components/field";
+import { cn } from "@bmc/ui/lib/utils";
+import type { Ref } from "react";
 import { useId } from "react";
 
 import { QuestionControl } from "./question-control";
@@ -18,11 +20,17 @@ const TEXT_KINDS: FormItemKind[] = [
 
 export const QuestionField = ({
   error,
+  helpRef,
+  isLarge = false,
   item,
   onChange,
   value,
 }: {
   error: string | undefined;
+  // The help text, when there is some.
+  helpRef?: Ref<HTMLParagraphElement>;
+  // Larger question text.
+  isLarge?: boolean;
   item: FormItem;
   onChange: (itemId: string, value: AnswerValue | undefined) => void;
   value: AnswerValue | undefined;
@@ -44,6 +52,7 @@ export const QuestionField = ({
       ? { "aria-describedby": describedBy, "aria-labelledby": labelId }
       : {};
 
+  const labelClass = cn(isLarge && "text-base");
   const label = (
     <span className="min-w-0 wrap-break-word">
       {item.label}
@@ -56,14 +65,19 @@ export const QuestionField = ({
   return (
     <Field data-invalid={invalid} {...groupProps}>
       {TEXT_KINDS.includes(item.kind) ? (
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <FieldLabel className={labelClass} htmlFor={id}>
+          {label}
+        </FieldLabel>
       ) : (
-        <FieldTitle id={labelId}>{label}</FieldTitle>
+        <FieldTitle className={labelClass} id={labelId}>
+          {label}
+        </FieldTitle>
       )}
       {hasHelp ? (
         <FieldDescription
           className="wrap-break-word whitespace-pre-line"
           id={helpId}
+          ref={helpRef}
         >
           {item.description}
         </FieldDescription>

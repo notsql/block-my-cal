@@ -1,7 +1,10 @@
 import { Button } from "@bmc/ui/components/button";
 import { Input } from "@bmc/ui/components/input";
+import type { LucideIcon } from "lucide-react";
 import { XIcon } from "lucide-react";
 import type { ChangeEvent, KeyboardEvent } from "react";
+
+import { INLINE_INPUT } from "@/components/form/inline-input";
 
 import { isComposing } from "./is-composing";
 
@@ -9,6 +12,7 @@ export const OptionInput = ({
   describedBy,
   id,
   invalid,
+  marker: Marker,
   number,
   onAddBelow,
   onChange,
@@ -18,6 +22,8 @@ export const OptionInput = ({
   describedBy: string | undefined;
   id: string;
   invalid: boolean;
+  // The shape guests tick.
+  marker: LucideIcon;
   // Counts from 1.
   number: number;
   onAddBelow: () => void;
@@ -39,14 +45,20 @@ export const OptionInput = ({
   };
 
   return (
-    <div className="flex gap-1">
+    <div className="flex items-center gap-3">
+      <Marker
+        aria-hidden="true"
+        className="text-muted-foreground size-4 shrink-0"
+      />
       <Input
         aria-describedby={describedBy}
         aria-invalid={invalid}
         aria-label={`Option ${number}`}
+        className={INLINE_INPUT}
         id={id}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
+        placeholder={`Option ${number}`}
         type="text"
         value={value}
       />

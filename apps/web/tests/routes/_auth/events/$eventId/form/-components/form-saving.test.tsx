@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, refusal, resetApi } from "../../../../../../api-fake";
 import { click, mouseDown, mouseUp } from "../../../../../../click";
@@ -19,6 +13,7 @@ import {
   button,
   clickAway,
   DETAILS,
+  editor,
   enter,
   expectNothingSent,
   field,
@@ -28,6 +23,7 @@ import {
   press,
   settle,
   TIMES,
+  tabTo,
   type,
   view,
   waitForClosedEditor,
@@ -64,16 +60,6 @@ const pressEscape = () => {
   });
 };
 
-// jsdom does not move focus on Tab, so this names where the browser would take it.
-const tabTo = (target: HTMLElement, shiftKey = false) => {
-  const key = { code: "Tab", key: "Tab", shiftKey };
-  fireEvent.keyDown(document.activeElement ?? document.body, key);
-  act(() => {
-    target.focus();
-  });
-  fireEvent.keyUp(target, key);
-};
-
 const failOnce = () => {
   api("form.update").mockRejectedValueOnce(
     refusal("NOT_FOUND", "[form] Question not found")
@@ -88,6 +74,19 @@ describe("saving an open question or section", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  it.each(["Edit Student number", "Edit About you"])(
+    "has no button to save what is already there (%s)",
+    async (opener) => {
+      await openForm(FORM);
+      press(opener);
+
+      screen.getByText(HINT);
+      for (const name of ["Save", "Add question", "Add section"]) {
+        expect(within(editor()).queryByRole("button", { name })).toBeNull();
+      }
+    }
+  );
 
   it("needs no Save button, and says so", async () => {
     await openChanged();
@@ -124,38 +123,21 @@ describe("saving an open question or section", () => {
       expect(document.activeElement).toBe(document.body);
     });
 
-    it.each([
-      ["Add question to Your details", "Question", "Shoe size"],
-      ["Add section", "Section title", "Logistics"],
-    ])("saves a new one (%s)", async (add, name, label) => {
-      await openForm(FORM);
-      press(add);
-      type(name, label);
+    it.each(["Edit Student number", "Edit About you"])(
+      "only closes when nothing has changed (%s)",
+      async (opener) => {
+        await openForm(FORM);
+        press(opener);
 
-      clickAway();
+        clickAway();
 
-      await screen.findByRole("button", { name: `Edit ${label}` });
-      expect(api("form.create")).toHaveBeenCalledOnce();
-      expect(document.activeElement).toBe(document.body);
-    });
-
-    it.each([
-      "Edit Student number",
-      "Edit About you",
-      "Add question to Your details",
-      "Add section",
-    ])("only closes when nothing has changed (%s)", async (opener) => {
-      await openForm(FORM);
-      press(opener);
-
-      clickAway();
-
-      await waitForClosedEditor();
-      button(opener);
-      expect(document.activeElement).toBe(document.body);
-      expect(screen.getByRole("status").textContent).not.toBe("Saved");
-      expectNothingSent();
-    });
+        await waitForClosedEditor();
+        button(opener);
+        expect(document.activeElement).toBe(document.body);
+        expect(screen.getByRole("status").textContent).not.toBe("Saved");
+        expectNothingSent();
+      }
+    );
 
     it("still opens a row's menu", async () => {
       const { items } = await openChanged();
@@ -174,12 +156,12 @@ describe("saving an open question or section", () => {
       ["with a problem", " "],
     ])("keeps still until the button is let go, %s", async (_case, label) => {
       await openChanged(label);
-      const editor = field("Question");
+      const question = field("Question");
       const target = button("Question actions, Can you drive?");
 
       mouseDown(target);
       await settle();
-      expect(field("Question")).toBe(editor);
+      expect(field("Question")).toBe(question);
       expect(screen.queryByText(NO_LABEL)).toBeNull();
 
       mouseUp(target);
@@ -241,8 +223,6 @@ describe("saving an open question or section", () => {
       async (opener, name, procedure) => {
         await openForm(FORM);
         press(opener);
-        // Its only way to save is the keyboard.
-        expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
         type(name, "Shoe size");
 
         enter(name);
@@ -371,40 +351,35 @@ describe("saving an open question or section", () => {
     expect(api("form.update")).toHaveBeenCalledTimes(2);
   });
 
-  it.each([
-    ["Edit Student number", "form.update"],
-    ["Add question to Your details", "form.create"],
-  ] as const)(
-    "sends one request however often it is asked (%s)",
-    async (opener, procedure) => {
-      const { items } = await openForm(FORM);
-      press(opener);
-      type("Question", "Shoe size");
-      const letThrough = holdSave(procedure);
+  it("sends one request however often it is asked", async () => {
+    const { items } = await openForm(FORM);
+    press("Edit Student number");
+    type("Question", "Shoe size");
+    const letThrough = holdSave("form.update");
 
-      clickAway();
-      await waitFor(() => {
-        expect(api(procedure)).toHaveBeenCalledOnce();
-      });
-      clickAway();
-      enter("Question");
-      click(within(block(DETAILS)).getByText("Email"));
-      await settle();
-      letThrough();
+    clickAway();
+    await waitFor(() => {
+      expect(api("form.update")).toHaveBeenCalledOnce();
+    });
+    clickAway();
+    enter("Question");
+    click(within(block(DETAILS)).getByText("Email"));
+    await settle();
+    letThrough();
 
-      await waitForClosedEditor();
-      await screen.findByRole("button", { name: "Edit Shoe size" });
-      expect(api(procedure)).toHaveBeenCalledOnce();
-      expect(items().filter(({ label }) => label === "Shoe size")).toHaveLength(
-        1
-      );
-    }
-  );
+    await waitForClosedEditor();
+    await screen.findByRole("button", { name: "Edit Shoe size" });
+    expect(api("form.update")).toHaveBeenCalledOnce();
+    expect(items().filter(({ label }) => label === "Shoe size")).toHaveLength(
+      1
+    );
+  });
 
   describe("Escape", () => {
     it.each([
       ["Edit Student number", "Question"],
       ["Edit About you", "Section title"],
+      ["Add question to Your details", "Question"],
       ["Add section", "Section title"],
     ])("discards, as Cancel does (%s)", async (opener, name) => {
       await openForm(FORM);

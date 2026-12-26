@@ -1,6 +1,6 @@
 import type { FormItemView } from "@bmc/models/form-item";
 import { cn } from "@bmc/ui/lib/utils";
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import { QuestionField } from "@/components/booking/question-field";
 
@@ -28,6 +28,7 @@ export const QuestionRow = ({
 }) => {
   const { drag } = builder;
   const descriptionId = useId();
+  const helpRef = useRef<HTMLParagraphElement>(null);
   const editorId = editButtonId(item.id);
 
   if (builder.openEditor === editorId) {
@@ -46,11 +47,18 @@ export const QuestionRow = ({
       )}
       {...drag.rowProps(item.id)}
     >
-      <EditButton builder={builder} describedBy={descriptionId} item={item} />
+      <EditButton
+        builder={builder}
+        describedBy={descriptionId}
+        item={item}
+        subtextRef={helpRef}
+      />
       <DragHandle drag={drag} itemId={item.id} />
       <div className="pointer-events-none relative min-w-0 flex-1" inert>
         <QuestionField
           error={undefined}
+          helpRef={helpRef}
+          isLarge
           item={item}
           onChange={doNothing}
           value={undefined}

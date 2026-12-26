@@ -29,7 +29,7 @@ export const TimesCard = ({ event }: { event: EventDetail }) => {
     <section aria-label={HEADING}>
       <FormCard>
         <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-8 md:px-6">
-          <h3 className="text-base font-semibold">{HEADING}</h3>
+          <h3 className="text-lg font-semibold">{HEADING}</h3>
           <span className="text-muted-foreground shrink-0">Always asked</span>
         </div>
         <p className="text-muted-foreground border-t px-5 pt-4 sm:px-8 md:px-6">
@@ -39,27 +39,31 @@ export const TimesCard = ({ event }: { event: EventDetail }) => {
         {/* On a phone the calendar reaches 16px out, to the card's edges. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none flex flex-col gap-3 px-4 pt-3 pb-4 select-none sm:px-8 md:px-6 md:pb-6"
+          className="pointer-events-none flex flex-col gap-3 px-4 pt-3 select-none sm:px-8 md:px-6"
           inert
         >
           <div className="max-sm:px-1">
             <GridLegend tint={TINT} />
           </div>
-          <CalendarBox>
-            <AvailabilityGrid
-              blocks={slotRanges(picked, slotMinutes)}
-              cell={cell}
-              dayStates={statesByDay(offered, picked, timeZone)}
-              days={days}
-              headerTop="top-0"
-              label="Times you can meet"
-              offered={slotRanges(offered, slotMinutes)}
-              onChange={doNothing}
-              rows={slotSpan(offered, timeZone, cell)?.rows ?? []}
-              timeZone={timeZone}
-              tint={TINT}
-            />
-          </CalendarBox>
+          {/* Only the top of the calendar, fading into the card. */}
+          <div className="relative max-h-52 overflow-hidden max-sm:-mx-4 max-sm:px-4">
+            <CalendarBox>
+              <AvailabilityGrid
+                blocks={slotRanges(picked, slotMinutes)}
+                cell={cell}
+                dayStates={statesByDay(offered, picked, timeZone)}
+                days={days}
+                headerTop="top-0"
+                label="Times you can meet"
+                offered={slotRanges(offered, slotMinutes)}
+                onChange={doNothing}
+                rows={slotSpan(offered, timeZone, cell)?.rows ?? []}
+                timeZone={timeZone}
+                tint={TINT}
+              />
+            </CalendarBox>
+            <div className="from-card absolute inset-x-0 bottom-0 h-36 bg-linear-to-t to-transparent" />
+          </div>
         </div>
       </FormCard>
     </section>

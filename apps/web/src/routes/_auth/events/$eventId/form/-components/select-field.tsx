@@ -6,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@bmc/ui/components/select";
+import { cn } from "@bmc/ui/lib/utils";
 import { useId } from "react";
 
 import { useFieldContext } from "@/components/form/form-context";
@@ -15,6 +16,7 @@ export const SelectField = <Value extends string>({
   description,
   disabled = false,
   finalFocus,
+  isLabelHidden = false,
   items,
   label,
 }: {
@@ -24,6 +26,8 @@ export const SelectField = <Value extends string>({
   disabled?: boolean;
   // What has focus once the list closes; true for the select itself.
   finalFocus?: () => HTMLElement | true;
+  // Left for screen readers only.
+  isLabelHidden?: boolean;
   items: { label: string; value: Value }[];
   label: string;
 }) => {
@@ -40,7 +44,9 @@ export const SelectField = <Value extends string>({
 
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel className={cn(isLabelHidden && "sr-only")} htmlFor={id}>
+        {label}
+      </FieldLabel>
       <Select
         disabled={disabled}
         items={items}

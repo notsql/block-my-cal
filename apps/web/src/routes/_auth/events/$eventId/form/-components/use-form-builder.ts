@@ -20,12 +20,18 @@ import { useItemDrag } from "./use-item-drag";
 import { useMoveItem } from "./use-move-item";
 import { useRefreshForm } from "./use-refresh-form";
 
-// The form being built: which editor is open, and what each row's controls do. An editor goes
-// by the ID of the button that opens it.
+interface Opened {
+  // Goes by the ID of the button that opens it.
+  editor: string;
+  // Starts at the help text or description, rather than the title.
+  startsAtSubtext: boolean;
+}
+
+// The form being built: which editor is open, and what each row's controls do.
 export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<Opened | null>(null);
   // The editor to open once the one before it closes.
-  const next = useRef<string | null>(null);
+  const next = useRef<Opened | null>(null);
   const [news, setNews] = useState("");
   const focus = useFocusReturn(items);
   const refresh = useRefreshForm();
@@ -38,7 +44,7 @@ export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
     ...items.map(({ id }) => editButtonId(id)),
   ];
   const openEditor =
-    opened !== null && editors.includes(opened) ? opened : null;
+    opened !== null && editors.includes(opened.editor) ? opened.editor : null;
 
   const mover = useMoveItem(eventId, (itemId) => {
     setNews("");
@@ -53,19 +59,21 @@ export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
     })
   );
 
-  const switchTo = (editor: string) => {
+  const switchTo = (chosen: Opened) => {
     next.current = null;
     focus.forget();
-    setOpened(editor);
+    setOpened(chosen);
   };
   // An editor already open saves first, and closes if it can.
-  const open = (editor: string) => {
+  const open = (editor: string, startsAtSubtext = false) => {
+    const chosen = { editor, startsAtSubtext };
+
     if (openEditor === null) {
-      switchTo(editor);
+      switchTo(chosen);
       return;
     }
 
-    next.current = editor;
+    next.current = chosen;
     document
       .querySelector<HTMLFormElement>(`#${ITEM_FORM_ID}`)
       ?.requestSubmit();
@@ -75,7 +83,10 @@ export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
   const close = (focusId?: string) => {
     const chosen = next.current;
 
-    if (chosen !== null && document.querySelector(`#${chosen}`) !== null) {
+    if (
+      chosen !== null &&
+      document.querySelector(`#${chosen.editor}`) !== null
+    ) {
       switchTo(chosen);
       return;
     }
@@ -131,6 +142,7 @@ export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
     open,
     openEditor,
     setNews,
+    startsAtSubtext: opened?.startsAtSubtext ?? false,
     stay,
   };
 };

@@ -1,5 +1,6 @@
 import type { FormItemView } from "@bmc/models/form-item";
 import { cn } from "@bmc/ui/lib/utils";
+import { useRef } from "react";
 
 import { DragHandle } from "./drag-handle";
 import { EditButton } from "./edit-button";
@@ -21,6 +22,7 @@ export const BlockHeader = ({
   section: FormItemView;
 }) => {
   const { drag } = builder;
+  const descriptionRef = useRef<HTMLParagraphElement>(null);
   const editorId = editButtonId(section.id);
 
   if (builder.openEditor === editorId) {
@@ -49,14 +51,18 @@ export const BlockHeader = ({
         builder={builder}
         className="md:rounded-t-xl"
         item={section}
+        subtextRef={descriptionRef}
       />
       <DragHandle drag={drag} itemId={section.id} />
       <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1">
-        <h3 className="text-base font-semibold wrap-break-word">
+        <h3 className="text-lg font-semibold wrap-break-word">
           {section.label}
         </h3>
         {section.description === "" ? null : (
-          <p className="text-muted-foreground max-w-prose wrap-break-word whitespace-pre-line">
+          <p
+            className="text-muted-foreground max-w-prose wrap-break-word whitespace-pre-line"
+            ref={descriptionRef}
+          >
             {section.description}
           </p>
         )}

@@ -23,8 +23,10 @@ import {
   clickAway,
   DETAILS,
   EVENT_ID,
+  editor,
   enter,
   field,
+  isDisabled,
   openForm,
   press,
   type,
@@ -45,7 +47,9 @@ vi.mock(
 const OPTION = /^Option \d+$/u;
 const REMOVE_OPTION = /^Remove option/u;
 const TYPE_FIXED = "Guests have answered this, so its type can't change.";
-const ADD_EXTRA = /^Add (?:answer format|help text)$/u;
+const HINT = "Saves when you click away";
+const ADD_FORMAT = "Add answer format";
+const ADD_HELP = "Add help text";
 
 const optionValues = () =>
   screen
@@ -63,9 +67,12 @@ const expectInOrder = (elements: HTMLElement[]) => {
   }
 };
 
-const isDisabled = (control: HTMLElement) =>
-  control.hasAttribute("disabled") ||
-  control.getAttribute("aria-disabled") === "true";
+const typeSelect = () => screen.getByRole("combobox", { name: "Type" });
+
+const placeholders = () =>
+  [...editor().querySelectorAll("[placeholder]")].map((input) =>
+    input.getAttribute("placeholder")
+  );
 
 describe("editing the form in place", () => {
   beforeEach(() => {
@@ -82,7 +89,7 @@ describe("editing the form in place", () => {
 
     expect(field("Question")).toHaveProperty("value", "Student number");
     expect(field("Help text")).toHaveProperty("value", "On your card.");
-    expect(screen.queryByRole("button", { name: "Add help text" })).toBeNull();
+    expect(screen.queryByRole("button", { name: ADD_HELP })).toBeNull();
     expect(await selectedOption("Type")).toBe("Short answer");
     expect(required().getAttribute("aria-checked")).toBe("false");
     expect(optionValues()).toEqual([]);
@@ -130,7 +137,7 @@ describe("editing the form in place", () => {
     expect(screen.queryByRole("combobox", { name: "Type" })).toBeNull();
     expect(screen.queryByRole("switch", { name: "Required" })).toBeNull();
     expect(field("Description")).toHaveProperty("value", "");
-    expect(screen.queryByRole("button", { name: "Add help text" })).toBeNull();
+    expect(screen.queryByRole("button", { name: ADD_HELP })).toBeNull();
 
     type("Section title", "Your studies");
     type("Description", "So we can place you.");
@@ -202,7 +209,7 @@ describe("editing the form in place", () => {
         await waitForFocus(() => field("Question"));
         within(block(heading)).getByRole("textbox", { name: "Question" });
         expect(field("Question")).toHaveProperty("value", "");
-        button("Add help text");
+        expect(field("Help text")).toHaveProperty("value", "");
         expect(await selectedOption("Type")).toBe("Short answer");
         expect(api("form.create")).not.toHaveBeenCalled();
 
@@ -226,7 +233,7 @@ describe("editing the form in place", () => {
 
       press("Add question to Your details");
       type("Question", "Shoe size");
-      clickAway();
+      press("Add question");
 
       await waitForLabels(["Shoe size", "About you", "Why robotics?"]);
       expect(api("form.create").mock.calls[0]?.[0]).toMatchObject({
@@ -268,21 +275,23 @@ describe("editing the form in place", () => {
   });
 
   describe("a question's fields", () => {
-    it("come in order, with the choices' options after the type", async () => {
+    it("come in order, with a choice's options after Required", async () => {
       await openForm([view(year())]);
       press("Edit Year of study");
 
       expectInOrder([
         field("Question"),
-        screen.getByRole("combobox", { name: "Type" }),
-        field("Option 1"),
-        button("Add option"),
-        button("Add help text"),
+        field("Help text"),
+        typeSelect(),
         required(),
-        screen.getByText("Saves when you click away"),
+        field("Option 1"),
+        field("Option 2"),
+        field("Option 3"),
+        button("Add option"),
+        screen.getByText(HINT),
         button("Cancel"),
       ]);
-      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+      expect(screen.queryByRole("button", { name: ADD_FORMAT })).toBeNull();
     });
 
     it("come in order, with everything a short answer can have", async () => {
@@ -298,15 +307,15 @@ describe("editing the form in place", () => {
 
       expectInOrder([
         field("Question"),
-        screen.getByRole("combobox", { name: "Type" }),
+        field("Help text"),
+        typeSelect(),
+        required(),
         screen.getByRole("combobox", { name: "Answer format" }),
         field("Example answer"),
-        field("Help text"),
-        required(),
-        screen.getByText("Saves when you click away"),
+        screen.getByText(HINT),
         button("Cancel"),
       ]);
-      expect(screen.queryByRole("button", { name: ADD_EXTRA })).toBeNull();
+      expect(screen.queryByRole("button", { name: ADD_FORMAT })).toBeNull();
     });
 
     it("say why a save failed before the last row", async () => {
@@ -321,75 +330,153 @@ describe("editing the form in place", () => {
       const alert = await screen.findByText("Question not found");
 
       expectInOrder([
-        button("Add help text"),
-        alert,
         required(),
-        screen.getByText("Saves when you click away"),
+        button(ADD_FORMAT),
+        alert,
+        screen.getByText(HINT),
         button("Cancel"),
       ]);
     });
 
     it("end with Cancel for a section too", async () => {
       await openForm([view(aboutYou())]);
+      api("form.update").mockRejectedValueOnce(
+        refusal("NOT_FOUND", "[form] Section not found")
+      );
       press("Edit About you");
+      type("Section title", "Your studies");
+      clickAway();
+
+      const alert = await screen.findByText("Section not found");
 
       expectInOrder([
         field("Section title"),
         field("Description"),
-        screen.getByText("Saves when you click away"),
+        alert,
+        screen.getByText(HINT),
         button("Cancel"),
       ]);
-      expect(screen.queryByRole("button", { name: ADD_EXTRA })).toBeNull();
+      expect(screen.queryByRole("button", { name: ADD_FORMAT })).toBeNull();
+      expect(screen.queryByRole("button", { name: ADD_HELP })).toBeNull();
     });
 
-    it("leave out the help text until it is asked for", async () => {
-      const { items } = await openForm([view(studentNumber())]);
-      press("Edit Student number");
-      expect(screen.queryByRole("textbox", { name: "Help text" })).toBeNull();
+    it("end with Cancel, then Add question, for a new one", async () => {
+      await openForm([]);
+      api("form.create").mockRejectedValueOnce(
+        refusal("NOT_FOUND", "[form] Event not found")
+      );
+      press("Add question to Your details");
+      type("Question", "Shoe size");
+      enter("Question");
 
-      press("Add help text");
-
-      await waitForFocus(() => field("Help text"));
-      expect(
-        screen.queryByRole("button", { name: "Add help text" })
-      ).toBeNull();
-      type("Help text", "On your card.");
-      clickAway();
-
-      await waitFor(() => {
-        expect(items()[0]?.description).toBe("On your card.");
-      });
-    });
-
-    it("offer help text below, and take it in place", async () => {
-      await openForm([view(studentNumber())]);
-      press("Edit Student number");
-      expect(visibleText(button("Add help text"))).toBe("Help text");
-      expect(button("Add help text").querySelector("svg")).not.toBeNull();
-
-      press("Add help text");
+      const alert = await screen.findByText("Event not found");
 
       expectInOrder([
-        screen.getByRole("combobox", { name: "Type" }),
+        field("Question"),
         field("Help text"),
-        button("Add answer format"),
+        typeSelect(),
         required(),
+        button(ADD_FORMAT),
+        alert,
+        button("Cancel"),
+        button("Add question"),
       ]);
     });
 
-    it.each([studentNumber, motivation, driver])(
-      "have no stand-in for what guests answer with (%#)",
+    it("end with Cancel, then Add section, for a new section", async () => {
+      await openForm([]);
+      api("form.create").mockRejectedValueOnce(
+        refusal("NOT_FOUND", "[form] Event not found")
+      );
+      press("Add section");
+      type("Section title", "Logistics");
+      enter("Section title");
+
+      const alert = await screen.findByText("Event not found");
+
+      expectInOrder([
+        field("Section title"),
+        field("Description"),
+        alert,
+        button("Cancel"),
+        button("Add section"),
+      ]);
+    });
+
+    it.each([studentNumber, motivation, year, driver])(
+      "always have the help text, even when empty (%#)",
       async (item) => {
+        const { items } = await openForm([view(item({ description: "" }))]);
+        press(`Edit ${item().label}`);
+
+        // Opening it still starts at the question.
+        await waitForFocus(() => field("Question"));
+        expect(field("Help text")).toHaveProperty("value", "");
+        expect(screen.queryByRole("button", { name: ADD_HELP })).toBeNull();
+
+        type("Help text", "On your card.");
+        clickAway();
+
+        await waitFor(() => {
+          expect(items()[0]?.description).toBe("On your card.");
+        });
+      }
+    );
+
+    it("have placeholders in place of labels", async () => {
+      await openForm([view(studentNumber({ pattern: STUDENT_PATTERN }))]);
+      press("Edit Student number");
+
+      expect(field("Question").getAttribute("placeholder")).toBe("Question");
+      expect(field("Help text").getAttribute("placeholder")).toBe(
+        "Help text (optional)"
+      );
+      expect(field("Example answer").getAttribute("placeholder")).toBe(
+        "Example answer"
+      );
+      const seen = visibleText(editor());
+      expect(seen).not.toContain("Question");
+      expect(seen).not.toContain("Help text");
+      expect(seen).not.toContain("Example answer");
+    });
+
+    it("have placeholders in place of a section's labels", async () => {
+      await openForm([view(aboutYou())]);
+      press("Edit About you");
+
+      expect(field("Section title").getAttribute("placeholder")).toBe(
+        "Section title"
+      );
+      expect(field("Description").getAttribute("placeholder")).toBe(
+        "Description (optional)"
+      );
+      const seen = visibleText(editor());
+      expect(seen).not.toContain("Section title");
+      expect(seen).not.toContain("Description");
+    });
+
+    it.each([
+      [studentNumber, []],
+      [motivation, []],
+      [driver, []],
+      [year, ["Option 1", "Option 2", "Option 3"]],
+    ])(
+      "have no stand-in for what guests answer with (%#)",
+      async (item, options) => {
         await openForm([view(item())]);
         press(`Edit ${item().label}`);
 
-        field("Question");
-        const editor = document.querySelector("#item-form");
         expect(
-          editor?.querySelector(
-            "[inert], [placeholder], input:disabled, textarea:disabled, [role=radio]"
+          editor().querySelector(
+            "[inert], input:disabled, textarea:disabled, [role=radio]"
           )
         ).toBeNull();
+        // Only the editor's own fields have one.
+        expect(placeholders()).toEqual([
+          "Question",
+          "Help text (optional)",
+          ...options,
+        ]);
       }
     );
   });
@@ -406,6 +493,7 @@ describe("editing the form in place", () => {
       press("Add option");
       expect(optionValues()).toEqual(["Second", "Third", ""]);
       await waitForFocus(() => field("Option 3"));
+      expect(field("Option 3").getAttribute("placeholder")).toBe("Option 3");
       type("Option 3", "Fourth");
       press("Add option");
       type("Option 4", "   ");
@@ -474,7 +562,7 @@ describe("editing the form in place", () => {
       type("Option 1", "Small");
       press("Add option");
       type("Option 2", "Large");
-      clickAway();
+      press("Add question");
 
       await waitFor(() => {
         expect(items()[0]).toMatchObject({

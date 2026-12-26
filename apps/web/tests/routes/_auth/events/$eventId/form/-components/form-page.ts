@@ -129,6 +129,21 @@ export const press = (name: string) => {
   click(button(name));
 };
 
+// The open editor, to look only inside it.
+export const editor = (): HTMLElement => {
+  const form = document.querySelector<HTMLElement>("#item-form");
+
+  if (form === null) {
+    throw new Error("No question or section is open");
+  }
+
+  return form;
+};
+
+export const isDisabled = (control: HTMLElement) =>
+  control.hasAttribute("disabled") ||
+  control.getAttribute("aria-disabled") === "true";
+
 export const block = (name: string) => screen.getByRole("region", { name });
 
 export const field = (name: string) => screen.getByRole("textbox", { name });
@@ -159,6 +174,16 @@ export const clickAway = () => {
 
 export const enter = (name: string) => {
   pressEnter(field(name) as HTMLInputElement);
+};
+
+// jsdom does not move focus on Tab, so this names where the browser would take it.
+export const tabTo = (target: HTMLElement, shiftKey = false) => {
+  const key = { code: "Tab", key: "Tab", shiftKey };
+  fireEvent.keyDown(document.activeElement ?? document.body, key);
+  act(() => {
+    target.focus();
+  });
+  fireEvent.keyUp(target, key);
 };
 
 // Lets everything already under way finish.
