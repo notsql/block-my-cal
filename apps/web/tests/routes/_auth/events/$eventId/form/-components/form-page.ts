@@ -1,17 +1,26 @@
 import type { FormItem, FormItemView } from "@bmc/models/form-item";
 import { formItemSchema } from "@bmc/models/form-item";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { expect } from "vitest";
 
 import { Route } from "@/routes/_auth/events/$eventId/form/index";
 
 import { api } from "../../../../../../api-fake";
+import { click } from "../../../../../../click";
 import { openRoute } from "../../../../../../open-routes";
+import { pressEnter } from "../../../../../../press-enter";
 import { queryClientWithoutRetries } from "../../../../../../settings-fixtures";
 import { eventFixture } from "../../-components/event-fixture";
 
 export const EVENT_ID = "evt_01jh0000000000000000000000";
 export const DETAILS = "Your details";
+export const TIMES = "When are you free?";
 const EDIT = /^Edit /u;
 
 export const view = (item: FormItem, answerCount = 0): FormItemView => ({
@@ -89,9 +98,9 @@ export const serveForm = (start: FormItemView[]) => {
 
 // The Form tab at its own address, with other pages to leave for.
 export const openFormPage = async (
-  role: "host" | "organiser" = "organiser"
+  event: Parameters<typeof eventFixture>[0] = {}
 ) => {
-  api("event.get").mockResolvedValue(eventFixture({ role }));
+  api("event.get").mockResolvedValue(eventFixture(event));
 
   return await openRoute({
     address: `/events/${EVENT_ID}/form`,
@@ -103,9 +112,12 @@ export const openFormPage = async (
   });
 };
 
-export const openForm = async (items: FormItemView[]) => {
+export const openForm = async (
+  items: FormItemView[],
+  event?: Parameters<typeof eventFixture>[0]
+) => {
   const form = serveForm(items);
-  const page = await openFormPage();
+  const page = await openFormPage(event);
   await screen.findByRole("region", { name: DETAILS });
 
   return { ...page, ...form };
@@ -114,7 +126,7 @@ export const openForm = async (items: FormItemView[]) => {
 export const button = (name: string) => screen.getByRole("button", { name });
 
 export const press = (name: string) => {
-  fireEvent.click(button(name));
+  click(button(name));
 };
 
 export const block = (name: string) => screen.getByRole("region", { name });
@@ -123,6 +135,50 @@ export const field = (name: string) => screen.getByRole("textbox", { name });
 
 export const type = (name: string, value: string) => {
   fireEvent.change(field(name), { target: { value } });
+};
+
+// Lets a save through only when told to.
+export const holdSave = (procedure: "form.create" | "form.update") => {
+  const save = api(procedure).getMockImplementation();
+  const gate = Promise.withResolvers<undefined>();
+  api(procedure).mockImplementationOnce(async (input) => {
+    await gate.promise;
+
+    return await save?.(input);
+  });
+
+  return () => {
+    gate.resolve(undefined);
+  };
+};
+
+// Clicks something that does nothing itself.
+export const clickAway = () => {
+  click(screen.getByRole("heading", { level: 2, name: "Form" }));
+};
+
+export const enter = (name: string) => {
+  pressEnter(field(name) as HTMLInputElement);
+};
+
+// Lets everything already under way finish.
+export const settle = async () => {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+  });
+};
+
+export const expectNothingSent = () => {
+  expect(api("form.create")).not.toHaveBeenCalled();
+  expect(api("form.update")).not.toHaveBeenCalled();
+};
+
+export const waitForClosedEditor = async () => {
+  await waitFor(() => {
+    expect(document.querySelector("#item-form")).toBeNull();
+  });
 };
 
 export const editButtons = () =>
@@ -141,7 +197,7 @@ export const waitForLabels = async (expected: string[]) => {
 };
 
 export const openActions = async (name: string): Promise<HTMLElement> => {
-  fireEvent.click(await screen.findByRole("button", { name }));
+  click(await screen.findByRole("button", { name }));
 
   return await screen.findByRole("menu");
 };

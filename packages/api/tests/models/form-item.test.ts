@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 const TEXT = { kind: "short_text", label: "Year of study" } as const;
 const CHOICE = { kind: "single_choice", label: "Shirt size" } as const;
 
+const PATTERN = String.raw`^[A-Za-z]\d{7}[A-Za-z]$`;
+
 const optionsOf = (count: number): string[] =>
   Array.from({ length: count }, (_, index) => `Option ${index}`);
 
@@ -30,6 +32,7 @@ describe("formItemSchema", () => {
       label: "Year of study",
       description: "",
       options: [],
+      pattern: "",
       required: false,
     });
   });
@@ -48,6 +51,7 @@ describe("formItemSchema", () => {
       label: "Diet",
       description: "Tick all that apply",
       options: ["Halal", "Vegan"],
+      pattern: "",
       required: true,
     });
   });
@@ -64,6 +68,39 @@ describe("formItemSchema", () => {
     ["a required yes/no question", { ...TEXT, kind: "yes_no", required: true }],
   ])("accepts %s", (_case, item) => {
     expect(accepts(item)).toBe(true);
+  });
+
+  it("keeps a short answer's format", () => {
+    expect(formItemSchema.parse({ ...TEXT, pattern: PATTERN }).pattern).toBe(
+      PATTERN
+    );
+  });
+
+  const issuesWith = (item: unknown) =>
+    formItemSchema
+      .safeParse(item)
+      .error?.issues.map(({ message, path }) => ({ message, path }));
+
+  it.each(["^.*$", "(a+)+$", "[", "A0000000A", "x", String.raw`^\d\d$`])(
+    "refuses a format that is not one of ours (%s)",
+    (pattern) => {
+      expect(issuesWith({ ...TEXT, pattern })).toEqual([
+        { message: "Choose an answer format", path: ["pattern"] },
+      ]);
+    }
+  );
+
+  it.each([
+    { ...TEXT, kind: "long_text" },
+    { ...TEXT, kind: "yes_no" },
+    { ...TEXT, kind: "section" },
+    { ...CHOICE, options: ["Small"] },
+    { ...CHOICE, kind: "multi_choice", options: ["Small"] },
+  ])("refuses a format on $kind", (item) => {
+    expect(issuesWith({ ...item, pattern: PATTERN })).toEqual([
+      { message: "Only short answers have a format", path: ["pattern"] },
+    ]);
+    expect(accepts({ ...item, pattern: "" })).toBe(true);
   });
 
   it.each([

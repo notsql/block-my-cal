@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, refusal, resetApi } from "../../../../../../api-fake";
 import { neverSettles } from "../../../../../../cached-list";
 import {
@@ -11,8 +11,12 @@ import {
   studentNumber,
   year,
 } from "../../../../../../components/booking/form-fixture";
+import { visibleText } from "../../../../../../visible-text";
+import { handles, stubFinePointer } from "./drag";
 import {
   block,
+  button,
+  clickAway,
   DETAILS,
   EVENT_ID,
   field,
@@ -38,7 +42,20 @@ vi.mock(
 );
 
 const INTRO =
-  "What guests fill in when they book. Changes are live as soon as you save them.";
+  "What guests fill in when they book. Click a question to edit it, and click away to save. Changes are live straight away.";
+
+// What guests see of a question in the details, which cannot be used here.
+const guestView = (label: string): HTMLElement => {
+  const guest = within(block(DETAILS))
+    .getByText(label)
+    .closest<HTMLElement>("[inert]");
+
+  if (guest === null) {
+    throw new Error(`"${label}" is not inside an inert element`);
+  }
+
+  return guest;
+};
 
 const FORM = [
   view(studentNumber({ required: true })),
@@ -56,18 +73,23 @@ describe("the Form tab", () => {
     toast.error.mockReset();
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("asks for the event's form", async () => {
     await openForm(FORM);
 
     screen.getByRole("heading", { level: 2, name: "Form" });
     screen.getByText(INTRO);
-    screen.getByRole("button", { name: "Preview" });
+    screen.getByText("Guests see each section as a new step.");
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
     expect(api("form.get")).toHaveBeenCalledWith({ eventId: EVENT_ID });
   });
 
   it("can be edited by a host too", async () => {
     serveForm(FORM);
-    await openFormPage("host");
+    await openFormPage({ role: "host" });
 
     await screen.findByRole("button", { name: "Edit Student number" });
     screen.getByRole("button", { name: "Add section" });
@@ -118,7 +140,8 @@ describe("the Form tab", () => {
       "Can you drive?",
     ]);
     const about = within(block("About you"));
-    about.getByRole("heading", { name: "About you" });
+    const heading = about.getByRole("heading", { name: "About you" });
+    expect(heading.closest("button, [inert]")).toBeNull();
     about.getByText("So we can place you.");
     about.getByRole("button", { name: "Edit About you" });
     about.getByRole("button", { name: "Edit Why robotics?" });
@@ -136,27 +159,128 @@ describe("the Form tab", () => {
   });
 
   it.each([
-    [studentNumber, "Short answer"],
-    [motivation, "Paragraph"],
-    [year, "Choose one"],
-    [diet, "Choose several"],
-    [driver, "Yes or no"],
-  ])("says what a question asks for (%#)", async (item, kind) => {
-    await openForm([view(item())]);
+    [studentNumber, "Short answer", "textbox", "INPUT"],
+    [motivation, "Paragraph", "textbox", "TEXTAREA"],
+  ] as const)(
+    "shows a text question as guests see it, unusable (%#)",
+    async (item, kind, role, tag) => {
+      await openForm([view(item({ description: "In a few words." }))]);
 
-    const details = block(DETAILS);
-    within(details).getByText(item().label);
-    within(details).getByText(kind);
-    expect(within(details).queryByText("Required")).toBeNull();
-    for (const option of item().options) {
-      expect(details.textContent).toContain(option);
+      const guest = guestView(item().label);
+      const control = within(guest).getByRole(role, {
+        hidden: true,
+        name: (name) => name.startsWith(item().label),
+      });
+      within(guest).getByText("(optional)");
+      expect(control.tagName).toBe(tag);
+      within(guest).getByText("In a few words.");
+      expect(visibleText(block(DETAILS))).not.toContain(kind);
     }
+  );
+
+  it.each([
+    [year, "Choose one", "radio", ["First", "Second", "Third"]],
+    [diet, "Choose several", "checkbox", ["Vegan", "Halal", "No nuts"]],
+    [driver, "Yes or no", "radio", ["Yes", "No"]],
+  ] as const)(
+    "shows a question's choices as guests see them, unusable (%#)",
+    async (item, kind, role, choices) => {
+      await openForm([view(item())]);
+
+      const guest = guestView(item().label);
+      within(guest).getByText("(optional)");
+      // Each choice also has a native input of its own, hidden from everyone.
+      const shown = (name?: string) =>
+        within(guest)
+          .getAllByRole(role, { hidden: true, name })
+          .filter((choice) => choice.getAttribute("aria-hidden") !== "true");
+      expect(shown()).toHaveLength(choices.length);
+      for (const choice of choices) {
+        expect(shown(choice)).toHaveLength(1);
+        // Not listed a second time.
+        expect(within(block(DETAILS)).getAllByText(choice)).toHaveLength(1);
+      }
+      expect(visibleText(block(DETAILS))).not.toContain(kind);
+    }
+  );
+
+  it("marks a required question only by leaving out (optional)", async () => {
+    await openForm([view(studentNumber({ required: true }))]);
+
+    within(guestView("Student number")).getByRole("textbox", {
+      hidden: true,
+      name: "Student number",
+    });
+    const seen = visibleText(block(DETAILS));
+    expect(seen).not.toContain("(optional)");
+    expect(seen).not.toContain("Required");
   });
 
-  it("says when a question is required", async () => {
-    await openForm([view(driver({ required: true }))]);
+  it.each([
+    [studentNumber({ required: true }), "Short answer, required"],
+    [motivation(), "Paragraph, optional"],
+    [driver({ required: true }), "Yes or no, required"],
+    [year(), "Choose one, optional. Options: First, Second, Third"],
+    [
+      diet({ description: "For the social.", required: true }),
+      "Choose several, required. For the social. Options: Vegan, Halal, No nuts",
+    ],
+    [
+      year({ description: "Pick your year" }),
+      "Choose one, optional. Pick your year. Options: First, Second, Third",
+    ],
+  ])(
+    "describes a question on its Edit button (%#)",
+    async (item, description) => {
+      await openForm([view(item)]);
 
-    within(block(DETAILS)).getByText("Required");
+      const edit = screen.getByRole("button", {
+        description,
+        name: `Edit ${item.label}`,
+      });
+
+      expect(edit.closest("[inert]")).toBeNull();
+    }
+  );
+
+  it("opens a row by its one Edit button, not by its other controls", async () => {
+    stubFinePointer();
+    await openForm([view(studentNumber()), view(aboutYou())]);
+
+    for (const name of ["Edit Student number", "Edit About you"]) {
+      const edit = button(name);
+      expect(edit.tagName).toBe("BUTTON");
+      // No pencil.
+      expect(edit.querySelector("svg")).toBeNull();
+    }
+
+    for (const handle of handles()) {
+      fireEvent.click(handle);
+    }
+    await pickAction("Section actions, About you", "Delete");
+    await screen.findByRole("alertdialog");
+    press("Keep section");
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    await pickAction("Question actions, Student number", "Duplicate");
+    await waitForLabels(["Student number", "Student number", "About you"]);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+
+    press("Edit About you");
+    expect(field("Section title")).toHaveProperty("value", "About you");
+  });
+
+  it("draws each Add question as a dashed box with an icon", async () => {
+    await openForm(FORM);
+
+    for (const heading of [DETAILS, "About you", "Experience"]) {
+      const add = button(`Add question to ${heading}`);
+      expect(add.classList).toContain("border-dashed");
+      expect(add.querySelector("svg")).not.toBeNull();
+      expect(visibleText(add)).toBe("Add question");
+    }
+    expect(button("Add section").classList).not.toContain("border-dashed");
   });
 
   it("offers each question and section its actions", async () => {
@@ -319,57 +443,6 @@ describe("the Form tab", () => {
     });
   });
 
-  describe("the preview", () => {
-    const openPreview = async () => {
-      press("Preview");
-
-      return await screen.findByRole("dialog", { name: "Preview" });
-    };
-
-    it("shows what guests see, block by block", async () => {
-      await openForm(FORM);
-
-      const preview = await openPreview();
-      const inPreview = within(preview);
-
-      inPreview.getByText("Guests see each section as its own step.");
-      inPreview.getByRole("textbox", { name: "Name" });
-      inPreview.getByRole("textbox", { name: "Email" });
-      inPreview.getByRole("heading", { name: "About you" });
-      inPreview.getByText("So we can place you.");
-      inPreview.getByRole("heading", { name: "Experience" });
-      const places = [
-        "Email",
-        "Student number",
-        "Year of study",
-        "So we can place you.",
-        "Why robotics?",
-        "Dietary needs",
-        "Experience",
-        "Can you drive?",
-      ].map((text) => preview.textContent.indexOf(text));
-      expect(places).not.toContain(-1);
-      expect(places).toEqual(places.toSorted((a, b) => a - b));
-    });
-
-    it("can be tried out, and saves nothing", async () => {
-      await openForm(FORM);
-      const inPreview = within(await openPreview());
-
-      const name = inPreview.getByRole("textbox", { name: "Name" });
-      fireEvent.change(name, { target: { value: "Grace" } });
-      fireEvent.click(inPreview.getByRole("radio", { name: "Second" }));
-      fireEvent.click(inPreview.getByRole("checkbox", { name: "Vegan" }));
-
-      expect(name).toHaveProperty("value", "Grace");
-      inPreview.getByRole("radio", { checked: true, name: "Second" });
-      inPreview.getByRole("checkbox", { checked: true, name: "Vegan" });
-      for (const change of ["create", "update", "move", "remove"]) {
-        expect(api(`form.${change}`)).not.toHaveBeenCalled();
-      }
-    });
-  });
-
   it("keeps the typed question and says why when it cannot be saved", async () => {
     await openForm(FORM);
     api("form.update").mockRejectedValueOnce(
@@ -378,7 +451,7 @@ describe("the Form tab", () => {
     press("Edit Student number");
     fireEvent.change(field("Question"), { target: { value: "Matric number" } });
 
-    press("Save");
+    clickAway();
 
     await screen.findByText("Question not found");
     expect(field("Question")).toHaveProperty("value", "Matric number");

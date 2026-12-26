@@ -10,6 +10,7 @@ import {
   diet,
   driver,
   motivation,
+  STUDENT_PATTERN,
   studentNumber,
   year,
 } from "../../../../components/booking/form-fixture";
@@ -268,6 +269,30 @@ describe("a guest's answers", () => {
         expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({
           answers: [{ itemId: year().id, value: "Third" }],
         });
+      });
+    });
+  });
+
+  it("must fit their format before they are saved again", async () => {
+    renderBooking({}, [studentNumber({ pattern: STUDENT_PATTERN })]);
+    await startChanging();
+    const number = question("textbox", "Student number");
+    fireEvent.change(number, { target: { value: "12345" } });
+
+    press("Save changes");
+
+    await screen.findByText("Enter it like A0000000A");
+    expect(isInvalid(number)).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(number);
+    });
+    expect(calls.changeSlots).not.toHaveBeenCalled();
+
+    fireEvent.change(number, { target: { value: "B7654321Y" } });
+    press("Save changes");
+    await waitFor(() => {
+      expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({
+        answers: [{ itemId: studentNumber().id, value: "B7654321Y" }],
       });
     });
   });

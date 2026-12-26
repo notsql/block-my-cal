@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isAnswerPattern } from "./answer-pattern";
+
 // One entry in an event's form: a question, or a section heading for the questions after it.
 export const FormItemKind = {
   Section: "section",
@@ -20,6 +22,8 @@ export interface FormItem {
   label: string;
   // Only the choice kinds have any.
   options: string[];
+  // The regex a short answer must match. Empty when unset.
+  pattern: string;
   required: boolean;
 }
 
@@ -95,6 +99,13 @@ export const formItemSchema = z
         "Each option must be different"
       )
       .default([]),
+    pattern: z
+      .string()
+      .refine(
+        (pattern) => pattern === "" || isAnswerPattern(pattern),
+        "Choose an answer format"
+      )
+      .default(""),
     required: z.boolean().default(false),
   })
   .refine(
@@ -104,6 +115,10 @@ export const formItemSchema = z
   .refine(
     ({ kind, options }) => CHOICE_KINDS.includes(kind) || options.length === 0,
     { message: "Only choice questions have options", path: ["options"] }
+  )
+  .refine(
+    ({ kind, pattern }) => kind === FormItemKind.ShortText || pattern === "",
+    { message: "Only short answers have a format", path: ["pattern"] }
   )
   .refine(({ kind, required }) => kind !== FormItemKind.Section || !required, {
     message: "A section cannot be required",

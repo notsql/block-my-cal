@@ -50,15 +50,13 @@ export const handles = () => [
   ...document.querySelectorAll<HTMLElement>("[draggable=true]"),
 ];
 
-// Drags one row or section over the upper or lower half of another and lets go. jsdom has no
+// Drags a row or section by its handle to a place on the page and lets go. jsdom has no
 // DragEvent, so mouse events carry the pointer's place and the data.
-export const drag = (label: string, half: "above" | "below", over: string) => {
+export const dragOnto = (label: string, target: HTMLElement, clientY = 0) => {
   const handle = handles()[labels().indexOf(label)];
-  const overIndex = labels().indexOf(over);
-  const target = editButtons()[overIndex];
 
-  if (handle === undefined || target === undefined) {
-    return;
+  if (handle === undefined) {
+    throw new Error(`"${label}" has no drag handle`);
   }
 
   const stored = new Map<string, string>();
@@ -70,7 +68,6 @@ export const drag = (label: string, half: "above" | "below", over: string) => {
     setDragImage: vi.fn(),
     types: [],
   };
-  const clientY = (overIndex + (half === "above" ? 0.25 : 0.75)) * ROW_HEIGHT;
   const fire = (element: HTMLElement, name: string) => {
     const event = new MouseEvent(name, {
       bubbles: true,
@@ -87,4 +84,21 @@ export const drag = (label: string, half: "above" | "below", over: string) => {
   fire(target, "dragover");
   fire(target, "drop");
   fire(handle, "dragend");
+};
+
+// Drags one row or section over the upper or lower half of another and lets go.
+export const drag = (label: string, half: "above" | "below", over: string) => {
+  const overIndex = labels().indexOf(over);
+  const target = editButtons()[overIndex];
+
+  // Nothing can be dragged while an editor is open.
+  if (handles().length === 0 || target === undefined) {
+    return;
+  }
+
+  dragOnto(
+    label,
+    target,
+    (overIndex + (half === "above" ? 0.25 : 0.75)) * ROW_HEIGHT
+  );
 };

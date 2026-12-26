@@ -32,6 +32,7 @@ const findItems = async (
       label: true,
       description: true,
       options: true,
+      pattern: true,
       required: true,
       position: true,
     },

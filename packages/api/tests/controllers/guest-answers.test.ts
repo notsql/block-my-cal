@@ -27,6 +27,11 @@ import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
+const PATTERN = String.raw`^[A-Za-z]\d{7}[A-Za-z]$`;
+const WRONG_FORMAT = {
+  code: "BAD_REQUEST",
+  message: expect.stringContaining('Check your answer to "Student number"'),
+};
 const REQUIRED_MISSING = {
   code: "BAD_REQUEST",
   message: expect.stringContaining("Answer the required questions"),
@@ -120,6 +125,7 @@ describe("a guest's answers", () => {
       label: "Shirt size",
       description: "Unisex",
       options: ["Small", "Large"],
+      pattern: "",
       required: false,
     } as const;
 
@@ -130,6 +136,7 @@ describe("a guest's answers", () => {
         label: "About you",
         afterId: null,
       });
+      const number = await add({ label: "Student number", pattern: PATTERN });
       await submit();
 
       const [found, mine] = await Promise.all([
@@ -148,9 +155,19 @@ describe("a guest's answers", () => {
           label: "About you",
           description: "",
           options: [],
+          pattern: "",
           required: false,
         },
         { id: size.id, ...FIELDS },
+        {
+          id: number.id,
+          kind: "short_text",
+          label: "Student number",
+          description: "",
+          options: [],
+          pattern: PATTERN,
+          required: false,
+        },
       ];
       expect(found.form).toEqual(form);
       expect(mine.event?.form).toEqual(form);
@@ -306,6 +323,46 @@ describe("a guest's answers", () => {
       expect(await everythingIn(client)).toEqual(before);
     });
 
+    it.each(["12345", "A01234567", "A0123456X!", "xA0123456X"])(
+      "refuses an answer that does not fit its format (%s)",
+      async (value) => {
+        const { id } = await add({
+          label: "Student number",
+          pattern: PATTERN,
+        });
+        const before = await everythingIn(client);
+
+        await expect(submit([{ itemId: id, value }])).rejects.toMatchObject(
+          WRONG_FORMAT
+        );
+        expect(await everythingIn(client)).toEqual(before);
+      }
+    );
+
+    it("trims an answer before checking its format", async () => {
+      const { id } = await add({ pattern: PATTERN });
+
+      await submit([{ itemId: id, value: "  A0123456X " }]);
+
+      expect(await myAnswers()).toEqual({ [id]: "A0123456X" });
+    });
+
+    it("lets an optional answer with a format be blank", async () => {
+      const { id } = await add({ pattern: PATTERN });
+
+      await submit([{ itemId: id, value: "  " }]);
+
+      expect(await myAnswers()).toEqual({});
+    });
+
+    it("asks for a required answer with a format", async () => {
+      const { id } = await add({ pattern: PATTERN, required: true });
+
+      await expect(submit([{ itemId: id, value: " " }])).rejects.toMatchObject(
+        REQUIRED_MISSING
+      );
+    });
+
     it("ignores answers to sections and to items not on the form", async () => {
       const section = await add({ kind: "section", label: "About you" });
       const year = await add({ label: "Year" });
@@ -443,6 +500,18 @@ describe("a guest's answers", () => {
         code: "BAD_REQUEST",
         message: expect.stringContaining("Year"),
       });
+      expect(await everythingIn(client)).toEqual(before);
+    });
+
+    it("refuses an answer that does not fit its format, changing nothing", async () => {
+      const { id } = await add({ label: "Student number", pattern: PATTERN });
+      await submit([{ itemId: id, value: "A0123456X" }]);
+      const token = await lastEmailedToken(db);
+      const before = await everythingIn(client);
+
+      await expect(
+        change(token, [{ itemId: id, value: "12345" }])
+      ).rejects.toMatchObject(WRONG_FORMAT);
       expect(await everythingIn(client)).toEqual(before);
     });
 

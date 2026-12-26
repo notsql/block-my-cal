@@ -1,11 +1,12 @@
-import type { FormItemSettings, FormItemView } from "@bmc/models/form-item";
-import { formItemSchema } from "@bmc/models/form-item";
+import type { FormItemView } from "@bmc/models/form-item";
+import { FormItemKind, formItemSchema } from "@bmc/models/form-item";
 import { Button } from "@bmc/ui/components/button";
 import { FieldGroup } from "@bmc/ui/components/field";
-import { revalidateLogic, useStore } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import type { FormEvent } from "react";
-import { useEffect } from "react";
+import { useBlocker } from "@tanstack/react-router";
+import type { FormEvent, KeyboardEvent } from "react";
+import { useRef } from "react";
 
 import {
   FIRST_PROBLEM,
@@ -16,7 +17,14 @@ import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
+import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
+import { ANY_TEXT, CUSTOM } from "./answer-format";
+import { AnswerHint } from "./answer-hint";
 import { editButtonId, ITEM_FORM_ID } from "./element-ids";
+import { FormatField } from "./format-field";
+import { HelpTextField } from "./help-text-field";
+import { isComposing } from "./is-composing";
+import type { ItemDraft } from "./item-draft";
 import {
   draftSchema,
   draftToSettings,
@@ -26,16 +34,41 @@ import {
 import { KindField } from "./kind-field";
 import { isChoiceKind } from "./kind-labels";
 import { OptionsField } from "./options-field";
+import { useAway } from "./use-away";
 import type { Builder } from "./use-form-builder";
 import { useRefreshForm } from "./use-refresh-form";
 
 const COULD_NOT_SAVE =
   "We couldn't save this. Check your connection and try again.";
 
-const selectIsChoice = (state: { values: FormItemSettings }): boolean =>
-  isChoiceKind(state.values.kind);
+const selectKind = (state: { values: ItemDraft }): FormItemKind =>
+  state.values.kind;
+const selectIsCustom = (state: { values: ItemDraft }): boolean =>
+  state.values.format === CUSTOM;
+const selectHasFormat = (state: { values: ItemDraft }): boolean =>
+  state.values.kind === FormItemKind.ShortText;
 
-// Edits a question or section in its place, or adds a new one. Nothing is saved until Save.
+const doNothing = () => undefined;
+
+// What made the editor save, which decides where focus goes.
+const SaveCause = {
+  Enter: "enter",
+  // Another question or section was chosen.
+  Choice: "choice",
+  // A click on nothing in particular.
+  ClickAway: "click-away",
+  // The person went to something else, which keeps focus.
+  MovedOn: "moved-on",
+} as const;
+type SaveCause = (typeof SaveCause)[keyof typeof SaveCause];
+
+const fieldToReturnTo = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>(
+    `#${ITEM_FORM_ID} :is(${FIRST_PROBLEM})`
+  ) ?? document.querySelector<HTMLElement>(`#${ITEM_FORM_ID} input`);
+
+// Edits a question or section in its place, or adds a new one. It saves and closes once the
+// person moves on, by clicking away, Tab, Enter, or leaving the page.
 export const ItemForm = ({
   afterId,
   builder,
@@ -49,24 +82,30 @@ export const ItemForm = ({
   isSection?: boolean;
   // Left out for a new one.
   item?: FormItemView;
-  // The button that opened this, which gets focus back if nothing is added.
+  // The button that opened this, which gets focus back if nothing is saved.
   openerId: string;
 }) => {
-  const { close, eventId, setHasChanges } = builder;
+  const { close, eventId, setNews, stay } = builder;
   const refresh = useRefreshForm();
   const requestFocus = useFocusRequest();
-  const create = useMutation(
-    orpc.form.create.mutationOptions({ onSuccess: refresh })
-  );
-  const update = useMutation(
-    orpc.form.update.mutationOptions({ onSuccess: refresh })
-  );
+  const cause = useRef<SaveCause>(SaveCause.Enter);
+  // Whether the save on its way closed the editor, shared by all who ask meanwhile.
+  const saving = useRef<Promise<boolean> | null>(null);
+  // Fails when offline, rather than waiting where the editor cannot be cancelled.
+  const saveOptions = { networkMode: "always", onSuccess: refresh } as const;
+  const create = useMutation(orpc.form.create.mutationOptions(saveOptions));
+  const update = useMutation(orpc.form.update.mutationOptions(saveOptions));
   const { error, isPending } = item === undefined ? create : update;
 
+  const returnsFocus = (): boolean =>
+    cause.current === SaveCause.Enter || cause.current === SaveCause.Choice;
+
   // Not called once this editor has gone, so a late answer cannot close another.
-  const whenSaved = {
+  const whenAnswered = {
+    onError: stay,
     onSuccess: ({ id }: FormItemView) => {
-      close(editButtonId(id));
+      setNews("Saved");
+      close(returnsFocus() ? editButtonId(id) : undefined);
     },
   };
 
@@ -74,89 +113,211 @@ export const ItemForm = ({
     defaultValues: item === undefined ? emptyDraft(isSection) : toDraft(item),
     validationLogic: revalidateLogic(),
     validators: { onDynamic: draftSchema },
-    onSubmit: ({ value }) => {
+    onSubmit: async ({ value }) => {
       const settings = formItemSchema.parse(draftToSettings(value));
+      // Cleared so that screen readers hear of each save.
+      setNews("");
 
       if (item === undefined) {
-        create.mutate({ eventId, afterId, ...settings }, whenSaved);
+        await create.mutateAsync(
+          { eventId, afterId, ...settings },
+          whenAnswered
+        );
         return;
       }
 
-      update.mutate({ eventId, itemId: item.id, ...settings }, whenSaved);
+      await update.mutateAsync(
+        { eventId, itemId: item.id, ...settings },
+        whenAnswered
+      );
     },
     onSubmitInvalid: () => {
-      requestFocus(FIRST_PROBLEM);
+      if (stay() || cause.current !== SaveCause.MovedOn) {
+        requestFocus(FIRST_PROBLEM);
+      }
     },
   });
-  const hasChanges = useStore(form.store, (state) => !state.isDefaultValue);
 
-  useEffect(() => {
-    setHasChanges(hasChanges);
+  const send = async (): Promise<boolean> => {
+    // The alert shows any error.
+    await form.handleSubmit().catch(doNothing);
+    saving.current = null;
 
-    return () => {
-      setHasChanges(false);
-    };
-  }, [hasChanges, setHasChanges]);
+    return form.state.isSubmitSuccessful;
+  };
+  // Closes the editor, once saved if it has changes. Says whether it could.
+  const save = async (newCause: SaveCause): Promise<boolean> => {
+    forgetClick();
+    cause.current = newCause;
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    form.handleSubmit();
+    if (saving.current !== null) {
+      return await saving.current;
+    }
+
+    // Enter on an untouched new one says what is missing.
+    const asksForMore = item === undefined && newCause === SaveCause.Enter;
+
+    if (form.state.isDefaultValue && !asksForMore) {
+      close(returnsFocus() ? openerId : undefined);
+      return true;
+    }
+
+    saving.current = send();
+
+    return await saving.current;
+  };
+
+  const { forgetClick, insideProps } = useAway((toControl) => {
+    save(toControl ? SaveCause.MovedOn : SaveCause.ClickAway);
+  });
+  const blocker = useBlocker({
+    shouldBlockFn: async () => !(await save(SaveCause.MovedOn)),
+    enableBeforeUnload: () => !form.state.isDefaultValue,
+    withResolver: true,
+  });
+
+  // Only a short answer has a format, so it goes with the type.
+  const dropFormat = ({ value }: { value: FormItemKind }) => {
+    if (value !== FormItemKind.ShortText) {
+      form.setFieldValue("format", ANY_TEXT);
+      form.setFieldValue("example", "");
+    }
   };
   const cancel = () => {
     close(openerId);
   };
+  // Only the builder submits the form, to open another editor.
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    save(SaveCause.Choice);
+  };
+  const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    const { currentTarget, key, target } = event;
+
+    // Popups send their keys here too, and Escape there only closes them.
+    if (
+      !(target instanceof Element && currentTarget.contains(target)) ||
+      isComposing(event)
+    ) {
+      return;
+    }
+
+    if (key === "Escape" && saving.current === null) {
+      cancel();
+      return;
+    }
+
+    if (
+      key === "Enter" &&
+      target.matches("input[name=label], input[name=example]")
+    ) {
+      event.preventDefault();
+      save(SaveCause.Enter);
+    }
+  };
 
   return (
-    <form id={ITEM_FORM_ID} noValidate onSubmit={handleSubmit}>
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the keys are its fields' own, handled here for all of them.
+    <form
+      id={ITEM_FORM_ID}
+      noValidate
+      onKeyDown={handleKeyDown}
+      onSubmit={handleSubmit}
+      {...insideProps}
+    >
       <FieldGroup className="gap-5">
-        <form.AppField name="label">
-          {(field) => (
-            <field.TextField
-              autoFocus
-              label={isSection ? "Section title" : "Question"}
-            />
-          )}
-        </form.AppField>
-        {isSection ? null : (
+        {isSection ? (
           <>
-            <form.AppField name="kind">
-              {() => <KindField isFixed={(item?.answerCount ?? 0) > 0} />}
+            <form.AppField name="label">
+              {(field) => <field.TextField autoFocus label="Section title" />}
             </form.AppField>
-            <form.Subscribe selector={selectIsChoice}>
-              {(isChoice) =>
-                isChoice ? (
+            <form.AppField name="description">
+              {(field) => <field.TextAreaField label="Description" />}
+            </form.AppField>
+          </>
+        ) : (
+          <>
+            <div className="grid items-start gap-5 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <form.AppField name="label">
+                  {(field) => <field.TextField autoFocus label="Question" />}
+                </form.AppField>
+              </div>
+              <form.AppField listeners={{ onChange: dropFormat }} name="kind">
+                {() => <KindField isFixed={(item?.answerCount ?? 0) > 0} />}
+              </form.AppField>
+            </div>
+            <form.Subscribe selector={selectKind}>
+              {(kind) =>
+                isChoiceKind(kind) ? (
                   <form.AppField name="options">
                     {() => <OptionsField />}
                   </form.AppField>
+                ) : (
+                  <AnswerHint kind={kind} />
+                )
+              }
+            </form.Subscribe>
+            <form.Subscribe selector={selectHasFormat}>
+              {(hasFormat) =>
+                hasFormat ? (
+                  <div className="grid items-start gap-5 sm:grid-cols-2">
+                    <form.AppField name="format">
+                      {() => <FormatField />}
+                    </form.AppField>
+                    <form.Subscribe selector={selectIsCustom}>
+                      {(isCustom) =>
+                        isCustom ? (
+                          <form.AppField name="example">
+                            {(field) => (
+                              <field.TextField
+                                description="Letters stand for any letter and digits for any digit, like A0000000A."
+                                label="Example answer"
+                              />
+                            )}
+                          </form.AppField>
+                        ) : null
+                      }
+                    </form.Subscribe>
+                  </div>
                 ) : null
               }
             </form.Subscribe>
+            <form.AppField name="description">
+              {() => (
+                <HelpTextField startsShown={(item?.description ?? "") !== ""} />
+              )}
+            </form.AppField>
+            <form.AppField name="required">
+              {(field) => <field.SwitchField label="Required" />}
+            </form.AppField>
           </>
-        )}
-        <form.AppField name="description">
-          {(field) => (
-            <field.TextAreaField
-              label={isSection ? "Description" : "Help text"}
-            />
-          )}
-        </form.AppField>
-        {isSection ? null : (
-          <form.AppField name="required">
-            {(field) => <field.SwitchField label="Required" />}
-          </form.AppField>
         )}
         <FormAlert
           message={error === null ? null : errorMessage(error, COULD_NOT_SAVE)}
         />
-        <div className="flex gap-2">
-          <Button disabled={isPending} type="submit">
-            {isPending ? "Saving…" : "Save"}
-          </Button>
-          <Button onClick={cancel} type="button" variant="ghost">
+        <div className="flex items-center gap-3">
+          <Button
+            disabled={isPending}
+            onClick={cancel}
+            type="button"
+            variant="outline"
+          >
             Cancel
           </Button>
+          <p className="text-muted-foreground text-sm">
+            {isPending ? "Saving…" : "Saves when you click away"}
+          </p>
         </div>
       </FieldGroup>
+      {/* In the form, so that a click in it is not a click away. */}
+      <UnsavedChangesDialog
+        description="What you've changed here will be lost."
+        finalFocus={fieldToReturnTo}
+        onLeave={blocker.proceed ?? doNothing}
+        onStay={blocker.reset ?? doNothing}
+        open={blocker.status === "blocked"}
+      />
     </form>
   );
 };

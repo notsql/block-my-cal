@@ -7,19 +7,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { EllipsisVerticalIcon, PencilIcon } from "lucide-react";
+import { EllipsisVerticalIcon } from "lucide-react";
 import { useState } from "react";
 
 import { WithTooltip } from "@/components/with-tooltip";
 
 import { DeleteItemDialog } from "./delete-item-dialog";
-import { actionsButtonId, editButtonId } from "./element-ids";
+import { actionsButtonId } from "./element-ids";
 import type { FormBlock } from "./form-blocks";
 import type { Move } from "./form-moves";
 import { moveDown, moveUp } from "./form-moves";
 import type { Builder } from "./use-form-builder";
 
-// The controls of one question or section.
+// The menu of one question or section.
 export const ItemActions = ({
   block,
   builder,
@@ -37,9 +37,6 @@ export const ItemActions = ({
   const up = isEditing ? null : moveUp(builder.items, item.id);
   const down = isEditing ? null : moveDown(builder.items, item.id);
 
-  const edit = () => {
-    builder.open(editButtonId(item.id));
-  };
   const duplicate = () => {
     builder.duplicate(item);
   };
@@ -56,18 +53,7 @@ export const ItemActions = ({
     document.querySelector<HTMLElement>(`#${actionsButtonId(item.id)}`);
 
   return (
-    <div className="-my-1.5 -mr-2 flex shrink-0 gap-1">
-      <WithTooltip label="Edit">
-        <Button
-          aria-label={`Edit ${item.label}`}
-          id={editButtonId(item.id)}
-          onClick={edit}
-          size="icon"
-          variant="ghost"
-        >
-          <PencilIcon aria-hidden="true" />
-        </Button>
-      </WithTooltip>
+    <div className="relative -my-1.5 -mr-2 flex shrink-0">
       <DropdownMenu>
         <WithTooltip label={actionsLabel}>
           <DropdownMenuTrigger

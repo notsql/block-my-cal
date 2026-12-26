@@ -7,6 +7,7 @@ export const itemFixture = (overrides: Partial<FormItem> = {}): FormItem => ({
   kind: "short_text",
   label: "Student number",
   options: [],
+  pattern: "",
   required: false,
   ...overrides,
 });
@@ -20,6 +21,15 @@ const item =
       label,
       ...overrides,
     });
+
+// A letter, seven digits and a letter, as in A0123456X.
+export const STUDENT_PATTERN = String.raw`^[A-Za-z]\d{7}[A-Za-z]$`;
+
+// As an API from before answer formats sends it.
+export const withoutPattern = <Item extends FormItem>({
+  pattern: _pattern,
+  ...others
+}: Item) => others as Item;
 
 const DIETS = ["Vegan", "Halal", "No nuts"];
 

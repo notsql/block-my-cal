@@ -8,7 +8,9 @@ import {
   experience,
   logistics,
   motivation,
+  STUDENT_PATTERN,
   studentNumber,
+  withoutPattern,
   year,
 } from "../../../../components/booking/form-fixture";
 import {
@@ -56,6 +58,7 @@ vi.mock("@/lib/local-time-zone", () => ({
 }));
 
 const BLANK = "Answer this question";
+const FORMAT = "Enter it like A0000000A";
 
 const noTeams = (form: ReturnType<typeof studentNumber>[]) =>
   publicEventFixture({ form, teams: [] });
@@ -222,6 +225,54 @@ describe("booking an event with a form", () => {
     await nextTo(WHEN);
   });
 
+  it("stays on the details until an answer fits its format", async () => {
+    await renderBooking(
+      noTeams([studentNumber({ pattern: STUDENT_PATTERN }), aboutYou()])
+    );
+    fillDetails();
+    const number = question("textbox", "Student number");
+    type(number, "12345");
+
+    press("Next");
+
+    await screen.findByText(FORMAT);
+    expect(isInvalid(number)).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(number);
+    });
+
+    type(number, "A0123456X");
+    await waitFor(() => {
+      expect(screen.queryByText(FORMAT)).toBeNull();
+    });
+    await nextTo("About you");
+  });
+
+  it("stays on a section until an answer fits its format", async () => {
+    await renderBooking(
+      noTeams([aboutYou(), studentNumber({ pattern: STUDENT_PATTERN })])
+    );
+    fillDetails();
+    await nextTo("About you");
+    type(question("textbox", "Student number"), "12345");
+
+    press("Next");
+    await screen.findByText(FORMAT);
+    screen.getByRole("heading", { name: "About you" });
+
+    // It is optional, so blank will do.
+    type(question("textbox", "Student number"), "");
+    await nextTo(WHEN);
+  });
+
+  it("takes any text when an older API sends no format", async () => {
+    await renderBooking(noTeams([withoutPattern(studentNumber()), aboutYou()]));
+    fillDetails();
+    type(question("textbox", "Student number"), "Anything");
+
+    await nextTo("About you");
+  });
+
   it("refuses text that is too long", async () => {
     await renderBooking(noTeams([studentNumber()]));
     fillDetails();
@@ -373,6 +424,26 @@ describe("booking an event with a form", () => {
         ).toBeNull();
       }
     );
+  });
+
+  it("keeps what was typed when its format changes", async () => {
+    const { changeEvent } = await renderBooking(noTeams([studentNumber()]));
+    fillDetails();
+    type(question("textbox", "Student number"), "12345");
+
+    // The question added shows that the change has arrived.
+    await changeEvent(
+      noTeams([studentNumber({ pattern: STUDENT_PATTERN }), driver()])
+    );
+    await waitFor(() => {
+      question("radiogroup", "Can you drive?");
+    });
+
+    const number = question("textbox", "Student number");
+    expect(number).toHaveProperty("value", "12345");
+    press("Next");
+    await screen.findByText(FORMAT);
+    expect(number).toHaveProperty("value", "12345");
   });
 
   it("drops only the picks that are no longer options", async () => {

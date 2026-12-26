@@ -54,21 +54,19 @@ export const FormBlockCard = ({
           ))}
         </ul>
         <div
-          className="border-t px-5 py-2 sm:px-8 md:px-6"
+          className="border-t px-5 py-4 sm:px-8 md:px-6"
           {...drag.placeProps(lastId)}
         >
           {builder.openEditor === addId ? (
-            <div className="py-2">
-              <ItemForm afterId={lastId} builder={builder} openerId={addId} />
-            </div>
+            <ItemForm afterId={lastId} builder={builder} openerId={addId} />
           ) : (
             <Button
               aria-label={`Add question to ${heading}`}
-              className="-ml-2.5"
+              className="border-input h-11 w-full border-dashed"
               id={addId}
               onClick={add}
               type="button"
-              variant="ghost"
+              variant="outline"
             >
               <PlusIcon aria-hidden="true" />
               Add question

@@ -1,9 +1,11 @@
+import { ANSWER_FORMATS } from "@bmc/models/answer-pattern";
 import type { AnswerValue, FormItem } from "@bmc/models/form-item";
 import { FormItemKind } from "@bmc/models/form-item";
 import { Input } from "@bmc/ui/components/input";
 import { Textarea } from "@bmc/ui/components/textarea";
 import type { ChangeEvent } from "react";
 
+import { itemPattern } from "./item-pattern";
 import { ManyChoices } from "./many-choices";
 import { OneChoice } from "./one-choice";
 
@@ -11,6 +13,22 @@ const YES_NO = [
   { label: "Yes", value: true },
   { label: "No", value: false },
 ];
+
+const INPUT_MODES = {
+  Email: "email",
+  Link: "url",
+  Number: "numeric",
+  "Phone number": "tel",
+} as const;
+
+// The keyboard a phone brings up; the usual one for any other pattern.
+const inputModeFor = (item: FormItem) => {
+  const format = ANSWER_FORMATS.find(
+    ({ pattern }) => pattern === itemPattern(item)
+  );
+
+  return format && INPUT_MODES[format.label];
+};
 
 export const QuestionControl = ({
   describedBy,
@@ -78,6 +96,6 @@ export const QuestionControl = ({
   return item.kind === FormItemKind.LongText ? (
     <Textarea {...textProps} />
   ) : (
-    <Input {...textProps} type="text" />
+    <Input {...textProps} inputMode={inputModeFor(item)} type="text" />
   );
 };

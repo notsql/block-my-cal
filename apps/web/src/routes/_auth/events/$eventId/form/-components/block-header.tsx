@@ -2,6 +2,7 @@ import type { FormItemView } from "@bmc/models/form-item";
 import { cn } from "@bmc/ui/lib/utils";
 
 import { DragHandle } from "./drag-handle";
+import { EditButton } from "./edit-button";
 import { editButtonId } from "./element-ids";
 import type { FormBlock } from "./form-blocks";
 import { ItemActions } from "./item-actions";
@@ -43,8 +44,14 @@ export const BlockHeader = ({
       )}
       {...drag.rowProps(section.id)}
     >
+      {/* The top of the card, so it is as round. */}
+      <EditButton
+        builder={builder}
+        className="md:rounded-t-xl"
+        item={section}
+      />
       <DragHandle drag={drag} itemId={section.id} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1">
         <h3 className="text-base font-semibold wrap-break-word">
           {section.label}
         </h3>

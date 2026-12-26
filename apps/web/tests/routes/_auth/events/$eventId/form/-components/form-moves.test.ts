@@ -16,6 +16,7 @@ const form = (...letters: string[]): FormItemView[] =>
     kind: id === id.toUpperCase() ? "section" : "short_text",
     label: id,
     options: [],
+    pattern: "",
     required: false,
   }));
 

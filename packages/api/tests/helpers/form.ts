@@ -13,6 +13,7 @@ export interface NewItem {
   kind?: FormItemKind;
   label?: string;
   options?: string[];
+  pattern?: string;
   required?: boolean;
 }
 

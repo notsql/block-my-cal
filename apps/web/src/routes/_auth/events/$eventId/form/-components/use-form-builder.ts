@@ -1,6 +1,6 @@
 import type { FormItemView } from "@bmc/models/form-item";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/lib/error-message";
@@ -11,6 +11,7 @@ import {
   actionsButtonId,
   addButtonId,
   editButtonId,
+  ITEM_FORM_ID,
 } from "./element-ids";
 import { formBlocks, movedMessage } from "./form-blocks";
 import { applyMove } from "./form-moves";
@@ -23,9 +24,8 @@ import { useRefreshForm } from "./use-refresh-form";
 // by the ID of the button that opens it.
 export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
   const [opened, setOpened] = useState<string | null>(null);
-  // The editor asked for while the open one has changes.
-  const [wanted, setWanted] = useState<string | null>(null);
-  const [hasChanges, setHasChanges] = useState(false);
+  // The editor to open once the one before it closes.
+  const next = useRef<string | null>(null);
   const [news, setNews] = useState("");
   const focus = useFocusReturn(items);
   const refresh = useRefreshForm();
@@ -53,25 +53,46 @@ export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
     })
   );
 
-  const open = (editor: string) => {
-    if (openEditor !== null && hasChanges) {
-      setWanted(editor);
-      return;
-    }
-
+  const switchTo = (editor: string) => {
+    next.current = null;
     focus.forget();
     setOpened(editor);
   };
-  const close = (focusId: string) => {
-    focus.focusOn(focusId);
+  // An editor already open saves first, and closes if it can.
+  const open = (editor: string) => {
+    if (openEditor === null) {
+      switchTo(editor);
+      return;
+    }
+
+    next.current = editor;
+    document
+      .querySelector<HTMLFormElement>(`#${ITEM_FORM_ID}`)
+      ?.requestSubmit();
+  };
+  // Makes way for the editor chosen, unless someone else has deleted its item meanwhile.
+  // Without one, focus goes to the element given, or stays where it is.
+  const close = (focusId?: string) => {
+    const chosen = next.current;
+
+    if (chosen !== null && document.querySelector(`#${chosen}`) !== null) {
+      switchTo(chosen);
+      return;
+    }
+
+    next.current = null;
     setOpened(null);
+
+    if (focusId !== undefined) {
+      focus.focusOn(focusId);
+    }
   };
-  const leaveForWanted = () => {
-    setOpened(wanted);
-    setWanted(null);
-  };
-  const stay = () => {
-    setWanted(null);
+  // What is open could not be saved, so it stays. Says whether that dropped a choice.
+  const stay = (): boolean => {
+    const hadChoice = next.current !== null;
+    next.current = null;
+
+    return hadChoice;
   };
 
   const sendMove = (itemId: string, afterId: string | null) => {
@@ -103,16 +124,13 @@ export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
     drag,
     duplicate,
     eventId,
-    hasChanges,
-    isLeaving: wanted !== null,
     items,
     keepFocus: focus.keepThroughChange,
-    leaveForWanted,
     move,
     news,
     open,
     openEditor,
-    setHasChanges,
+    setNews,
     stay,
   };
 };

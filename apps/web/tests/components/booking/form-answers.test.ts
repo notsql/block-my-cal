@@ -14,7 +14,9 @@ import {
   driver,
   experience,
   motivation,
+  STUDENT_PATTERN,
   studentNumber,
+  withoutPattern,
   year,
 } from "./form-fixture";
 
@@ -93,6 +95,49 @@ describe("answerErrors", () => {
     });
   });
 
+  describe("with an answer format", () => {
+    const number = studentNumber({ pattern: STUDENT_PATTERN });
+
+    it.each(["A01234567", "1234567", "A0123456X and more", "X"])(
+      "refuses %s, required or not",
+      (value) => {
+        const errors = { [number.id]: "Enter it like A0000000A" };
+
+        expect(answerErrors([number], { [number.id]: value })).toEqual(errors);
+        expect(
+          answerErrors([{ ...number, required: true }], { [number.id]: value })
+        ).toEqual(errors);
+      }
+    );
+
+    it.each(["A0123456X", "b7654321y", "  A0123456X "])("takes %s", (value) => {
+      expect(answerErrors([number], { [number.id]: value })).toEqual({});
+    });
+
+    it("still lets an optional one be blank, and says a required one is", () => {
+      const blank = { [number.id]: "  " };
+
+      expect(answerErrors([number], blank)).toEqual({});
+      expect(answerErrors([{ ...number, required: true }], blank)).toEqual({
+        [number.id]: BLANK,
+      });
+    });
+
+    it("still says when an answer is too long", () => {
+      expect(answerErrors([number], { [number.id]: "a".repeat(501) })).toEqual({
+        [number.id]: "Keep it under 500 characters",
+      });
+    });
+
+    it("takes anything when an older API sends no format", () => {
+      expect(
+        answerErrors([withoutPattern(studentNumber())], {
+          [studentNumber().id]: "Anything",
+        })
+      ).toEqual({});
+    });
+  });
+
   it("names every question with a problem and no other", () => {
     const number = studentNumber({ required: true });
     const choice = year({ required: true });
@@ -142,6 +187,15 @@ describe("toFormAnswers", () => {
 });
 
 describe("fromFormAnswers", () => {
+  it("keeps text that no longer fits the answer format", () => {
+    expect(
+      fromFormAnswers(
+        [studentNumber({ pattern: STUDENT_PATTERN })],
+        [{ itemId: studentNumber().id, value: "Unknown" }]
+      )
+    ).toEqual({ [studentNumber().id]: "Unknown" });
+  });
+
   it("gives each saved answer by its question", () => {
     expect(
       fromFormAnswers(

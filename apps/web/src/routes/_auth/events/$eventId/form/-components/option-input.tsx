@@ -3,6 +3,8 @@ import { Input } from "@bmc/ui/components/input";
 import { XIcon } from "lucide-react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 
+import { isComposing } from "./is-composing";
+
 export const OptionInput = ({
   describedBy,
   id,
@@ -28,8 +30,7 @@ export const OptionInput = ({
     onChange(event.target.value);
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // Enter also picks a word in Chinese or Japanese typing, which adds nothing.
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+    if (event.key !== "Enter" || isComposing(event)) {
       return;
     }
 

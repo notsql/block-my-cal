@@ -1,0 +1,67 @@
+import { CalendarBox } from "@/components/booking/calendar-box";
+import { GridLegend } from "@/components/booking/grid-legend";
+import {
+  slotRanges,
+  slotSpan,
+  statesByDay,
+} from "@/components/booking/slot-days";
+import { freeTintClass } from "@/components/event/team-hue";
+import { AvailabilityGrid } from "@/components/timetable/availability-grid";
+import { cellMinutes } from "@/components/timetable/grid-geometry";
+import { zoneName } from "@/lib/zone-name";
+
+import type { EventDetail } from "../../-components/event-detail";
+import { exampleTimes } from "./example-times";
+import { FormCard } from "./form-card";
+
+const HEADING = "When are you free?";
+const TINT = freeTintClass([0]);
+
+const doNothing = () => undefined;
+
+// The step every guest ends with, drawn with example times. There is nothing to change here.
+export const TimesCard = ({ event }: { event: EventDetail }) => {
+  const { slotMinutes, timeZone } = event;
+  const { days, offered, picked } = exampleTimes(event);
+  const cell = cellMinutes(slotMinutes);
+
+  return (
+    <section aria-label={HEADING}>
+      <FormCard>
+        <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-8 md:px-6">
+          <h3 className="text-base font-semibold">{HEADING}</h3>
+          <span className="text-muted-foreground shrink-0">Always asked</span>
+        </div>
+        <p className="text-muted-foreground border-t px-5 pt-4 sm:px-8 md:px-6">
+          Example times in {zoneName(timeZone)}. Guests pick from the times your
+          teams are free.
+        </p>
+        {/* On a phone the calendar reaches 16px out, to the card's edges. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none flex flex-col gap-3 px-4 pt-3 pb-4 select-none sm:px-8 md:px-6 md:pb-6"
+          inert
+        >
+          <div className="max-sm:px-1">
+            <GridLegend tint={TINT} />
+          </div>
+          <CalendarBox>
+            <AvailabilityGrid
+              blocks={slotRanges(picked, slotMinutes)}
+              cell={cell}
+              dayStates={statesByDay(offered, picked, timeZone)}
+              days={days}
+              headerTop="top-0"
+              label="Times you can meet"
+              offered={slotRanges(offered, slotMinutes)}
+              onChange={doNothing}
+              rows={slotSpan(offered, timeZone, cell)?.rows ?? []}
+              timeZone={timeZone}
+              tint={TINT}
+            />
+          </CalendarBox>
+        </div>
+      </FormCard>
+    </section>
+  );
+};

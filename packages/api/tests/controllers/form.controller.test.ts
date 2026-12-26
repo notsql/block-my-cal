@@ -3,7 +3,7 @@ import { newId } from "@bmc/db/lib/id";
 import { event } from "@bmc/db/schema/event";
 import type { FormItemKind } from "@bmc/models/form-item";
 import { call } from "@orpc/server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { appRouter } from "../../src/router";
@@ -23,6 +23,7 @@ import { setUpBookableEvent, slot } from "../helpers/guest";
 const ITEM_ID = /^itm_[0-9a-hjkmnp-tv-z]{26}$/u;
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
+const PATTERN = String.raw`^[A-Za-z]\d{7}[A-Za-z]$`;
 const NOT_FOUND = { code: "NOT_FOUND" };
 
 describe("form controller", () => {
@@ -199,6 +200,7 @@ describe("form controller", () => {
         label: "Year of study",
         description: "",
         options: [],
+        pattern: "",
         required: false,
         answerCount: 0,
       });
@@ -273,6 +275,7 @@ describe("form controller", () => {
         label: "Shirt size",
         description: "Unisex",
         options: ["Small", "Large"],
+        pattern: "",
         required: true,
         answerCount: 0,
       });
@@ -463,6 +466,69 @@ describe("form controller", () => {
       await expect(move(elsewhere.id, null)).rejects.toMatchObject(NOT_FOUND);
       await expect(move(id, elsewhere.id)).rejects.toMatchObject(NOT_FOUND);
       expect(await labels()).toEqual(["Here"]);
+    });
+  });
+
+  describe("answer formats", () => {
+    const formats = async () =>
+      (await getForm(db, alice, eventId)).map(({ pattern }) => pattern);
+
+    it("are stored, and sent with the form", async () => {
+      const created = await add({ pattern: PATTERN });
+      await add({ label: "Any text" });
+
+      expect(created.pattern).toBe(PATTERN);
+      expect(await formats()).toEqual([PATTERN, ""]);
+    });
+
+    it("can be set and cleared", async () => {
+      const { id } = await add();
+
+      expect((await update(id, { pattern: PATTERN })).pattern).toBe(PATTERN);
+      expect(await formats()).toEqual([PATTERN]);
+
+      expect((await update(id, { pattern: "" })).pattern).toBe("");
+      expect(await formats()).toEqual([""]);
+    });
+
+    it("go along when a question is moved", async () => {
+      const { id } = await add({ pattern: PATTERN });
+      const last = await add();
+
+      const moved = await move(id, last.id);
+
+      expect(moved.map(({ pattern }) => pattern)).toEqual(["", PATTERN]);
+    });
+
+    it.each<[string, NewItem]>([
+      ["one that is not ours", { pattern: "(a+)+$" }],
+      ["one on a paragraph", { kind: "long_text", pattern: PATTERN }],
+    ])("refuse %s", async (_case, item) => {
+      const { id } = await add();
+
+      await expect(add(item)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(update(id, item)).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+      expect(await formats()).toEqual([""]);
+    });
+
+    // The web app from before formats, until its own deploy.
+    it("need not be sent", async () => {
+      const { id } = await add();
+
+      const updated = await update(id, { label: "Year" });
+
+      expect(updated).toMatchObject({ label: "Year", pattern: "" });
+    });
+
+    // As the API from before formats stores one, until its own deploy.
+    it("are empty for a question stored without one", async () => {
+      await db.execute(
+        sql`insert into form_item (id, event_id, kind, label, position) values (${newId("itm")}, ${eventId}, 'short_text', 'Year', 0)`
+      );
+
+      expect(await formats()).toEqual([""]);
     });
   });
 

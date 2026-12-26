@@ -1,9 +1,12 @@
+import { matchesPattern, patternMessage } from "@bmc/models/answer-pattern";
 import type { AnswerValue, FormAnswer, FormItem } from "@bmc/models/form-item";
 import {
   FormItemKind,
   MAX_LONG_TEXT_LENGTH,
   MAX_SHORT_TEXT_LENGTH,
 } from "@bmc/models/form-item";
+
+import { itemPattern } from "./item-pattern";
 
 const BLANK = "Answer this question";
 
@@ -60,19 +63,28 @@ const maxLength = (kind: FormItemKind): number =>
     : MAX_LONG_TEXT_LENGTH;
 
 const answerError = (
-  { kind, required }: FormItem,
+  item: FormItem,
   value: AnswerValue | undefined
 ): string | null => {
+  const { kind, required } = item;
+
   if (isBlank(value)) {
     return required ? BLANK : null;
   }
 
-  // Measured without the spaces around it, as the server does.
-  if (typeof value === "string" && value.trim().length > maxLength(kind)) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  // Checked without the spaces around it, as the server does.
+  const text = value.trim();
+  const pattern = itemPattern(item);
+
+  if (text.length > maxLength(kind)) {
     return `Keep it under ${maxLength(kind)} characters`;
   }
 
-  return null;
+  return matchesPattern(pattern, text) ? null : patternMessage(pattern);
 };
 
 export const answerErrors = (

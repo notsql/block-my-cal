@@ -34,6 +34,7 @@ export const TextField = ({
   const field = useFieldContext<string>();
   // Unique per input, so two forms on one page never share an id.
   const id = useId();
+  const helpId = `${id}-help`;
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -41,6 +42,7 @@ export const TextField = ({
   };
   const input = (
     <Input
+      aria-describedby={description === undefined ? undefined : helpId}
       aria-invalid={invalid}
       autoComplete={autoComplete}
       autoFocus={autoFocus}
@@ -67,7 +69,7 @@ export const TextField = ({
         </div>
       )}
       {description === undefined ? null : (
-        <FieldDescription>{description}</FieldDescription>
+        <FieldDescription id={helpId}>{description}</FieldDescription>
       )}
       <FieldError errors={messages} />
     </Field>

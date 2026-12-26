@@ -1,5 +1,6 @@
 import type { Database } from "@bmc/db";
 import { guestAnswer } from "@bmc/db/schema/guest-answer";
+import { matchesPattern } from "@bmc/models/answer-pattern";
 import type {
   AnswerValue,
   FormAnswer,
@@ -31,7 +32,11 @@ const isBlank = (value: AnswerValue | undefined): boolean =>
 const isValid = (item: FormItem, value: AnswerValue): boolean => {
   switch (item.kind) {
     case FormItemKind.ShortText:
-      return typeof value === "string" && value.length <= MAX_SHORT_TEXT_LENGTH;
+      return (
+        typeof value === "string" &&
+        value.length <= MAX_SHORT_TEXT_LENGTH &&
+        matchesPattern(item.pattern, value)
+      );
     case FormItemKind.LongText:
       return typeof value === "string" && value.length <= MAX_LONG_TEXT_LENGTH;
     case FormItemKind.SingleChoice:

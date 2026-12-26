@@ -436,6 +436,7 @@ export const publicEventQuery = {
         label: true,
         description: true,
         options: true,
+        pattern: true,
         required: true,
       },
       orderBy: { position: "asc", id: "asc" },

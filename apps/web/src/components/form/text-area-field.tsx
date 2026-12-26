@@ -12,11 +12,17 @@ import { fieldMessages } from "./field-messages";
 import { useFieldContext } from "./form-context";
 
 interface TextAreaFieldProps {
+  // Takes the keyboard as it appears.
+  autoFocus?: boolean;
   description?: string;
   label: string;
 }
 
-export const TextAreaField = ({ description, label }: TextAreaFieldProps) => {
+export const TextAreaField = ({
+  autoFocus,
+  description,
+  label,
+}: TextAreaFieldProps) => {
   const field = useFieldContext<string>();
   const id = useId();
   const messages = fieldMessages(field.state.meta.errors);
@@ -30,6 +36,7 @@ export const TextAreaField = ({ description, label }: TextAreaFieldProps) => {
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Textarea
         aria-invalid={invalid}
+        autoFocus={autoFocus}
         className="min-h-9 py-1.75 leading-5"
         id={id}
         name={field.name}

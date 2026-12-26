@@ -210,9 +210,25 @@ describe("moving with the menus", () => {
     ).not.toBeNull();
   });
 
-  it("is off while a question is being edited", async () => {
+  it("is on again once opening the menu has closed the editor", async () => {
     await openForm(FORM);
     press("Edit Can you drive?");
+
+    const menu = await openActions("Question actions, Year of study");
+
+    await waitFor(() => {
+      expect(
+        within(menu)
+          .getByRole("menuitem", { name: "Move up" })
+          .getAttribute("aria-disabled")
+      ).not.toBe("true");
+    });
+  });
+
+  it("is off while a question that cannot be saved is open", async () => {
+    await openForm(FORM);
+    press("Edit Can you drive?");
+    type("Question", " ");
 
     expect(await isOff("Question actions, Year of study", "Move up")).toBe(
       true
