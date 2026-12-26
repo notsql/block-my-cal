@@ -32,7 +32,7 @@ export const SortHeader = ({
   return (
     <TableHead aria-sort={direction ?? "none"}>
       <Button
-        className="-ml-2.5 font-medium"
+        className="hover:bg-background -ml-2.5 font-medium"
         onClick={handleClick}
         size="sm"
         variant="ghost"

@@ -32,6 +32,7 @@ import { ScheduleToolbar } from "./schedule-toolbar";
 import { ScheduleTools } from "./schedule-tools";
 import { ScheduleView } from "./schedule-view";
 import { useGuestSelection } from "./use-guest-selection";
+import { usePageSize } from "./use-page-size";
 import { useWideSchedule } from "./use-wide-schedule";
 
 const EMPTY_CLASS =
@@ -63,6 +64,7 @@ export const ScheduleSection = ({
   const [page, setPage] = useState(1);
 
   const wide = useWideSchedule();
+  const pageSize = usePageSize(wide);
   const canManage = event.role === MemberRole.Organiser;
   const options = useQuery({
     ...orpc.meetingEdit.options.queryOptions({ input: { eventId: event.id } }),
@@ -77,7 +79,7 @@ export const ScheduleSection = ({
     canManage && !wide && view === ScheduleView.Table && rows.length > 0
   );
   const shown = sortRows(filterRows(rows, query, filter), sort);
-  const pages = pageCount(shown);
+  const pages = pageCount(shown, pageSize.size);
   // A page past the end, after rows went away, shows the last one instead.
   const shownPage = Math.min(page, pages);
   // Guests are selected in the table or list, so the calendar sets them aside. A
@@ -102,6 +104,10 @@ export const ScheduleSection = ({
   };
   const changeFilter = (next: RowFilter) => {
     setFilter(next);
+    setPage(1);
+  };
+  const changeSize = (next: number) => {
+    pageSize.change(next);
     setPage(1);
   };
   const sortBy = (column: SortColumn) => {
@@ -183,12 +189,14 @@ export const ScheduleSection = ({
               event={event}
               members={members}
               onPageChange={setPage}
+              onPageSizeChange={changeSize}
               onSelect={selectOne}
               onSelectedChange={selection.change}
               onSelectPage={selection.changeMany}
               onSort={sortBy}
               options={optionsByMeeting}
               page={shownPage}
+              pageSize={pageSize.size}
               rooms={rooms}
               selected={selection.selected}
               selecting={selection.selecting}

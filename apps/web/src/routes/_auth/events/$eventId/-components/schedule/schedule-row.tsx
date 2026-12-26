@@ -17,7 +17,7 @@ import { PanelCell } from "./panel-cell";
 import { RoomCell } from "./room-cell";
 import type { Room } from "./room-types";
 import type { ScheduleRow as Row } from "./schedule-rows";
-import { openSeats } from "./schedule-rows";
+import { openSeats, rowState } from "./schedule-rows";
 import { WaitingSlot } from "./waiting-slot";
 import { WarningIcon } from "./warning-icon";
 import { WhenCell } from "./when-cell";
@@ -92,7 +92,11 @@ export const ScheduleRow = ({
   const menu = canManage ? manageMenu : <HostGuestMenu guest={guest} />;
 
   return (
-    <TableRow data-meeting={meeting?.id}>
+    <TableRow
+      className="*:first:pl-4 *:last:pr-4"
+      data-meeting={meeting?.id}
+      data-state={rowState(selected)}
+    >
       {canManage ? (
         <TableCell className="w-8">
           <GuestSelect

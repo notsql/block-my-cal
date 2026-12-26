@@ -127,6 +127,10 @@ export const openSeats = (
   return Math.min(uncovered, Math.max(0, seats - meeting.hosts.length));
 };
 
+// The data-state that shades a ticked row.
+export const rowState = (selected: boolean): "selected" | undefined =>
+  selected ? "selected" : undefined;
+
 // One seat is just "Interviewer"; a panel's seats are numbered.
 export const interviewerHeading = (seat: number, count: number): string =>
   count === 1 ? "Interviewer" : `Interviewer ${seat}`;
@@ -180,14 +184,20 @@ export const sortRows = (
   return rows.toSorted((a, b) => sign * compare(a, b));
 };
 
+// The table's first page size, and how many more the phone's list shows each time.
 export const PAGE_SIZE = 25;
 
-export const pageCount = (rows: ScheduleRow[]): number =>
-  Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+export const PAGE_SIZES = [10, PAGE_SIZE, 50, 100];
+
+export const pageCount = (rows: ScheduleRow[], size: number): number =>
+  Math.max(1, Math.ceil(rows.length / size));
 
 // Pages count from 1.
-export const pageOf = (rows: ScheduleRow[], page: number): ScheduleRow[] =>
-  rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+export const pageOf = (
+  rows: ScheduleRow[],
+  page: number,
+  size: number
+): ScheduleRow[] => rows.slice((page - 1) * size, page * size);
 
 const servesTeams = (meeting: Meeting, member: Member): boolean =>
   isInAll(member) || member.teamIds.some((id) => meeting.teamIds.includes(id));

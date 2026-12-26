@@ -1,36 +1,40 @@
-import { Button } from "@bmc/ui/components/button";
 import {
   Pagination,
   PaginationContent,
   PaginationItem,
 } from "@bmc/ui/components/pagination";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+} from "lucide-react";
 
+import { PageButton } from "./page-button";
+import { PageSizeSelect } from "./page-size-select";
 import { ScheduleNote } from "./schedule-note";
-import { PAGE_SIZE } from "./schedule-rows";
 
 export const SchedulePagination = ({
   onPageChange,
+  onPageSizeChange,
   page,
   pages,
+  pageSize,
   timeZone,
   total,
 }: {
   onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
   page: number;
   pages: number;
+  pageSize: number;
   timeZone: string;
   total: number;
 }) => {
-  const first = (page - 1) * PAGE_SIZE + 1;
-  const last = Math.min(page * PAGE_SIZE, total);
-
-  const previous = () => {
-    onPageChange(page - 1);
-  };
-  const next = () => {
-    onPageChange(page + 1);
-  };
+  const first = (page - 1) * pageSize + 1;
+  const last = Math.min(page * pageSize, total);
+  const atStart = page <= 1;
+  const atEnd = page >= pages;
 
   return (
     <div className="flex items-center justify-between gap-3">
@@ -42,37 +46,46 @@ export const SchedulePagination = ({
         }
         timeZone={timeZone}
       />
-      <Pagination className="mx-0 w-auto shrink-0">
-        <PaginationContent>
-          <PaginationItem>
-            <Button
-              aria-label="Previous page"
-              disabled={page <= 1}
-              onClick={previous}
-              size="icon"
-              variant="outline"
-            >
-              <ChevronLeftIcon aria-hidden="true" />
-            </Button>
-          </PaginationItem>
-          <PaginationItem>
-            <span className="px-2 text-sm tabular-nums">
-              Page {page} of {pages}
-            </span>
-          </PaginationItem>
-          <PaginationItem>
-            <Button
-              aria-label="Next page"
-              disabled={page >= pages}
-              onClick={next}
-              size="icon"
-              variant="outline"
-            >
-              <ChevronRightIcon aria-hidden="true" />
-            </Button>
-          </PaginationItem>
-        </PaginationContent>
-      </Pagination>
+      <div className="flex shrink-0 items-center gap-4">
+        <PageSizeSelect onChange={onPageSizeChange} value={pageSize} />
+        <Pagination className="mx-0 w-auto">
+          <PaginationContent>
+            <PaginationItem>
+              <span className="px-2 text-sm font-medium tabular-nums">
+                Page {page} of {pages}
+              </span>
+            </PaginationItem>
+            <PageButton
+              disabled={atStart}
+              icon={ChevronsLeftIcon}
+              label="First page"
+              onPageChange={onPageChange}
+              to={1}
+            />
+            <PageButton
+              disabled={atStart}
+              icon={ChevronLeftIcon}
+              label="Previous page"
+              onPageChange={onPageChange}
+              to={page - 1}
+            />
+            <PageButton
+              disabled={atEnd}
+              icon={ChevronRightIcon}
+              label="Next page"
+              onPageChange={onPageChange}
+              to={page + 1}
+            />
+            <PageButton
+              disabled={atEnd}
+              icon={ChevronsRightIcon}
+              label="Last page"
+              onPageChange={onPageChange}
+              to={pages}
+            />
+          </PaginationContent>
+        </Pagination>
+      </div>
     </div>
   );
 };

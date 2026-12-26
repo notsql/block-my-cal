@@ -1,23 +1,18 @@
-import { GuestStatus } from "@bmc/models/guest";
+import type { GuestStatus } from "@bmc/models/guest";
 import { Badge } from "@bmc/ui/components/badge";
 
 import { GUEST_STATUS_LABELS } from "../guest-status-labels";
-
-type BadgeVariant = "default" | "destructive" | "outline" | "secondary";
-
-// Ink marks a settled meeting, red one that needs the organiser.
-const VARIANT: Record<GuestStatus, BadgeVariant> = {
-  [GuestStatus.Invited]: "outline",
-  [GuestStatus.Submitted]: "secondary",
-  [GuestStatus.Drafted]: "secondary",
-  [GuestStatus.Sent]: "outline",
-  [GuestStatus.Accepted]: "default",
-  [GuestStatus.Unassigned]: "destructive",
-  [GuestStatus.Cancelled]: "outline",
-};
+import { GUEST_STATUS_ICONS } from "./guest-status-icons";
 
 const LABELS = new Map(GUEST_STATUS_LABELS);
 
-export const GuestStatusBadge = ({ status }: { status: GuestStatus }) => (
-  <Badge variant={VARIANT[status]}>{LABELS.get(status)}</Badge>
-);
+export const GuestStatusBadge = ({ status }: { status: GuestStatus }) => {
+  const { className, icon: Icon } = GUEST_STATUS_ICONS[status];
+
+  return (
+    <Badge className="text-muted-foreground" variant="outline">
+      <Icon aria-hidden="true" className={className} data-icon="inline-start" />
+      {LABELS.get(status)}
+    </Badge>
+  );
+};

@@ -1772,6 +1772,204 @@ describe("ScheduleSection", () => {
     ).toBe(true);
   });
 
+  describe("the page controls", () => {
+    const PAGE_BUTTONS = [
+      "First page",
+      "Previous page",
+      "Next page",
+      "Last page",
+    ];
+
+    const renderMany = (count = 30) =>
+      renderSection({
+        guests: Array.from({ length: count }, (_, index) =>
+          waitingGuest(index)
+        ),
+        meetings: [],
+      });
+
+    const pressButton = async (name: string) => {
+      fireEvent.click(await screen.findByRole("button", { name }));
+    };
+
+    // The rest of the page is hidden from roles until the list has closed.
+    const chooseSize = async (size: string) => {
+      await pickOption("Rows per page", size);
+      await waitFor(() => {
+        expect(screen.queryByRole("listbox")).toBeNull();
+      });
+    };
+
+    const expectSize = (size: string) => {
+      within(screen.getByRole("combobox", { name: "Rows per page" })).getByText(
+        size
+      );
+    };
+
+    const expectDisabled = (names: string[]) => {
+      const disabled = PAGE_BUTTONS.filter((name) =>
+        screen.getByRole("button", { name }).hasAttribute("disabled")
+      );
+
+      expect(disabled).toEqual(names);
+    };
+
+    const isTicked = (name: string): string | null =>
+      screen.getByRole("checkbox", { name }).getAttribute("aria-checked");
+
+    it("offers 10, 25, 50 or 100 rows per page below the table, starting at 25", async () => {
+      renderMany();
+
+      const table = await screen.findByRole("table");
+      expectInOrder([
+        table,
+        screen.getByRole("combobox", { name: "Rows per page" }),
+      ]);
+      expectSize("25");
+      expect(guestCells()).toHaveLength(25);
+
+      expect(optionsOf(await openSelect("Rows per page"))).toEqual([
+        "10",
+        "25",
+        "50",
+        "100",
+      ]);
+    });
+
+    it.each([
+      { pages: 6, showing: "Showing 1–10 of 60", size: "10", rows: 10 },
+      { pages: 2, showing: "Showing 1–50 of 60", size: "50", rows: 50 },
+      { pages: 1, showing: "Showing 1–60 of 60", size: "100", rows: 60 },
+    ])(
+      "shows $size guests a page once chosen",
+      async ({ pages, rows, showing, size }) => {
+        renderMany(60);
+
+        await chooseSize(size);
+
+        await screen.findByText(showing);
+        screen.getByText(`Page 1 of ${pages}`);
+        expect(guestCells()).toHaveLength(rows);
+        expectSize(size);
+      }
+    );
+
+    it("goes back to the first page when the size changes", async () => {
+      renderMany();
+      await pressButton("Next page");
+      await screen.findByText("Page 2 of 2");
+
+      await chooseSize("10");
+
+      await screen.findByText("Page 1 of 3");
+      screen.getByText("Showing 1–10 of 30");
+      screen.getByText("Guest 00");
+      expect(screen.queryByText("Guest 10")).toBeNull();
+    });
+
+    it("jumps to the last page and back to the first", async () => {
+      renderMany();
+      await chooseSize("10");
+
+      await pressButton("Last page");
+      await screen.findByText("Page 3 of 3");
+      screen.getByText("Showing 21–30 of 30");
+      screen.getByText("Guest 29");
+      expect(screen.queryByText("Guest 00")).toBeNull();
+
+      await pressButton("First page");
+      await screen.findByText("Page 1 of 3");
+      screen.getByText("Showing 1–10 of 30");
+      screen.getByText("Guest 00");
+    });
+
+    it("disables only the buttons that lead nowhere", async () => {
+      renderMany();
+      await chooseSize("10");
+
+      await screen.findByText("Page 1 of 3");
+      expectDisabled(["First page", "Previous page"]);
+
+      await pressButton("Next page");
+      await screen.findByText("Page 2 of 3");
+      expectDisabled([]);
+
+      await pressButton("Next page");
+      await screen.findByText("Page 3 of 3");
+      expectDisabled(["Next page", "Last page"]);
+    });
+
+    it("disables every button but keeps the size when there is one page", async () => {
+      renderSection();
+
+      await screen.findByText("Page 1 of 1");
+      expectDisabled(PAGE_BUTTONS);
+      expectSize("25");
+    });
+
+    it("ticks only the rows showing, and keeps them ticked across pages and sizes", async () => {
+      renderMany();
+      await chooseSize("10");
+      await screen.findByText("Page 1 of 3");
+
+      await pressButton("Next page");
+      await screen.findByText("Page 2 of 3");
+      fireEvent.click(
+        screen.getByRole("checkbox", { name: "Select all on this page" })
+      );
+      await screen.findByText("10 selected");
+
+      await pressButton("Last page");
+      await screen.findByText("Page 3 of 3");
+      screen.getByText("10 selected");
+      expect(isTicked("Select Guest 20")).toBe("false");
+      expect(isTicked("Select all on this page")).toBe("false");
+
+      await chooseSize("50");
+      await screen.findByText("Page 1 of 1");
+      screen.getByText("10 selected");
+      expect(isTicked("Select Guest 09")).toBe("false");
+      expect(isTicked("Select Guest 10")).toBe("true");
+      expect(isTicked("Select Guest 19")).toBe("true");
+      expect(isTicked("Select Guest 20")).toBe("false");
+    });
+
+    it.each([
+      {
+        change: async () => {
+          await pressButton("Guest");
+        },
+        name: "sorting",
+      },
+      {
+        change: async () => {
+          await pickOption("Status", "Waiting for a meeting (30)");
+        },
+        name: "filtering",
+      },
+      {
+        change: async () => {
+          await searchFor("guest");
+        },
+        name: "searching",
+      },
+    ])("keeps the chosen size when $name", async ({ change }) => {
+      renderMany();
+      await chooseSize("10");
+      await pressButton("Next page");
+      await screen.findByText("Page 2 of 3");
+
+      await change();
+
+      await screen.findByText("Page 1 of 3");
+      screen.getByText("Showing 1–10 of 30");
+      expect(guestCells()).toHaveLength(10);
+      await waitFor(() => {
+        expectSize("10");
+      });
+    });
+  });
+
   it("goes back to the first page when the search changes", async () => {
     const many = Array.from({ length: 30 }, (_, index) => waitingGuest(index));
     renderSection({ guests: many, meetings: [] });
@@ -2741,6 +2939,11 @@ describe("ScheduleSection", () => {
       expect(guestNames()).toHaveLength(25);
       screen.getByText("Showing 25 of 30");
       expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "First page" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Last page" })).toBeNull();
+      expect(
+        screen.queryByRole("combobox", { name: "Rows per page" })
+      ).toBeNull();
 
       act(() => {
         reachEnd();

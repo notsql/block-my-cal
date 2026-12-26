@@ -263,6 +263,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 ### Chips (badges and team toggles)
 
 - **Badges:** 20px pills, 12px label. Status reads by fill, never team hue: cobalt for "Taking bookings", outline for "Not open yet" and roles, mist for "Closed".
+- **Guest status:** an outline badge in slate with a small icon. Only two icons carry colour: a solid cobalt tick for Confirmed and a destructive-red alert for No slot found.
 - **Team toggles:** outline toggles in a multi-select group, each with a 10px team swatch. Unpressed: slate text, swatch at 30%. Pressed: the team's tint fill, ink text, border ink at 40%.
 - **Team dots and interviewer tags:** in the schedule, a guest's teams are 10px swatch dots beside their name, named on hover. Each interviewer is a rounded tag in the tint of the team they cover (mist for All or past four teams); an empty seat is a blank tag with a dashed outline. Rooms and times are plain text.
 - **Warnings:** a busy room shows a small destructive-red triangle icon inside its chip and turns the chip's text red; a busy interviewer's team dot becomes a destructive-red clock and their name turns red. Setup still to do uses warning yellow, never amber: amber is a team.
@@ -288,6 +289,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 
 - **Event rows:** from md up, outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
 - **Connector rows:** the service's own full-colour logo in a small white hairline tile, its name and description, then one outline button on the right ("Connect"). Brand logos keep their own colours; this is the one exception to the Team Colour Rule on app screens. The "Where people join" options carry the same tile and Connect button inside the option, beside its label.
+- **Data table (responses, from lg):** a 14px-cornered hairline box with a mist heading row, hairlines between rows and ticked rows filled with mist. Below it, the count and time zone sit on the left; rows per page, "Page 1 of 3" and first, previous, next and last buttons on the right.
 - **Loading:** skeleton rows in the same Item shape.
 - **Phone lists are line items, not cards.** Below md (768px), a list of things (events, guests, settings pages, connectors) runs edge to edge: full-bleed past the gutter, a hairline above and below, hairlines between rows, no rounded box, no card around each row, and row icons hidden, to give the content the whole width. Connector rows are the exception: their logos stay, because they are how people recognise the service. From md up the same rows may become separate outline cards in a 12px-gap stack. The switch is styling only; desktop does not change when a phone layout does.
 
