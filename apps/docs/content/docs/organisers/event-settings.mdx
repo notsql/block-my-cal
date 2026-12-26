@@ -1,0 +1,63 @@
+---
+title: Event settings
+description: What each setting does and when to change it.
+icon: Settings
+---
+
+Set these when you create an event, or later under **Settings**, then **General**. Email rules appear only in Settings, after the event exists.
+
+## Event
+
+| Setting    | What it does                                                             |
+| ---------- | ------------------------------------------------------------------------ |
+| Event name | Guests see it on the booking page and in emails.                         |
+| Dates      | The first and last day. Tick **No end date** for an ongoing event.       |
+
+## Interviews
+
+**Interview length** is 5 to 480 minutes, in steps of 5. Every interview in the event has the same length.
+
+**Format** decides where meetings happen:
+
+- **Online**: no rooms. Set up links under [Connectors](/docs/organisers/connectors#video-calls).
+- **In person**: each meeting gets a free room if there is one.
+- **Hybrid**: a meeting is in person when a room is free, and online when none is.
+
+## Booking
+
+**Who can book**
+
+- **Anyone with the link**: you share one public link.
+- **Only people I invite**: each guest gets a personal link by email.
+
+**Allowed emails** limits who can use the public link. Enter one address or domain per line, such as `name@example.com` or `@example.com`. A domain does not include its subdomains. People you invite can always book.
+
+**Verify emails** asks guests for a code we email them before they book. It is always on when you limit who can book.
+
+**When meetings are drafted**
+
+- **As each guest books**: a draft is made straight away. Use this when guests book over a long period.
+- **All at once after a deadline**: guests pick times until bookings close, then you schedule everyone together. Use this when many guests compete for the same times.
+
+<Callout type="warn" title="You start the scheduling">
+  With a deadline, drafts are not made on their own when it passes. Go to the
+  **Responses** tab, select the waiting guests and choose **Schedule**.
+</Callout>
+
+**Time zone** applies to every date and time in the event. Guests see times in their own time zone and can switch to the event's.
+
+## Panels
+
+When you create an event, these are under **More settings**.
+
+| Setting                    | What it does                                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Hosts per team             | How many hosts from each chosen team sit on a panel.                                                      |
+| Guests per meeting         | More than one makes a group interview. Guests share a meeting only if they picked exactly the same teams. |
+| Teams a guest can pick     | Leave it empty for no limit.                                                                              |
+| Every meeting needs a room | Times with no free room are not offered. Not shown for online events.                                     |
+| Fix meetings automatically | Finds a replacement when a host or room drops out. See [when something changes](/docs/organisers/how-scheduling-works#when-something-changes). |
+
+## Delete an event
+
+Only organisers can delete an event. The button is at the bottom of **General**. Its teams, availability, guests and meetings go with it, and everyone with a sent meeting still to come is told it is cancelled. You cannot undo this.

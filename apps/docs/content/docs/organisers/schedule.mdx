@@ -1,0 +1,78 @@
+---
+title: Check and send meetings
+description: Work through guests and meetings on the Responses tab.
+icon: CalendarCheck
+---
+
+The **Responses** tab lists every guest with their meeting, panel, room and status. Search by name or email, filter by status, or switch to the calendar.
+
+## Statuses
+
+| Status                | Meaning                                                             |
+| --------------------- | ------------------------------------------------------------------- |
+| Invited               | You invited them. They have not picked times yet.                   |
+| Waiting for a meeting | They picked times but have no meeting yet.                          |
+| Scheduled             | They have a draft meeting. They have not been told.                 |
+| Contacted             | Their meeting was sent. They have not accepted it yet.              |
+| Confirmed             | They accepted.                                                      |
+| No slot found         | None of their times worked, or you released them.                   |
+| Cancelled             | They cancelled, or you cancelled their meeting.                     |
+
+## Schedule waiting guests
+
+If you use a deadline, guests wait until you schedule them.
+
+1. Select the waiting guests.
+2. Choose **Schedule**.
+
+The meetings are drafted, not sent. Any guest who cannot be placed moves to **No slot found** and gets an email. If bookings are still open, it asks them to choose new times.
+
+<Callout>
+  Schedule everyone in one go. notcal places the guests who are hardest to fit
+  first, which works best when it can see them all.
+</Callout>
+
+## Send meetings
+
+1. Select guests who have a draft.
+2. Choose **Send** and confirm.
+
+The button appears only when every selected guest has a draft that is ready. A draft that needs attention must be fixed first.
+
+## Change a meeting
+
+Select the part you want to change:
+
+- **Time**: free times are listed, with the guest's own picks marked. Turn on **Manual override** to choose any other time.
+- **Interviewer**: choose someone else, or select the current person again to clear the seat.
+- **Room**: choose another, or select the current room again to clear it.
+
+**Find a new panel** in the meeting's menu chooses the hosts and room again for the same time.
+
+You can go against someone's availability by hand, and notcal warns you. It never lets you put a host or a room in two meetings at once.
+
+What happens if the meeting was already sent:
+
+| Change            | Who is emailed                                  | Guest must accept again |
+| ----------------- | ----------------------------------------------- | ----------------------- |
+| Time or room      | Guests and hosts                                | Yes                     |
+| Interviewer       | Guests, and the hosts who joined or left        | No                      |
+
+## Cancel, release or remove
+
+| Action         | Use it when                              | Result                                                               |
+| -------------- | ---------------------------------------- | -------------------------------------------------------------------- |
+| Release guest  | The guest needs a different time         | They leave the meeting and get a link to pick new times              |
+| Cancel meeting | The interview should not happen          | The guest's booking is cancelled and they cannot pick again          |
+| Remove guest   | The guest should not be on the event     | Their booking, answers and link are deleted                          |
+
+Guests are emailed when you release them or cancel their meeting, **even if it was only a draft**. When you remove a guest, they are emailed only if their meeting was sent.
+
+<Callout type="warn" title="Keep bookings open when you release someone">
+  A released guest can pick new times only while bookings are open and any
+  deadline has not passed.
+</Callout>
+
+## Meetings that need attention
+
+A warning icon means something is wrong, such as an empty seat or a busy room. Fill the seat, move the meeting or use **Find a new panel**. See [when something changes](/docs/organisers/how-scheduling-works#when-something-changes).

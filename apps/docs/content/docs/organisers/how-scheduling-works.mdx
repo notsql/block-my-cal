@@ -1,0 +1,49 @@
+---
+title: How scheduling works
+description: How notcal chooses times, panels and rooms.
+icon: Workflow
+---
+
+You do not need this page to run an event. Read it when you want to know why a time was offered or a host was chosen.
+
+## Which times are offered
+
+Interview times run back to back from midnight in the event's time zone. With 30 minute interviews, they start at 09:00, 09:30, 10:00 and so on.
+
+A guest is offered a time when:
+
+- every team they picked has enough free hosts, as set by **Hosts per team**
+- a room is free, if every meeting needs one
+
+They are also offered a group meeting that has space, if it has exactly the same teams.
+
+A host is free when their availability covers the whole interview and they have no other meeting then. Meetings in their **other notcal events** count too, and so do drafts. Events in their own Google or Outlook calendar do not count.
+
+## Who is on the panel
+
+notcal fills the team with the fewest free hosts first. For each seat it prefers:
+
+1. hosts on the team itself, before anyone in **All**
+2. hosts who cover more than one of the teams still needed, which keeps panels small
+3. hosts with the fewest meetings
+
+## Which time a guest gets
+
+Of the times the guest picked, notcal takes the one whose panel has the fewest meetings already. If there is a tie, the earliest wins. Joining a group meeting with space comes before forming a new panel.
+
+When you schedule many guests together, those with the fewest workable times go first. Guests with equal chances go in the order they booked.
+
+## When something changes
+
+A meeting can break when someone:
+
+- leaves, is removed or changes teams
+- removes availability, for themselves or a room
+- raises **Hosts per team**
+
+Only upcoming meetings affected by that change are touched. **Fix meetings automatically** decides what happens:
+
+- **On**: notcal keeps the time and everyone who can still make it, and replaces the rest. If the meeting was sent, guests and any hosts who joined or left are emailed.
+- **Off**: the meeting is flagged for you.
+
+A meeting that cannot be fixed at its current time is always flagged. notcal never moves a meeting to another time on its own.

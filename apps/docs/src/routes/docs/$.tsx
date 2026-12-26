@@ -1,5 +1,4 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import {
@@ -13,17 +12,30 @@ import {
 import { Suspense, use } from "react";
 
 import { useMDXComponents } from "@/components/mdx";
+import { loadDocsData } from "@/lib/docs-data";
 import { baseOptions } from "@/lib/layout.shared";
-import { getPageImageUrl } from "@/lib/shared";
-import { docs, source } from "@/lib/source";
+import { docsRoute, getPageImageUrl } from "@/lib/shared";
+import { docs } from "@/lib/source";
 
 export const Route = createFileRoute("/docs/$")({
   component: Page,
   loader: async ({ params }) => {
-    const slugs = params._splat?.split("/") ?? [];
-    const data = await serverLoader({ data: slugs });
-    await docs.getPage(data.path)?.preload();
-    return data;
+    const slugs = params._splat?.split("/").filter(Boolean) ?? [];
+    const url = [docsRoute, ...slugs].join("/");
+    const { pageTree, paths } = await loadDocsData();
+    const path = paths[url];
+    if (!path) {
+      throw notFound();
+    }
+
+    await docs.getPage(path)?.preload();
+
+    return {
+      path,
+      pageTree,
+      markdownUrl: `${url}.md`,
+      imageUrl: getPageImageUrl({ slugs }).url,
+    };
   },
   head: ({ loaderData }) => ({
     meta: loaderData
@@ -31,24 +43,6 @@ export const Route = createFileRoute("/docs/$")({
       : [],
   }),
 });
-
-const serverLoader = createServerFn({
-  method: "GET",
-})
-  .validator((slugs: string[]) => slugs)
-  .handler(async ({ data: slugs }) => {
-    const page = source.getPage(slugs);
-    if (!page) {
-      throw notFound();
-    }
-
-    return {
-      path: page.path,
-      markdownUrl: `${page.url}.md`,
-      imageUrl: getPageImageUrl(page).url,
-      pageTree: await source.serializePageTree(source.getPageTree()),
-    };
-  });
 
 function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
   const page = docs.getPage(path);

@@ -1,0 +1,15 @@
+{
+  "title": "Organisers",
+  "icon": "ClipboardList",
+  "defaultOpen": true,
+  "pages": [
+    "event-settings",
+    "teams-and-hosts",
+    "rooms",
+    "booking-form",
+    "taking-bookings",
+    "schedule",
+    "how-scheduling-works",
+    "connectors"
+  ]
+}

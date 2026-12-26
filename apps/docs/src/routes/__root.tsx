@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 
+import { SearchDialog } from "@/components/search-dialog";
 import appCss from "@/styles/app.css?url";
 
 const RootComponent = () => (
@@ -14,7 +15,7 @@ const RootComponent = () => (
       <HeadContent />
     </head>
     <body className="flex min-h-screen flex-col">
-      <RootProvider>
+      <RootProvider search={{ SearchDialog }}>
         <Outlet />
       </RootProvider>
       <Scripts />
