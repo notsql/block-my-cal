@@ -1,12 +1,15 @@
+import { cn } from "@bmc/ui/lib/utils";
 import type { ReactNode } from "react";
 import { useId } from "react";
 
 export const AccountSection = ({
   children,
   title,
+  wide = false,
 }: {
   children: ReactNode;
   title: string;
+  wide?: boolean;
 }) => {
   const id = useId();
 
@@ -18,7 +21,9 @@ export const AccountSection = ({
       <h2 className="font-semibold" id={id}>
         {title}
       </h2>
-      <div className="md:col-span-2 md:max-w-sm">{children}</div>
+      <div className={cn("md:col-span-2", !wide && "md:max-w-sm")}>
+        {children}
+      </div>
     </section>
   );
 };

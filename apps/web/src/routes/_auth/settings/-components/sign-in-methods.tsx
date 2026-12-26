@@ -1,4 +1,3 @@
-import { Badge } from "@bmc/ui/components/badge";
 import { buttonVariants } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -49,10 +48,10 @@ export const SignInMethods = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsList>
+      <SettingsList plain>
         {verified ? (
           <SettingsRow
-            action={<Badge variant="secondary">On</Badge>}
+            action={<span className="text-muted-foreground">On</span>}
             description={email}
             title="Emailed code"
           />
@@ -78,7 +77,9 @@ export const SignInMethods = ({
           if (held.length === 0) {
             return (
               <SettingsRow
-                action={<Badge variant="outline">Not linked</Badge>}
+                action={
+                  <span className="text-muted-foreground">Not linked</span>
+                }
                 key={id}
                 title={name}
               />

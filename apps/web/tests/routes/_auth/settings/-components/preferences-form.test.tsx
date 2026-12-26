@@ -72,7 +72,7 @@ describe("PreferencesForm", () => {
 
     expect(await Promise.all(NAMES.map(selectedOption))).toEqual(shown);
     screen.getByText(
-      "Used on your own screens. Guests and emails always see 31/12/2027 and 18:30."
+      "Only you see these. Guests and emails always use 31/12/2027 and 18:30."
     );
   });
 

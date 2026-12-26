@@ -1,5 +1,7 @@
 import { Badge } from "@bmc/ui/components/badge";
+import { Button } from "@bmc/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { ListFailed } from "@/components/list-failed";
 import { ListLoading } from "@/components/list-loading";
@@ -13,8 +15,11 @@ import { zoneName } from "@/lib/zone-name";
 import { DEVICES_KEY, liveDevices, loadSessions } from "./device-sessions";
 import { SignOutOthers } from "./sign-out-others";
 
+const SHORT_LIST_LENGTH = 3;
+
 export const Devices = ({ sessionId }: { sessionId: string }) => {
   const { formatDateTime } = useFormat();
+  const [showingAll, setShowingAll] = useState(false);
   const sessions = useQuery({
     queryKey: DEVICES_KEY,
     queryFn: loadSessions,
@@ -23,6 +28,9 @@ export const Devices = ({ sessionId }: { sessionId: string }) => {
 
   const retry = () => {
     sessions.refetch();
+  };
+  const toggleShowingAll = () => {
+    setShowingAll(!showingAll);
   };
 
   if (sessions.isPending) {
@@ -54,13 +62,15 @@ export const Devices = ({ sessionId }: { sessionId: string }) => {
   }
 
   const devices = liveDevices(sessions.data, sessionId, new Date());
+  const shown = showingAll ? devices : devices.slice(0, SHORT_LIST_LENGTH);
+  const hasMore = devices.length > SHORT_LIST_LENGTH;
   const hasOthers = devices.some(({ id }) => id !== sessionId);
   const timeZone = localTimeZone();
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsList>
-        {devices.map(({ id, updatedAt, userAgent }) => (
+      <SettingsList plain>
+        {shown.map(({ id, updatedAt, userAgent }) => (
           <SettingsRow
             action={
               id === sessionId ? (
@@ -73,14 +83,23 @@ export const Devices = ({ sessionId }: { sessionId: string }) => {
           />
         ))}
       </SettingsList>
-      <p className="text-muted-foreground text-sm">
-        Times are in {zoneName(timeZone)}.
-      </p>
-      {hasOthers ? (
-        <div>
-          <SignOutOthers />
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground text-sm">
+          Times are in {zoneName(timeZone)}.
+        </p>
+        {hasOthers ? (
+          <div className="flex flex-wrap gap-2">
+            <SignOutOthers />
+            {hasMore ? (
+              <Button onClick={toggleShowingAll} variant="ghost">
+                {showingAll
+                  ? "Show fewer"
+                  : `Show all ${devices.length} devices`}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 };

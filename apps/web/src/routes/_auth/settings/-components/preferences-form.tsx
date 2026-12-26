@@ -57,7 +57,7 @@ export const PreferencesForm = ({
   };
 
   return (
-    <FieldGroup className="gap-5">
+    <FieldGroup className="gap-4">
       <PreferenceSelect
         disabled={isSaving}
         label="Date format"
@@ -81,8 +81,7 @@ export const PreferencesForm = ({
       />
       <FormAlert message={error} />
       <FieldDescription>
-        Used on your own screens. Guests and emails always see 31/12/2027 and
-        18:30.
+        Only you see these. Guests and emails always use 31/12/2027 and 18:30.
       </FieldDescription>
     </FieldGroup>
   );

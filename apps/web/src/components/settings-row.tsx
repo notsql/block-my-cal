@@ -17,7 +17,7 @@ export const SettingsRow = ({
   title: ReactNode;
 }) => (
   <Item
-    className="rounded-none border-x-0 border-t-0 px-5 last:border-b-0 sm:px-8 md:px-4"
+    className="rounded-none border-x-0 border-t-0 px-5 last:border-b-0 sm:px-8 md:px-4 md:group-data-plain/settings-list:px-0 md:group-data-plain/settings-list:first:pt-0 md:group-data-plain/settings-list:last:pb-0"
     render={<li />}
     variant="outline"
   >

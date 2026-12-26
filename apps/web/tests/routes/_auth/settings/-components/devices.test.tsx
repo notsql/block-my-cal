@@ -33,6 +33,9 @@ vi.mock("@/lib/auth-client", () => ({
 const FAILED = "We couldn't load your devices.";
 const SIGN_IN_AGAIN = "Sign in again to see your other devices.";
 const SIGN_OUT_OTHERS = "Sign out other devices";
+const SHOW_FEWER = "Show fewer";
+const TOGGLE = /^Show (?:all|fewer)/u;
+const LAST_ACTIVE = /^Last active/u;
 const IP_ADDRESS = /203\.0\.113/u;
 
 const listSessions = vi.mocked(authClient.listSessions);
@@ -66,6 +69,30 @@ const expired = sessionFixture({
   userAgent:
     "Mozilla/5.0 (X11; Linux x86_64; rv:70.0) Gecko/20100101 Firefox/70.0",
 });
+
+const oldest = sessionFixture({
+  id: "ses_oldest",
+  token: "token-oldest",
+  updatedAt: new Date("2027-01-01T00:00:00Z"),
+  userAgent: null,
+});
+const newest = sessionFixture({
+  id: "ses_newest",
+  token: "token-newest",
+  updatedAt: new Date("2027-01-10T00:00:00Z"),
+  userAgent: null,
+});
+
+const THIS_ACTIVE = "Last active 08/01/2027 18:05";
+const NEWEST_ACTIVE = "Last active 10/01/2027 08:00";
+const NEWER_ACTIVE = "Last active 09/01/2027 10:30";
+const OLDER_ACTIVE = "Last active 02/01/2027 08:00";
+const OLDEST_ACTIVE = "Last active 01/01/2027 08:00";
+
+const listedTimes = () =>
+  screen
+    .getAllByRole("listitem")
+    .map((item) => within(item).getByText(LAST_ACTIVE).textContent);
 
 const renderDevices = (queryClient = queryClientWithoutRetries()) =>
   renderWithRouter(
@@ -121,7 +148,93 @@ describe("Devices", () => {
     third?.getByText("Last active 02/01/2027 08:00");
     expect(screen.getAllByText("This device")).toHaveLength(1);
     expect(screen.queryByText(IP_ADDRESS)).toBeNull();
+    expect(screen.queryByRole("button", { name: TOGGLE })).toBeNull();
   });
+
+  it.each([
+    {
+      count: 4,
+      sessions: [older, expired, newer, thisDevice, newest],
+      all: [THIS_ACTIVE, NEWEST_ACTIVE, NEWER_ACTIVE, OLDER_ACTIVE],
+    },
+    {
+      count: 5,
+      sessions: [oldest, older, expired, newer, thisDevice, newest],
+      all: [
+        THIS_ACTIVE,
+        NEWEST_ACTIVE,
+        NEWER_ACTIVE,
+        OLDER_ACTIVE,
+        OLDEST_ACTIVE,
+      ],
+    },
+  ])(
+    "lists the first three of $count live devices until asked for all of them",
+    async ({ count, sessions, all }) => {
+      const showAll = `Show all ${count} devices`;
+      const firstThree = [THIS_ACTIVE, NEWEST_ACTIVE, NEWER_ACTIVE];
+      listSessions.mockImplementation(answersWith(sessions));
+      renderDevices();
+
+      const toggle = await screen.findByRole("button", { name: showAll });
+      expect(listedTimes()).toEqual(firstThree);
+      screen.getByRole("button", { name: SIGN_OUT_OTHERS });
+
+      fireEvent.click(toggle);
+
+      const fewer = await screen.findByRole("button", { name: SHOW_FEWER });
+      expect(listedTimes()).toEqual(all);
+      expect(screen.queryByRole("button", { name: showAll })).toBeNull();
+      screen.getByRole("button", { name: SIGN_OUT_OTHERS });
+
+      fireEvent.click(fewer);
+
+      await screen.findByRole("button", { name: showAll });
+      expect(listedTimes()).toEqual(firstThree);
+      expect(screen.queryByRole("button", { name: SHOW_FEWER })).toBeNull();
+      screen.getByRole("button", { name: SIGN_OUT_OTHERS });
+    }
+  );
+
+  it.each([
+    { name: "three listed", expanded: false },
+    { name: "all listed", expanded: true },
+  ])(
+    "drops the toggle once signing the others out from $name leaves three",
+    async ({ expanded }) => {
+      listSessions.mockImplementation(
+        answersWith([oldest, older, newer, thisDevice])
+      );
+      revokeOtherSessions.mockImplementation((async () => {
+        listSessions.mockImplementation(
+          answersWith([oldest, older, thisDevice])
+        );
+
+        return await Promise.resolve({ data: { status: true }, error: null });
+      }) as never);
+      renderDevices();
+      const toggle = await screen.findByRole("button", {
+        name: "Show all 4 devices",
+      });
+      if (expanded) {
+        fireEvent.click(toggle);
+        await screen.findByRole("button", { name: SHOW_FEWER });
+      }
+
+      confirm(await askToSignOutOthers());
+
+      await waitFor(() => {
+        expect(listedTimes()).toEqual([
+          THIS_ACTIVE,
+          OLDER_ACTIVE,
+          OLDEST_ACTIVE,
+        ]);
+      });
+      expect(
+        screen.queryByRole("button", { name: TOGGLE, hidden: true })
+      ).toBeNull();
+    }
+  );
 
   it("writes when each was active the way the person chose", async () => {
     renderWithPreferences(<Devices sessionId={THIS_SESSION} />, {

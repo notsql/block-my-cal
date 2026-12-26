@@ -24,13 +24,13 @@ const SettingsPage = () => {
           Settings
         </h1>
         <div className="-mx-5 divide-y border-y sm:-mx-8 md:mx-0">
-          <AccountSection title="Preferences">
+          <AccountSection title="Preferences" wide>
             <PreferencesForm preferences={preferencesOf(user)} />
           </AccountSection>
-          <AccountSection title="Sign-in methods">
+          <AccountSection title="Sign-in methods" wide>
             <SignInMethods email={user.email} verified={user.emailVerified} />
           </AccountSection>
-          <AccountSection title="Devices">
+          <AccountSection title="Devices" wide>
             <Devices sessionId={device.id} />
           </AccountSection>
         </div>

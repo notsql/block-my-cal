@@ -35,7 +35,7 @@ export const PreferenceSelect = <Value extends string>({
   };
 
   return (
-    <Field data-disabled={disabled}>
+    <Field data-disabled={disabled} orientation="horizontal">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
         disabled={disabled}
@@ -43,7 +43,7 @@ export const PreferenceSelect = <Value extends string>({
         onValueChange={handleChange}
         value={value}
       >
-        <SelectTrigger className="w-full tabular-nums" id={id}>
+        <SelectTrigger className="w-36 tabular-nums" id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
