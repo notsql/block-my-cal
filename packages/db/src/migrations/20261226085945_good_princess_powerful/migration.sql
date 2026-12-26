@@ -1,0 +1,1 @@
+ALTER TABLE "event" ADD COLUMN "form_message" text DEFAULT '' NOT NULL;
