@@ -29,10 +29,9 @@ import type { BookableEvent } from "../../helpers/guest";
 import { setUpBookableEvent, slot, submitAs } from "../../helpers/guest";
 
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const HEADER = [
+const COLUMN_NAMES = [
   "Date",
-  "Start",
-  "End",
+  "Time",
   "Status",
   "Teams",
   "Hosts",
@@ -42,6 +41,7 @@ const HEADER = [
   "Format",
   "Join link",
 ];
+const COLUMNS = COLUMN_NAMES.map((name) => expect.objectContaining({ name }));
 
 const fakeSheets = () => ({
   create: vi.fn<SheetsClient["create"]>(() =>
@@ -180,22 +180,23 @@ describe("sheet service", () => {
         account,
         "created-1",
         0,
-        [
-          HEADER,
-          [
-            "11/01/2027",
-            "09:00",
-            "09:30",
-            "Draft",
-            "Tech",
-            "alice",
-            "Gina",
-            "gina@example.com",
-            "",
-            "Online",
-            "",
+        {
+          columns: COLUMNS,
+          rows: [
+            [
+              46_398,
+              "09:00 – 09:30",
+              "Draft",
+              "Tech",
+              "alice",
+              "Gina",
+              "gina@example.com",
+              "",
+              "Online",
+              "",
+            ],
           ],
-        ]
+        }
       );
       expect((await sheetRow())?.settings).toEqual({
         spreadsheetId: "created-1",
@@ -219,7 +220,7 @@ describe("sheet service", () => {
         expect.anything(),
         "picked-1",
         5,
-        [HEADER]
+        { columns: COLUMNS, rows: [] }
       );
       expect((await sheetRow())?.settings.tabId).toBe(5);
     });

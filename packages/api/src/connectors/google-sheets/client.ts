@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import type {
+  MeetingColumn,
+  MeetingTable,
+} from "../../services/meeting-rows.service";
 import type { ClientConfig, LinkedAccount } from "../shared/access";
 import { AccessError, accessTokenFor } from "../shared/access";
 
@@ -22,7 +26,7 @@ export interface SheetsClient {
     account: LinkedAccount,
     spreadsheetId: string,
     tabId: number,
-    rows: string[][]
+    table: MeetingTable
   ) => Promise<void>;
 }
 
@@ -55,6 +59,38 @@ const addedSchema = z.object({
     .min(1),
 });
 
+const LAYOUT_FIELDS =
+  "sheets(properties(sheetId,gridProperties(rowCount,columnCount)),tables(tableId,range),basicFilter,bandedRanges(bandedRangeId))";
+
+// Google leaves out empty lists and zero values, and a chart's own tab has no grid.
+const layoutSchema = z.object({
+  properties: z.object({
+    sheetId: z.number().default(0),
+    gridProperties: z
+      .object({
+        rowCount: z.number().default(0),
+        columnCount: z.number().default(0),
+      })
+      .default({ rowCount: 0, columnCount: 0 }),
+  }),
+  tables: z
+    .array(
+      z.object({
+        tableId: z.string(),
+        range: z.object({
+          startRowIndex: z.number().default(0),
+          startColumnIndex: z.number().default(0),
+        }),
+      })
+    )
+    .default([]),
+  basicFilter: z.unknown().optional(),
+  bandedRanges: z.array(z.object({ bandedRangeId: z.number() })).default([]),
+});
+const layoutsSchema = z.object({ sheets: z.array(layoutSchema) });
+
+type TabLayout = z.infer<typeof layoutSchema>;
+
 // The header row stays in view as organisers scroll.
 const tabProperties = (title: string) => ({
   title,
@@ -76,10 +112,119 @@ const freeTitle = (taken: Set<string>): string => {
   return `${TAB_TITLE} ${suffix}`;
 };
 
-// Strings only, so Sheets never reads a date or a name such as "=1+1" as something else.
-const toRow = (values: string[]) => ({
-  values: values.map((value) => ({ userEnteredValue: { stringValue: value } })),
-});
+// Text goes as a string value, so Sheets never runs a name such as "=1+1". Numbers are dates.
+const toCell = (value: number | string) =>
+  typeof value === "number"
+    ? {
+        userEnteredValue: { numberValue: value },
+        userEnteredFormat: {
+          numberFormat: { type: "DATE", pattern: "dd/mm/yyyy" },
+        },
+      }
+    : { userEnteredValue: { stringValue: value } };
+
+const toRow = (values: (number | string)[]) => ({ values: values.map(toCell) });
+
+const COLUMN_TYPES: Record<MeetingColumn["type"], string> = {
+  choice: "DROPDOWN",
+  date: "DATE",
+  text: "TEXT",
+};
+
+const toColumnProperties = (column: MeetingColumn, columnIndex: number) => {
+  const properties = {
+    columnIndex,
+    columnName: column.name,
+    columnType: COLUMN_TYPES[column.type],
+  };
+
+  if (column.type !== "choice") {
+    return properties;
+  }
+
+  return {
+    ...properties,
+    dataValidationRule: {
+      condition: {
+        type: "ONE_OF_LIST",
+        values: column.options.map((option) => ({ userEnteredValue: option })),
+      },
+    },
+  };
+};
+
+// Google refuses a new table over a filter or banding.
+const unblockRequests = (tab: TabLayout): object[] => {
+  const { sheetId } = tab.properties;
+  const banding = tab.bandedRanges.map(({ bandedRangeId }) => ({
+    deleteBanding: { bandedRangeId },
+  }));
+
+  return tab.basicFilter
+    ? [{ clearBasicFilter: { sheetId } }, ...banding]
+    : banding;
+};
+
+const growRequests = (
+  { properties: { gridProperties, sheetId } }: TabLayout,
+  size: { columnCount: number; rowCount: number }
+): object[] =>
+  [
+    { dimension: "ROWS", length: size.rowCount - gridProperties.rowCount },
+    {
+      dimension: "COLUMNS",
+      length: size.columnCount - gridProperties.columnCount,
+    },
+  ]
+    .filter(({ length }) => length > 0)
+    .map((shortfall) => ({ appendDimension: { sheetId, ...shortfall } }));
+
+const writeRequests = (
+  tab: TabLayout,
+  { columns, rows }: MeetingTable
+): object[] => {
+  const { sheetId } = tab.properties;
+  const ours = tab.tables.find(
+    ({ range }) => range.startRowIndex === 0 && range.startColumnIndex === 0
+  );
+  const others = tab.tables.filter((one) => one !== ours);
+  // A table cannot be only a header, so an empty one has a blank row.
+  const rowCount = 1 + Math.max(rows.length, 1);
+  const shape = {
+    range: {
+      sheetId,
+      startRowIndex: 0,
+      endRowIndex: rowCount,
+      startColumnIndex: 0,
+      endColumnIndex: columns.length,
+    },
+    columnProperties: columns.map(toColumnProperties),
+  };
+
+  return [
+    ...others.map(({ tableId }) => ({ deleteTable: { tableId } })),
+    ...(ours ? [] : unblockRequests(tab)),
+    ...growRequests(tab, { columnCount: columns.length, rowCount }),
+    {
+      updateCells: {
+        range: { sheetId },
+        fields: "userEnteredValue,userEnteredFormat.numberFormat",
+        rows: [columns.map(({ name }) => name), ...rows].map(toRow),
+      },
+    },
+    ours
+      ? {
+          updateTable: {
+            table: { tableId: ours.tableId, ...shape },
+            fields: "range,columnProperties",
+          },
+        }
+      : {
+          // Names are unique in a spreadsheet, which two events can share.
+          addTable: { table: { name: `Meetings_${sheetId}`, ...shape } },
+        },
+  ];
+};
 
 export const createGoogleSheets = (config: ClientConfig): SheetsClient => {
   const fetch = config.fetch ?? globalThis.fetch;
@@ -165,26 +310,25 @@ export const createGoogleSheets = (config: ClientConfig): SheetsClient => {
     return added.replies[0]?.addSheet.properties.sheetId ?? 0;
   };
 
-  // Clearing and appending in one request leaves no moment when the tab stands empty, and
-  // appending grows the tab past its starting rows when an event has more meetings.
+  // Everything changes in one request, so there is no moment when the tab stands empty.
   const write: SheetsClient["write"] = async (
     account,
     spreadsheetId,
     tabId,
-    rows
+    table
   ) => {
-    await batchUpdate(account, spreadsheetId, [
-      {
-        updateCells: { range: { sheetId: tabId }, fields: "userEnteredValue" },
-      },
-      {
-        appendCells: {
-          sheetId: tabId,
-          fields: "userEnteredValue",
-          rows: rows.map(toRow),
-        },
-      },
-    ]);
+    const url = new URL(`${SHEETS_URL}/${spreadsheetId}`);
+    url.searchParams.set("fields", LAYOUT_FIELDS);
+    const { sheets } = layoutsSchema.parse(
+      await call(account, { method: "GET", url })
+    );
+    const tab = sheets.find(({ properties }) => properties.sheetId === tabId);
+
+    if (!tab) {
+      throw new Error("[sheets] The meetings tab is gone");
+    }
+
+    await batchUpdate(account, spreadsheetId, writeRequests(tab, table));
   };
 
   return { create, ensureTab, write };

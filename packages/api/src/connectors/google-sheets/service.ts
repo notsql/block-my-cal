@@ -16,7 +16,7 @@ import {
   jobHandler,
   runJobsInOrder,
 } from "../../services/job.service";
-import { meetingRows } from "../../services/meeting-rows.service";
+import { meetingTable } from "../../services/meeting-rows.service";
 import type { LinkedAccount } from "../shared/access";
 import type { SheetsClient } from "./client";
 import { SheetAccessError } from "./client";
@@ -77,11 +77,11 @@ const syncSheet = async (
   const account = { id: linked.accountId, userId: owner.userId };
 
   try {
-    const [tab, rows] = await Promise.all([
+    const [tab, table] = await Promise.all([
       tabFor(db, sheets, account, { ...linked, eventName: found.name }),
-      meetingRows(db, found),
+      meetingTable(db, found),
     ]);
-    await sheets.write(account, tab.spreadsheetId, tab.tabId, rows);
+    await sheets.write(account, tab.spreadsheetId, tab.tabId, table);
   } catch (error) {
     if (error instanceof SheetAccessError) {
       await setConnectionBroken(db, linked.id, new Date());

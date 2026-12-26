@@ -21,7 +21,7 @@ import {
   jobHandler,
   runJobsInOrder,
 } from "../../services/job.service";
-import { meetingRows } from "../../services/meeting-rows.service";
+import { meetingTable } from "../../services/meeting-rows.service";
 import type { LinkedAccount } from "../shared/access";
 import type { ExcelClient } from "./client";
 import { WorkbookAccessError } from "./client";
@@ -117,11 +117,11 @@ const syncWorkbook = async (
   const account = { id: linked.accountId, userId: owner.userId };
 
   try {
-    const [tab, rows] = await Promise.all([
+    const [tab, table] = await Promise.all([
       tabFor(db, excel, account, { ...linked, eventName: found.name }),
-      meetingRows(db, found),
+      meetingTable(db, found),
     ]);
-    await excel.write(account, tab.workbookId, tab.worksheetId, rows);
+    await excel.write(account, tab.workbookId, tab.worksheetId, table);
   } catch (error) {
     if (error instanceof WorkbookAccessError) {
       await setConnectionBroken(db, linked.id, new Date());

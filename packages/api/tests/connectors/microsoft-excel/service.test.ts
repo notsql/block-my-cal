@@ -201,10 +201,19 @@ describe("excel service", () => {
         account,
         "created-1",
         "{5}",
-        [
-          expect.arrayContaining(["Date", "Join link"]),
-          expect.arrayContaining(["11/01/2027", "09:00", "gina@example.com"]),
-        ]
+        {
+          columns: expect.arrayContaining([
+            { name: "Date", type: "date" },
+            { name: "Join link", type: "text" },
+          ]),
+          rows: [
+            expect.arrayContaining([
+              46_398,
+              "09:00 – 09:30",
+              "gina@example.com",
+            ]),
+          ],
+        }
       );
       expect((await linked())?.settings).toEqual({
         workbookId: "created-1",

@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import type {
+  MeetingColumn,
+  MeetingTable,
+} from "../../services/meeting-rows.service";
 import type { ClientConfig, LinkedAccount } from "../shared/access";
 import { AccessError, accessTokenFor } from "../shared/access";
 
@@ -30,7 +34,7 @@ export interface ExcelClient {
     account: LinkedAccount,
     workbookId: string,
     worksheetId: string,
-    rows: string[][]
+    table: MeetingTable
   ) => Promise<void>;
 }
 
@@ -48,6 +52,15 @@ const fileSchema = z.object({ id: z.string(), webUrl: z.string() });
 const tabSchema = z.object({ id: z.string(), name: z.string() });
 const tabsSchema = z.object({ value: z.array(tabSchema) });
 const usedSchema = z.object({ rowCount: z.number(), rowIndex: z.number() });
+const tablesSchema = z.object({ value: z.array(z.object({ id: z.string() })) });
+const tableRangeSchema = z.object({
+  columnCount: z.number(),
+  columnIndex: z.number(),
+  rowCount: z.number(),
+  rowIndex: z.number(),
+});
+
+type ExcelTable = z.infer<typeof tableRangeSchema> & { path: string };
 
 // OneDrive refuses these characters in a name, and a full stop or space at either end.
 const REFUSED_CHARACTERS = /["*:<>?/\\|]+/gu;
@@ -85,14 +98,20 @@ const freeName = (names: string[]): string => {
 // runs as a formula.
 const FORMULA_START = /^[=+\-@']/u;
 
-const toCell = (value: string): string =>
-  FORMULA_START.test(value) ? `'${value}` : value;
+const toCell = (value: number | string): number | string =>
+  typeof value === "string" && FORMULA_START.test(value) ? `'${value}` : value;
+
+const TEXT_FORMAT = "@";
+const DATE_FORMAT = "dd/mm/yyyy";
+
+const formatOf = ({ type }: MeetingColumn): string =>
+  type === "date" ? DATE_FORMAT : TEXT_FORMAT;
 
 const FIRST_COLUMN_CODE = "A".charCodeAt(0);
 
-// Rows are a handful of columns, well short of Z.
-const lastColumn = (rows: string[][]): string =>
-  String.fromCharCode(FIRST_COLUMN_CODE + (rows[0]?.length ?? 1) - 1);
+// The table is a handful of columns, well short of Z.
+const lastColumn = (columns: MeetingColumn[]): string =>
+  String.fromCharCode(FIRST_COLUMN_CODE + columns.length - 1);
 
 const workbookPath = (workbookId: string): string =>
   `/items/${encodeURIComponent(workbookId)}/workbook/worksheets`;
@@ -183,43 +202,129 @@ export const createMicrosoftExcel = (config: ClientConfig): ExcelClient => {
     return tabSchema.parse(await added.json()).id;
   };
 
-  // Written first and cleared after, so the tab never stands empty; Graph cannot do both in
-  // one request.
-  const write: ExcelClient["write"] = async (
-    account,
-    workbookId,
-    worksheetId,
-    rows
-  ) => {
-    const tab = `${workbookPath(workbookId)}/${encodeURIComponent(worksheetId)}`;
-    const column = lastColumn(rows);
-
-    await call(account, {
-      method: "PATCH",
-      path: `${tab}/range(address='A1:${column}${rows.length}')`,
-      body: JSON.stringify({
-        // Text, so Excel never reads a date or time as a number.
-        numberFormat: "@",
-        values: rows.map((row) => row.map(toCell)),
-      }),
+  const listTables = async (
+    account: LinkedAccount,
+    tab: string
+  ): Promise<ExcelTable[]> => {
+    const response = await call(account, {
+      method: "GET",
+      path: `${tab}/tables?$select=id`,
     });
+    const { value } = tablesSchema.parse(await response.json());
+    const tables: ExcelTable[] = [];
 
+    for (const { id } of value) {
+      const path = `${tab}/tables/${encodeURIComponent(id)}`;
+      // biome-ignore lint/performance/noAwaitInLoops: Graph wants one call at a time on a workbook.
+      const range = await call(account, {
+        method: "GET",
+        path: `${path}/range?$select=rowIndex,columnIndex,rowCount,columnCount`,
+      });
+      tables.push({ ...tableRangeSchema.parse(await range.json()), path });
+    }
+
+    return tables;
+  };
+
+  // Empties the rows an older sync left below the last one.
+  const clearBelow = async (
+    account: LinkedAccount,
+    tab: string,
+    { column, lastRow }: { column: string; lastRow: number }
+  ): Promise<void> => {
     const response = await call(account, {
       method: "GET",
       path: `${tab}/usedRange(valuesOnly=true)?$select=rowIndex,rowCount`,
     });
     const { rowCount, rowIndex } = usedSchema.parse(await response.json());
-    const lastRow = rowIndex + rowCount;
+    const lastUsedRow = rowIndex + rowCount;
 
-    if (lastRow <= rows.length) {
+    if (lastUsedRow <= lastRow) {
       return;
     }
 
     await call(account, {
       method: "POST",
-      path: `${tab}/range(address='A${rows.length + 1}:${column}${lastRow}')/clear`,
+      path: `${tab}/range(address='A${lastRow + 1}:${column}${lastUsedRow}')/clear`,
       body: JSON.stringify({ applyTo: "Contents" }),
     });
+  };
+
+  // Written first and cleared after, so the tab never stands empty; Graph cannot do both in
+  // one request. Graph cannot resize a table either, so ours grows and shrinks as cells are
+  // inserted and deleted inside it.
+  const write: ExcelClient["write"] = async (
+    account,
+    workbookId,
+    worksheetId,
+    { columns, rows }
+  ) => {
+    const tab = `${workbookPath(workbookId)}/${encodeURIComponent(worksheetId)}`;
+    const column = lastColumn(columns);
+    // A table cannot be only a header, so an empty one has a blank row.
+    const body = rows.length > 0 ? rows : [columns.map(() => "")];
+    const lastRow = 1 + body.length;
+    const address = `A1:${column}${lastRow}`;
+
+    const tables = await listTables(account, tab);
+    const ours = tables.find(
+      ({ columnCount, columnIndex, rowIndex }) =>
+        rowIndex === 0 && columnIndex === 0 && columnCount === columns.length
+    );
+    const oldLastRow = ours?.rowCount ?? lastRow;
+
+    for (const other of tables.filter((one) => one !== ours)) {
+      // biome-ignore lint/performance/noAwaitInLoops: Graph wants one call at a time on a workbook.
+      await call(account, {
+        method: "POST",
+        path: `${other.path}/convertToRange`,
+      });
+    }
+
+    if (oldLastRow < lastRow) {
+      await call(account, {
+        method: "POST",
+        path: `${tab}/range(address='A2:${column}${lastRow - oldLastRow + 1}')/insert`,
+        body: JSON.stringify({ shift: "Down" }),
+      });
+    }
+
+    await call(account, {
+      method: "PATCH",
+      path: `${tab}/range(address='${address}')`,
+      body: JSON.stringify({
+        numberFormat: [
+          columns.map(() => TEXT_FORMAT),
+          ...body.map(() => columns.map(formatOf)),
+        ],
+        values: [columns.map(({ name }) => name), ...body].map((row) =>
+          row.map(toCell)
+        ),
+      }),
+    });
+
+    // Excel refuses to delete rows while the table is filtered.
+    if (ours && oldLastRow > lastRow) {
+      await call(account, {
+        method: "POST",
+        path: `${ours.path}/clearFilters`,
+      });
+      await call(account, {
+        method: "POST",
+        path: `${tab}/range(address='A${lastRow + 1}:${column}${oldLastRow}')/delete`,
+        body: JSON.stringify({ shift: "Up" }),
+      });
+    }
+
+    await clearBelow(account, tab, { column, lastRow });
+
+    if (!ours) {
+      await call(account, {
+        method: "POST",
+        path: `${tab}/tables/add`,
+        body: JSON.stringify({ address, hasHeaders: true }),
+      });
+    }
   };
 
   return { create, ensureTab, findUrl, write };
