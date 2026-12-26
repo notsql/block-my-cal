@@ -11,12 +11,15 @@ import { useId } from "react";
 import { useFieldContext } from "@/components/form/form-context";
 
 export const SelectField = <Value extends string>({
+  autoFocus,
   description,
   disabled = false,
   finalFocus,
   items,
   label,
 }: {
+  // Takes the keyboard as it appears.
+  autoFocus?: boolean;
   description?: string;
   disabled?: boolean;
   // What has focus once the list closes; true for the select itself.
@@ -46,6 +49,7 @@ export const SelectField = <Value extends string>({
       >
         <SelectTrigger
           aria-describedby={description === undefined ? undefined : helpId}
+          autoFocus={autoFocus}
           className="w-full"
           id={id}
         >

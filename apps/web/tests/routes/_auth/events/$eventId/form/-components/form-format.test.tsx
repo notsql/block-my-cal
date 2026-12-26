@@ -13,6 +13,7 @@ import {
 } from "../../../../../../components/booking/form-fixture";
 import { follows } from "../../../../../../components/booking/question-queries";
 import { selectedOption } from "../../../../../../pick-select-option";
+import { visibleText } from "../../../../../../visible-text";
 import {
   button,
   clickAway,
@@ -39,6 +40,7 @@ vi.mock(
   async () => (await import("../../../../../../api-fake")).apiFake
 );
 
+const ADD = "Add answer format";
 const FORMAT = "Answer format";
 const EXAMPLE = "Example answer";
 const HELP =
@@ -51,6 +53,8 @@ const patternOf = (label: string) =>
   ANSWER_FORMATS.find((format) => format.label === label)?.pattern;
 
 const queryFormat = () => screen.queryByRole("combobox", { name: FORMAT });
+
+const queryAdd = () => screen.queryByRole("button", { name: ADD });
 
 const queryExample = () => screen.queryByRole("textbox", { name: EXAMPLE });
 
@@ -75,6 +79,14 @@ const openStudentNumber = async (pattern = "") => {
   return form;
 };
 
+// Opens it and asks for the format, which it does not have yet.
+const openAndAdd = async () => {
+  const form = await openStudentNumber();
+  press(ADD);
+
+  return form;
+};
+
 const sentPattern = () => api("form.update").mock.calls[0]?.[0].pattern;
 
 describe("a short answer's format", () => {
@@ -82,16 +94,31 @@ describe("a short answer's format", () => {
     resetApi();
   });
 
-  it("starts as any text, after the answer box", async () => {
+  it("waits to be asked for", async () => {
     await openForm([]);
     press("Add question to Your details");
 
-    expect(await selectedOption(FORMAT)).toBe("Any text");
-    const select = screen.getByRole("combobox", { name: FORMAT });
-    const box = screen.getByPlaceholderText("Guests type a short answer here");
-    expect(follows(box, select)).toBe(true);
-    expect(follows(select, button("Add help text"))).toBe(true);
+    expect(queryFormat()).toBeNull();
     expect(queryExample()).toBeNull();
+    expect(visibleText(button(ADD))).toBe("Answer format");
+    expect(button(ADD).querySelector("svg")).not.toBeNull();
+  });
+
+  it("is shown in place, focused and closed, as any text", async () => {
+    await openAndAdd();
+    const select = screen.getByRole("combobox", { name: FORMAT });
+
+    await waitForFocus(() => select);
+    await settle();
+    expect(document.activeElement).toBe(select);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(await selectedOption(FORMAT)).toBe("Any text");
+    expect(queryExample()).toBeNull();
+    expect(queryAdd()).toBeNull();
+    expect(
+      follows(screen.getByRole("combobox", { name: "Type" }), select)
+    ).toBe(true);
+    expect(follows(select, button("Add help text"))).toBe(true);
 
     click(select);
     const list = await screen.findByRole("listbox");
@@ -102,6 +129,35 @@ describe("a short answer's format", () => {
     ).toEqual(["Any text", ...PRESETS, "Custom"]);
   });
 
+  it("comes before the help text, even when asked for after it", async () => {
+    await openStudentNumber();
+
+    press("Add help text");
+    press(ADD);
+
+    expect(
+      follows(
+        screen.getByRole("combobox", { name: FORMAT }),
+        field("Help text")
+      )
+    ).toBe(true);
+    expect(queryAdd()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add help text" })).toBeNull();
+  });
+
+  it("changes nothing by being shown", async () => {
+    await openAndAdd();
+    await waitForFocus(() => screen.getByRole("combobox", { name: FORMAT }));
+
+    clickAway();
+
+    await waitForClosedEditor();
+    expectNothingSent();
+    press("Edit Student number");
+    button(ADD);
+    expect(queryFormat()).toBeNull();
+  });
+
   it("is offered for no other type", async () => {
     await openForm([view(motivation()), view(year()), view(driver())]);
 
@@ -109,16 +165,18 @@ describe("a short answer's format", () => {
       press(`Edit ${label}`);
       expect(field("Question")).toHaveProperty("value", label);
       expect(queryFormat()).toBeNull();
+      expect(queryAdd()).toBeNull();
       press("Cancel");
     }
 
     press("Edit Why robotics?");
     await pick("Type", "Short answer");
-    expect(await selectedOption(FORMAT)).toBe("Any text");
+    button(ADD);
+    expect(queryFormat()).toBeNull();
   });
 
   it.each(PRESETS)("saves %s, and shows it again", async (label) => {
-    await openStudentNumber();
+    await openAndAdd();
 
     await pick(FORMAT, label);
     // Picking it is not a click away.
@@ -131,6 +189,7 @@ describe("a short answer's format", () => {
     expect(sentPattern()).toBe(patternOf(label));
     press("Edit Student number");
     expect(await selectedOption(FORMAT)).toBe(label);
+    expect(queryAdd()).toBeNull();
   });
 
   it("can go back to any text", async () => {
@@ -138,10 +197,16 @@ describe("a short answer's format", () => {
 
     await pick(FORMAT, "Any text");
     expect(queryExample()).toBeNull();
+    // The select stays until the editor closes.
+    expect(await selectedOption(FORMAT)).toBe("Any text");
+    expect(queryAdd()).toBeNull();
     clickAway();
 
     await waitForClosedEditor();
     expect(sentPattern()).toBe("");
+    press("Edit Student number");
+    button(ADD);
+    expect(queryFormat()).toBeNull();
   });
 
   describe("made from an example", () => {
@@ -179,7 +244,7 @@ describe("a short answer's format", () => {
     });
 
     it("saves on Enter, as the question does", async () => {
-      await openStudentNumber();
+      await openAndAdd();
       await pick(FORMAT, "Custom");
       type(EXAMPLE, "A0000000A");
 
@@ -196,7 +261,7 @@ describe("a short answer's format", () => {
       ["too many characters", "0".repeat(51), clickAway],
       ["nothing typed, on Enter", "", () => enter(EXAMPLE)],
     ])("is refused with %s", async (_case, example, leave) => {
-      await openStudentNumber();
+      await openAndAdd();
       await pick(FORMAT, "Custom");
       if (example !== "") {
         type(EXAMPLE, example);
@@ -231,6 +296,23 @@ describe("a short answer's format", () => {
       kind: "long_text",
       pattern: "",
     });
+  });
+
+  it("is asked for afresh when the type changes back", async () => {
+    await openStudentNumber(patternOf("Email"));
+    await pick(FORMAT, "Custom");
+    type(EXAMPLE, "(");
+
+    await pick("Type", "Paragraph");
+    await pick("Type", "Short answer");
+    expect(queryFormat()).toBeNull();
+    expect(queryExample()).toBeNull();
+    press(ADD);
+    expect(await selectedOption(FORMAT)).toBe("Any text");
+    clickAway();
+
+    await waitForClosedEditor();
+    expect(sentPattern()).toBe("");
   });
 
   it.each([
@@ -269,6 +351,8 @@ describe("a short answer's format", () => {
     });
 
     press("Edit Student number");
+    expect(queryFormat()).toBeNull();
+    press(ADD);
     expect(await selectedOption(FORMAT)).toBe("Any text");
     clickAway();
     await waitForClosedEditor();

@@ -1,11 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, resetApi } from "../../../../../../api-fake";
+import { api, refusal, resetApi } from "../../../../../../api-fake";
 import {
   aboutYou,
   driver,
   experience,
   motivation,
+  STUDENT_PATTERN,
   studentNumber,
   year,
 } from "../../../../../../components/booking/form-fixture";
@@ -15,6 +16,7 @@ import {
   selectedOption,
 } from "../../../../../../pick-select-option";
 import { pressEnter } from "../../../../../../press-enter";
+import { visibleText } from "../../../../../../visible-text";
 import {
   block,
   button,
@@ -43,8 +45,7 @@ vi.mock(
 const OPTION = /^Option \d+$/u;
 const REMOVE_OPTION = /^Remove option/u;
 const TYPE_FIXED = "Guests have answered this, so its type can't change.";
-const SHORT_HINT = "Guests type a short answer here";
-const LONG_HINT = "Guests type a longer answer here";
+const ADD_EXTRA = /^Add (?:answer format|help text)$/u;
 
 const optionValues = () =>
   screen
@@ -52,6 +53,15 @@ const optionValues = () =>
     .map(({ value }) => value);
 
 const required = () => screen.getByRole("switch", { name: "Required" });
+
+// In this order on the page, which Tab then follows.
+const expectInOrder = (elements: HTMLElement[]) => {
+  for (const [index, later] of elements.entries()) {
+    const earlier = elements[index - 1];
+    expect(earlier === undefined || follows(earlier, later)).toBe(true);
+    expect(later.tabIndex).toBeLessThanOrEqual(0);
+  }
+};
 
 const isDisabled = (control: HTMLElement) =>
   control.hasAttribute("disabled") ||
@@ -258,26 +268,78 @@ describe("editing the form in place", () => {
   });
 
   describe("a question's fields", () => {
-    it("come in order, ending with Cancel and when it saves", async () => {
+    it("come in order, with the choices' options after the type", async () => {
       await openForm([view(year())]);
       press("Edit Year of study");
 
-      const inOrder = [
+      expectInOrder([
         field("Question"),
         screen.getByRole("combobox", { name: "Type" }),
         field("Option 1"),
         button("Add option"),
         button("Add help text"),
         required(),
-        button("Cancel"),
         screen.getByText("Saves when you click away"),
-      ];
-
-      for (const [index, later] of inOrder.entries()) {
-        const earlier = inOrder[index - 1];
-        expect(earlier === undefined || follows(earlier, later)).toBe(true);
-      }
+        button("Cancel"),
+      ]);
       expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    });
+
+    it("come in order, with everything a short answer can have", async () => {
+      await openForm([
+        view(
+          studentNumber({
+            description: "On your card.",
+            pattern: STUDENT_PATTERN,
+          })
+        ),
+      ]);
+      press("Edit Student number");
+
+      expectInOrder([
+        field("Question"),
+        screen.getByRole("combobox", { name: "Type" }),
+        screen.getByRole("combobox", { name: "Answer format" }),
+        field("Example answer"),
+        field("Help text"),
+        required(),
+        screen.getByText("Saves when you click away"),
+        button("Cancel"),
+      ]);
+      expect(screen.queryByRole("button", { name: ADD_EXTRA })).toBeNull();
+    });
+
+    it("say why a save failed before the last row", async () => {
+      await openForm([view(studentNumber())]);
+      api("form.update").mockRejectedValueOnce(
+        refusal("NOT_FOUND", "[form] Question not found")
+      );
+      press("Edit Student number");
+      type("Question", "Matric number");
+      clickAway();
+
+      const alert = await screen.findByText("Question not found");
+
+      expectInOrder([
+        button("Add help text"),
+        alert,
+        required(),
+        screen.getByText("Saves when you click away"),
+        button("Cancel"),
+      ]);
+    });
+
+    it("end with Cancel for a section too", async () => {
+      await openForm([view(aboutYou())]);
+      press("Edit About you");
+
+      expectInOrder([
+        field("Section title"),
+        field("Description"),
+        screen.getByText("Saves when you click away"),
+        button("Cancel"),
+      ]);
+      expect(screen.queryByRole("button", { name: ADD_EXTRA })).toBeNull();
     });
 
     it("leave out the help text until it is asked for", async () => {
@@ -299,47 +361,37 @@ describe("editing the form in place", () => {
       });
     });
 
-    it.each([
-      [studentNumber, SHORT_HINT, "INPUT"],
-      [motivation, LONG_HINT, "TEXTAREA"],
-    ])(
-      "show where guests type their answer (%#)",
-      async (item, placeholder, tag) => {
+    it("offer help text below, and take it in place", async () => {
+      await openForm([view(studentNumber())]);
+      press("Edit Student number");
+      expect(visibleText(button("Add help text"))).toBe("Help text");
+      expect(button("Add help text").querySelector("svg")).not.toBeNull();
+
+      press("Add help text");
+
+      expectInOrder([
+        screen.getByRole("combobox", { name: "Type" }),
+        field("Help text"),
+        button("Add answer format"),
+        required(),
+      ]);
+    });
+
+    it.each([studentNumber, motivation, driver])(
+      "have no stand-in for what guests answer with (%#)",
+      async (item) => {
         await openForm([view(item())]);
         press(`Edit ${item().label}`);
 
-        const box = screen.getByPlaceholderText(placeholder);
-
-        expect(box.tagName).toBe(tag);
-        expect(box.matches(":disabled")).toBe(true);
-        expect(box.closest("[aria-hidden=true]")).not.toBeNull();
+        field("Question");
+        const editor = document.querySelector("#item-form");
+        expect(
+          editor?.querySelector(
+            "[inert], [placeholder], input:disabled, textarea:disabled, [role=radio]"
+          )
+        ).toBeNull();
       }
     );
-
-    it("show Yes and No as guests get them, unusable", async () => {
-      await openForm([view(driver())]);
-      press("Edit Can you drive?");
-
-      for (const choice of ["Yes", "No"]) {
-        const shown = screen.getByText(choice);
-        expect(shown.closest("[inert]")).not.toBeNull();
-        expect(shown.closest("[aria-hidden=true]")).not.toBeNull();
-      }
-    });
-
-    it("show the answers of the type picked", async () => {
-      await openForm([view(studentNumber())]);
-      press("Edit Student number");
-      screen.getByPlaceholderText(SHORT_HINT);
-
-      await pickSelectOption("Type", "Paragraph");
-      screen.getByPlaceholderText(LONG_HINT);
-      expect(screen.queryByPlaceholderText(SHORT_HINT)).toBeNull();
-
-      await pickSelectOption("Type", "Choose one");
-      expect(screen.queryByPlaceholderText(LONG_HINT)).toBeNull();
-      field("Option 1");
-    });
   });
 
   describe("options", () => {

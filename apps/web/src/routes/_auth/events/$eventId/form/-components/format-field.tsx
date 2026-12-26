@@ -9,7 +9,7 @@ import { SelectField } from "./select-field";
 const exampleField = (): HTMLElement | null =>
   document.querySelector<HTMLElement>(`#${ITEM_FORM_ID} input[name=example]`);
 
-export const FormatField = () => {
+export const FormatField = ({ autoFocus }: { autoFocus: boolean }) => {
   const { state } = useFieldContext<string>();
   const before = useRef(state.value);
 
@@ -23,6 +23,7 @@ export const FormatField = () => {
 
   return (
     <SelectField
+      autoFocus={autoFocus}
       finalFocus={focusAfter}
       items={FORMAT_CHOICES}
       label="Answer format"
