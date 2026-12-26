@@ -87,6 +87,19 @@ export const findEventGuest = async (
 ): Promise<Guest | undefined> =>
   await db.query.guest.findFirst({ where: { id: guestId, eventId } });
 
+export const hasGuestWithEmail = async (
+  db: Database,
+  eventId: string,
+  email: string
+): Promise<boolean> => {
+  const found = await db.query.guest.findFirst({
+    where: { eventId, email },
+    columns: { id: true },
+  });
+
+  return found !== undefined;
+};
+
 export const findGuestWithEvent = async (
   db: Database,
   guestId: string
@@ -146,6 +159,7 @@ const readBooking = async (
     columns: { name: true, email: true, status: true },
     with: {
       event: publicEventQuery,
+      answers: { columns: { itemId: true, value: true } },
       guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
       slotChoices: {
         columns: { startsAt: true },
@@ -242,6 +256,7 @@ export const findBookingByToken = async (
 
   return {
     ...toBooking(found),
+    answers: found.answers,
     event: isPublished(found.event.status) ? found.event : null,
   };
 };

@@ -23,4 +23,6 @@ export const eventToSettings = (event: EventDetail): EventSettings => ({
   maxTeams: event.maxTeams,
   requireRoom: event.requireRoom,
   autoReassign: event.autoReassign,
+  allowedEmails: event.allowedEmails,
+  verifyEmail: event.verifyEmail,
 });

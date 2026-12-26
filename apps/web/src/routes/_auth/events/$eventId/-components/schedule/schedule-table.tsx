@@ -15,6 +15,7 @@ import { ScheduleRow } from "./schedule-row";
 import type { ScheduleRow as Row, RowSort } from "./schedule-rows";
 import { SortColumn } from "./schedule-rows";
 import { SortHeader } from "./sort-header";
+import { useAsksQuestions } from "./use-asks-questions";
 
 export const ScheduleTable = ({
   canManage,
@@ -45,6 +46,9 @@ export const ScheduleTable = ({
   showRoom: boolean;
   teams: Team[];
 }) => {
+  // Hosts who can't manage have a menu only for the guests' answers.
+  const asksQuestions = useAsksQuestions(event.id);
+  const hasMenus = canManage || asksQuestions;
   const pageIds = rows.map(({ guest }) => guest.id);
   const pickedOnPage = pageIds.filter((id) => selected.has(id)).length;
 
@@ -87,7 +91,7 @@ export const ScheduleTable = ({
               onSort={onSort}
               sort={sort}
             />
-            {canManage ? (
+            {hasMenus ? (
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -99,6 +103,7 @@ export const ScheduleTable = ({
             <ScheduleRow
               canManage={canManage}
               event={event}
+              hasMenus={hasMenus}
               key={row.guest.id}
               members={members}
               onSelectedChange={onSelectedChange}

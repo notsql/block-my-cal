@@ -5,6 +5,7 @@ import { availabilityBlockController } from "./controllers/availability-block.co
 import { connectionController } from "./controllers/connection.controller";
 import { eventController } from "./controllers/event.controller";
 import { eventMemberController } from "./controllers/event-member.controller";
+import { formController } from "./controllers/form.controller";
 import { guestController } from "./controllers/guest.controller";
 import { guestBookingController } from "./controllers/guest-booking.controller";
 import { guestSlotController } from "./controllers/guest-slot.controller";
@@ -22,6 +23,7 @@ export const appRouter = {
   team: teamController,
   room: roomController,
   availabilityBlock: availabilityBlockController,
+  form: formController,
   guest: guestController,
   guestSlot: guestSlotController,
   guestBooking: guestBookingController,

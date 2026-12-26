@@ -12,6 +12,7 @@ import { GuestItemMenu } from "./guest-item-menu";
 import { GuestRowSelect } from "./guest-row-select";
 import { GuestStatusBadge } from "./guest-status-badge";
 import { GuestSummary } from "./guest-summary";
+import { HostGuestMenu } from "./host-guest-menu";
 import type { MeetingOptions } from "./meeting-types";
 import { Middot } from "./middot";
 import { PanelCell } from "./panel-cell";
@@ -120,7 +121,11 @@ export const GuestItem = ({
               <GuestItemMenu name={name} onSelect={onSelect} row={row} />
             )}
           </span>
-        ) : null}
+        ) : (
+          <span className="-mr-2 flex h-9 justify-end empty:hidden md:mr-0">
+            <HostGuestMenu guest={guest} />
+          </span>
+        )}
       </ItemActions>
       {meeting === null || name === null ? (
         // On a line of its own, where a meeting's time would be; gone when nothing is picked.

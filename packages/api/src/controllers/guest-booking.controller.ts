@@ -1,7 +1,9 @@
 import { emailSchema, guestNameSchema } from "@bmc/models/guest";
 import { z } from "zod";
 
+import type { Context } from "../context";
 import { guestProcedure, publicProcedure, syncsGuestSheet } from "../index";
+import { idSchema } from "../lib/id";
 import { enforceLimit } from "../lib/rate-limit";
 import {
   cancelBooking,
@@ -9,12 +11,39 @@ import {
   getBookingByToken,
   submitBooking,
 } from "../services/guest-booking.service";
+import {
+  sendEmailCode,
+  verifyEmailCode,
+} from "../services/guest-email-code.service";
 import { acceptMeeting } from "../services/meeting-status.service";
 import { teamIdsSchema } from "./guest-slot.controller";
 
 const MAX_SLOT_CHOICES = 200;
 
+// Room for spaces around the longest answer, and for one a little too long to be refused with
+// its question's name.
+const MAX_RAW_TEXT = 20_000;
+const MAX_RAW_PICKS = 200;
+const MAX_ANSWERS = 10_000;
+const MAX_CODE = 100;
+const MAX_PROOF = 200;
+
+// Only bounds what is sent: the answers are checked against the form, under the event's lock.
+const answersSchema = z
+  .array(
+    z.object({
+      itemId: idSchema("itm"),
+      value: z.union([
+        z.string().max(MAX_RAW_TEXT),
+        z.array(z.string().max(MAX_RAW_TEXT)).max(MAX_RAW_PICKS),
+        z.boolean(),
+      ]),
+    })
+  )
+  .max(MAX_ANSWERS);
+
 const choicesShape = {
+  answers: answersSchema.optional(),
   teamIds: teamIdsSchema,
   slotStarts: z.array(z.date()).min(1).max(MAX_SLOT_CHOICES),
 };
@@ -22,24 +51,46 @@ const MODULE = "guestBooking";
 
 const tokenInput = z.object({ token: z.string().min(1) });
 
+const emailInput = z.object({ slug: z.string().min(1), email: emailSchema });
+
+// `prefix` gives a step its own allowance, so that codes do not use up a booking's.
+const limitSubmits = async (
+  { clientIp, submitLimits }: Context,
+  { email, slug }: { email: string; slug: string },
+  prefix = ""
+): Promise<void> => {
+  if (clientIp !== null) {
+    await enforceLimit(submitLimits.byIp, `${prefix}${clientIp}`, MODULE);
+  }
+
+  await enforceLimit(submitLimits.byEmail, `${prefix}${slug}:${email}`, MODULE);
+};
+
 export const guestBookingController = {
+  sendCode: publicProcedure
+    .input(emailInput)
+    .handler(async ({ context, input }) => {
+      await limitSubmits(context, input, "code:");
+
+      await sendEmailCode(context.db, { ...input, now: new Date() });
+    }),
+  verifyCode: publicProcedure
+    .input(emailInput.extend({ code: z.string().trim().min(1).max(MAX_CODE) }))
+    .handler(async ({ context, input }) => {
+      await limitSubmits(context, input, "verify:");
+
+      return await verifyEmailCode(context.db, { ...input, now: new Date() });
+    }),
   submit: publicProcedure
     .input(
-      z.object({
-        slug: z.string().min(1),
+      emailInput.extend({
         name: guestNameSchema,
-        email: emailSchema,
+        proof: z.string().max(MAX_PROOF).optional(),
         ...choicesShape,
       })
     )
     .handler(async ({ context, input }) => {
-      const { byEmail, byIp } = context.submitLimits;
-
-      if (context.clientIp !== null) {
-        await enforceLimit(byIp, context.clientIp, MODULE);
-      }
-
-      await enforceLimit(byEmail, `${input.slug}:${input.email}`, MODULE);
+      await limitSubmits(context, input);
 
       return await submitBooking(context.db, {
         ...input,
@@ -69,6 +120,7 @@ export const guestBookingController = {
           token: input.token,
           teamIds: input.teamIds,
           slotStarts: input.slotStarts,
+          answers: input.answers,
           now: new Date(),
           webUrl: context.webUrl,
         })

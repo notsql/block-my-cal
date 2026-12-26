@@ -46,12 +46,19 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           still have a profile picture stored until it is deleted.
         </li>
         <li>
-          <strong>Events you run:</strong> event details, teams, rooms, the
-          hours hosts mark as free, and the meetings drafted and sent.
+          <strong>Events you run:</strong> event details, the questions you ask
+          guests, the email addresses you allow to book, teams, rooms, the hours
+          hosts mark as free, and the meetings drafted and sent.
         </li>
         <li>
-          <strong>Guests:</strong> the name and email a guest enters, the teams
-          and times they choose, and whether they accept or cancel.
+          <strong>Guests:</strong> the name and email a guest enters, their
+          answers to the organiser’s questions, the teams and times they choose,
+          and whether they accept or cancel.
+        </li>
+        <li>
+          <strong>Guest email codes:</strong> if an event checks email
+          addresses, the address a guest enters before booking and a hashed form
+          of the code we send it. The code expires after 10 minutes.
         </li>
         <li>
           <strong>Invitations:</strong> the email addresses an organiser enters
@@ -112,9 +119,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       <>
         <p>
           When you book a meeting, the organisers and hosts of that event see
-          your name, email and the times you pick. They decide why they collect
-          it and are responsible for how they use it. For that event’s data, we
-          act on the organiser’s behalf.
+          your name, email, answers and the times you pick. They decide what to
+          ask and why, and are responsible for how they use it. For that event’s
+          data, we act on the organiser’s behalf.
         </p>
         <p>
           If you have a question about an event you booked, ask its organiser

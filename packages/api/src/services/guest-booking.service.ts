@@ -1,5 +1,5 @@
 import type { Database } from "@bmc/db";
-import { EventAccess } from "@bmc/models/event";
+import type { FormAnswer } from "@bmc/models/form-item";
 import type { Booking, BookingWithEvent } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 
@@ -9,7 +9,7 @@ import { moduleError } from "../lib/errors";
 import { newToken } from "../lib/token";
 import { enqueueSheetSync } from "./connection.service";
 import type { BookableEvent } from "./event.service";
-import { lockEvent } from "./event.service";
+import { eventNotFound, findEvent, lockEvent } from "./event.service";
 import { findOrganiserId } from "./event-member.service";
 import {
   findBooking,
@@ -23,6 +23,13 @@ import {
   setGuestName,
   setGuestStatus,
 } from "./guest.service";
+import { saveAnswers } from "./guest-answer.service";
+import {
+  alreadyBooked,
+  assertMayBook,
+  assertOpenAccess,
+  deleteEmailCode,
+} from "./guest-email-code.service";
 import type { Choices } from "./guest-slot.service";
 import { findPublicEvent, placeChoices } from "./guest-slot.service";
 import { enqueueEmail } from "./job.service";
@@ -89,24 +96,35 @@ export const getBookingByToken = async (
 export const submitBooking = async (
   db: Database,
   request: Choices & {
+    answers?: FormAnswer[];
     email: string;
     name: string;
     now: Date;
+    // What verifying the address gave, for an event that asks for it.
+    proof?: string;
     slug: string;
     webUrl: string;
   }
 ): Promise<Booking> => {
   const found = await findPublicEvent(db, request.slug);
 
-  if (found.access !== EventAccess.Open) {
-    throw moduleError(
-      MODULE,
-      "BAD_REQUEST",
-      "This event is by invitation only"
-    );
-  }
+  assertOpenAccess(found);
 
   return await db.transaction(async (tx) => {
+    // The event's email rules and form are read behind the lock, so that neither can change
+    // before the booking is stored.
+    const [, current] = await Promise.all([
+      lockEvent(tx, found.id),
+      findEvent(tx, found.id),
+    ]);
+
+    if (!current) {
+      throw eventNotFound();
+    }
+
+    // Ahead of the guest, so that only an address's owner learns that it has already booked.
+    await assertMayBook(tx, current, request);
+
     const { token, hash } = await newToken();
     const created = await insertGuest(tx, {
       eventId: found.id,
@@ -117,18 +135,20 @@ export const submitBooking = async (
     });
 
     if (!created) {
-      throw moduleError(
-        MODULE,
-        "CONFLICT",
-        "This email has already booked; use the link we sent to it"
-      );
+      throw alreadyBooked();
     }
 
+    await saveAnswers(tx, {
+      answers: request.answers ?? [],
+      eventId: found.id,
+      guestId: created.id,
+    });
     await placeChoices(tx, found.id, created.id, request);
 
     // The booking read does not touch the email queue, so it is sent alongside.
-    const [, booking] = await Promise.all([
+    const [, , booking] = await Promise.all([
       sendChoicesEmail(tx, found, created.id, guestLink(request.webUrl, token)),
+      deleteEmailCode(tx, found.id, request.email),
       getBooking(tx, created.id),
     ]);
     // Not a guest procedure, which would queue it: a new guest has no link yet.
@@ -143,6 +163,8 @@ export const submitBooking = async (
 export const changeChoices = async (
   db: Database,
   request: Choices & {
+    // Replaces the guest's whole set; left out, their stored answers stay.
+    answers?: FormAnswer[];
     eventId: string;
     guestId: string;
     name?: string;
@@ -175,6 +197,18 @@ export const changeChoices = async (
 
     if (current.name === "" && !newName) {
       throw moduleError(MODULE, "BAD_REQUEST", "Enter your name");
+    }
+
+    // An invited guest has answered nothing yet, so what is required is missing without a set.
+    if (
+      request.answers !== undefined ||
+      current.status === GuestStatus.Invited
+    ) {
+      await saveAnswers(tx, {
+        answers: request.answers ?? [],
+        eventId: current.event.id,
+        guestId: request.guestId,
+      });
     }
 
     await placeChoices(tx, current.event.id, request.guestId, request);

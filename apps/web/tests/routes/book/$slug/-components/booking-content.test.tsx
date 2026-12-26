@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { BookingContent } from "@/routes/book/$slug/-components/booking-content";
 import {
+  calls,
+  resetCalls,
+} from "../../../../components/booking/guest-orpc-mock";
+import {
   MECHANICAL,
   publicEventFixture,
   SLUG,
@@ -19,33 +23,15 @@ import { renderWithRouter } from "../../../../render-with-router";
 import { stubPhone } from "../../../../stub-phone";
 import { fakeSidewaysScroll, slidePages } from "../../../../swipe";
 
-const { calls, toast } = vi.hoisted(() => ({
-  calls: { slots: vi.fn(), submit: vi.fn() },
-  toast: vi.fn(),
-}));
+const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 
 vi.mock("sonner", () => ({ toast }));
 
-vi.mock("@/utils/orpc", () => ({
-  orpc: {
-    guestSlot: {
-      list: {
-        queryOptions: ({ input }: { input: object }) => ({
-          queryKey: ["guestSlot", "list", input],
-          queryFn: () => calls.slots(input),
-        }),
-      },
-    },
-    guestBooking: {
-      submit: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: calls.submit,
-        }),
-      },
-    },
-  },
-}));
+vi.mock(
+  "@/utils/orpc",
+  async () =>
+    (await import("../../../../components/booking/guest-orpc-mock")).orpcMock
+);
 
 const SLOTS = [
   new Date("2027-01-09T02:00:00Z"),
@@ -119,8 +105,8 @@ const NO_TEAMS = publicEventFixture({ teams: [] });
 describe("BookingContent", () => {
   beforeEach(() => {
     document.title = "";
-    calls.slots.mockReset().mockResolvedValue(SLOTS);
-    calls.submit.mockReset().mockResolvedValue({});
+    resetCalls();
+    calls.slots.mockResolvedValue(SLOTS);
     toast.mockReset();
   });
 
@@ -291,6 +277,7 @@ describe("BookingContent", () => {
         email: "grace@example.com",
         teamIds: [],
         slotStarts: [SLOTS[0]],
+        answers: [],
       });
     });
     await screen.findByText("You picked 1 time.");
@@ -635,6 +622,7 @@ describe("BookingContent", () => {
         email: "grace@example.com",
         teamIds: [SOFTWARE],
         slotStarts: SLOTS,
+        answers: [],
       });
     });
     await screen.findByRole("heading", { name: "Check your email" });

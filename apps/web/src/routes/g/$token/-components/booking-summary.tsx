@@ -3,6 +3,7 @@ import { groupSlotsByDay } from "@/components/booking/slot-days";
 import { TeamSwatch } from "@/components/event/team-swatch";
 import { useFormat } from "@/components/use-format";
 
+import { AnswersSummary } from "./answers-summary";
 import type { GuestBooking } from "./guest-booking-types";
 
 export const BookingSummary = ({
@@ -54,6 +55,7 @@ export const BookingSummary = ({
           ))}
         </dl>
       </div>
+      <AnswersSummary answers={booking.answers ?? []} form={event.form ?? []} />
     </div>
   );
 };

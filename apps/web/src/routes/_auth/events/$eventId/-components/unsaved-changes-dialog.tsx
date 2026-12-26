@@ -11,11 +11,14 @@ import {
 
 export const UnsavedChangesDialog = ({
   description,
+  finalFocus,
   onLeave,
   onStay,
   open,
 }: {
   description: string;
+  // What has focus once it closes, if not what had it before.
+  finalFocus?: () => HTMLElement | null;
   onLeave: () => void;
   onStay: () => void;
   open: boolean;
@@ -28,7 +31,7 @@ export const UnsavedChangesDialog = ({
 
   return (
     <AlertDialog onOpenChange={handleOpenChange} open={open}>
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

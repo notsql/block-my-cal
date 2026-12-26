@@ -25,7 +25,23 @@ vi.mock("@/utils/orpc", () => {
         listMine: { key: () => ["meeting", "listMine"] },
       },
       meetingEdit: { reassign: mutation() },
-      guest: { list: { key: () => ["guest", "list"] } },
+      form: {
+        get: {
+          queryOptions: ({ input }: { input: unknown }) => ({
+            queryKey: ["form", "get", input],
+            queryFn: () => Promise.resolve([]),
+          }),
+        },
+      },
+      guest: {
+        answers: {
+          queryOptions: ({ input }: { input: unknown }) => ({
+            queryKey: ["guest", "answers", input],
+            queryFn: () => Promise.resolve([]),
+          }),
+        },
+        list: { key: () => ["guest", "list"] },
+      },
     },
   };
 });

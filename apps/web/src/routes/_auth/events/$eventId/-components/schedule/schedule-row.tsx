@@ -10,6 +10,7 @@ import { GuestActionsMenu } from "./guest-actions-menu";
 import { GuestCell } from "./guest-cell";
 import { GuestSelect } from "./guest-select";
 import { GuestStatusBadge } from "./guest-status-badge";
+import { HostGuestMenu } from "./host-guest-menu";
 import { MeetingActionsMenu } from "./meeting-actions-menu";
 import type { MeetingOptions } from "./meeting-types";
 import { PanelCell } from "./panel-cell";
@@ -24,6 +25,7 @@ import { WhenCell } from "./when-cell";
 export const ScheduleRow = ({
   canManage,
   event,
+  hasMenus,
   members,
   onSelectedChange,
   options,
@@ -35,6 +37,8 @@ export const ScheduleRow = ({
 }: {
   canManage: boolean;
   event: EventDetail;
+  // Whether the table has a column for the rows' menus.
+  hasMenus: boolean;
   members: Member[];
   onSelectedChange: (guestId: string, selected: boolean) => void;
   // What the meeting could change to; undefined until loaded, or for hosts.
@@ -78,6 +82,14 @@ export const ScheduleRow = ({
     empty === 0 &&
     !roomBusy &&
     !meeting.hosts.some(({ memberId }) => isHostBusy(memberId));
+
+  const manageMenu =
+    meeting === null || name === null ? (
+      <GuestActionsMenu guest={guest} />
+    ) : (
+      <MeetingActionsMenu meeting={meeting} name={name} />
+    );
+  const menu = canManage ? manageMenu : <HostGuestMenu guest={guest} />;
 
   return (
     <TableRow data-meeting={meeting?.id}>
@@ -139,15 +151,9 @@ export const ScheduleRow = ({
           {unexplained ? <WarningIcon label="Needs attention" /> : null}
         </span>
       </TableCell>
-      {canManage ? (
+      {hasMenus ? (
         <TableCell className="w-px">
-          <span className="flex justify-end">
-            {meeting === null || name === null ? (
-              <GuestActionsMenu guest={guest} />
-            ) : (
-              <MeetingActionsMenu meeting={meeting} name={name} />
-            )}
-          </span>
+          <span className="flex justify-end">{menu}</span>
         </TableCell>
       ) : null}
     </TableRow>

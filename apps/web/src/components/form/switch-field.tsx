@@ -9,18 +9,24 @@ import { Switch } from "@bmc/ui/components/switch";
 import { useFieldContext } from "./form-context";
 
 interface SwitchFieldProps {
+  // Shown on and out of reach, while the value keeps what was last chosen.
+  alwaysOn?: boolean;
   description?: string;
   label: string;
 }
 
-export const SwitchField = ({ description, label }: SwitchFieldProps) => {
+export const SwitchField = ({
+  alwaysOn = false,
+  description,
+  label,
+}: SwitchFieldProps) => {
   const field = useFieldContext<boolean>();
   const handleChange = (checked: boolean) => {
     field.handleChange(checked);
   };
 
   return (
-    <Field orientation="horizontal">
+    <Field data-disabled={alwaysOn} orientation="horizontal">
       <FieldContent>
         <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
         {description === undefined ? null : (
@@ -28,7 +34,8 @@ export const SwitchField = ({ description, label }: SwitchFieldProps) => {
         )}
       </FieldContent>
       <Switch
-        checked={field.state.value}
+        checked={alwaysOn || field.state.value}
+        disabled={alwaysOn}
         id={field.name}
         name={field.name}
         onCheckedChange={handleChange}

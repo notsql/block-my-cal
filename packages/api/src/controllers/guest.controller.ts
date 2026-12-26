@@ -8,6 +8,7 @@ import {
   listGuests,
   removeGuest,
 } from "../services/guest.service";
+import { listGuestAnswers } from "../services/guest-answer.service";
 
 const eventIdInput = z.object({ eventId: idSchema("evt") });
 
@@ -17,6 +18,16 @@ export const guestController = {
     .handler(
       async ({ context }) =>
         await listGuests(context.db, context.member.eventId)
+    ),
+  answers: eventProcedure
+    .input(eventIdInput.extend({ guestId: idSchema("gst") }))
+    .handler(
+      async ({ context, input }) =>
+        await listGuestAnswers(
+          context.db,
+          context.member.eventId,
+          input.guestId
+        )
     ),
   invite: inviteProcedure
     .input(

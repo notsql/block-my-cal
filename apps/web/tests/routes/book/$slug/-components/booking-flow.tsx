@@ -1,0 +1,93 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
+
+import type { PublicEvent } from "@/components/booking/booking-types";
+import { BookingLoader } from "@/routes/book/$slug/-components/booking-loader";
+import { createQueryClient } from "@/utils/query-client";
+
+import {
+  calls,
+  orpcMock,
+} from "../../../../components/booking/guest-orpc-mock";
+import { SLUG } from "../../../../components/booking/public-event-fixture";
+import { renderWithRouter } from "../../../../render-with-router";
+
+export const TEN = new Date("2027-01-09T02:00:00Z");
+export const TEN_LABEL = "Sat 09/01, 10:00 to 10:30";
+export const WHO = "Who would you like to meet?";
+export const WHEN = "When are you free?";
+
+// The whole booking page for an event, which the organiser can then change under the guest.
+export const renderBooking = async (event: PublicEvent) => {
+  calls.getPublic.mockResolvedValue(event);
+  calls.slots.mockResolvedValue([TEN]);
+  const queryClient = createQueryClient();
+  renderWithRouter(<BookingLoader slug={SLUG} />, "/", queryClient);
+  await screen.findByRole("heading", { name: "Your details" });
+
+  const refetch = async () => {
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: orpcMock.orpc.event.getPublic.key(),
+      });
+    });
+  };
+
+  const changeEvent = async (changed: PublicEvent) => {
+    calls.getPublic.mockResolvedValue(changed);
+    await refetch();
+  };
+
+  const failRefetch = async (error: Error) => {
+    calls.getPublic.mockRejectedValue(error);
+    await refetch();
+  };
+
+  return { changeEvent, failRefetch };
+};
+
+export const type = (control: HTMLElement, value: string) => {
+  fireEvent.change(control, { target: { value } });
+};
+
+export const emailField = () => screen.getByLabelText("Email");
+
+export const fillDetails = (email = "grace@example.com") => {
+  type(screen.getByLabelText("Name"), "Grace Hopper");
+  type(emailField(), email);
+};
+
+export const press = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+};
+
+export const atStep = async (name: string) =>
+  await screen.findByRole("heading", { name });
+
+export const nextTo = async (heading: string) => {
+  press("Next");
+  await atStep(heading);
+};
+
+export const backTo = async (heading: string) => {
+  press("Back");
+  await atStep(heading);
+};
+
+export const pickTen = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: TEN_LABEL }));
+};
+
+export const currentStep = () =>
+  screen
+    .getAllByRole("listitem")
+    .find((item) => item.getAttribute("aria-current") === "step")?.textContent;
+
+// The email field holds focus, marked invalid, with the reason shown.
+export const expectEmailRefused = async (message: string) => {
+  await screen.findByText(message);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(emailField());
+  });
+  expect(emailField().getAttribute("aria-invalid")).toBe("true");
+};

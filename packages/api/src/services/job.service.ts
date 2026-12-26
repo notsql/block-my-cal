@@ -39,9 +39,14 @@ export type Recipient = z.infer<typeof recipientSchema>;
 
 // People are named by ID, and their addresses looked up when the email is sent, so nobody
 // removed by then is emailed. Addresses are only for people whose rows go with the change.
-// `replyToId` is an event member's.
+// `replyToId` is an event member's. One from notcal itself says so, as a
+// missing reply address is otherwise a mistake.
 export type QueuedEmail = EmailContent &
-  ((Recipient & { replyToId: string }) | { replyTo: string; to: string });
+  (
+    | (Recipient & { replyToId: string })
+    | { replyTo: string; to: string }
+    | { fromNotcal: true; to: string }
+  );
 
 // Every insert into the queue goes through here or insertJobsWhen, so that trackQueuedJobs
 // hears of it. Never called with no rows.

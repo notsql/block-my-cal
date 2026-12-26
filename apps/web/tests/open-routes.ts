@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { AnyRoute } from "@tanstack/react-router";
 import {
@@ -26,6 +27,7 @@ export const openRoute = async ({
   id,
   layout,
   path,
+  queryClient = createQueryClient(),
   route,
 }: {
   address: string;
@@ -34,6 +36,7 @@ export const openRoute = async ({
   id: string;
   layout?: { id: string; route: unknown };
   path?: string;
+  queryClient?: QueryClient;
   route: unknown;
 }) => {
   const rootRoute = createRootRoute();
@@ -62,7 +65,6 @@ export const openRoute = async ({
 
   layoutRoute?.addChildren([subject]);
 
-  const queryClient = createQueryClient();
   const router = createRouter({
     routeTree: (rootRoute as AnyRoute).addChildren([
       layoutRoute ?? subject,

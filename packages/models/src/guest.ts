@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { PublicEvent } from "./event";
+import type { FormAnswer } from "./form-item";
 import type { MeetingFormat } from "./meeting";
 
 const MAX_GUEST_NAME = 200;
@@ -68,5 +69,7 @@ export interface Booking {
 // A guest's own page: their booking with its event, in one call. The event is null
 // when it is no longer public.
 export interface BookingWithEvent extends Booking {
+  // The guest's own answers. Optional because an older server does not send them.
+  answers?: FormAnswer[];
   event: PublicEvent | null;
 }

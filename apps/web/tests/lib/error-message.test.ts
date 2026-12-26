@@ -14,6 +14,12 @@ describe("errorMessage", () => {
     ).toBe("This event already has a team with that name");
   });
 
+  it("drops a tag of several words", () => {
+    expect(
+      errorMessage(new Error("[guestBooking] That code is not right"), FALLBACK)
+    ).toBe("That code is not right");
+  });
+
   it("keeps a message with no tag", () => {
     expect(errorMessage(new Error("Network down"), FALLBACK)).toBe(
       "Network down"

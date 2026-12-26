@@ -86,19 +86,23 @@ describe("EventTabs", () => {
     calls.blocks.mockReset().mockResolvedValue([]);
   });
 
-  it("splits the event into its schedule, availability and settings", async () => {
+  it("splits the event into its form, responses, availability and settings", async () => {
     calls.blocks.mockResolvedValue([block]);
 
     renderWithRouter(<EventTabs event={eventFixture()} userId={USER_ID} />);
 
-    await screen.findByRole("tab", { name: "Schedule" });
+    await screen.findByRole("tab", { name: "Responses" });
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Schedule",
+      "Form",
+      "Responses",
       "Availability",
       "Settings",
     ]);
+    expect(screen.getByRole("tab", { name: "Form" }).getAttribute("href")).toBe(
+      `/events/${EVENT_ID}/form`
+    );
     expect(
-      screen.getByRole("tab", { name: "Schedule" }).getAttribute("href")
+      screen.getByRole("tab", { name: "Responses" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}`);
     expect(
       screen.getByRole("tab", { name: "Availability" }).getAttribute("href")
@@ -120,7 +124,8 @@ describe("EventTabs", () => {
   });
 
   it.each([
-    { current: "Schedule", path: `/events/${EVENT_ID}` },
+    { current: "Form", path: `/events/${EVENT_ID}/form` },
+    { current: "Responses", path: `/events/${EVENT_ID}` },
     { current: NOT_SET, path: `/events/${EVENT_ID}/availability` },
     { current: "Settings", path: `/events/${EVENT_ID}/settings` },
   ])(
@@ -131,13 +136,15 @@ describe("EventTabs", () => {
       const availability = await screen.findByRole("tab", { name: NOT_SET });
 
       expect(screen.getAllByRole("tab")).toEqual([
-        screen.getByRole("tab", { name: "Schedule" }),
+        screen.getByRole("tab", { name: "Form" }),
+        screen.getByRole("tab", { name: "Responses" }),
         availability,
         screen.getByRole("tab", { name: "Settings" }),
       ]);
       expect(
         screen.getAllByRole("tab").map((tab) => tab.getAttribute("href"))
       ).toEqual([
+        `/events/${EVENT_ID}/form`,
         `/events/${EVENT_ID}`,
         `/events/${EVENT_ID}/availability`,
         `/events/${EVENT_ID}/settings`,

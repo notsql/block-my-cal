@@ -1,5 +1,5 @@
 import type { EventSettings } from "@bmc/models/event";
-import { EventFormat, EventMode } from "@bmc/models/event";
+import { EventAccess, EventFormat, EventMode } from "@bmc/models/event";
 import {
   FieldGroup,
   FieldLegend,
@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 import { withForm } from "@/components/form/use-app-form";
 
+import { AllowedEmailsField } from "./allowed-emails-field";
 import { DeadlineField } from "./deadline-field";
 import { EventDatesField } from "./event-dates-field";
 import {
@@ -26,6 +27,11 @@ const selectFormat = (state: { values: EventSettings }): EventFormat =>
   state.values.format;
 const selectMode = (state: { values: EventSettings }): EventMode =>
   state.values.mode;
+
+const selectAccess = (state: { values: EventSettings }): EventAccess =>
+  state.values.access;
+const selectHasList = (state: { values: EventSettings }): boolean =>
+  (state.values.allowedEmails ?? []).length > 0;
 
 // Every event setting, shared by Create and Settings so the two never drift apart.
 export const EventSettingsFields = withForm({
@@ -94,6 +100,31 @@ export const EventSettingsFields = withForm({
       </>
     );
 
+    const emailRules = (
+      <>
+        <form.AppField name="allowedEmails">
+          {() => <AllowedEmailsField />}
+        </form.AppField>
+        <form.Subscribe selector={selectHasList}>
+          {(hasList) => (
+            <form.AppField name="verifyEmail">
+              {(field) => (
+                <field.SwitchField
+                  alwaysOn={hasList}
+                  description={
+                    hasList
+                      ? "Always on when you limit who can book."
+                      : "Guests enter a code we email them before they book."
+                  }
+                  label="Verify emails"
+                />
+              )}
+            </form.AppField>
+          )}
+        </form.Subscribe>
+      </>
+    );
+
     return (
       <>
         <FieldSet>
@@ -153,6 +184,11 @@ export const EventSettingsFields = withForm({
                 />
               )}
             </form.AppField>
+            {showAll ? (
+              <form.Subscribe selector={selectAccess}>
+                {(access) => (access === EventAccess.Open ? emailRules : null)}
+              </form.Subscribe>
+            ) : null}
             <form.AppField
               listeners={{ onChange: clearDeadlineUnlessBulk }}
               name="mode"

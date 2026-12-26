@@ -3,6 +3,7 @@ import { Button, buttonVariants } from "@bmc/ui/components/button";
 import { useState } from "react";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
+import { hasQuestions } from "@/components/booking/form-answers";
 import { useFormat } from "@/components/use-format";
 
 import { AcceptMeetingButton } from "./accept-meeting-button";
@@ -10,7 +11,7 @@ import { AddToCalendar } from "./add-to-calendar";
 import { canChangeTimes, whatHappensNext } from "./booking-steps";
 import { BookingSummary } from "./booking-summary";
 import { CancelBookingButton } from "./cancel-booking-button";
-import { ChangeTimesForm } from "./change-times-form";
+import { ChangeTimes } from "./change-times";
 import { ChooseTimes } from "./choose-times";
 import type { GuestBooking } from "./guest-booking-types";
 import { MeetingSummary } from "./meeting-summary";
@@ -30,6 +31,7 @@ export const GuestBookingBody = ({
   const format = useFormat();
   const [changing, setChanging] = useState(false);
   const canChange = canChangeTimes(booking.status, event);
+  const asksQuestions = hasQuestions(event.form ?? []);
   const startChanging = () => {
     setChanging(true);
   };
@@ -117,19 +119,13 @@ export const GuestBookingBody = ({
 
   if (changing && canChange) {
     return (
-      <div className="flex flex-col gap-8">
-        <StatusPanel
-          description="Your new times replace the ones you picked before."
-          title="Change your times"
-        />
-        <ChangeTimesForm
-          booking={booking}
-          event={event}
-          localTimeZone={localTimeZone}
-          onKeep={stopChanging}
-          token={token}
-        />
-      </div>
+      <ChangeTimes
+        booking={booking}
+        event={event}
+        localTimeZone={localTimeZone}
+        onKeep={stopChanging}
+        token={token}
+      />
     );
   }
 
@@ -149,7 +145,7 @@ export const GuestBookingBody = ({
         <>
           {canChange ? (
             <Button onClick={startChanging} variant="outline">
-              Change times
+              {asksQuestions ? "Change times or answers" : "Change times"}
             </Button>
           ) : null}
           <CancelBookingButton hasMeeting={false} token={token} />

@@ -31,6 +31,7 @@ import {
   getPublicEvent,
   listEventsForUser,
   openEvent,
+  requiresVerification,
 } from "../services/event.service";
 import { getDashboard } from "../services/event-dashboard.service";
 import { updateEventWithRepairs } from "../services/meeting-repair.service";
@@ -49,6 +50,7 @@ const eventDetail = async (context: {
   member: { role: MemberRole };
 }) => ({
   ...context.event,
+  verifyEmail: requiresVerification(context.event),
   role: context.member.role,
   ...(await legacyConnectorFields(context.db, context.event.id)),
 });

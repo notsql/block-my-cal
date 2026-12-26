@@ -1,4 +1,3 @@
-import { eventSettingsSchema } from "@bmc/models/event";
 import { Alert, AlertDescription } from "@bmc/ui/components/alert";
 import { Button } from "@bmc/ui/components/button";
 import { revalidateLogic, useStore } from "@tanstack/react-form";
@@ -7,6 +6,10 @@ import { useBlocker } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 
+import {
+  settingsFormSchema,
+  settingsToSave,
+} from "@/components/event-settings/email-rules";
 import { EventSettingsFields } from "@/components/event-settings/event-settings-fields";
 import { ActionBar } from "@/components/form/action-bar";
 import { useAppForm } from "@/components/form/use-app-form";
@@ -41,13 +44,15 @@ export const SettingsForm = ({ event }: { event: EventDetail }) => {
   const form = useAppForm({
     defaultValues: eventToSettings(event),
     validationLogic: revalidateLogic(),
-    validators: { onDynamic: eventSettingsSchema },
+    validators: { onDynamic: settingsFormSchema },
     onSubmit: async ({ value, formApi }) => {
+      const settings = settingsToSave(value);
+
       await updateEvent
-        .mutateAsync({ eventId: event.id, ...value })
+        .mutateAsync({ eventId: event.id, ...settings })
         .then(() => {
           // The saved values become the new baseline, so nothing reads as unsaved.
-          formApi.reset(value);
+          formApi.reset(settings);
         })
         .catch(() => undefined);
     },

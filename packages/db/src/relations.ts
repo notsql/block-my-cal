@@ -5,7 +5,10 @@ import { availabilityBlock } from "./schema/availability-block";
 import { event } from "./schema/event";
 import { eventConnection } from "./schema/event-connection";
 import { eventMember } from "./schema/event-member";
+import { formItem } from "./schema/form-item";
 import { guest } from "./schema/guest";
+import { guestAnswer } from "./schema/guest-answer";
+import { guestEmailCode } from "./schema/guest-email-code";
 import { guestSlotChoice } from "./schema/guest-slot-choice";
 import { guestTeam } from "./schema/guest-team";
 import { job } from "./schema/job";
@@ -27,7 +30,10 @@ const schema = {
   event,
   eventConnection,
   eventMember,
+  formItem,
   guest,
+  guestAnswer,
+  guestEmailCode,
   guestSlotChoice,
   guestTeam,
   job,
@@ -78,6 +84,41 @@ export const relations = defineRelations(schema, (r) => ({
     connections: r.many.eventConnection({
       from: r.event.id,
       to: r.eventConnection.eventId,
+    }),
+    form: r.many.formItem({ from: r.event.id, to: r.formItem.eventId }),
+    guestEmailCodes: r.many.guestEmailCode({
+      from: r.event.id,
+      to: r.guestEmailCode.eventId,
+    }),
+  },
+  formItem: {
+    event: r.one.event({
+      from: r.formItem.eventId,
+      to: r.event.id,
+      optional: false,
+    }),
+    answers: r.many.guestAnswer({
+      from: r.formItem.id,
+      to: r.guestAnswer.itemId,
+    }),
+  },
+  guestAnswer: {
+    guest: r.one.guest({
+      from: r.guestAnswer.guestId,
+      to: r.guest.id,
+      optional: false,
+    }),
+    item: r.one.formItem({
+      from: r.guestAnswer.itemId,
+      to: r.formItem.id,
+      optional: false,
+    }),
+  },
+  guestEmailCode: {
+    event: r.one.event({
+      from: r.guestEmailCode.eventId,
+      to: r.event.id,
+      optional: false,
     }),
   },
   eventConnection: {
@@ -163,6 +204,10 @@ export const relations = defineRelations(schema, (r) => ({
     slotChoices: r.many.guestSlotChoice({
       from: r.guest.id,
       to: r.guestSlotChoice.guestId,
+    }),
+    answers: r.many.guestAnswer({
+      from: r.guest.id,
+      to: r.guestAnswer.guestId,
     }),
     meetingGuests: r.many.meetingGuest({
       from: r.guest.id,

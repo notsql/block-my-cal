@@ -70,7 +70,7 @@ describe("EventBar", () => {
     ).toBe("/events");
     screen.getByRole("button", { name: "Share" });
     screen.getByRole("button", { name: "Collaborators" });
-    screen.getByRole("tab", { name: "Schedule" });
+    screen.getByRole("tab", { name: "Responses" });
     expect(screen.queryByRole("button", { name: "Event actions" })).toBeNull();
   });
 

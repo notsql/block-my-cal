@@ -1,0 +1,61 @@
+import type { FormItemView } from "@bmc/models/form-item";
+import { cn } from "@bmc/ui/lib/utils";
+
+import { DragHandle } from "./drag-handle";
+import { editButtonId } from "./element-ids";
+import type { FormBlock } from "./form-blocks";
+import { ItemActions } from "./item-actions";
+import { ItemForm } from "./item-form";
+import { LandingLine } from "./landing-line";
+import type { Builder } from "./use-form-builder";
+
+// A section's title and description, with its controls.
+export const BlockHeader = ({
+  block,
+  builder,
+  section,
+}: {
+  block: FormBlock;
+  builder: Builder;
+  section: FormItemView;
+}) => {
+  const { drag } = builder;
+  const editorId = editButtonId(section.id);
+
+  if (builder.openEditor === editorId) {
+    return (
+      <div className="px-5 py-4 sm:px-8 md:px-6">
+        <ItemForm
+          builder={builder}
+          isSection
+          item={section}
+          openerId={editorId}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "relative flex items-start gap-3 px-5 py-4 sm:px-8 md:px-6",
+        drag.dragged === section.id && "opacity-50"
+      )}
+      {...drag.rowProps(section.id)}
+    >
+      <DragHandle drag={drag} itemId={section.id} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h3 className="text-base font-semibold wrap-break-word">
+          {section.label}
+        </h3>
+        {section.description === "" ? null : (
+          <p className="text-muted-foreground max-w-prose wrap-break-word whitespace-pre-line">
+            {section.description}
+          </p>
+        )}
+      </div>
+      <ItemActions block={block} builder={builder} item={section} />
+      {drag.landsAfter(section.id) ? <LandingLine /> : null}
+    </div>
+  );
+};

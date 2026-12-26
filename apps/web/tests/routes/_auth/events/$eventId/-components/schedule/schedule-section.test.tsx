@@ -92,7 +92,21 @@ vi.mock("@/utils/orpc", () => {
         set: mutation(calls.setBlocks),
         list: { key: () => ["availabilityBlock", "list"] },
       },
+      form: {
+        get: {
+          queryOptions: ({ input }: { input: unknown }) => ({
+            queryKey: ["form", "get", input],
+            queryFn: () => Promise.resolve([]),
+          }),
+        },
+      },
       guest: {
+        answers: {
+          queryOptions: ({ input }: { input: unknown }) => ({
+            queryKey: ["guest", "answers", input],
+            queryFn: () => Promise.resolve([]),
+          }),
+        },
         invite: mutation(calls.invite),
         remove: mutation(calls.remove),
         list: { key: () => ["guest", "list"] },

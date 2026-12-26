@@ -25,7 +25,9 @@ export const GuestBookingLoader = ({ token }: { token: string }) => {
     booking.refetch();
   };
 
-  if (isNotFound(booking.error)) {
+  // Once it has loaded, a refetch that fails changes nothing: the guest may be part way through
+  // changing their answers.
+  if (booking.data === undefined && isNotFound(booking.error)) {
     return (
       <div className="w-full max-w-2xl">
         <BookingNotice title="This link doesn't work">
@@ -46,7 +48,7 @@ export const GuestBookingLoader = ({ token }: { token: string }) => {
     );
   }
 
-  if (booking.error !== null) {
+  if (booking.data === undefined && booking.error !== null) {
     return (
       <div className="w-full max-w-2xl">
         <BookingNotice

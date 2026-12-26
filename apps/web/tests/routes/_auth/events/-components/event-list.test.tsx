@@ -23,6 +23,8 @@ const event: EventListItem = {
   endsOn: "2027-01-23",
   bulkDeadline: null,
   autoReassign: false,
+  allowedEmails: [],
+  verifyEmail: false,
   video: "google_meet",
   videoUrl: null,
   status: "open",

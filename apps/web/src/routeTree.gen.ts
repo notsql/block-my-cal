@@ -27,6 +27,7 @@ import { Route as AuthEventsEventIdIndexRouteImport } from './routes/_auth/event
 import { Route as AuthEventsEventIdSettingsRouteRouteImport } from './routes/_auth/events/$eventId/settings/route'
 import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/new/index'
 import { Route as AuthEventsEventIdAvailabilityIndexRouteImport } from './routes/_auth/events/$eventId/availability/index'
+import { Route as AuthEventsEventIdFormIndexRouteImport } from './routes/_auth/events/$eventId/form/index'
 import { Route as AuthEventsEventIdSettingsIndexRouteImport } from './routes/_auth/events/$eventId/settings/index'
 import { Route as AuthEventsEventIdSettingsConnectorsIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/index'
 import { Route as AuthEventsEventIdSettingsGeneralIndexRouteImport } from './routes/_auth/events/$eventId/settings/general/index'
@@ -132,6 +133,12 @@ const AuthEventsEventIdAvailabilityIndexRoute =
     path: '/availability/',
     getParentRoute: () => AuthEventsEventIdRouteRoute,
   } as any)
+const AuthEventsEventIdFormIndexRoute =
+  AuthEventsEventIdFormIndexRouteImport.update({
+    id: '/form/',
+    path: '/form/',
+    getParentRoute: () => AuthEventsEventIdRouteRoute,
+  } as any)
 const AuthEventsEventIdSettingsIndexRoute =
   AuthEventsEventIdSettingsIndexRouteImport.update({
     id: '/',
@@ -223,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/events/new/': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
+  '/events/$eventId/form/': typeof AuthEventsEventIdFormIndexRoute
   '/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
   '/events/$eventId/settings/connectors/': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
@@ -252,6 +260,7 @@ export interface FileRoutesByTo {
   '/events/$eventId': typeof AuthEventsEventIdIndexRoute
   '/events/new': typeof AuthEventsNewIndexRoute
   '/events/$eventId/availability': typeof AuthEventsEventIdAvailabilityIndexRoute
+  '/events/$eventId/form': typeof AuthEventsEventIdFormIndexRoute
   '/events/$eventId/settings': typeof AuthEventsEventIdSettingsIndexRoute
   '/events/$eventId/settings/connectors': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/events/$eventId/settings/general': typeof AuthEventsEventIdSettingsGeneralIndexRoute
@@ -285,6 +294,7 @@ export interface FileRoutesById {
   '/_auth/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/_auth/events/new/': typeof AuthEventsNewIndexRoute
   '/_auth/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
+  '/_auth/events/$eventId/form/': typeof AuthEventsEventIdFormIndexRoute
   '/_auth/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
   '/_auth/events/$eventId/settings/connectors/': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/_auth/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
@@ -318,6 +328,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/'
     | '/events/new/'
     | '/events/$eventId/availability/'
+    | '/events/$eventId/form/'
     | '/events/$eventId/settings/'
     | '/events/$eventId/settings/connectors/'
     | '/events/$eventId/settings/general/'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/events/$eventId'
     | '/events/new'
     | '/events/$eventId/availability'
+    | '/events/$eventId/form'
     | '/events/$eventId/settings'
     | '/events/$eventId/settings/connectors'
     | '/events/$eventId/settings/general'
@@ -379,6 +391,7 @@ export interface FileRouteTypes {
     | '/_auth/events/$eventId/'
     | '/_auth/events/new/'
     | '/_auth/events/$eventId/availability/'
+    | '/_auth/events/$eventId/form/'
     | '/_auth/events/$eventId/settings/'
     | '/_auth/events/$eventId/settings/connectors/'
     | '/_auth/events/$eventId/settings/general/'
@@ -533,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdAvailabilityIndexRouteImport
       parentRoute: typeof AuthEventsEventIdRouteRoute
     }
+    '/_auth/events/$eventId/form/': {
+      id: '/_auth/events/$eventId/form/'
+      path: '/form'
+      fullPath: '/events/$eventId/form/'
+      preLoaderRoute: typeof AuthEventsEventIdFormIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdRouteRoute
+    }
     '/_auth/events/$eventId/settings/': {
       id: '/_auth/events/$eventId/settings/'
       path: '/'
@@ -671,6 +691,7 @@ interface AuthEventsEventIdRouteRouteChildren {
   AuthEventsEventIdSettingsRouteRoute: typeof AuthEventsEventIdSettingsRouteRouteWithChildren
   AuthEventsEventIdIndexRoute: typeof AuthEventsEventIdIndexRoute
   AuthEventsEventIdAvailabilityIndexRoute: typeof AuthEventsEventIdAvailabilityIndexRoute
+  AuthEventsEventIdFormIndexRoute: typeof AuthEventsEventIdFormIndexRoute
 }
 
 const AuthEventsEventIdRouteRouteChildren: AuthEventsEventIdRouteRouteChildren =
@@ -680,6 +701,7 @@ const AuthEventsEventIdRouteRouteChildren: AuthEventsEventIdRouteRouteChildren =
     AuthEventsEventIdIndexRoute: AuthEventsEventIdIndexRoute,
     AuthEventsEventIdAvailabilityIndexRoute:
       AuthEventsEventIdAvailabilityIndexRoute,
+    AuthEventsEventIdFormIndexRoute: AuthEventsEventIdFormIndexRoute,
   }
 
 const AuthEventsEventIdRouteRouteWithChildren =

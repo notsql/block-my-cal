@@ -48,6 +48,10 @@ export const event = pgTable(
     // The organiser's own link, for custom video only.
     videoUrl: text("video_url"),
     autoReassign: boolean("auto_reassign").default(false).notNull(),
+    // Who may book through the open link: addresses, or domains as "@example.com". Anyone when
+    // empty; when not, addresses are verified whatever `verifyEmail` says.
+    allowedEmails: text("allowed_emails").array().default([]).notNull(),
+    verifyEmail: boolean("verify_email").default(false).notNull(),
     status: eventStatus("status").default(EventStatus.Draft).notNull(),
     ...timestamps,
   },

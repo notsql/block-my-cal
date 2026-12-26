@@ -46,6 +46,13 @@ export const BookingLoader = ({ slug }: { slug: string }) => {
     event.refetch();
   };
 
+  // Even if fetching it again has failed since: the guest may be filling in the form.
+  if (event.data !== undefined) {
+    return (
+      <BookingContent event={event.data} localTimeZone={localTimeZone()} />
+    );
+  }
+
   if (errorCode(event.error) === "NOT_FOUND") {
     return (
       <EventUnavailable
@@ -82,9 +89,5 @@ export const BookingLoader = ({ slug }: { slug: string }) => {
     );
   }
 
-  if (event.data === undefined) {
-    return <BookingSkeleton />;
-  }
-
-  return <BookingContent event={event.data} localTimeZone={localTimeZone()} />;
+  return <BookingSkeleton />;
 };

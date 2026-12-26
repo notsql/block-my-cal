@@ -8,6 +8,7 @@ import type { ConnectorKind } from "@bmc/models/connector";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
 import { EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
+import type { AnyColumn } from "drizzle-orm";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
@@ -31,7 +32,15 @@ export const eventNotFound = () =>
 // What booking needs to know about an event.
 export type BookableEvent = Pick<
   Event,
-  "id" | "name" | "access" | "mode" | "status" | "maxTeams" | "bulkDeadline"
+  | "access"
+  | "allowedEmails"
+  | "bulkDeadline"
+  | "id"
+  | "maxTeams"
+  | "mode"
+  | "name"
+  | "status"
+  | "verifyEmail"
 >;
 
 export const bookableColumns = {
@@ -42,7 +51,16 @@ export const bookableColumns = {
   status: true,
   maxTeams: true,
   bulkDeadline: true,
+  allowedEmails: true,
+  verifyEmail: true,
 } as const;
+
+// An allowed list means nothing unless addresses are verified, so having one always asks for it.
+export const requiresVerification = ({
+  allowedEmails,
+  verifyEmail,
+}: Pick<Event, "allowedEmails" | "verifyEmail">): boolean =>
+  verifyEmail || allowedEmails.length > 0;
 
 export const findEvent = async (
   db: Database,
@@ -65,6 +83,16 @@ export const findBookableEvent = async (
 ): Promise<BookableEvent | undefined> =>
   await db.query.event.findFirst({
     where: { publicSlug: slug, status: { in: PUBLIC_STATUSES } },
+    columns: bookableColumns,
+  });
+
+// Drafts too, unlike findBookableEvent.
+export const findEventBySlug = async (
+  db: Database,
+  slug: string
+): Promise<BookableEvent | undefined> =>
+  await db.query.event.findFirst({
+    where: { publicSlug: slug },
     columns: bookableColumns,
   });
 
@@ -395,7 +423,23 @@ export const publicEventQuery = {
     bulkDeadline: true,
     status: true,
   },
+  extras: {
+    // As requiresVerification, in SQL so that the allowed list is never read here.
+    verifyEmail: (t: { allowedEmails: AnyColumn; verifyEmail: AnyColumn }) =>
+      sql<boolean>`(${t.verifyEmail} or cardinality(${t.allowedEmails}) > 0)`,
+  },
   with: {
+    form: {
+      columns: {
+        id: true,
+        kind: true,
+        label: true,
+        description: true,
+        options: true,
+        required: true,
+      },
+      orderBy: { position: "asc", id: "asc" },
+    },
     teams: {
       columns: { id: true, name: true },
       orderBy: { name: "asc" },

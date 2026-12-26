@@ -97,6 +97,90 @@ describe("event controller", () => {
     });
   });
 
+  describe("email rules", () => {
+    const create = async (rules = {}) =>
+      await call(
+        appRouter.event.create,
+        { ...eventSettings, ...rules },
+        { context: contextFor(db, alice) }
+      );
+
+    const update = async (eventId: string, rules = {}) =>
+      await call(
+        appRouter.event.update,
+        { eventId, ...eventSettings, ...rules },
+        { context: contextFor(db, alice) }
+      );
+
+    const get = async (eventId: string) =>
+      await call(
+        appRouter.event.get,
+        { eventId },
+        { context: contextFor(db, alice) }
+      );
+
+    it("lets anyone book unverified when none are given", async () => {
+      const { id } = await create();
+
+      expect(await get(id)).toMatchObject({
+        allowedEmails: [],
+        verifyEmail: false,
+      });
+    });
+
+    it("stores them on create, tidied", async () => {
+      const { id } = await create({
+        allowedEmails: [" Gina@Example.com ", "@U.NUS.edu", "gina@example.com"],
+        verifyEmail: true,
+      });
+
+      expect(await get(id)).toMatchObject({
+        allowedEmails: ["gina@example.com", "@u.nus.edu"],
+        verifyEmail: true,
+      });
+    });
+
+    it("changes them on update", async () => {
+      const { id } = await create({
+        allowedEmails: ["gina@example.com"],
+        verifyEmail: true,
+      });
+
+      await update(id, { allowedEmails: ["@example.com"], verifyEmail: true });
+      expect(await get(id)).toMatchObject({
+        allowedEmails: ["@example.com"],
+        verifyEmail: true,
+      });
+
+      await update(id, { allowedEmails: [], verifyEmail: false });
+      expect(await get(id)).toMatchObject({
+        allowedEmails: [],
+        verifyEmail: false,
+      });
+    });
+
+    it("keeps them when an update leaves them out", async () => {
+      const { id } = await create({
+        allowedEmails: ["@u.nus.edu"],
+        verifyEmail: true,
+      });
+
+      await update(id, { name: "Renamed" });
+
+      expect(await get(id)).toMatchObject({
+        name: "Renamed",
+        allowedEmails: ["@u.nus.edu"],
+        verifyEmail: true,
+      });
+    });
+
+    it("refuses an entry that is neither an address nor a domain", async () => {
+      await expect(
+        create({ allowedEmails: ["u.nus.edu"] })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
   describe("get", () => {
     it("includes the caller's role on the event", async () => {
       const created = await insertEvent(db);

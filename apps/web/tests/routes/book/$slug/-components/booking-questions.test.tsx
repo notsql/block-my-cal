@@ -1,0 +1,486 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  aboutYou,
+  diet,
+  driver,
+  experience,
+  logistics,
+  motivation,
+  studentNumber,
+  year,
+} from "../../../../components/booking/form-fixture";
+import {
+  calls,
+  refusal,
+  resetCalls,
+} from "../../../../components/booking/guest-orpc-mock";
+import {
+  publicEventFixture,
+  SLUG,
+} from "../../../../components/booking/public-event-fixture";
+import {
+  follows,
+  hasFocus,
+  isChecked,
+  isInvalid,
+  queryQuestion,
+  question,
+} from "../../../../components/booking/question-queries";
+import {
+  atStep,
+  backTo,
+  currentStep,
+  emailField,
+  fillDetails,
+  nextTo,
+  pickTen,
+  press,
+  renderBooking,
+  TEN,
+  TEN_LABEL,
+  type,
+  WHEN,
+  WHO,
+} from "./booking-flow";
+
+vi.mock(
+  "@/utils/orpc",
+  async () =>
+    (await import("../../../../components/booking/guest-orpc-mock")).orpcMock
+);
+
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => "Asia/Singapore",
+}));
+
+const BLANK = "Answer this question";
+
+const noTeams = (form: ReturnType<typeof studentNumber>[]) =>
+  publicEventFixture({ form, teams: [] });
+
+describe("booking an event with a form", () => {
+  beforeEach(() => {
+    resetCalls();
+  });
+
+  it("asks the first questions after the name and email", async () => {
+    await renderBooking(noTeams([studentNumber(), driver()]));
+
+    const number = question("textbox", "Student number");
+    expect(follows(emailField(), number)).toBe(true);
+    expect(follows(number, question("radiogroup", "Can you drive?"))).toBe(
+      true
+    );
+    screen.getByText("see your name, email, answers and the times you pick", {
+      exact: false,
+    });
+  });
+
+  it("gives each section a step, between the details and who to meet", async () => {
+    await renderBooking(
+      publicEventFixture({
+        form: [
+          studentNumber(),
+          aboutYou({ description: "So we can place you." }),
+          motivation(),
+          experience(),
+          driver(),
+        ],
+      })
+    );
+    expect(queryQuestion("textbox", "Why robotics?")).toBeNull();
+    fillDetails();
+
+    await nextTo("About you");
+    screen.getByText("So we can place you.");
+    question("textbox", "Why robotics?");
+    expect(queryQuestion("textbox", "Student number")).toBeNull();
+    expect(queryQuestion("radiogroup", "Can you drive?")).toBeNull();
+    screen.getByText("Step 2 of 5: About you");
+
+    await nextTo("Experience");
+    question("radiogroup", "Can you drive?");
+    screen.getByText("Step 3 of 5: Experience");
+
+    await nextTo(WHO);
+    await backTo("Experience");
+    await backTo("About you");
+    await backTo("Your details");
+  });
+
+  it("labels a section's step with its title", async () => {
+    await renderBooking(publicEventFixture({ form: [aboutYou()] }));
+
+    const steps = screen.getByRole("list", { name: "Steps" });
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent)
+    ).toEqual(["Details", "About you", "Who", "Times"]);
+  });
+
+  it("stops at a section with no questions, then goes on to the times", async () => {
+    await renderBooking(
+      noTeams([aboutYou({ description: "Nothing to fill in here." })])
+    );
+    fillDetails();
+
+    await nextTo("About you");
+    screen.getByText("Nothing to fill in here.");
+    await nextTo(WHEN);
+  });
+
+  it("moves focus to a section's heading", async () => {
+    await renderBooking(noTeams([aboutYou(), motivation()]));
+    fillDetails();
+
+    await nextTo("About you");
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "About you" })
+      );
+    });
+  });
+
+  it("shows name, email and question problems together", async () => {
+    await renderBooking(noTeams([studentNumber({ required: true })]));
+
+    press("Next");
+
+    await screen.findByText("Enter your name");
+    screen.getByText("Enter an email address like name@example.com");
+    screen.getByText(BLANK);
+    screen.getByRole("heading", { name: "Your details" });
+  });
+
+  it("goes to the first problem on the details, in page order", async () => {
+    await renderBooking(noTeams([studentNumber({ required: true })]));
+    const number = question("textbox", "Student number");
+    const nextFocuses = async (control: HTMLElement) => {
+      press("Next");
+      await waitFor(() => {
+        expect(document.activeElement).toBe(control);
+      });
+    };
+
+    await nextFocuses(screen.getByLabelText("Name"));
+    type(screen.getByLabelText("Name"), "Grace Hopper");
+    await nextFocuses(emailField());
+    type(emailField(), "grace@example.com");
+    await nextFocuses(number);
+  });
+
+  it("stays on the details until their questions are answered", async () => {
+    await renderBooking(
+      noTeams([studentNumber(), year({ required: true }), aboutYou()])
+    );
+    fillDetails();
+
+    press("Next");
+
+    await screen.findByText(BLANK);
+    await waitFor(() => {
+      expect(hasFocus(question("radiogroup", "Year of study"))).toBe(true);
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Second" }));
+    await nextTo("About you");
+  });
+
+  it("stays on a section with problems, at the first of them", async () => {
+    await renderBooking(
+      noTeams([
+        aboutYou(),
+        studentNumber(),
+        motivation({ required: true }),
+        diet({ required: true }),
+      ])
+    );
+    fillDetails();
+    await nextTo("About you");
+
+    press("Next");
+
+    expect(await screen.findAllByText(BLANK)).toHaveLength(2);
+    screen.getByRole("heading", { name: "About you" });
+    const reason = question("textbox", "Why robotics?");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(reason);
+    });
+
+    type(reason, "Robots");
+
+    await waitFor(() => {
+      expect(screen.getAllByText(BLANK)).toHaveLength(1);
+    });
+    expect(isInvalid(reason)).toBe(false);
+    expect(isInvalid(question("group", "Dietary needs"))).toBe(true);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Halal" }));
+    await nextTo(WHEN);
+  });
+
+  it("refuses text that is too long", async () => {
+    await renderBooking(noTeams([studentNumber()]));
+    fillDetails();
+    type(question("textbox", "Student number"), "a".repeat(501));
+
+    press("Next");
+
+    await screen.findByText("Keep it under 500 characters");
+    screen.getByRole("heading", { name: "Your details" });
+  });
+
+  it("goes back without checking, and keeps every answer", async () => {
+    await renderBooking(
+      noTeams([
+        studentNumber(),
+        aboutYou(),
+        motivation({ required: true }),
+        diet(),
+        driver(),
+      ])
+    );
+    fillDetails();
+    type(question("textbox", "Student number"), "A0123456X");
+    await nextTo("About you");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vegan" }));
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+
+    await backTo("Your details");
+
+    expect(screen.queryByText(BLANK)).toBeNull();
+    expect(question("textbox", "Student number")).toHaveProperty(
+      "value",
+      "A0123456X"
+    );
+    await nextTo("About you");
+    expect(isChecked(screen.getByRole("checkbox", { name: "Vegan" }))).toBe(
+      true
+    );
+    expect(isChecked(screen.getByRole("radio", { name: "No" }))).toBe(true);
+  });
+
+  it("books with the answers given", async () => {
+    await renderBooking(
+      noTeams([
+        studentNumber(),
+        year(),
+        aboutYou(),
+        motivation(),
+        diet(),
+        driver(),
+      ])
+    );
+    fillDetails();
+    type(question("textbox", "Student number"), "A0123456X");
+    fireEvent.click(screen.getByRole("radio", { name: "Second" }));
+    press("Clear answer to Year of study");
+    expect(isChecked(screen.getByRole("radio", { name: "Second" }))).toBe(
+      false
+    );
+    await nextTo("About you");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vegan" }));
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+    await nextTo(WHEN);
+    await pickTen();
+    press("Book");
+
+    await atStep("Check your email");
+    expect(calls.submit.mock.calls[0]?.[0]).toEqual({
+      slug: SLUG,
+      name: "Grace Hopper",
+      email: "grace@example.com",
+      teamIds: [],
+      slotStarts: [TEN],
+      answers: [
+        { itemId: studentNumber().id, value: "A0123456X" },
+        { itemId: diet().id, value: ["Vegan"] },
+        { itemId: driver().id, value: false },
+      ],
+    });
+  });
+
+  describe("when the organiser changes the form meanwhile", () => {
+    it("keeps the guest's section and answers", async () => {
+      const { changeEvent } = await renderBooking(
+        noTeams([aboutYou(), motivation()])
+      );
+      fillDetails();
+      await nextTo("About you");
+      type(question("textbox", "Why robotics?"), "Robots");
+
+      await changeEvent(
+        noTeams([experience(), driver(), aboutYou(), motivation(), diet()])
+      );
+
+      // The question added shows that the change has arrived.
+      await waitFor(() => {
+        question("group", "Dietary needs");
+      });
+      screen.getByRole("heading", { name: "About you" });
+      expect(currentStep()).toBe("About you");
+      expect(question("textbox", "Why robotics?")).toHaveProperty(
+        "value",
+        "Robots"
+      );
+      await backTo("Experience");
+      await backTo("Your details");
+      expect(emailField()).toHaveProperty("value", "grace@example.com");
+    });
+
+    it("keeps the guest at the times, with their picks", async () => {
+      const { changeEvent } = await renderBooking(noTeams([]));
+      fillDetails();
+      await nextTo(WHEN);
+      await pickTen();
+
+      await changeEvent(noTeams([aboutYou()]));
+
+      await waitFor(() => {
+        expect(screen.getAllByRole("listitem")[1]?.textContent).toBe(
+          "About you"
+        );
+      });
+      screen.getByRole("heading", { name: WHEN });
+      expect(
+        screen
+          .getByRole("button", { name: TEN_LABEL })
+          .getAttribute("aria-pressed")
+      ).toBe("true");
+    });
+
+    it.each([
+      ["the next section", [aboutYou(), logistics()], "Logistics"],
+      ["the times", [aboutYou()], WHEN],
+    ])(
+      "takes a guest whose section is gone to %s",
+      async (_case, form, heading) => {
+        const { changeEvent } = await renderBooking(
+          noTeams([aboutYou(), experience(), driver(), logistics()])
+        );
+        fillDetails();
+        await nextTo("About you");
+        await nextTo("Experience");
+
+        await changeEvent(noTeams(form));
+
+        await atStep(heading);
+        expect(
+          screen.queryByRole("heading", { name: "Experience" })
+        ).toBeNull();
+      }
+    );
+  });
+
+  it("drops only the picks that are no longer options", async () => {
+    const { changeEvent } = await renderBooking(noTeams([year(), diet()]));
+    fillDetails();
+    fireEvent.click(screen.getByRole("radio", { name: "Second" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vegan" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Halal" }));
+
+    await changeEvent(
+      noTeams([
+        year({ options: ["First", "Third"] }),
+        diet({ options: ["Halal", "No nuts"] }),
+      ])
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("checkbox", { name: "Vegan" })).toBeNull();
+    });
+    await nextTo(WHEN);
+    await pickTen();
+    press("Book");
+
+    await atStep("Check your email");
+    expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
+      answers: [{ itemId: diet().id, value: ["Halal"] }],
+    });
+  });
+
+  it("asks a required question again once its pick is gone", async () => {
+    const { changeEvent } = await renderBooking(
+      noTeams([year({ required: true })])
+    );
+    fillDetails();
+    fireEvent.click(screen.getByRole("radio", { name: "Second" }));
+
+    await changeEvent(
+      noTeams([year({ options: ["First", "Third"], required: true })])
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("radio", { name: "Second" })).toBeNull();
+    });
+    press("Next");
+
+    await screen.findByText(BLANK);
+    fireEvent.click(screen.getByRole("radio", { name: "Third" }));
+    await nextTo(WHEN);
+  });
+
+  it.each([
+    ["the connection drops", new TypeError("Failed to fetch")],
+    ["the event is unpublished", refusal("FORBIDDEN", "Not published yet")],
+    ["the event is gone", refusal("NOT_FOUND", "Event not found")],
+  ])("keeps the form and answers when %s", async (_case, error) => {
+    const { failRefetch } = await renderBooking(
+      noTeams([aboutYou(), motivation()])
+    );
+    fillDetails();
+    await nextTo("About you");
+    type(question("textbox", "Why robotics?"), "Robots");
+
+    await failRefetch(error);
+
+    expect(calls.getPublic).toHaveBeenCalledTimes(2);
+    expect(question("textbox", "Why robotics?")).toHaveProperty(
+      "value",
+      "Robots"
+    );
+    await backTo("Your details");
+    expect(emailField()).toHaveProperty("value", "grace@example.com");
+  });
+
+  it("fetches the form again when its answers are refused", async () => {
+    await renderBooking(noTeams([studentNumber()]));
+    fillDetails();
+    type(question("textbox", "Student number"), "A0123456X");
+    await nextTo(WHEN);
+    await pickTen();
+    calls.submit.mockRejectedValueOnce(
+      refusal("BAD_REQUEST", "Answer the required questions")
+    );
+    calls.getPublic.mockResolvedValue(
+      noTeams([studentNumber(), aboutYou(), motivation({ required: true })])
+    );
+
+    press("Book");
+
+    await screen.findByText("Answer the required questions");
+    await waitFor(() => {
+      expect(calls.getPublic).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(screen.getAllByRole("listitem")[1]?.textContent).toBe("About you");
+    });
+    screen.getByRole("heading", { name: WHEN });
+    screen.getByText("Answer the required questions");
+
+    await backTo("About you");
+    type(question("textbox", "Why robotics?"), "Robots");
+    await nextTo(WHEN);
+    press("Book");
+
+    await atStep("Check your email");
+    expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({
+      slotStarts: [TEN],
+      answers: [
+        { itemId: studentNumber().id, value: "A0123456X" },
+        { itemId: motivation().id, value: "Robots" },
+      ],
+    });
+  });
+});

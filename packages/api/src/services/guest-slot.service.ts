@@ -58,7 +58,7 @@ const isPastDeadline = (found: BookableEvent, now: Date): boolean =>
 const isTakingChoices = (found: BookableEvent, now: Date): boolean =>
   found.status === EventStatus.Open && !isPastDeadline(found, now);
 
-const assertTakingChoices = (found: BookableEvent, now: Date): void => {
+export const assertTakingChoices = (found: BookableEvent, now: Date): void => {
   if (found.status !== EventStatus.Open) {
     throw moduleError(
       MODULE,

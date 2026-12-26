@@ -72,6 +72,8 @@ describe("SettingsForm", () => {
       maxTeams: null,
       requireRoom: false,
       autoReassign: false,
+      allowedEmails: [],
+      verifyEmail: false,
     });
   });
 

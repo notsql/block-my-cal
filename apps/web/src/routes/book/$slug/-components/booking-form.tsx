@@ -1,46 +1,42 @@
 import { Button } from "@bmc/ui/components/button";
 import { FieldError, FieldGroup } from "@bmc/ui/components/field";
-import { ORPCError } from "@orpc/client";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { TimesField } from "@/components/booking/choices-fields";
+import {
+  formSections,
+  hasQuestions,
+  toFormAnswers,
+} from "@/components/booking/form-answers";
 import { PickedBar } from "@/components/booking/picked-bar";
 import { PrivacyNote } from "@/components/booking/privacy-note";
+import { QuestionFields } from "@/components/booking/question-fields";
 import { StepHeading } from "@/components/booking/step-heading";
 import { TeamPicker } from "@/components/booking/team-picker";
+import { useAnswers } from "@/components/booking/use-answers";
 import { useChoices } from "@/components/booking/use-choices";
+import {
+  FIRST_PROBLEM,
+  useFocusRequest,
+} from "@/components/booking/use-focus-request";
+import { FormAlert } from "@/components/form/form-alert";
 import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
-import { orpc } from "@/utils/orpc";
+import { isRefusal } from "@/lib/is-refusal";
+import { client, orpc } from "@/utils/orpc";
 import { BookedMessage } from "./booked-message";
 import { BookingSteps } from "./booking-steps";
+import { StepId, stepsOf } from "./form-steps";
+import { SectionStep } from "./section-step";
 import { StepActions } from "./step-actions";
+import { useStep } from "./use-step";
+import { COULD_NOT_SEND, VerifyStep } from "./verify-step";
 
 const COULD_NOT_BOOK = "We couldn't book your times. Try again.";
 const NO_TEAM = "Choose who you'd like to meet.";
-
-const Step = {
-  Details: "details",
-  Teams: "teams",
-  Times: "times",
-} as const;
-type Step = (typeof Step)[keyof typeof Step];
-
-const STEP_LABEL: Record<Step, string> = {
-  [Step.Details]: "Details",
-  [Step.Teams]: "Who",
-  [Step.Times]: "Times",
-};
-
-// Where focus lands on arriving at each step.
-const STEP_HEADING: Record<Step, string> = {
-  [Step.Details]: "#details-heading",
-  [Step.Teams]: "#teams-heading",
-  [Step.Times]: "#times-heading",
-};
 
 const EMAIL_INPUT = 'input[name="email"]';
 
@@ -50,16 +46,18 @@ interface Booked {
   timeCount: number;
 }
 
+interface Verified {
+  email: string;
+  proof: string;
+}
+
 const detailsSchema = z.object({
   name: z.string().trim().min(1, "Enter your name"),
   email: z.email("Enter an email address like name@example.com"),
 });
 
-// Who to meet is asked only when there is a choice: one team, or none (All), is chosen for them.
-const stepsOf = (event: PublicEvent): Step[] =>
-  event.teams.length > 1
-    ? [Step.Details, Step.Teams, Step.Times]
-    : [Step.Details, Step.Times];
+const isSameAddress = (one: string, other: string): boolean =>
+  one.toLowerCase() === other.toLowerCase();
 
 export const BookingForm = ({
   event,
@@ -70,98 +68,188 @@ export const BookingForm = ({
 }) => {
   // Started straight away, so the times load while the guest types their details.
   const choices = useChoices(event);
-  const steps = stepsOf(event);
-  const [stepIndex, setStepIndex] = useState(0);
+  const formItems = event.form ?? [];
+  const verifiesEmail = event.verifyEmail === true;
+  const { details, sections } = formSections(formItems);
+  const answers = useAnswers(formItems);
+  const steps = stepsOf(event, sections);
+  const requestFocus = useFocusRequest();
+  const { goBack, goNext, goToDetails, stepId } = useStep(
+    steps.map(({ id }) => id),
+    requestFocus
+  );
   const [teamError, setTeamError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [booked, setBooked] = useState<Booked | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
-  // Set on a move between steps; the first render leaves focus where the page put it.
-  const [focusOnArrival, setFocusOnArrival] = useState<string | null>(null);
+  // The address a code was sent to, while the guest is asked for it.
+  const [codeEmail, setCodeEmail] = useState<string | null>(null);
+  const [verified, setVerified] = useState<Verified | null>(null);
+  const queryClient = useQueryClient();
 
-  const step = steps[stepIndex] ?? Step.Details;
+  const stepIndex = steps.findIndex(({ id }) => id === stepId);
+  const part = steps[stepIndex]?.part;
 
   const submit = useMutation(orpc.guestBooking.submit.mutationOptions());
 
-  const goTo = (index: number, focus?: string) => {
-    const target = steps[index] ?? Step.Details;
-    setFocusOnArrival(focus ?? STEP_HEADING[target]);
-    setStepIndex(index);
+  // The organiser has changed the event since it was loaded.
+  const refetchEvent = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: orpc.event.getPublic.key({ input: { slug: event.publicSlug } }),
+    });
   };
 
-  const goBack = () => {
-    goTo(stepIndex - 1);
-  };
-
-  const goNext = () => {
-    goTo(stepIndex + 1);
-  };
-
-  useEffect(() => {
-    if (focusOnArrival === null) {
-      return;
-    }
-
-    formRef.current?.querySelector<HTMLElement>(focusOnArrival)?.focus();
-    setFocusOnArrival(null);
-  }, [focusOnArrival]);
+  const proofFor = (email: string): string | undefined =>
+    verified !== null && isSameAddress(verified.email, email)
+      ? verified.proof
+      : undefined;
 
   const form = useAppForm({
     defaultValues: { name: "", email: "" },
     validators: { onSubmit: detailsSchema },
-    onSubmitMeta: { book: false },
-    onSubmit: async ({ value, formApi, meta }) => {
-      if (!meta.book) {
-        goNext();
+    onSubmitMeta: { answered: true, book: false },
+    onSubmit: async ({ value, meta }) => {
+      const email = value.email.trim();
+
+      if (meta.book) {
+        await book(value.name.trim(), email);
         return;
       }
 
-      setSubmitError(null);
+      if (!meta.answered) {
+        requestFocus(FIRST_PROBLEM);
+        return;
+      }
 
-      const email = value.email.trim();
+      if (verifiesEmail && proofFor(email) === undefined) {
+        await askForCode(email);
+        return;
+      }
 
-      try {
-        await submit.mutateAsync({
-          slug: event.publicSlug,
-          name: value.name.trim(),
-          email,
-          teamIds: choices.teamIds,
-          slotStarts: choices.chosen,
-        });
-        setBooked({
-          email,
-          teamNames: event.teams
-            .filter(({ id }) => choices.teamIds.includes(id))
-            .map(({ name }) => name),
-          timeCount: choices.chosen.length,
-        });
-      } catch (error) {
-        const message = errorMessage(error, COULD_NOT_BOOK);
-
-        // The email is the thing to change: back to it, with the reason beside it.
-        if (error instanceof ORPCError && error.code === "CONFLICT") {
-          formApi.setFieldMeta("email", (fieldMeta) => ({
-            ...fieldMeta,
-            errorMap: { ...fieldMeta.errorMap, onSubmit: { message } },
-          }));
-          goTo(0, EMAIL_INPUT);
-          return;
-        }
-
-        setSubmitError(message);
+      goNext();
+    },
+    onSubmitInvalid: () => {
+      if (hasQuestions(formItems) || verifiesEmail) {
+        requestFocus(FIRST_PROBLEM);
       }
     },
   });
 
+  const setEmailError = (message: string | null) => {
+    form.setFieldMeta("email", (fieldMeta) => ({
+      ...fieldMeta,
+      errorMap: {
+        ...fieldMeta.errorMap,
+        onSubmit: message === null ? undefined : { message },
+      },
+    }));
+  };
+
+  // The email is the thing to change: back to it, with the reason beside it.
+  const refuseEmail = (message: string) => {
+    setEmailError(message);
+    setCodeEmail(null);
+    goToDetails(EMAIL_INPUT);
+  };
+
+  const askForCode = async (email: string) => {
+    try {
+      await client.guestBooking.sendCode({ slug: event.publicSlug, email });
+      // The address may have been edited while the code was on its way.
+      form.setFieldValue("email", email);
+      setCodeEmail(email);
+    } catch (error) {
+      const message = errorMessage(error, COULD_NOT_SEND);
+
+      if (isRefusal(error, "FORBIDDEN")) {
+        refuseEmail(message);
+        return;
+      }
+
+      setCodeError(message);
+
+      if (isRefusal(error, "BAD_REQUEST")) {
+        await refetchEvent();
+      }
+    }
+  };
+
+  const book = async (name: string, email: string) => {
+    setSubmitError(null);
+
+    try {
+      await submit.mutateAsync({
+        slug: event.publicSlug,
+        name,
+        email,
+        teamIds: choices.teamIds,
+        slotStarts: choices.chosen,
+        answers: toFormAnswers(formItems, answers.answers),
+        proof: proofFor(email),
+      });
+      setBooked({
+        email,
+        teamNames: event.teams
+          .filter(({ id }) => choices.teamIds.includes(id))
+          .map(({ name: teamName }) => teamName),
+        timeCount: choices.chosen.length,
+      });
+    } catch (error) {
+      const message = errorMessage(error, COULD_NOT_BOOK);
+
+      if (isRefusal(error, "CONFLICT")) {
+        refuseEmail(message);
+        return;
+      }
+
+      if (isRefusal(error, "FORBIDDEN")) {
+        setVerified(null);
+        refuseEmail(message);
+        // The event may only now ask for a verified address.
+        await refetchEvent();
+        return;
+      }
+
+      setSubmitError(message);
+
+      if (isRefusal(error, "BAD_REQUEST")) {
+        await refetchEvent();
+      }
+    }
+  };
+
   const handleSubmit = (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault();
 
-    if (step === Step.Details) {
-      form.handleSubmit({ book: false });
+    if (stepId === StepId.Details) {
+      setCodeError(null);
+
+      // A refusal of the answers is out of date once they have been looked at again.
+      if (details.length > 0) {
+        setSubmitError(null);
+      }
+
+      // The same address can be verified again after the server refused it.
+      if (verifiesEmail) {
+        setEmailError(null);
+      }
+
+      form.handleSubmit({ answered: answers.check(details), book: false });
       return;
     }
 
-    if (step === Step.Teams) {
+    if (part !== undefined) {
+      if (!answers.check(part.questions)) {
+        requestFocus(FIRST_PROBLEM);
+        return;
+      }
+
+      setSubmitError(null);
+      goNext();
+      return;
+    }
+
+    if (stepId === StepId.Teams) {
       if (choices.teamIds.length === 0) {
         setTeamError(NO_TEAM);
         return;
@@ -175,7 +263,7 @@ export const BookingForm = ({
       return;
     }
 
-    form.handleSubmit({ book: true });
+    form.handleSubmit({ answered: true, book: true });
   };
 
   const chooseTeams = (teamIds: string[]) => {
@@ -196,20 +284,41 @@ export const BookingForm = ({
 
   const shownZone = choices.inEventZone ? event.timeZone : localTimeZone;
 
-  return (
-    <form
-      className="flex flex-col gap-8"
-      noValidate
-      onSubmit={handleSubmit}
-      ref={formRef}
-    >
-      <form.AppForm>
-        <BookingSteps
-          current={stepIndex}
-          labels={steps.map((each) => STEP_LABEL[each])}
-        />
+  const progress = (
+    <BookingSteps
+      current={stepIndex}
+      labels={steps.map(({ label }) => label)}
+    />
+  );
 
-        {step === Step.Details ? (
+  if (codeEmail !== null) {
+    return (
+      <div className="flex flex-col gap-8">
+        {progress}
+        <VerifyStep
+          email={codeEmail}
+          onAlreadyBooked={refuseEmail}
+          onChangeEmail={() => {
+            setCodeEmail(null);
+            goToDetails(EMAIL_INPUT);
+          }}
+          onVerified={(proof) => {
+            setVerified({ email: codeEmail, proof });
+            setCodeEmail(null);
+            goNext();
+          }}
+          slug={event.publicSlug}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+      <form.AppForm>
+        {progress}
+
+        {stepId === StepId.Details ? (
           <section
             aria-labelledby="details-heading"
             className="flex flex-col gap-6"
@@ -239,14 +348,40 @@ export const BookingForm = ({
                 )}
               </form.AppField>
             </FieldGroup>
-            <PrivacyNote eventName={event.name} />
+            {details.length === 0 ? null : (
+              <QuestionFields
+                answers={answers.answers}
+                errors={answers.errors}
+                items={details}
+                onChange={answers.change}
+              />
+            )}
+            <PrivacyNote
+              eventName={event.name}
+              hasQuestions={hasQuestions(formItems)}
+            />
+            <FormAlert message={codeError} />
             <StepActions>
-              <Button type="submit">Next</Button>
+              {verifiesEmail ? (
+                <form.SubmitButton label="Next" pendingLabel="Sending code…" />
+              ) : (
+                <Button type="submit">Next</Button>
+              )}
             </StepActions>
           </section>
         ) : null}
 
-        {step === Step.Teams ? (
+        {part === undefined ? null : (
+          <SectionStep
+            answers={answers}
+            key={stepId}
+            onBack={goBack}
+            part={part}
+            step={stepIndex + 1}
+          />
+        )}
+
+        {stepId === StepId.Teams ? (
           <div className="flex flex-col gap-6">
             <TeamPicker
               maxTeams={event.maxTeams}
@@ -262,7 +397,7 @@ export const BookingForm = ({
           </div>
         ) : null}
 
-        {step === Step.Times ? (
+        {stepId === StepId.Times ? (
           <>
             <TimesField
               choices={choices}

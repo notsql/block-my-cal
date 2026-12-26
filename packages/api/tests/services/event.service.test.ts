@@ -27,7 +27,10 @@ import {
   insertRoom,
   insertTeam,
 } from "../helpers/db";
-import { changeMemberAsLockIsTaken } from "../helpers/event-lock";
+import {
+  changeMemberAsLockIsTaken,
+  takesEventLock,
+} from "../helpers/event-lock";
 
 const PUBLIC_SLUG = /^[0-9a-hjkmnp-tv-z]{10}$/u;
 const HOURS = {
@@ -44,30 +47,6 @@ describe("event service", () => {
   let client: PGlite;
   let db: Database;
   let alice: TestUser;
-
-  // Runs a change inside an outer transaction, so the advisory locks it takes are still held
-  // when we look; true when it took this event's lock.
-  const takesEventLock = async (
-    eventId: string,
-    change: (tx: Database) => Promise<unknown>
-  ): Promise<boolean> =>
-    await db.transaction(async (tx) => {
-      await change(tx);
-
-      const found = await tx.query.event.findFirst({
-        where: { id: eventId },
-        columns: {},
-        extras: {
-          held: (t, { sql: raw }) => raw<boolean>`exists (
-            select 1 from pg_locks
-            where locktype = 'advisory' and granted
-              and ((classid::bigint << 32) | objid::bigint) = hashtextextended(${t.id}, 0)
-          )`,
-        },
-      });
-
-      return found?.held === true;
-    });
   let bob: TestUser;
 
   // Someone on the event who has set their availability.
@@ -218,7 +197,7 @@ describe("event service", () => {
       const { id } = await insertEvent(db);
 
       expect(
-        await takesEventLock(id, (tx) => updateEvent(tx, id, eventSettings))
+        await takesEventLock(db, id, (tx) => updateEvent(tx, id, eventSettings))
       ).toBe(true);
     });
   });
@@ -228,8 +207,12 @@ describe("event service", () => {
       const { id } = await insertEvent(db, { status: "open" });
       await addAvailableMember(id);
 
-      expect(await takesEventLock(id, (tx) => closeEvent(tx, id))).toBe(true);
-      expect(await takesEventLock(id, (tx) => openEvent(tx, id))).toBe(true);
+      expect(await takesEventLock(db, id, (tx) => closeEvent(tx, id))).toBe(
+        true
+      );
+      expect(await takesEventLock(db, id, (tx) => openEvent(tx, id))).toBe(
+        true
+      );
     });
 
     it("opens a draft, closes it, then opens it again", async () => {
@@ -387,7 +370,11 @@ describe("event service", () => {
     it.each(["open", "closed"] as const)(
       "returns only public fields of an event that is %s",
       async (status) => {
-        const created = await insertEvent(db, { status, maxTeams: 2 });
+        const created = await insertEvent(db, {
+          status,
+          maxTeams: 2,
+          allowedEmails: ["@u.nus.edu"],
+        });
         const tech = await insertTeam(db, created.id, "Tech");
         const design = await insertTeam(db, created.id, "Design");
 
@@ -408,7 +395,28 @@ describe("event service", () => {
             { id: design.id, name: "Design" },
             { id: tech.id, name: "Tech" },
           ],
+          form: [],
+          verifyEmail: true,
         });
+      }
+    );
+
+    it.each([
+      ["neither is set", { verifyEmail: false, allowedEmails: [] }, false],
+      ["it is switched on", { verifyEmail: true, allowedEmails: [] }, true],
+      [
+        "only certain emails are allowed, even when stored as off",
+        { verifyEmail: false, allowedEmails: ["gina@example.com"] },
+        true,
+      ],
+    ])(
+      "says whether emails must be verified when %s",
+      async (_case, rules, required) => {
+        const created = await insertEvent(db, { status: "open", ...rules });
+
+        const found = await getPublicEvent(db, created.publicSlug);
+
+        expect(found.verifyEmail).toBe(required);
       }
     );
 

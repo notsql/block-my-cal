@@ -22,6 +22,7 @@ const payloadSchema: z.ZodType<QueuedEmail> = z.union([
   z.strictObject({ ...content, guestId: z.string(), replyToId: z.string() }),
   z.strictObject({ ...content, memberId: z.string(), replyToId: z.string() }),
   z.strictObject({ ...content, to: z.string(), replyTo: z.string() }),
+  z.strictObject({ ...content, to: z.string(), fromNotcal: z.literal(true) }),
 ]);
 
 interface Addresses {
@@ -89,7 +90,10 @@ const addressesOf = async (
   { guests, members }: Addresses
 ): Promise<Partial<Pick<Email, "replyTo" | "to">>> => {
   if ("to" in email) {
-    return { to: email.to, replyTo: email.replyTo };
+    return {
+      to: email.to,
+      replyTo: "replyTo" in email ? email.replyTo : undefined,
+    };
   }
 
   const to =

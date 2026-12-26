@@ -17,7 +17,7 @@ export interface Context {
   session: Session | null;
   // Limit on listing a public event's free times, the most expensive unauthenticated read.
   slotLimits: { byIp: RateLimiter };
-  // Limits on the open booking link, the only unauthenticated write.
+  // Limits on the open booking link and its verification codes, the only unauthenticated writes.
   submitLimits: { byEmail: RateLimiter; byIp: RateLimiter };
   // The web app's origin, for links in emails.
   webUrl: string;

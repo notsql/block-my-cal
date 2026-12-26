@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import type { FormItem } from "./form-item";
 import type { GuestStatus } from "./guest";
+
 export const EventMode = {
   Immediate: "immediate",
   Bulk: "bulk",
@@ -42,6 +44,25 @@ const isTimeZone = (timeZone: string): boolean => {
   }
 };
 
+const MAX_ALLOWED_EMAILS = 500;
+
+const isAddressOrDomain = (entry: string): boolean =>
+  z.email().safeParse(entry.startsWith("@") ? `name${entry}` : entry).success;
+
+const allowedEmailsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .refine(
+        isAddressOrDomain,
+        "Enter an address like name@example.com or a domain like @example.com"
+      )
+  )
+  .max(MAX_ALLOWED_EMAILS, `Add at most ${MAX_ALLOWED_EMAILS} addresses`)
+  .transform((entries) => [...new Set(entries)]);
+
 // What an organiser sets when creating or updating an event. Dates and the
 // bulk deadline are clock times in the event's own time zone, as typed.
 export const eventSettingsShape = {
@@ -75,6 +96,9 @@ export const eventSettingsShape = {
     .datetime({ local: true, precision: -1, message: "Choose a date and time" })
     .nullable(),
   autoReassign: z.boolean(),
+  // Optional because an older web app does not send them; an update then leaves them as they are.
+  allowedEmails: allowedEmailsSchema.optional(),
+  verifyEmail: z.boolean().optional(),
 };
 
 interface RuledSettings {
@@ -114,6 +138,8 @@ export interface PublicEvent {
   access: EventAccess;
   bulkDeadline: Date | null;
   endsOn: string | null;
+  // In order. Optional, like `verifyEmail`, because an older server does not send it.
+  form?: FormItem[];
   format: EventFormat;
   maxTeams: number | null;
   mode: EventMode;
@@ -124,6 +150,8 @@ export interface PublicEvent {
   status: EventStatus;
   teams: { id: string; name: string }[];
   timeZone: string;
+  // Whether an address must be verified before it books through the open link.
+  verifyEmail?: boolean;
 }
 
 // What an organiser sees first: where guests stand, how busy each host is, and what to fix.
