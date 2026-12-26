@@ -1,6 +1,7 @@
 import type { AnswerValue, FormItem } from "@bmc/models/form-item";
 import { FieldGroup } from "@bmc/ui/components/field";
 
+import { answerExample } from "./answer-example";
 import { QuestionField } from "./question-field";
 
 export const QuestionFields = ({
@@ -20,9 +21,11 @@ export const QuestionFields = ({
     {items.map((item) => (
       <QuestionField
         error={errors[item.id]}
+        isLarge
         item={item}
         key={item.id}
         onChange={onChange}
+        placeholder={answerExample(item)}
         value={answers[item.id]}
       />
     ))}

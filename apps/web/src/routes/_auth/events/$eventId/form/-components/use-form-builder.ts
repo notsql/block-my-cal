@@ -3,15 +3,20 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { eventFacts } from "@/components/booking/event-fact";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
+import type { EventDetail } from "../../-components/event-detail";
 import {
   ADD_SECTION_ID,
   actionsButtonId,
   addButtonId,
+  EVENT_NAME_ID,
   editButtonId,
+  factButtonId,
   ITEM_FORM_ID,
+  MESSAGE_ID,
 } from "./element-ids";
 import { formBlocks, movedMessage } from "./form-blocks";
 import { applyMove } from "./form-moves";
@@ -28,7 +33,8 @@ interface Opened {
 }
 
 // The form being built: which editor is open, and what each row's controls do.
-export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
+export const useFormBuilder = (event: EventDetail, items: FormItemView[]) => {
+  const { id: eventId } = event;
   const [opened, setOpened] = useState<Opened | null>(null);
   // The editor to open once the one before it closes.
   const next = useRef<Opened | null>(null);
@@ -37,8 +43,11 @@ export const useFormBuilder = (eventId: string, items: FormItemView[]) => {
   const refresh = useRefreshForm();
   const blocks = formBlocks(items);
 
-  // An item deleted by someone else meanwhile takes its editor with it.
+  // What someone else takes away meanwhile, an item or the deadline, takes its editor with it.
   const editors = [
+    EVENT_NAME_ID,
+    ...eventFacts(event).map(factButtonId),
+    MESSAGE_ID,
     ADD_SECTION_ID,
     ...blocks.map(({ id }) => addButtonId(id)),
     ...items.map(({ id }) => editButtonId(id)),

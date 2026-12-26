@@ -52,6 +52,8 @@ export const event = pgTable(
     // empty; when not, addresses are verified whatever `verifyEmail` says.
     allowedEmails: text("allowed_emails").array().default([]).notNull(),
     verifyEmail: boolean("verify_email").default(false).notNull(),
+    // What guests read before they start the form; empty for none.
+    formMessage: text("form_message").default("").notNull(),
     status: eventStatus("status").default(EventStatus.Draft).notNull(),
     ...timestamps,
   },

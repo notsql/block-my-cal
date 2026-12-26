@@ -8,7 +8,12 @@ import { useFormat } from "@/components/use-format";
 
 import { AcceptMeetingButton } from "./accept-meeting-button";
 import { AddToCalendar } from "./add-to-calendar";
-import { canChangeTimes, whatHappensNext } from "./booking-steps";
+import {
+  canChangeTimes,
+  isChoosingTimes,
+  needsTimes,
+  whatHappensNext,
+} from "./booking-steps";
 import { BookingSummary } from "./booking-summary";
 import { CancelBookingButton } from "./cancel-booking-button";
 import { ChangeTimes } from "./change-times";
@@ -102,11 +107,7 @@ export const GuestBookingBody = ({
     );
   }
 
-  const needsTimes =
-    booking.status === GuestStatus.Invited ||
-    booking.status === GuestStatus.Unassigned;
-
-  if (needsTimes && canChange) {
+  if (isChoosingTimes(booking, event)) {
     return (
       <ChooseTimes
         booking={booking}
@@ -129,7 +130,7 @@ export const GuestBookingBody = ({
     );
   }
 
-  if (needsTimes) {
+  if (needsTimes(booking)) {
     return (
       <StatusPanel
         actions={<CancelBookingButton hasMeeting={false} token={token} />}

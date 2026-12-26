@@ -50,7 +50,8 @@ export const BlockHeader = ({
       <EditButton
         builder={builder}
         className="md:rounded-t-xl"
-        item={section}
+        editorId={editorId}
+        name={section.label}
         subtextRef={descriptionRef}
       />
       <DragHandle drag={drag} itemId={section.id} />

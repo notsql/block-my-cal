@@ -4,7 +4,7 @@ import { useId, useRef } from "react";
 
 import { QuestionField } from "@/components/booking/question-field";
 
-import { describeQuestion } from "./describe-question";
+import { answerPlaceholder, describeQuestion } from "./describe-question";
 import { DragHandle } from "./drag-handle";
 import { EditButton } from "./edit-button";
 import { editButtonId } from "./element-ids";
@@ -50,7 +50,8 @@ export const QuestionRow = ({
       <EditButton
         builder={builder}
         describedBy={descriptionId}
-        item={item}
+        editorId={editorId}
+        name={item.label}
         subtextRef={helpRef}
       />
       <DragHandle drag={drag} itemId={item.id} />
@@ -61,6 +62,7 @@ export const QuestionRow = ({
           isLarge
           item={item}
           onChange={doNothing}
+          placeholder={answerPlaceholder(item)}
           value={undefined}
         />
       </div>

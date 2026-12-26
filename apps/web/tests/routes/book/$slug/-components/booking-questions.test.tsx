@@ -63,6 +63,9 @@ const FORMAT = "Enter it like A0000000A";
 const noTeams = (form: ReturnType<typeof studentNumber>[]) =>
   publicEventFixture({ form, teams: [] });
 
+const stepItems = () =>
+  within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+
 describe("booking an event with a form", () => {
   beforeEach(() => {
     resetCalls();
@@ -391,9 +394,7 @@ describe("booking an event with a form", () => {
       await changeEvent(noTeams([aboutYou()]));
 
       await waitFor(() => {
-        expect(screen.getAllByRole("listitem")[1]?.textContent).toBe(
-          "About you"
-        );
+        expect(stepItems()[1]?.textContent).toBe("About you");
       });
       screen.getByRole("heading", { name: WHEN });
       expect(
@@ -535,7 +536,7 @@ describe("booking an event with a form", () => {
       expect(calls.getPublic).toHaveBeenCalledTimes(2);
     });
     await waitFor(() => {
-      expect(screen.getAllByRole("listitem")[1]?.textContent).toBe("About you");
+      expect(stepItems()[1]?.textContent).toBe("About you");
     });
     screen.getByRole("heading", { name: WHEN });
     screen.getByText("Answer the required questions");

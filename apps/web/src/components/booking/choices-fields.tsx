@@ -3,6 +3,7 @@ import { Separator } from "@bmc/ui/components/separator";
 import { freeTintClass } from "@/components/event/team-hue";
 
 import type { PublicEvent } from "./booking-types";
+import { MeetingFacts } from "./meeting-facts";
 import { SlotPicker } from "./slot-picker";
 import { TeamPicker } from "./team-picker";
 import type { Choices } from "./use-choices";
@@ -22,34 +23,45 @@ export const TimesField = ({
   event: PublicEvent;
   localTimeZone: string;
   step: number;
-}) => (
-  <SlotPicker
-    canChooseTeams={event.teams.length > 1}
-    droppedCount={choices.droppedCount}
-    endsOn={event.endsOn}
-    error={choices.timesError}
-    eventTimeZone={event.timeZone}
-    hasTeams={choices.ready}
-    inEventZone={choices.inEventZone}
-    loadError={choices.slots.error}
-    localTimeZone={localTimeZone}
-    onInEventZoneChange={choices.setInEventZone}
-    onPickedChange={choices.changePicked}
-    picked={choices.picked}
-    slotMinutes={event.slotMinutes}
-    slots={choices.slots.data}
-    startsOn={event.startsOn}
-    step={step}
-    teamNames={event.teams
-      .filter(({ id }) => choices.teamIds.includes(id))
-      .map(({ name }) => name)}
-    tint={freeTintClass(
-      event.teams.flatMap(({ id }, index) =>
-        choices.teamIds.includes(id) ? [index] : []
-      )
-    )}
-  />
-);
+}) => {
+  const teamNames = event.teams
+    .filter(({ id }) => choices.teamIds.includes(id))
+    .map(({ name }) => name);
+
+  return (
+    <SlotPicker
+      canChooseTeams={event.teams.length > 1}
+      droppedCount={choices.droppedCount}
+      endsOn={event.endsOn}
+      error={choices.timesError}
+      eventTimeZone={event.timeZone}
+      facts={
+        <MeetingFacts
+          event={event}
+          teamNames={teamNames}
+          timeZone={choices.inEventZone ? event.timeZone : localTimeZone}
+        />
+      }
+      hasTeams={choices.ready}
+      inEventZone={choices.inEventZone}
+      loadError={choices.slots.error}
+      localTimeZone={localTimeZone}
+      onInEventZoneChange={choices.setInEventZone}
+      onPickedChange={choices.changePicked}
+      picked={choices.picked}
+      slotMinutes={event.slotMinutes}
+      slots={choices.slots.data}
+      startsOn={event.startsOn}
+      step={step}
+      teamNames={teamNames}
+      tint={freeTintClass(
+        event.teams.flatMap(({ id }, index) =>
+          choices.teamIds.includes(id) ? [index] : []
+        )
+      )}
+    />
+  );
+};
 
 export const ChoicesFields = ({
   choices,

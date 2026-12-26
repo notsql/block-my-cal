@@ -191,18 +191,22 @@ export const createEvent = async (
   });
 };
 
+// Without the message, which can be long and is not for lists.
+type ListedEvent = Omit<Event, "formMessage"> & { role: MemberRole };
+
 export const listEventsForUser = async (
   db: Database,
   userId: string
-): Promise<(Event & { role: MemberRole })[]> => {
+): Promise<ListedEvent[]> => {
   const membership = { userId, status: MemberStatus.Active };
   const events = await db.query.event.findMany({
     where: { members: membership },
+    columns: { formMessage: false },
     with: { members: { where: membership, columns: { role: true } } },
     orderBy: { createdAt: "desc", id: "desc" },
   });
 
-  const listed: (Event & { role: MemberRole })[] = [];
+  const listed: ListedEvent[] = [];
   for (const { members, ...found } of events) {
     const [member] = members;
 
@@ -330,6 +334,23 @@ export const updateEvent = async (
     return updated;
   });
 
+export const setFormMessage = async (
+  db: Database,
+  { eventId, message }: { eventId: string; message: string }
+): Promise<Pick<Event, "formMessage">> => {
+  const [saved] = await db
+    .update(event)
+    .set({ formMessage: message })
+    .where(eq(event.id, eventId))
+    .returning({ formMessage: event.formMessage });
+
+  if (!saved) {
+    throw eventNotFound();
+  }
+
+  return saved;
+};
+
 const moveStatus = async (
   db: Database,
   eventId: string,
@@ -421,6 +442,7 @@ export const publicEventQuery = {
     startsOn: true,
     endsOn: true,
     bulkDeadline: true,
+    formMessage: true,
     status: true,
   },
   extras: {

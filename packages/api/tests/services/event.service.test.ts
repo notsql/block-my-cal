@@ -14,6 +14,7 @@ import {
   getPublicEvent,
   listEventsForUser,
   openEvent,
+  setFormMessage,
   updateEvent,
 } from "../../src/services/event.service";
 import type { TestUser } from "../helpers/db";
@@ -202,6 +203,49 @@ describe("event service", () => {
     });
   });
 
+  describe("setFormMessage", () => {
+    it("saves the message of that event only", async () => {
+      const [{ id }, other] = await Promise.all([
+        insertEvent(db),
+        insertEvent(db),
+      ]);
+
+      const saved = await setFormMessage(db, {
+        eventId: id,
+        message: "Welcome!\nBring ID.",
+      });
+
+      expect(saved).toEqual({ formMessage: "Welcome!\nBring ID." });
+      expect((await getEvent(db, id)).formMessage).toBe("Welcome!\nBring ID.");
+      expect((await getEvent(db, other.id)).formMessage).toBe("");
+    });
+
+    it("starts out empty, and is never null", async () => {
+      await insertEvent(db);
+
+      const { rows } = await client.query("select form_message from event");
+
+      expect(rows).toEqual([{ form_message: "" }]);
+      await expect(
+        client.query("update event set form_message = null")
+      ).rejects.toThrow();
+    });
+
+    it("is left alone when the settings are saved", async () => {
+      const { id } = await insertEvent(db, { formMessage: "Welcome!" });
+
+      const updated = await updateEvent(db, id, {
+        ...eventSettings,
+        name: "Renamed",
+      });
+
+      expect(updated).toMatchObject({
+        formMessage: "Welcome!",
+        name: "Renamed",
+      });
+    });
+  });
+
   describe("openEvent and closeEvent", () => {
     it("takes the event lock, so a booking in progress finishes first", async () => {
       const { id } = await insertEvent(db, { status: "open" });
@@ -374,6 +418,7 @@ describe("event service", () => {
           status,
           maxTeams: 2,
           allowedEmails: ["@u.nus.edu"],
+          formMessage: "Welcome!\nBring ID.",
         });
         const tech = await insertTeam(db, created.id, "Tech");
         const design = await insertTeam(db, created.id, "Design");
@@ -390,6 +435,7 @@ describe("event service", () => {
           startsOn: created.startsOn,
           endsOn: created.endsOn,
           bulkDeadline: null,
+          formMessage: "Welcome!\nBring ID.",
           status,
           teams: [
             { id: design.id, name: "Design" },

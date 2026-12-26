@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { BookingContent } from "@/routes/book/$slug/-components/booking-content";
 import {
+  EVENT_DETAILS,
+  factTexts,
+  YOUR_MEETING,
+} from "../../../../components/booking/fact-queries";
+import {
   calls,
   resetCalls,
 } from "../../../../components/booking/guest-orpc-mock";
@@ -42,7 +47,7 @@ const MONDAY_TEN = new Date("2027-01-11T02:00:00Z");
 const NEXT_TUESDAY = new Date("2027-01-19T02:00:00Z");
 const FEBRUARY = new Date("2027-02-02T02:00:00Z");
 const HOW_TO_PICK =
-  "Tap or drag across every time you could make, or tap a date to pick its whole day. The more you pick, the sooner we can find you a meeting. Times are in Singapore Standard Time.";
+  "Tap or drag across every time you could make, or tap a date to pick its whole day. The more you pick, the sooner we can find you a meeting.";
 const DATE_RANGE = /^\d{2}\/\d{2} – \d{2}\/\d{2}$/u;
 const ALREADY_BOOKED = /already booked/u;
 const NOT_TAKING = /not taking bookings/u;
@@ -327,7 +332,8 @@ describe("BookingContent", () => {
   it("says how long each meeting is", async () => {
     renderContent();
 
-    await screen.findByText("30-minute meetings");
+    await pickSoftware();
+    expect(factTexts(YOUR_MEETING)).toContain("30 minutes");
   });
 
   it("explains that several teams means one meeting together", async () => {
@@ -337,12 +343,6 @@ describe("BookingContent", () => {
     await screen.findByText(
       "Pick more than one and you meet them together, at a time they all share."
     );
-  });
-
-  it("names the event's time zone in the header", async () => {
-    renderContent();
-
-    await screen.findByText("Singapore Time");
   });
 
   it("says when the times shown are shared by several teams", async () => {
@@ -738,7 +738,7 @@ describe("BookingContent", () => {
 
     await pickSoftware();
     await slot("Sat 09/01, 02:00 to 02:30");
-    screen.getByText("Times are in United Kingdom Time.", { exact: false });
+    expect(factTexts(YOUR_MEETING)).toContain("Times in United Kingdom Time");
 
     fireEvent.click(
       screen.getByRole("switch", {
@@ -747,6 +747,9 @@ describe("BookingContent", () => {
     );
 
     await slot(TEN);
+    expect(factTexts(YOUR_MEETING)).toContain(
+      "Times in Singapore Standard Time"
+    );
   });
 
   it.each([
@@ -757,5 +760,8 @@ describe("BookingContent", () => {
 
     await screen.findByText(message);
     expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+    expect(factTexts(EVENT_DETAILS)).toEqual(
+      expect.arrayContaining(["30 minutes", "Singapore Time"])
+    );
   });
 });

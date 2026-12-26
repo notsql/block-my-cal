@@ -115,8 +115,15 @@ describe("the Form tab", () => {
     await openForm([]);
 
     const details = within(block(DETAILS));
-    details.getByText("Name");
-    details.getByText("Email");
+    for (const label of ["Name", "Email"]) {
+      const input = details.getByRole("textbox", {
+        name: (name) => name.startsWith(label),
+      });
+      details.getByText(label);
+      expect(input.tagName).toBe("INPUT");
+      expect(input).toHaveProperty("value", "");
+      expect(input.closest("[inert]")).not.toBeNull();
+    }
     expect(details.getAllByText("Always asked")).toHaveLength(2);
     expect(details.getAllByRole("button")).toEqual([
       details.getByRole("button", { name: "Add question to Your details" }),

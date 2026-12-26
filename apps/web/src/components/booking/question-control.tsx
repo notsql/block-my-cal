@@ -37,6 +37,7 @@ export const QuestionControl = ({
   item,
   labelId,
   onChange,
+  placeholder,
   value,
 }: {
   describedBy: string | undefined;
@@ -45,6 +46,7 @@ export const QuestionControl = ({
   item: FormItem;
   labelId: string;
   onChange: (value: AnswerValue | undefined) => void;
+  placeholder?: string;
   value: AnswerValue | undefined;
 }) => {
   if (item.kind === FormItemKind.MultiChoice) {
@@ -89,6 +91,7 @@ export const QuestionControl = ({
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       onChange(event.target.value);
     },
+    placeholder,
     required: item.required,
     value: typeof value === "string" ? value : "",
   };

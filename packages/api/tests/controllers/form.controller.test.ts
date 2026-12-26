@@ -12,13 +12,14 @@ import {
   contextFor,
   createTestDb,
   createUser,
+  eventSettings,
   insertEvent,
   insertMember,
 } from "../helpers/db";
 import { takesEventLock } from "../helpers/event-lock";
 import type { NewItem } from "../helpers/form";
 import { addItem, getForm } from "../helpers/form";
-import { setUpBookableEvent, slot } from "../helpers/guest";
+import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
 
 const ITEM_ID = /^itm_[0-9a-hjkmnp-tv-z]{26}$/u;
 // Far enough ahead that the slots stay in the future.
@@ -466,6 +467,113 @@ describe("form controller", () => {
       await expect(move(elsewhere.id, null)).rejects.toMatchObject(NOT_FOUND);
       await expect(move(id, elsewhere.id)).rejects.toMatchObject(NOT_FOUND);
       expect(await labels()).toEqual(["Here"]);
+    });
+  });
+
+  describe("setMessage", () => {
+    const setMessage = async (message: string, user = alice) =>
+      await call(
+        appRouter.form.setMessage,
+        { eventId, message },
+        { context: contextFor(db, user) }
+      );
+
+    const savedMessage = async () =>
+      (
+        await call(
+          appRouter.event.get,
+          { eventId },
+          { context: contextFor(db, alice) }
+        )
+      ).formMessage;
+
+    it("saves the message trimmed, and returns it as saved", async () => {
+      expect(await savedMessage()).toBe("");
+
+      const saved = await setMessage("  Welcome!\n\nBring ID. \n");
+
+      expect(saved).toEqual({ formMessage: "Welcome!\n\nBring ID." });
+      expect(await savedMessage()).toBe("Welcome!\n\nBring ID.");
+    });
+
+    it.each(["", " \n "])("removes the message with %j", async (message) => {
+      await setMessage("Welcome!");
+
+      expect(await setMessage(message)).toEqual({ formMessage: "" });
+      expect(await savedMessage()).toBe("");
+    });
+
+    it("lets a host set it", async () => {
+      const bob = await createUser(db, "bob");
+      await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "host",
+        status: "active",
+      });
+
+      await setMessage("From Bob", bob);
+
+      expect(await savedMessage()).toBe("From Bob");
+    });
+
+    it("refuses someone who is not on the event", async () => {
+      const bob = await createUser(db, "bob");
+      await setMessage("Welcome!");
+
+      await expect(setMessage("Changed", bob)).rejects.toMatchObject(NOT_FOUND);
+      expect(await savedMessage()).toBe("Welcome!");
+    });
+
+    it("refuses one that is too long, keeping the one before", async () => {
+      await setMessage("Welcome!");
+
+      await expect(setMessage("a".repeat(5001))).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+      expect(await savedMessage()).toBe("Welcome!");
+
+      await setMessage(`${"a".repeat(5000)} `);
+      expect(await savedMessage()).toBe("a".repeat(5000));
+    });
+
+    it("stays when the event's settings are saved", async () => {
+      await setMessage("Welcome!");
+
+      await call(
+        appRouter.event.update,
+        {
+          eventId,
+          ...eventSettings,
+          name: "Renamed",
+          startsOn: DAY,
+          endsOn: "2099-01-12",
+        },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(await savedMessage()).toBe("Welcome!");
+    });
+
+    it("reaches guests with the public event and their own booking", async () => {
+      await setMessage("Welcome!\nBring ID.");
+      await book("gina@example.com", "01:00", []);
+
+      const [found, mine] = await Promise.all([
+        call(
+          appRouter.event.getPublic,
+          { slug },
+          { context: contextFor(db, null) }
+        ),
+        call(
+          appRouter.guestBooking.getMine,
+          { token: await lastEmailedToken(db) },
+          { context: contextFor(db, null) }
+        ),
+      ]);
+
+      expect(found.formMessage).toBe("Welcome!\nBring ID.");
+      expect(mine.event?.formMessage).toBe("Welcome!\nBring ID.");
     });
   });
 

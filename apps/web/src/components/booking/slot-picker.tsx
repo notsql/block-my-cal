@@ -1,6 +1,7 @@
 import { Alert, AlertDescription } from "@bmc/ui/components/alert";
 import { FieldError } from "@bmc/ui/components/field";
 import { Skeleton } from "@bmc/ui/components/skeleton";
+import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { cellMinutes } from "@/components/timetable/grid-geometry";
@@ -10,7 +11,6 @@ import { useFormat } from "@/components/use-format";
 
 import { errorMessage } from "@/lib/error-message";
 import type { Format } from "@/lib/format";
-import { zoneName } from "@/lib/zone-name";
 
 import { GridLegend } from "./grid-legend";
 import { PickedTimes } from "./picked-times";
@@ -69,6 +69,7 @@ export const SlotPicker = ({
   endsOn,
   error,
   eventTimeZone,
+  facts,
   hasTeams,
   inEventZone,
   loadError,
@@ -88,6 +89,8 @@ export const SlotPicker = ({
   endsOn: string | null;
   error: string | null;
   eventTimeZone: string;
+  // What the times are for, under the heading.
+  facts: ReactNode;
   hasTeams: boolean;
   inEventZone: boolean;
   loadError: unknown;
@@ -175,7 +178,7 @@ export const SlotPicker = ({
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
           Tap or drag across every time you could make, or tap a date to pick
           its whole day. The more you pick, the sooner we can find you a
-          meeting. Times are in {zoneName(shownZone)}.
+          meeting.
         </p>
         {teamNames.length > 1 ? (
           <p className="text-sm">{sharedNote(teamNames)}</p>
@@ -213,6 +216,7 @@ export const SlotPicker = ({
           When are you free?
         </StepHeading>
       </div>
+      {facts}
       {localTimeZone === eventTimeZone ? null : (
         <ZoneSwitch
           checked={inEventZone}

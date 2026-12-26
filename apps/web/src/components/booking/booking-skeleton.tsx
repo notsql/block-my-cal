@@ -7,9 +7,8 @@ import { GuestCard } from "./guest-card";
 export const BookingSkeleton = () => (
   <GuestCard busy>
     <span className="sr-only">Loading the event…</span>
-    <CardHeader className="gap-3 px-4 sm:px-8">
+    <CardHeader className="px-4 sm:px-8">
       <Skeleton className="h-8 w-3/4" />
-      <Skeleton className="h-4 w-1/2" />
     </CardHeader>
     <CardContent className="flex flex-col gap-4 px-4 sm:px-8">
       <Skeleton className="h-5 w-48" />

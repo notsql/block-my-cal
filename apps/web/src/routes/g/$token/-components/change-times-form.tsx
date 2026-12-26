@@ -115,7 +115,9 @@ export const ChangeTimesForm = ({
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
       {needsName ? (
         <form.AppField name="name">
-          {(field) => <field.TextField autoComplete="name" label="Your name" />}
+          {(field) => (
+            <field.TextField autoComplete="name" isLarge label="Your name" />
+          )}
         </form.AppField>
       ) : null}
       {asksQuestions ? (

@@ -1,6 +1,7 @@
 import { GuestStatus } from "@bmc/models/guest";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
+import { FormMessage } from "@/components/booking/form-message";
 
 import { CancelBookingButton } from "./cancel-booking-button";
 import { ChangeTimesForm } from "./change-times-form";
@@ -28,6 +29,7 @@ export const ChooseTimes = ({
 
   return (
     <div className="flex flex-col gap-8">
+      {isInvited ? <FormMessage message={event.formMessage ?? ""} /> : null}
       <StatusPanel
         actions={<CancelBookingButton hasMeeting={false} token={token} />}
         description={

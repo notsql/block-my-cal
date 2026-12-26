@@ -11,8 +11,17 @@ import {
   studentNumber,
   year,
 } from "../../../../../../components/booking/form-fixture";
-import { drag, fakeRowLayout, handles, stubFinePointer } from "./drag";
 import {
+  drag,
+  dragOnto,
+  fakeRowLayout,
+  handles,
+  stubFinePointer,
+} from "./drag";
+import {
+  block,
+  DETAILS,
+  EDIT_NAME,
   EVENT_ID,
   labels,
   openActions,
@@ -240,6 +249,83 @@ describe("moving with the menus", () => {
   });
 });
 
+describe("moving while the message is being edited", () => {
+  beforeEach(() => {
+    resetApi();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is off in the menus while it cannot be saved", async () => {
+    await openForm(FORM, { formMessage: "Welcome!" });
+    press("Edit message");
+    type("Message", "a".repeat(5001));
+
+    expect(await isOff("Question actions, Year of study", "Move up")).toBe(
+      true
+    );
+    expect(await isOff("Section actions, About you", "Move down")).toBe(true);
+  });
+
+  it.each([
+    ["Edit message", "Welcome!"],
+    ["Add a message", ""],
+  ])("offers nothing to drag (%s)", async (opener, formMessage) => {
+    stubFinePointer();
+    await openForm(FORM, { formMessage });
+    expect(handles()).toHaveLength(START.length);
+
+    press(opener);
+
+    await screen.findByRole("textbox", { name: "Message" });
+    expect(handles()).toHaveLength(0);
+
+    press("Cancel");
+    await waitFor(() => {
+      expect(handles()).toHaveLength(START.length);
+    });
+  });
+});
+
+describe("moving while the event's name is being edited", () => {
+  beforeEach(() => {
+    resetApi();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is off in the menus while it cannot be saved", async () => {
+    await openForm(FORM);
+    press(EDIT_NAME);
+    type("Event name", " ");
+
+    expect(await isOff("Question actions, Year of study", "Move up")).toBe(
+      true
+    );
+    expect(await isOff("Section actions, About you", "Move down")).toBe(true);
+  });
+
+  it("offers nothing to drag", async () => {
+    stubFinePointer();
+    await openForm(FORM);
+    expect(handles()).toHaveLength(START.length);
+
+    press(EDIT_NAME);
+
+    await screen.findByRole("textbox", { name: "Event name" });
+    expect(handles()).toHaveLength(0);
+
+    press("Cancel");
+    await waitFor(() => {
+      expect(handles()).toHaveLength(START.length);
+    });
+  });
+});
+
 describe("dragging", () => {
   let restoreLayout: () => void;
 
@@ -311,6 +397,28 @@ describe("dragging", () => {
               itemId: FORM.find((item) => item.label === label)?.id,
             },
           ],
+        ]);
+      });
+    }
+  );
+
+  it.each(["Name", "Email"])(
+    "puts a question dropped on the guest's %s first in the details",
+    async (label) => {
+      await openForm(FORM);
+      const input = within(block(DETAILS)).getByRole("textbox", {
+        name: (name) => name.startsWith(label),
+      });
+
+      dragOnto("Can you drive?", input);
+
+      await waitForLabels([
+        "Can you drive?",
+        ...START.filter((other) => other !== "Can you drive?"),
+      ]);
+      await waitFor(() => {
+        expect(api("form.move").mock.calls).toEqual([
+          [{ afterId: null, eventId: EVENT_ID, itemId: driver().id }],
         ]);
       });
     }

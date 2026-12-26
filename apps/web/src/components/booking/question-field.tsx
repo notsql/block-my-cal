@@ -24,6 +24,7 @@ export const QuestionField = ({
   isLarge = false,
   item,
   onChange,
+  placeholder,
   value,
 }: {
   error: string | undefined;
@@ -33,6 +34,8 @@ export const QuestionField = ({
   isLarge?: boolean;
   item: FormItem;
   onChange: (itemId: string, value: AnswerValue | undefined) => void;
+  // In a text question while it is empty.
+  placeholder?: string;
   value: AnswerValue | undefined;
 }) => {
   const id = useId();
@@ -89,6 +92,7 @@ export const QuestionField = ({
         item={item}
         labelId={labelId}
         onChange={(next) => onChange(item.id, next)}
+        placeholder={placeholder}
         value={value}
       />
       <FieldError id={errorId}>{error}</FieldError>

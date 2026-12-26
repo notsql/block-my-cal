@@ -1,8 +1,10 @@
+import { formMessageSchema } from "@bmc/models/event";
 import { formItemSchema } from "@bmc/models/form-item";
 import { z } from "zod";
 
 import { eventProcedure } from "../index";
 import { idSchema } from "../lib/id";
+import { setFormMessage } from "../services/event.service";
 import {
   createFormItem,
   listForm,
@@ -60,6 +62,15 @@ export const formController = {
           eventId: context.member.eventId,
           itemId: input.itemId,
           afterId: input.afterId,
+        })
+    ),
+  setMessage: eventProcedure
+    .input(eventIdInput.extend({ message: formMessageSchema }))
+    .handler(
+      async ({ context, input }) =>
+        await setFormMessage(context.db, {
+          eventId: context.member.eventId,
+          message: input.message,
         })
     ),
 };

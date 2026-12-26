@@ -1,4 +1,8 @@
-import { eventSettingsSchema } from "@bmc/models/event";
+import {
+  eventSettingsSchema,
+  formMessageSchema,
+  MAX_FORM_MESSAGE_LENGTH,
+} from "@bmc/models/event";
 import { describe, expect, it } from "vitest";
 
 import { eventSettings } from "../helpers/db";
@@ -45,5 +49,34 @@ describe("eventSettingsSchema email rules", () => {
       allowedEmails: addresses(500),
     });
     expect(parse({ allowedEmails: addresses(501) }).success).toBe(false);
+  });
+});
+
+describe("formMessageSchema", () => {
+  it("trims the ends, keeping line breaks inside", () => {
+    expect(formMessageSchema.parse(" \n Welcome!\n\nBring ID. \n")).toBe(
+      "Welcome!\n\nBring ID."
+    );
+  });
+
+  it.each(["", " \n "])("takes %j as no message", (message) => {
+    expect(formMessageSchema.parse(message)).toBe("");
+  });
+
+  it("takes up to 5000 characters, counted once trimmed", () => {
+    const longest = "a".repeat(5000);
+
+    expect(MAX_FORM_MESSAGE_LENGTH).toBe(5000);
+    expect(formMessageSchema.parse(longest)).toBe(longest);
+    expect(formMessageSchema.parse(`  ${longest}\n`)).toBe(longest);
+    expect(
+      formMessageSchema
+        .safeParse(`${longest}a`)
+        .error?.issues.map(({ message }) => message)
+    ).toEqual(["Keep the message under 5001 characters"]);
+  });
+
+  it.each([null, undefined, 5])("refuses %j", (message) => {
+    expect(formMessageSchema.safeParse(message).success).toBe(false);
   });
 });

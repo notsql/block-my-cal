@@ -2,6 +2,7 @@ import type { AnswerValue, FormItem } from "@bmc/models/form-item";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { QuestionField } from "@/components/booking/question-field";
 import { QuestionFields } from "@/components/booking/question-fields";
 
 import { diet, driver, motivation, studentNumber, year } from "./form-fixture";
@@ -48,6 +49,32 @@ const EVERY_KIND = [
 ] as const;
 
 describe("QuestionFields", () => {
+  it.each([
+    ["short", studentNumber()],
+    ["long", motivation()],
+  ])(
+    "shows the placeholder given, or none for an answer without a format (%s)",
+    (_kind, item) => {
+      const { unmount } = render(
+        <QuestionField
+          error={undefined}
+          item={item}
+          onChange={vi.fn()}
+          placeholder="Type of answer"
+          value={undefined}
+        />
+      );
+      expect(question("textbox", item.label)).toHaveProperty(
+        "placeholder",
+        "Type of answer"
+      );
+      unmount();
+
+      renderFields([item]);
+      expect(question("textbox", item.label)).toHaveProperty("placeholder", "");
+    }
+  );
+
   it("asks for short text on one line and long text on several", () => {
     const onChange = renderFields([studentNumber(), motivation()], {
       answers: { [studentNumber().id]: "A01", [motivation().id]: "I like" },

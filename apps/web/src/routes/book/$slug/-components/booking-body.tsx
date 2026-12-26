@@ -3,6 +3,7 @@ import { BookingNotice } from "@/components/booking/booking-notice";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { isTakingChoices } from "@/components/booking/slot-days";
 import { BookingForm } from "./booking-form";
+import { BookingLayout } from "./booking-layout";
 
 export const BookingBody = ({
   event,
@@ -13,19 +14,23 @@ export const BookingBody = ({
 }) => {
   if (event.access === EventAccess.InviteOnly) {
     return (
-      <BookingNotice title="This event is by invitation">
-        Use the link in your invitation email to choose your times.
-      </BookingNotice>
+      <BookingLayout event={event}>
+        <BookingNotice title="This event is by invitation">
+          Use the link in your invitation email to choose your times.
+        </BookingNotice>
+      </BookingLayout>
     );
   }
 
   if (!isTakingChoices(event, new Date())) {
     return (
-      <BookingNotice title="This event is not taking bookings">
-        {event.status === EventStatus.Open
-          ? "The deadline for choices has passed."
-          : "The organiser isn't taking bookings right now."}
-      </BookingNotice>
+      <BookingLayout event={event}>
+        <BookingNotice title="This event is not taking bookings">
+          {event.status === EventStatus.Open
+            ? "The deadline for choices has passed."
+            : "The organiser isn't taking bookings right now."}
+        </BookingNotice>
+      </BookingLayout>
     );
   }
 

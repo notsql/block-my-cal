@@ -101,6 +101,17 @@ export const eventSettingsShape = {
   verifyEmail: z.boolean().optional(),
 };
 
+export const MAX_FORM_MESSAGE_LENGTH = 5000;
+
+// What guests read before they start the form. Empty for no message.
+export const formMessageSchema = z
+  .string()
+  .trim()
+  .max(
+    MAX_FORM_MESSAGE_LENGTH,
+    `Keep the message under ${MAX_FORM_MESSAGE_LENGTH + 1} characters`
+  );
+
 interface RuledSettings {
   bulkDeadline: string | null;
   endsOn: string | null;
@@ -141,6 +152,8 @@ export interface PublicEvent {
   // In order. Optional, like `verifyEmail`, because an older server does not send it.
   form?: FormItem[];
   format: EventFormat;
+  // Empty for none. Optional, as an older server does not send it.
+  formMessage?: string;
   maxTeams: number | null;
   mode: EventMode;
   name: string;

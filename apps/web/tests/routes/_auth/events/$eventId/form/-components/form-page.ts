@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { expect } from "vitest";
 
+import { toZonedClockTime } from "@/lib/zoned-clock-time";
 import { Route } from "@/routes/_auth/events/$eventId/form/index";
 
 import { api } from "../../../../../../api-fake";
@@ -21,7 +22,10 @@ import { eventFixture } from "../../-components/event-fixture";
 export const EVENT_ID = "evt_01jh0000000000000000000000";
 export const DETAILS = "Your details";
 export const TIMES = "When are you free?";
-const EDIT = /^Edit /u;
+export const EDIT_NAME = "Edit event name";
+// The event's name, facts and message have one too, but are not questions or sections.
+const EDIT =
+  /^Edit (?!(?:event name|dates|meeting length|format|time zone|deadline|message)$)/u;
 
 export const view = (item: FormItem, answerCount = 0): FormItemView => ({
   ...item,
@@ -96,13 +100,49 @@ export const serveForm = (start: FormItemView[]) => {
   return { items: () => items };
 };
 
+// The moment a clock time stands for in a zone, as the API works it out.
+const toInstant = (clock: string, timeZone: string): Date => {
+  const guess = new Date(`${clock}Z`);
+  const shown = new Date(`${toZonedClockTime(guess, timeZone)}Z`);
+
+  return new Date(2 * guess.getTime() - shown.getTime());
+};
+
+// The event as the API keeps it, so a change is there when the page asks again.
+const serveEvent = (overrides: Parameters<typeof eventFixture>[0]) => {
+  let event = eventFixture(overrides);
+
+  api("event.get").mockImplementation(() => Promise.resolve(event));
+  api("event.update").mockImplementation(
+    ({ bulkDeadline, eventId: _eventId, name, ...settings }) => {
+      event = {
+        ...event,
+        ...settings,
+        bulkDeadline:
+          bulkDeadline === null
+            ? null
+            : toInstant(bulkDeadline, settings.timeZone),
+        name: name.trim(),
+      };
+
+      return Promise.resolve(event);
+    }
+  );
+  api("form.setMessage").mockImplementation(({ message }) => {
+    event = { ...event, formMessage: message.trim() };
+
+    return Promise.resolve({ formMessage: event.formMessage });
+  });
+
+  return { message: () => event.formMessage, name: () => event.name };
+};
+
 // The Form tab at its own address, with other pages to leave for.
 export const openFormPage = async (
   event: Parameters<typeof eventFixture>[0] = {}
 ) => {
-  api("event.get").mockResolvedValue(eventFixture(event));
-
-  return await openRoute({
+  const served = serveEvent(event);
+  const page = await openRoute({
     address: `/events/${EVENT_ID}/form`,
     blank: ["/events/$eventId", "/events/$eventId/settings"],
     id: "/_auth/events/$eventId/form/",
@@ -110,6 +150,8 @@ export const openFormPage = async (
     queryClient: queryClientWithoutRetries(),
     route: Route,
   });
+
+  return { ...page, ...served };
 };
 
 export const openForm = async (
@@ -153,7 +195,9 @@ export const type = (name: string, value: string) => {
 };
 
 // Lets a save through only when told to.
-export const holdSave = (procedure: "form.create" | "form.update") => {
+export const holdSave = (
+  procedure: "event.update" | "form.create" | "form.setMessage" | "form.update"
+) => {
   const save = api(procedure).getMockImplementation();
   const gate = Promise.withResolvers<undefined>();
   api(procedure).mockImplementationOnce(async (input) => {
@@ -196,8 +240,10 @@ export const settle = async () => {
 };
 
 export const expectNothingSent = () => {
+  expect(api("event.update")).not.toHaveBeenCalled();
   expect(api("form.create")).not.toHaveBeenCalled();
   expect(api("form.update")).not.toHaveBeenCalled();
+  expect(api("form.setMessage")).not.toHaveBeenCalled();
 };
 
 export const waitForClosedEditor = async () => {

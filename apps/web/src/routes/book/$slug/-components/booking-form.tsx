@@ -11,6 +11,7 @@ import {
   hasQuestions,
   toFormAnswers,
 } from "@/components/booking/form-answers";
+import { FormMessage } from "@/components/booking/form-message";
 import { PickedBar } from "@/components/booking/picked-bar";
 import { PrivacyNote } from "@/components/booking/privacy-note";
 import { QuestionFields } from "@/components/booking/question-fields";
@@ -28,6 +29,7 @@ import { errorMessage } from "@/lib/error-message";
 import { isRefusal } from "@/lib/is-refusal";
 import { client, orpc } from "@/utils/orpc";
 import { BookedMessage } from "./booked-message";
+import { BookingLayout } from "./booking-layout";
 import { BookingSteps } from "./booking-steps";
 import { StepId, stepsOf } from "./form-steps";
 import { SectionStep } from "./section-step";
@@ -273,12 +275,14 @@ export const BookingForm = ({
 
   if (booked !== null) {
     return (
-      <BookedMessage
-        email={booked.email}
-        event={event}
-        teamNames={booked.teamNames}
-        timeCount={booked.timeCount}
-      />
+      <BookingLayout event={event}>
+        <BookedMessage
+          email={booked.email}
+          event={event}
+          teamNames={booked.teamNames}
+          timeCount={booked.timeCount}
+        />
+      </BookingLayout>
     );
   }
 
@@ -293,134 +297,147 @@ export const BookingForm = ({
 
   if (codeEmail !== null) {
     return (
-      <div className="flex flex-col gap-8">
-        {progress}
-        <VerifyStep
-          email={codeEmail}
-          onAlreadyBooked={refuseEmail}
-          onChangeEmail={() => {
-            setCodeEmail(null);
-            goToDetails(EMAIL_INPUT);
-          }}
-          onVerified={(proof) => {
-            setVerified({ email: codeEmail, proof });
-            setCodeEmail(null);
-            goNext();
-          }}
-          slug={event.publicSlug}
-        />
-      </div>
+      <BookingLayout event={event} showsDetails={false}>
+        <div className="flex flex-col gap-8">
+          {progress}
+          <VerifyStep
+            email={codeEmail}
+            onAlreadyBooked={refuseEmail}
+            onChangeEmail={() => {
+              setCodeEmail(null);
+              goToDetails(EMAIL_INPUT);
+            }}
+            onVerified={(proof) => {
+              setVerified({ email: codeEmail, proof });
+              setCodeEmail(null);
+              goNext();
+            }}
+            slug={event.publicSlug}
+          />
+        </div>
+      </BookingLayout>
     );
   }
 
   return (
-    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
-      <form.AppForm>
-        {progress}
+    <BookingLayout event={event} showsDetails={false}>
+      <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+        <form.AppForm>
+          {stepId === StepId.Details ? (
+            <FormMessage message={event.formMessage ?? ""} />
+          ) : null}
+          {progress}
 
-        {stepId === StepId.Details ? (
-          <section
-            aria-labelledby="details-heading"
-            className="flex flex-col gap-6"
-          >
-            <div className="flex flex-col gap-1">
-              <StepHeading focusable id="details-heading" step={1}>
-                Your details
-              </StepHeading>
-              <p className="text-muted-foreground text-sm">
-                We email you a link to your booking, so you can change it later.
-              </p>
-            </div>
-            <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
-              <form.AppField name="name">
-                {(field) => (
-                  <field.TextField autoComplete="name" label="Name" />
-                )}
-              </form.AppField>
-              <form.AppField name="email">
-                {(field) => (
-                  <field.TextField
-                    autoComplete="email"
-                    inputMode="email"
-                    label="Email"
-                    type="email"
-                  />
-                )}
-              </form.AppField>
-            </FieldGroup>
-            {details.length === 0 ? null : (
-              <QuestionFields
-                answers={answers.answers}
-                errors={answers.errors}
-                items={details}
-                onChange={answers.change}
-              />
-            )}
-            <PrivacyNote
-              eventName={event.name}
-              hasQuestions={hasQuestions(formItems)}
-            />
-            <FormAlert message={codeError} />
-            <StepActions>
-              {verifiesEmail ? (
-                <form.SubmitButton label="Next" pendingLabel="Sending code…" />
-              ) : (
-                <Button type="submit">Next</Button>
-              )}
-            </StepActions>
-          </section>
-        ) : null}
-
-        {part === undefined ? null : (
-          <SectionStep
-            answers={answers}
-            key={stepId}
-            onBack={goBack}
-            part={part}
-            step={stepIndex + 1}
-          />
-        )}
-
-        {stepId === StepId.Teams ? (
-          <div className="flex flex-col gap-6">
-            <TeamPicker
-              maxTeams={event.maxTeams}
-              onChange={chooseTeams}
-              step={stepIndex + 1}
-              teamIds={choices.teamIds}
-              teams={event.teams}
-            />
-            {teamError === null ? null : <FieldError>{teamError}</FieldError>}
-            <StepActions onBack={goBack}>
-              <Button type="submit">Next</Button>
-            </StepActions>
-          </div>
-        ) : null}
-
-        {stepId === StepId.Times ? (
-          <>
-            <TimesField
-              choices={choices}
-              event={event}
-              localTimeZone={localTimeZone}
-              step={stepIndex + 1}
-            />
-            {submitError === null ? null : (
-              <FieldError>{submitError}</FieldError>
-            )}
-            <PickedBar
-              chosen={choices.chosen}
-              onClear={choices.clearPicked}
-              timeZone={shownZone}
+          {stepId === StepId.Details ? (
+            <section
+              aria-labelledby="details-heading"
+              className="flex flex-col gap-6"
             >
-              <Button onClick={goBack} type="button" variant="outline">
-                Back
-              </Button>
-              <form.SubmitButton label="Book" pendingLabel="Booking…" />
-            </PickedBar>
-          </>
-        ) : null}
-      </form.AppForm>
-    </form>
+              <div className="flex flex-col gap-1">
+                <StepHeading focusable id="details-heading" step={1}>
+                  Your details
+                </StepHeading>
+                <p className="text-muted-foreground text-sm">
+                  We email you a link to your booking, so you can change it
+                  later.
+                </p>
+              </div>
+              <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
+                <form.AppField name="name">
+                  {(field) => (
+                    <field.TextField autoComplete="name" isLarge label="Name" />
+                  )}
+                </form.AppField>
+                <form.AppField name="email">
+                  {(field) => (
+                    <field.TextField
+                      autoComplete="email"
+                      inputMode="email"
+                      isLarge
+                      label="Email"
+                      placeholder="name@example.com"
+                      type="email"
+                    />
+                  )}
+                </form.AppField>
+              </FieldGroup>
+              {details.length === 0 ? null : (
+                <QuestionFields
+                  answers={answers.answers}
+                  errors={answers.errors}
+                  items={details}
+                  onChange={answers.change}
+                />
+              )}
+              <PrivacyNote
+                eventName={event.name}
+                hasQuestions={hasQuestions(formItems)}
+              />
+              <FormAlert message={codeError} />
+              <StepActions>
+                {verifiesEmail ? (
+                  <form.SubmitButton
+                    label="Next"
+                    pendingLabel="Sending code…"
+                  />
+                ) : (
+                  <Button type="submit">Next</Button>
+                )}
+              </StepActions>
+            </section>
+          ) : null}
+
+          {part === undefined ? null : (
+            <SectionStep
+              answers={answers}
+              key={stepId}
+              onBack={goBack}
+              part={part}
+              step={stepIndex + 1}
+            />
+          )}
+
+          {stepId === StepId.Teams ? (
+            <div className="flex flex-col gap-6">
+              <TeamPicker
+                maxTeams={event.maxTeams}
+                onChange={chooseTeams}
+                step={stepIndex + 1}
+                teamIds={choices.teamIds}
+                teams={event.teams}
+              />
+              {teamError === null ? null : <FieldError>{teamError}</FieldError>}
+              <StepActions onBack={goBack}>
+                <Button type="submit">Next</Button>
+              </StepActions>
+            </div>
+          ) : null}
+
+          {stepId === StepId.Times ? (
+            <>
+              <TimesField
+                choices={choices}
+                event={event}
+                localTimeZone={localTimeZone}
+                step={stepIndex + 1}
+              />
+              {submitError === null ? null : (
+                <FieldError>{submitError}</FieldError>
+              )}
+              <PickedBar
+                chosen={choices.chosen}
+                onClear={choices.clearPicked}
+                timeZone={shownZone}
+              >
+                <Button onClick={goBack} type="button" variant="outline">
+                  Back
+                </Button>
+                <form.SubmitButton label="Book" pendingLabel="Booking…" />
+              </PickedBar>
+            </>
+          ) : null}
+        </form.AppForm>
+      </form>
+    </BookingLayout>
   );
 };

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
@@ -21,7 +21,7 @@ const AMERICAN = {
   weekStart: "sunday",
 };
 const ZONE = "Asia/Singapore";
-const CLOSES = /08\/01\/2027 18:05/u;
+const CLOSES = /08\/01\/2099 18:05/u;
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { getSession: vi.fn(), useSession: vi.fn() },
@@ -53,7 +53,7 @@ vi.mock("@/utils/orpc", () => {
 
 const event = publicEventFixture({
   mode: "bulk",
-  bulkDeadline: new Date("2027-01-08T10:05:00Z"),
+  bulkDeadline: new Date("2099-01-08T10:05:00Z"),
 });
 
 // Somebody who chose other formats, moving from their own screens to a guest page.
@@ -77,12 +77,21 @@ beforeEach(() => {
 describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visitor", () => {
   it("on the booking page", async () => {
     renderWithRouter(
-      <BookingContent event={event} localTimeZone={ZONE} />,
+      <BookingContent event={{ ...event, teams: [] }} localTimeZone={ZONE} />,
       `/book/${SLUG}`,
       await signedInQueryClient()
     );
 
-    await screen.findByText("09/01/2027 – 23/01/2027");
+    fireEvent.change(await screen.findByLabelText("Name"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "ada@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    await screen.findByRole("heading", { name: "When are you free?" });
+    screen.getByText("09/01/2027 – 23/01/2027");
     screen.getByText(CLOSES);
   });
 

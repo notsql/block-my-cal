@@ -33,7 +33,7 @@ export const AnswersFields = ({
         >
           <div className="flex flex-col gap-1">
             <h2
-              className="text-base font-semibold wrap-break-word"
+              className="text-lg font-semibold wrap-break-word"
               id={section.id}
             >
               {section.label}

@@ -19,6 +19,7 @@ export const eventFixture = (
   endsOn: "2027-01-23",
   bulkDeadline: null,
   autoReassign: false,
+  formMessage: "",
   allowedEmails: [],
   verifyEmail: false,
   status: "draft",

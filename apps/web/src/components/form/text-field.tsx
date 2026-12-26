@@ -23,6 +23,8 @@ interface TextFieldProps {
   inputMode?: "email" | "numeric" | "url";
   // Reads as text edited in place: no box, and a placeholder seen instead of the label.
   isInline?: boolean;
+  // Larger label text.
+  isLarge?: boolean;
   label: string;
   placeholder?: string;
   type?: "email" | "text";
@@ -36,6 +38,7 @@ export const TextField = ({
   inputClassName,
   inputMode,
   isInline = false,
+  isLarge = false,
   label,
   placeholder,
   type = "text",
@@ -69,7 +72,10 @@ export const TextField = ({
 
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel className={cn(isInline && "sr-only")} htmlFor={id}>
+      <FieldLabel
+        className={cn(isInline && "sr-only", isLarge && "text-base")}
+        htmlFor={id}
+      >
         {label}
       </FieldLabel>
       {action === undefined ? (

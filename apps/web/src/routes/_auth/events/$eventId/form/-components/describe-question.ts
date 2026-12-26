@@ -7,6 +7,15 @@ import { kindLabel } from "./kind-labels";
 
 const SENTENCE_END = /[.!?…]$/u;
 
+// The type of answer, for a question's empty field.
+export const answerPlaceholder = (item: FormItemView): string | undefined => {
+  const format = formatName(itemPattern(item));
+
+  return format === ""
+    ? kindLabel(item.kind)
+    : `${format.charAt(0).toUpperCase()}${format.slice(1)}`;
+};
+
 // A question in words, for screen readers: its row shows this in a view they skip.
 export const describeQuestion = (item: FormItemView): string => {
   const { description, kind, options, required } = item;
