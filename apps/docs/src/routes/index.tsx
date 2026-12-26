@@ -1,27 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { HomeLayout } from "fumadocs-ui/layouts/home";
-
-import { baseOptions } from "@/lib/layout.shared";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
-  component: Home,
+  beforeLoad: () => {
+    throw redirect({ to: "/docs/$", params: { _splat: "" } });
+  },
 });
-
-function Home() {
-  return (
-    <HomeLayout {...baseOptions()}>
-      <div className="flex flex-1 flex-col justify-center px-4 py-8 text-center">
-        <h1 className="mb-4 text-xl font-medium">notcal docs</h1>
-        <Link
-          className="bg-fd-primary text-fd-primary-foreground mx-auto rounded-lg px-3 py-2 text-sm font-medium"
-          params={{
-            _splat: "",
-          }}
-          to="/docs/$"
-        >
-          Read the docs
-        </Link>
-      </div>
-    </HomeLayout>
-  );
-}
