@@ -53,7 +53,8 @@ export const ItemActions = ({
     document.querySelector<HTMLElement>(`#${actionsButtonId(item.id)}`);
 
   return (
-    <div className="relative -my-1.5 -mr-2 flex shrink-0">
+    // With a mouse it waits for the row to be pointed at or focused. Touch always shows it.
+    <div className="relative -my-1.5 -mr-2 flex shrink-0 opacity-0 transition-opacity group-focus-within/item:opacity-100 group-hover/item:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
       <DropdownMenu>
         <WithTooltip label={actionsLabel}>
           <DropdownMenuTrigger

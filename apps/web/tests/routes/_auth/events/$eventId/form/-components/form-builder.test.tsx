@@ -41,9 +41,6 @@ vi.mock(
   async () => (await import("../../../../../../api-fake")).apiFake
 );
 
-const INTRO =
-  "What guests fill in when they book. Click a question to edit it, and click away to save. Changes are live straight away.";
-
 // What guests see of a question in the details, which cannot be used here.
 const guestView = (label: string): HTMLElement => {
   const guest = within(block(DETAILS))
@@ -81,7 +78,6 @@ describe("the Form tab", () => {
     await openForm(FORM);
 
     screen.getByRole("heading", { level: 2, name: "Form" });
-    screen.getByText(INTRO);
     screen.getByText("Guests see each section as a new step.");
     expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
     expect(api("form.get")).toHaveBeenCalledWith({ eventId: EVENT_ID });
@@ -271,16 +267,15 @@ describe("the Form tab", () => {
     expect(field("Section title")).toHaveProperty("value", "About you");
   });
 
-  it("draws each Add button as a dashed box with an icon", async () => {
+  it("draws each Add button with an icon", async () => {
     await openForm(FORM);
 
     for (const heading of [DETAILS, "About you", "Experience"]) {
       const add = button(`Add question to ${heading}`);
-      expect(add.classList).toContain("border-dashed");
       expect(add.querySelector("svg")).not.toBeNull();
       expect(visibleText(add)).toBe("Add question");
     }
-    expect(button("Add section").classList).toContain("border-dashed");
+    expect(button("Add section").querySelector("svg")).not.toBeNull();
   });
 
   it("offers each question and section its actions", async () => {

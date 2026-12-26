@@ -27,8 +27,10 @@ export const DragHandle = ({
     <span
       aria-hidden="true"
       className={cn(
-        "text-muted-foreground absolute inset-y-0 left-0 flex w-5 items-center justify-center sm:w-8 md:w-6",
-        drag.off ? "opacity-50" : "cursor-grab active:cursor-grabbing"
+        "text-muted-foreground absolute inset-y-0 left-0 flex w-5 items-center justify-center opacity-0 transition-opacity sm:w-8 md:w-6",
+        drag.off
+          ? "group-hover/item:opacity-50"
+          : "cursor-grab group-focus-within/item:opacity-100 group-hover/item:opacity-100 active:cursor-grabbing"
       )}
       draggable={!drag.off}
       onDragEnd={drag.end}

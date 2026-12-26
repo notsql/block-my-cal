@@ -1,4 +1,5 @@
 import { Button } from "@bmc/ui/components/button";
+import { cn } from "@bmc/ui/lib/utils";
 import { PlusIcon } from "lucide-react";
 
 import { AlwaysAskedRow } from "./always-asked-row";
@@ -31,13 +32,13 @@ export const FormBlockCard = ({
     <section aria-label={heading} className="relative">
       <FormCard>
         {section === null ? (
-          <h3 className="px-5 py-4 text-lg font-semibold sm:px-8 md:px-6">
+          <h3 className="px-5 pt-4 pb-2 text-lg font-semibold sm:px-8 md:px-6">
             {heading}
           </h3>
         ) : (
           <BlockHeader block={block} builder={builder} section={section} />
         )}
-        <ul className="divide-y border-t empty:hidden">
+        <ul className="empty:hidden">
           {section === null ? (
             <>
               <AlwaysAskedRow drag={drag} label="Name" />
@@ -54,7 +55,11 @@ export const FormBlockCard = ({
           ))}
         </ul>
         <div
-          className="border-t px-5 py-4 sm:px-8 md:px-6"
+          className={cn(
+            "border-t",
+            builder.openEditor === addId &&
+              "bg-muted/50 px-5 py-4 sm:px-8 md:px-6"
+          )}
           {...drag.placeProps(lastId)}
         >
           {builder.openEditor === addId ? (
@@ -62,11 +67,11 @@ export const FormBlockCard = ({
           ) : (
             <Button
               aria-label={`Add question to ${heading}`}
-              className="border-input h-11 w-full border-dashed"
+              className="text-muted-foreground h-12 w-full rounded-none focus-visible:ring-inset md:rounded-b-xl"
               id={addId}
               onClick={add}
               type="button"
-              variant="outline"
+              variant="ghost"
             >
               <PlusIcon aria-hidden="true" />
               Add question

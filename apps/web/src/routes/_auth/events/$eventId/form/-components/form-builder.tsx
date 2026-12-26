@@ -26,13 +26,8 @@ export const FormBuilder = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">Form</h2>
-        <p className="text-muted-foreground text-sm">
-          What guests fill in when they book. Click a question to edit it, and
-          click away to save. Changes are live straight away.
-        </p>
-      </div>
+      {/* The tab already names the page for those who can see it. */}
+      <h2 className="sr-only">Form</h2>
 
       <div className="flex flex-col gap-6" {...builder.drag.formProps}>
         {builder.blocks.map((block) => (
@@ -47,9 +42,9 @@ export const FormBuilder = ({
           </div>
         </FormCard>
       ) : (
-        <div className="flex flex-col gap-2 py-6">
+        <div className="flex flex-col gap-2">
           <Button
-            className="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary h-14 w-full border-dashed text-base"
+            className="h-12 w-full rounded-xl"
             id={ADD_SECTION_ID}
             onClick={addSection}
             type="button"

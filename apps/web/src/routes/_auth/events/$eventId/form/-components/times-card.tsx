@@ -28,11 +28,13 @@ export const TimesCard = ({ event }: { event: EventDetail }) => {
   return (
     <section aria-label={HEADING}>
       <FormCard>
-        <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-8 md:px-6">
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 sm:px-8 md:px-6">
           <h3 className="text-lg font-semibold">{HEADING}</h3>
-          <span className="text-muted-foreground shrink-0">Always asked</span>
+          <span className="text-muted-foreground shrink-0 text-sm">
+            Always asked
+          </span>
         </div>
-        <p className="text-muted-foreground border-t px-5 pt-4 sm:px-8 md:px-6">
+        <p className="text-muted-foreground px-5 sm:px-8 md:px-6">
           Example times in {zoneName(timeZone)}. Guests pick from the times your
           teams are free.
         </p>

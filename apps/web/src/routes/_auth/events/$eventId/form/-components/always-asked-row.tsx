@@ -13,11 +13,11 @@ export const AlwaysAskedRow = ({
   label: string;
 }) => (
   <li
-    className="bg-muted/50 text-muted-foreground relative flex items-center justify-between gap-3 px-5 py-3 sm:px-8 md:px-6"
+    className="text-muted-foreground relative flex items-center justify-between gap-3 px-5 py-2 sm:px-8 md:px-6"
     {...drag.placeProps(null)}
   >
     <span className="text-base font-medium">{label}</span>
-    <span>Always asked</span>
+    <span className="text-sm">Always asked</span>
     {isLast && drag.landsAfter(null) ? <LandingLine /> : null}
   </li>
 );
