@@ -21,6 +21,7 @@ import {
   calls,
   resetCalls,
 } from "../../../../components/booking/guest-orpc-mock";
+import { getMessage } from "../../../../components/booking/message-queries";
 import {
   publicEventFixture,
   SLUG,
@@ -126,7 +127,7 @@ describe("the event's details on a guest's page", () => {
     ["Your meeting is ready", { meeting: MEETING, status: "sent" }],
     ["You're confirmed", { meeting: MEETING, status: "accepted" }],
     ["Your booking is cancelled", { status: "cancelled" }],
-  ])('are not listed at "%s"', async (heading, overrides) => {
+  ])('are only when it closes, at "%s"', async (heading, overrides) => {
     renderGuest(
       publicEventFixture({ bulkDeadline: new Date("2099-01-20T10:00:00Z") }),
       overrides
@@ -134,6 +135,7 @@ describe("the event's details on a guest's page", () => {
 
     await screen.findByRole("heading", { name: heading });
     expect(queryFacts(EVENT_DETAILS)).toBeNull();
+    getMessage("Closes 20/01/2099, 18:00 (Singapore Standard Time)");
   });
 });
 

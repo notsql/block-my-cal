@@ -6,7 +6,7 @@ import {
 } from "@bmc/ui/components/field";
 import { Input } from "@bmc/ui/components/input";
 import { cn } from "@bmc/ui/lib/utils";
-import type { ChangeEvent, ReactNode } from "react";
+import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
 import { useId } from "react";
 
 import { fieldMessages } from "./field-messages";
@@ -27,6 +27,8 @@ interface TextFieldProps {
   // Larger label text.
   isLarge?: boolean;
   label: string;
+  // What Enter does, in place of submitting the form the field is in.
+  onEnter?: () => void;
   placeholder?: string;
   type?: "email" | "text";
 }
@@ -41,6 +43,7 @@ export const TextField = ({
   isInline = false,
   isLarge = false,
   label,
+  onEnter,
   placeholder,
   type = "text",
 }: TextFieldProps) => {
@@ -52,6 +55,19 @@ export const TextField = ({
   const invalid = messages.length > 0;
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     field.handleChange(event.target.value);
+  };
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter also ends a word being composed, as in Japanese.
+    if (
+      onEnter === undefined ||
+      event.key !== "Enter" ||
+      event.nativeEvent.isComposing
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    onEnter();
   };
   const plainInput = (
     <Input
@@ -65,6 +81,7 @@ export const TextField = ({
       name={field.name}
       onBlur={field.handleBlur}
       onChange={handleChange}
+      onKeyDown={handleKeyDown}
       placeholder={placeholder}
       type={type}
       value={field.state.value}

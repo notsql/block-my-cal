@@ -210,13 +210,25 @@ export const ItemForm = ({
           <form.Subscribe selector={selectKind}>
             {(kind) =>
               isChoiceKind(kind) ? (
-                <form.AppField name="options">
-                  {() => (
-                    <OptionsField
-                      isSingleChoice={kind === FormItemKind.SingleChoice}
-                    />
-                  )}
-                </form.AppField>
+                <>
+                  <form.AppField name="options">
+                    {() => (
+                      <OptionsField
+                        isSingleChoice={kind === FormItemKind.SingleChoice}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="allowOther">
+                    {(field) => (
+                      <field.SwitchField
+                        description={
+                          'Adds an "Other" option with room to type.'
+                        }
+                        label="Let guests write their own answer"
+                      />
+                    )}
+                  </form.AppField>
+                </>
               ) : null
             }
           </form.Subscribe>

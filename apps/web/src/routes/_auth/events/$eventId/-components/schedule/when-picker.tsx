@@ -18,11 +18,13 @@ import { orpc } from "@/utils/orpc";
 import { lastDay } from "../event-days";
 import type { EventDetail } from "../event-detail";
 import { DayTimes } from "./day-times";
+import { GuestDayButton } from "./guest-day-button";
 import type { Meeting } from "./meeting-types";
 import { PhoneDayButton } from "./phone-day-button";
 import { byDay } from "./start-times";
 import { WhenStep } from "./when-step";
 
+const WIDE_CALENDAR = { DayButton: GuestDayButton };
 const PHONE_CALENDAR = { DayButton: PhoneDayButton };
 
 // The day last chosen, or the arrows when every day is greyed out.
@@ -123,7 +125,7 @@ export const WhenPicker = ({
           >
             <DateCalendar
               className={wide ? "w-full" : "w-full p-1 pb-2"}
-              components={wide ? undefined : PHONE_CALENDAR}
+              components={wide ? WIDE_CALENDAR : PHONE_CALENDAR}
               defaultMonth={fromIsoDate(day)}
               disabled={isDisabled}
               endMonth={fromIsoDate(last)}
@@ -134,7 +136,6 @@ export const WhenPicker = ({
                 unavailable,
               }}
               modifiersClassNames={{
-                chosen: "font-semibold underline underline-offset-4",
                 unavailable: "text-muted-foreground opacity-50",
               }}
               onSelect={pickDay}

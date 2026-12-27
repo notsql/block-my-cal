@@ -63,9 +63,11 @@ const FORM = [view(studentNumber()), view(driver()), view(aboutYou())];
 // What the event's settings are, as `event.update` takes them.
 const SETTINGS: Omit<EventSettings, "bulkDeadline" | "name"> = {
   access: "invite_only",
+  allowChanges: false,
   allowLateChanges: false,
   allowedEmails: ["@example.com"],
   autoReassign: true,
+  endTime: "17:00",
   endsOn: "2027-01-23",
   format: "hybrid",
   groupCap: 3,
@@ -74,7 +76,9 @@ const SETTINGS: Omit<EventSettings, "bulkDeadline" | "name"> = {
   mode: "bulk",
   requireRoom: true,
   slotMinutes: 45,
+  startTime: "09:00",
   startsOn: "2027-01-09",
+  thankYouMessage: "See you there.",
   timeZone: "Asia/Singapore",
   verifyEmail: true,
 };

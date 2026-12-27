@@ -5,7 +5,10 @@ import type { GoogleChoice, GoogleQuestion } from "./google-schema";
 
 // How a question is answered here, or why it cannot be.
 export type AnswerKind =
-  { kind: FormItemKind; options: string[] } | { reason: string };
+  | { allowOther?: boolean; kind: FormItemKind; options: string[] }
+  | { reason: string };
+
+const OTHER = "Other";
 
 export const UNSUPPORTED: AnswerKind = {
   reason: "This question type isn't supported",
@@ -25,6 +28,19 @@ const choiceOf = (kind: FormItemKind, wanted: string[]): AnswerKind => {
     : { kind, options };
 };
 
+// Also takes an answer of the guest's own, which notcal calls Other, so no option is. With
+// nothing else to choose it becomes a plain option, as a choice needs one.
+const withOther = (kind: FormItemKind, answer: AnswerKind): AnswerKind => {
+  const options =
+    "options" in answer
+      ? answer.options.filter((option) => option !== OTHER)
+      : [];
+
+  return options.length === 0
+    ? { kind, options: [OTHER] }
+    : { allowOther: true, kind, options };
+};
+
 export const googleChoiceKind = ({
   options,
   type = "",
@@ -35,10 +51,13 @@ export const googleChoiceKind = ({
     return UNSUPPORTED;
   }
 
-  return choiceOf(
+  const written = options.filter(({ isOther }) => !isOther);
+  const answer = choiceOf(
     kind,
-    options.map(({ isOther, value }) => (isOther ? "Other" : value))
+    written.map(({ value }) => value)
   );
+
+  return written.length === options.length ? answer : withOther(kind, answer);
 };
 
 // No longer than the options there is room for, whatever Google says.

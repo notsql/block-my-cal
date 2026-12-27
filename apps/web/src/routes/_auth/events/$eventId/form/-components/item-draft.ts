@@ -21,6 +21,7 @@ export const toDraft = (item: FormItemSettings): ItemDraft => ({
   label: item.label,
   description: item.description,
   options: item.options.length === 0 ? [""] : item.options,
+  allowOther: item.allowOther ?? false,
   patternMessage: itemPatternMessage(item),
   required: item.required,
   ...formatDraft(itemPattern(item)),
@@ -37,8 +38,8 @@ export const emptyDraft = (isSection: boolean): ItemDraft =>
     required: false,
   });
 
-// What would be saved: no blank options, no options or format where the type has no use for
-// them, and no message unless the format is the organiser's own.
+// What would be saved: no blank options, no options, answers of the guest's own or format
+// where the type has no use for them, and no message unless the format is the organiser's own.
 export const draftToSettings = ({
   format,
   patternMessage,
@@ -55,6 +56,7 @@ export const draftToSettings = ({
     options: isChoiceKind(draft.kind)
       ? draft.options.map((option) => option.trim()).filter(Boolean)
       : [],
+    allowOther: isChoiceKind(draft.kind) && draft.allowOther,
     pattern,
     patternMessage:
       formatDraft(pattern).format === CUSTOM ? patternMessage : "",

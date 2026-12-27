@@ -4,6 +4,7 @@ import type { FormSection } from "@/components/booking/form-answers";
 // A step for one of the form's sections has the section's ID instead.
 export const StepId = {
   Details: "details",
+  Review: "review",
   Teams: "teams",
   Times: "times",
 } as const;
@@ -11,7 +12,7 @@ export const StepId = {
 export const SECTION_HEADING_ID = "section-heading";
 
 // Where focus lands on arriving at a step: only the current one's heading is on the page.
-export const STEP_HEADING = `#details-heading, #${SECTION_HEADING_ID}, #teams-heading, #times-heading`;
+export const STEP_HEADING = `#details-heading, #${SECTION_HEADING_ID}, #teams-heading, #times-heading, #review-heading`;
 
 export interface BookingStep {
   id: string;
@@ -33,4 +34,5 @@ export const stepsOf = (
   })),
   ...(event.teams.length > 1 ? [{ id: StepId.Teams, label: "Who" }] : []),
   { id: StepId.Times, label: "Times" },
+  { id: StepId.Review, label: "Review" },
 ];

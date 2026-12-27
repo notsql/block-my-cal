@@ -6,6 +6,7 @@ import {
 
 import type { Team } from "../people-types";
 import { guestLabel } from "./guest-label";
+import { GuestLink } from "./guest-link";
 import type { Guest } from "./guest-types";
 import type { Meeting } from "./meeting-types";
 import { TeamDots } from "./team-dots";
@@ -16,16 +17,23 @@ export const GuestSummary = ({
   guest,
   meeting,
   nameId,
+  selecting,
   teams,
 }: {
   guest: Guest;
   meeting: Meeting | null;
   nameId: string;
+  // Plain text while the phone's guests are being selected.
+  selecting: boolean;
   teams: Team[];
 }) => (
   <ItemContent className="min-w-0 gap-0.5">
     <ItemTitle className="gap-1">
-      <span id={nameId}>{guestLabel(guest)}</span>
+      {selecting ? (
+        <span id={nameId}>{guestLabel(guest)}</span>
+      ) : (
+        <GuestLink guest={guest} id={nameId} />
+      )}
       <TeamDots teamIds={meeting?.teamIds ?? guest.teamIds} teams={teams} />
     </ItemTitle>
     {guest.name === "" ? null : (

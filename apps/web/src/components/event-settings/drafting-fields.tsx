@@ -2,11 +2,13 @@ import type { EventSettings } from "@bmc/models/event";
 
 import { withForm } from "@/components/form/use-app-form";
 
+import { canGuestsChange } from "./can-guests-change";
 import { DeadlineField } from "./deadline-field";
 import { eventDefaults, MODE_CHOICES } from "./event-form-options";
 
-const selectHasDeadline = (state: { values: EventSettings }): boolean =>
-  state.values.bulkDeadline !== null;
+// Late changes mean nothing without a deadline, or where guests cannot change a booking at all.
+const selectOffersLate = (state: { values: EventSettings }): boolean =>
+  state.values.bulkDeadline !== null && canGuestsChange(state.values);
 
 export const DraftingFields = withForm({
   defaultValues: eventDefaults(""),
@@ -23,9 +25,9 @@ export const DraftingFields = withForm({
       <form.AppField name="bulkDeadline">
         {() => <DeadlineField />}
       </form.AppField>
-      <form.Subscribe selector={selectHasDeadline}>
-        {(hasDeadline) =>
-          hasDeadline ? (
+      <form.Subscribe selector={selectOffersLate}>
+        {(offersLate) =>
+          offersLate ? (
             <form.AppField name="allowLateChanges">
               {(field) => (
                 <field.SwitchField

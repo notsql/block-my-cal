@@ -8,6 +8,7 @@ import {
 import { Input } from "@bmc/ui/components/input";
 import { XIcon } from "lucide-react";
 import type { ChangeEvent } from "react";
+import { useId, useRef } from "react";
 
 import { DatePicker } from "@/components/form/date-picker";
 import { fieldMessages } from "@/components/form/field-messages";
@@ -15,12 +16,14 @@ import { useFieldContext } from "@/components/form/form-context";
 
 import { DEFAULT_DEADLINE_TIME } from "./event-form-options";
 
-const TIME_ID = "bulkDeadline-time";
-
 // When bookings close: "YYYY-MM-DDTHH:mm" in the event's time zone, or null for never. An
 // emptied time leaves "YYYY-MM-DDT", which the settings' own rules refuse.
 export const DeadlineField = () => {
   const field = useFieldContext<string | null>();
+  // Its own, as Share can show it over a page that has one too.
+  const id = useId();
+  const timeId = `${id}-time`;
+  const dateRef = useRef<HTMLButtonElement>(null);
   const [date = "", time = DEFAULT_DEADLINE_TIME] = (
     field.state.value ?? ""
   ).split("T");
@@ -35,7 +38,7 @@ export const DeadlineField = () => {
   };
   const handleClear = () => {
     // Moved first, as the button that has focus goes with the date.
-    document.querySelector<HTMLElement>(`#${field.name}`)?.focus();
+    dateRef.current?.focus();
     field.handleChange(null);
   };
 
@@ -43,13 +46,14 @@ export const DeadlineField = () => {
     <Field data-invalid={invalid}>
       <div className="grid grid-cols-3 gap-3">
         <Field className="col-span-2">
-          <FieldLabel htmlFor={field.name}>Bookings close on</FieldLabel>
+          <FieldLabel htmlFor={id}>Bookings close on</FieldLabel>
           <div className="flex gap-1">
             <div className="min-w-0 flex-1">
               <DatePicker
-                id={field.name}
+                id={id}
                 invalid={invalid && !lacksTime}
                 onChange={handleDate}
+                ref={dateRef}
                 value={date}
               />
             </div>
@@ -67,12 +71,12 @@ export const DeadlineField = () => {
           </div>
         </Field>
         <Field>
-          <FieldLabel htmlFor={TIME_ID}>Time</FieldLabel>
+          <FieldLabel htmlFor={timeId}>Time</FieldLabel>
           <Input
             aria-invalid={invalid && lacksTime}
             className="tabular-nums"
             disabled={date === ""}
-            id={TIME_ID}
+            id={timeId}
             onChange={handleTime}
             type="time"
             value={time}

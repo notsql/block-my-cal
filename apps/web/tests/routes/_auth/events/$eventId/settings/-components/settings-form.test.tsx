@@ -5,6 +5,13 @@ import { SettingsForm } from "@/routes/_auth/events/$eventId/settings/-component
 
 import { follows } from "../../../../../../components/booking/question-queries";
 import {
+  dateButton,
+  isInvalid,
+  noEndDate,
+  timeInput,
+  typeTime,
+} from "../../../../../../components/event-settings/date-queries";
+import {
   clearClosingDate,
   closingDate,
   isTimeDisabled,
@@ -48,7 +55,10 @@ const saveButton = () => screen.findByRole("button", { name: "Save changes" });
 // Every setting there is, by its label, and how to find it.
 const CONTROLS: Record<string, () => HTMLElement | null> = {
   "Event name": () => screen.queryByRole("textbox", { name: "Event name" }),
-  Dates: () => screen.queryByRole("button", { name: "Dates" }),
+  "Start date": () => screen.queryByRole("button", { name: "Start date" }),
+  "Start time": () => screen.queryByLabelText("Start time"),
+  "End date": () => screen.queryByRole("button", { name: "End date" }),
+  "End time": () => screen.queryByLabelText("End time"),
   "Time zone": () => screen.queryByRole("combobox", { name: "Time zone" }),
   "Delete event": () => screen.queryByRole("button", { name: "Delete event" }),
   "Interview length": () =>
@@ -102,6 +112,7 @@ const meetsInPerson = () =>
     allowedEmails: ["@nus.edu.sg"],
     autoReassign: true,
     bulkDeadline: new Date("2027-01-08T10:00:00Z"),
+    endTime: "17:30",
     format: "in_person",
     groupCap: 3,
     hostsPerTeam: 2,
@@ -109,6 +120,8 @@ const meetsInPerson = () =>
     mode: "bulk",
     requireRoom: true,
     slotMinutes: 20,
+    startTime: "09:15",
+    thankYouMessage: "See you **there**.",
     verifyEmail: true,
   });
 
@@ -118,6 +131,8 @@ const SAVED = {
   name: "Robotics Society Recruitment",
   startsOn: "2027-01-09",
   endsOn: "2027-01-23",
+  startTime: "09:15",
+  endTime: "17:30",
   slotMinutes: 20,
   format: "in_person",
   access: "open",
@@ -129,15 +144,25 @@ const SAVED = {
   maxTeams: 4,
   requireRoom: true,
   autoReassign: true,
+  allowChanges: true,
   allowLateChanges: false,
   allowedEmails: ["@nus.edu.sg"],
   verifyEmail: true,
+  thankYouMessage: "See you **there**.",
 };
 
 const PAGES = [
   {
     page: "general" as const,
-    settings: ["Event name", "Dates", "Time zone", "Delete event"],
+    settings: [
+      "Event name",
+      "Start date",
+      "Start time",
+      "End date",
+      "End time",
+      "Time zone",
+      "Delete event",
+    ],
     helps: [
       "Guests see this on the booking page.",
       "Every date and time in this event uses it.",
@@ -223,6 +248,8 @@ describe("SettingsForm", () => {
       name: "Robotics 2027",
       startsOn: "2027-01-09",
       endsOn: "2027-01-23",
+      startTime: null,
+      endTime: null,
       slotMinutes: 30,
       format: "online",
       access: "open",
@@ -234,10 +261,62 @@ describe("SettingsForm", () => {
       maxTeams: null,
       requireRoom: false,
       autoReassign: false,
+      allowChanges: true,
       allowLateChanges: false,
       allowedEmails: [],
       verifyEmail: false,
+      thankYouMessage: "",
     });
+  });
+
+  it("shows the event's start and end times, and saves them changed", async () => {
+    renderWithRouter(<SettingsForm event={meetsInPerson()} page="general" />);
+    const save = await saveButton();
+    expect(dateButton("Start date").textContent).toBe("09/01/2027");
+    expect(timeInput("Start time").value).toBe("09:15");
+    expect(dateButton("End date").textContent).toBe("23/01/2027");
+    expect(timeInput("End time").value).toBe("17:30");
+
+    typeTime("Start time", "10:00");
+    typeTime("End time", "");
+    fireEvent.click(save);
+
+    expect(await saved()).toEqual({
+      ...SAVED,
+      endTime: null,
+      startTime: "10:00",
+    });
+  });
+
+  it("drops the end date and time when the event no longer ends", async () => {
+    renderWithRouter(<SettingsForm event={meetsInPerson()} page="general" />);
+    const save = await saveButton();
+
+    fireEvent.click(noEndDate());
+    fireEvent.click(save);
+
+    expect(await saved()).toEqual({ ...SAVED, endTime: null, endsOn: null });
+  });
+
+  it("refuses an end before the start on a one-day event, beside the end time", async () => {
+    renderWithRouter(
+      <SettingsForm
+        event={eventFixture({
+          endTime: "17:00",
+          endsOn: "2027-01-09",
+          startTime: "09:00",
+        })}
+        page="general"
+      />
+    );
+    const save = await saveButton();
+
+    typeTime("End time", "08:00");
+    fireEvent.click(save);
+
+    await screen.findByText("End after the start time");
+    expect(isInvalid(timeInput("End time"))).toBe(true);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("offers Save while another interview length is still being typed", async () => {
@@ -344,7 +423,14 @@ describe("SettingsForm", () => {
     );
     await saveButton();
 
-    expect(shownSettings()).toEqual(["Event name", "Dates", "Time zone"]);
+    expect(shownSettings()).toEqual([
+      "Event name",
+      "Start date",
+      "Start time",
+      "End date",
+      "End time",
+      "Time zone",
+    ]);
     expect(screen.queryByText("Delete this event for everyone")).toBeNull();
   });
 
@@ -399,7 +485,8 @@ describe("SettingsForm", () => {
       ) => {
         renderWithRouter(
           <SettingsForm
-            event={eventFixture({ mode, ...overrides })}
+            // Guests can change a booking, so late changes can be allowed.
+            event={eventFixture({ mode, verifyEmail: true, ...overrides })}
             page="booking"
           />
         );
@@ -567,10 +654,14 @@ describe("SettingsForm", () => {
         expect(await saved()).toEqual({ ...SAVED, ...edited });
       });
 
-      it("keeps late changes on when they are, whatever else is edited", async () => {
+      it("keeps whether guests can make changes as it is, whatever else is edited", async () => {
         renderWithRouter(
           <SettingsForm
-            event={{ ...meetsInPerson(), allowLateChanges: true }}
+            event={{
+              ...meetsInPerson(),
+              allowChanges: false,
+              allowLateChanges: true,
+            }}
             page={page}
           />
         );
@@ -582,6 +673,7 @@ describe("SettingsForm", () => {
         expect(await saved()).toEqual({
           ...SAVED,
           ...edited,
+          allowChanges: false,
           allowLateChanges: true,
         });
       });

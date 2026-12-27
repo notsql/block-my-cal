@@ -230,7 +230,7 @@ From lg the schedule has one toolbar row, stuck under the event bar on plain pap
 
 Below lg, search sits above the list, with Filter and Sort as icon buttons and the view beneath it. Organisers' buttons sit in one plain paper bar with a top hairline, fixed to the bottom of the screen: Select (outline, list only) and Invite guest (primary). Select, or a guest's own menu, starts a mode where the whole row is the control: no checkbox shows, a selected row is filled edge to edge with `selection`, its fields become plain text, and nothing on it moves. The bottom bar then holds Cancel at the far left and, once someone is selected, Remove with Schedule or Send at the right, while the Filter row shows the count and sticks under the event bar. Toasts sit 12px above the bottom bar wherever it shows.
 
-The guest booking calendar is the same grid, toolbar and headings, filled with the teams' tint where a time is free and mist-grey where it isn't. From sm it is a rounded box in the guest card with every date in a strip above it, and the page scrolls. On phones the strip's dots (ring for free, filled for picked) move into the week row. Its headings read "Mon 11" too; dates written out in text stay DD/MM.
+The guest booking calendar is the same grid, toolbar and headings, filled with the teams' tint where a time is free and mist-grey where it isn't. From sm it is a rounded box in the guest card with every date in a strip above it, and the page scrolls. Each date there has a solid cobalt dot when it has free times, or a small cobalt tick once the guest has picked some. On phones the dots and ticks move into the week row. Its headings read "Mon 11" too; dates written out in text stay DD/MM.
 
 Breakpoints are Tailwind's defaults: sm 640px, md 768px, lg 1024px.
 

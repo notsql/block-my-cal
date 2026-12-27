@@ -227,6 +227,18 @@ describe("fromFormAnswers", () => {
     ).toEqual({ [diet().id]: ["Vegan"] });
   });
 
+  it("keeps answers that are not options where Other is allowed", () => {
+    expect(
+      fromFormAnswers(
+        [year({ allowOther: true }), diet({ allowOther: true })],
+        [
+          { itemId: year().id, value: "Exchange" },
+          { itemId: diet().id, value: ["Vegan", "Kosher"] },
+        ]
+      )
+    ).toEqual({ [year().id]: "Exchange", [diet().id]: ["Vegan", "Kosher"] });
+  });
+
   it("leaves a question unanswered when all its picks are gone", () => {
     const form = [diet({ required: true })];
     const answers = fromFormAnswers(form, [

@@ -33,7 +33,8 @@ vi.mock("@/utils/orpc", () => ({
     event: {
       open: mutation(open),
       close: mutation(close),
-      get: { key: () => ["event", "get"] },
+      update: mutation(vi.fn()),
+      get: { key: () => ["event", "get"], queryKey: () => ["event", "get"] },
       list: { key: () => ["event", "list"] },
     },
     team: {

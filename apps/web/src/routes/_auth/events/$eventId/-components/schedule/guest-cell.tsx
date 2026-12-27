@@ -1,5 +1,5 @@
 import type { Team } from "../people-types";
-import { guestLabel } from "./guest-label";
+import { GuestLink } from "./guest-link";
 import type { Guest } from "./guest-types";
 import type { Meeting } from "./meeting-types";
 import { TeamDots } from "./team-dots";
@@ -17,7 +17,7 @@ export const GuestCell = ({
 }) => (
   <th className="px-2 py-2 text-left font-normal" scope="row">
     <span className="flex flex-wrap items-center gap-1">
-      <span className="font-medium">{guestLabel(guest)}</span>
+      <GuestLink guest={guest} />
       <TeamDots teamIds={meeting?.teamIds ?? guest.teamIds} teams={teams} />
     </span>
     {guest.name === "" ? null : (

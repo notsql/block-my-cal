@@ -7,6 +7,7 @@ export const DEADLINE_ID = "edit-deadline";
 export const EVENT_NAME_ID = "edit-event-name";
 // Whether it adds a message or edits the one there.
 export const MESSAGE_ID = "form-message";
+export const THANK_YOU_ID = "thank-you-message";
 
 // Only one editor is open at a time.
 export const ITEM_FORM_ID = "item-form";

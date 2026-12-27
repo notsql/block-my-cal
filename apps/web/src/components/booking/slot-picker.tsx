@@ -74,6 +74,7 @@ export const SlotPicker = ({
   inEventZone,
   loadError,
   localTimeZone,
+  noTimesHint = "Try the link again later.",
   onInEventZoneChange,
   onPickedChange,
   picked,
@@ -95,6 +96,8 @@ export const SlotPicker = ({
   inEventZone: boolean;
   loadError: unknown;
   localTimeZone: string;
+  // What to do while no time is free, unless other teams can be chosen.
+  noTimesHint?: string;
   onInEventZoneChange: (inEventZone: boolean) => void;
   onPickedChange: (update: (picked: Set<string>) => Set<string>) => void;
   picked: Set<string>;
@@ -167,7 +170,7 @@ export const SlotPicker = ({
         <p className={EMPTY_CLASS}>
           {canChooseTeams
             ? "No times are free for these teams. Try choosing others."
-            : "No times are free right now. Try the link again later."}
+            : `No times are free right now. ${noTimesHint}`}
         </p>
       );
     }

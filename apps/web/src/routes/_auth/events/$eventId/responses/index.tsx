@@ -3,18 +3,16 @@ import { MemberRole } from "@bmc/models/event-member";
 import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { orpc } from "@/utils/orpc";
 
 import { ScheduleSection } from "../-components/schedule/schedule-section";
-import { ScheduleView } from "../-components/schedule/schedule-view";
+import {
+  ScheduleView,
+  viewSearchSchema,
+} from "../-components/schedule/schedule-view";
+import { useMeetings } from "../-components/schedule/use-meetings";
 
-const searchSchema = z.object({
-  view: z.enum(ScheduleView).optional().catch(undefined),
-});
-
-// Organisers see every meeting; a host only theirs.
 const ResponsesPage = () => {
   const { eventId } = Route.useParams();
   const { view = ScheduleView.Table } = Route.useSearch();
@@ -26,15 +24,7 @@ const ResponsesPage = () => {
     orpc.eventMember.list.queryOptions({ input: { eventId } })
   );
   const isOrganiser = event.data?.role === MemberRole.Organiser;
-  const all = useQuery({
-    ...orpc.meeting.list.queryOptions({ input: { eventId } }),
-    enabled: isOrganiser,
-  });
-  const mine = useQuery({
-    ...orpc.meeting.listMine.queryOptions({ input: { eventId } }),
-    enabled: event.data !== undefined && !isOrganiser,
-  });
-  const meetings = isOrganiser ? all.data : mine.data;
+  const meetings = useMeetings(eventId, event.data?.role);
   // Only organisers move meetings between rooms, and online events have none.
   const needsRooms = isOrganiser && event.data?.format !== EventFormat.Online;
   const rooms = useQuery({
@@ -76,6 +66,6 @@ const ResponsesPage = () => {
 };
 
 export const Route = createFileRoute("/_auth/events/$eventId/responses/")({
-  validateSearch: searchSchema,
+  validateSearch: viewSearchSchema,
   component: ResponsesPage,
 });

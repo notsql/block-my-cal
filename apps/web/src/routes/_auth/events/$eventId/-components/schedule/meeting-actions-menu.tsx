@@ -19,8 +19,9 @@ import { ReassignMeetingDialog } from "./reassign-meeting-dialog";
 import { ReleaseGuestDialog } from "./release-guest-dialog";
 import { ReleaseGuestItem } from "./release-guest-item";
 import { SelectGuestItem } from "./select-guest-item";
+import { useAsksQuestions } from "./use-asks-questions";
 import { useReassignMeeting } from "./use-reassign-meeting";
-import { useViewAnswers } from "./use-view-answers";
+import { ViewAnswersItems } from "./view-answers-items";
 
 export const MeetingActionsMenu = ({
   meeting,
@@ -33,8 +34,7 @@ export const MeetingActionsMenu = ({
   onSelect?: () => void;
 }) => {
   const reassign = useReassignMeeting(meeting);
-  // A guest is on a meeting only once they have submitted.
-  const answers = useViewAnswers(meeting.eventId, meeting.guests);
+  const asksQuestions = useAsksQuestions(meeting.eventId);
   const [reassigning, setReassigning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [releasing, setReleasing] = useState<MeetingGuest | null>(null);
@@ -78,7 +78,13 @@ export const MeetingActionsMenu = ({
         <DropdownMenuContent align="end" className="min-w-52">
           <DropdownMenuGroup>
             <SelectGuestItem onSelect={onSelect} />
-            {answers.items}
+            {/* A guest is on a meeting only once they have submitted. */}
+            {asksQuestions ? (
+              <ViewAnswersItems
+                eventId={meeting.eventId}
+                guests={meeting.guests}
+              />
+            ) : null}
             <DropdownMenuItem
               disabled={reassign.pending}
               onClick={askToReassign}
@@ -115,7 +121,6 @@ export const MeetingActionsMenu = ({
         meeting={meeting}
         onClose={stopReleasing}
       />
-      {answers.dialog}
     </>
   );
 };

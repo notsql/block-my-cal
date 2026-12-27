@@ -34,6 +34,7 @@ import {
 import {
   atStep,
   backTo,
+  book,
   currentStep,
   emailField,
   fillDetails,
@@ -105,11 +106,11 @@ describe("booking an event with a form", () => {
     question("textbox", "Why robotics?");
     expect(queryQuestion("textbox", "Student number")).toBeNull();
     expect(queryQuestion("radiogroup", "Can you drive?")).toBeNull();
-    screen.getByText("Step 2 of 5: About you");
+    screen.getByText("Step 2 of 6: About you");
 
     await nextTo("Experience");
     question("radiogroup", "Can you drive?");
-    screen.getByText("Step 3 of 5: Experience");
+    screen.getByText("Step 3 of 6: Experience");
 
     await nextTo(WHO);
     await backTo("Experience");
@@ -147,7 +148,7 @@ describe("booking an event with a form", () => {
       within(steps)
         .getAllByRole("listitem")
         .map(({ textContent }) => textContent)
-    ).toEqual(["Details", "About you", "Who", "Times"]);
+    ).toEqual(["Details", "About you", "Who", "Times", "Review"]);
   });
 
   it("stops at a section with no questions, then goes on to the times", async () => {
@@ -384,7 +385,7 @@ describe("booking an event with a form", () => {
     fireEvent.click(screen.getByRole("radio", { name: "No" }));
     await nextTo(WHEN);
     await pickTen();
-    press("Book");
+    await book();
 
     await atStep("Check your email");
     expect(calls.submit.mock.calls[0]?.[0]).toEqual({
@@ -509,7 +510,7 @@ describe("booking an event with a form", () => {
     });
     await nextTo(WHEN);
     await pickTen();
-    press("Book");
+    await book();
 
     await atStep("Check your email");
     expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
@@ -573,7 +574,7 @@ describe("booking an event with a form", () => {
       noTeams([studentNumber(), aboutYou(), motivation({ required: true })])
     );
 
-    press("Book");
+    await book();
 
     await screen.findByText("Answer the required questions");
     await waitFor(() => {
@@ -582,13 +583,15 @@ describe("booking an event with a form", () => {
     await waitFor(() => {
       expect(stepItems()[1]?.textContent).toBe("About you");
     });
-    screen.getByRole("heading", { name: WHEN });
+    screen.getByRole("button", { name: "Book" });
     screen.getByText("Answer the required questions");
 
+    press("Edit times");
+    await atStep(WHEN);
     await backTo("About you");
     type(question("textbox", "Why robotics?"), "Robots");
     await nextTo(WHEN);
-    press("Book");
+    await book();
 
     await atStep("Check your email");
     expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({

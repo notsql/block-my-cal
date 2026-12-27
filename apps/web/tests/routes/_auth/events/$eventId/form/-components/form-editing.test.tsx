@@ -547,6 +547,86 @@ describe("editing the form in place", () => {
     });
   });
 
+  describe("letting guests write their own answer", () => {
+    const OWN_ANSWER = "Let guests write their own answer";
+    const queryOwn = () => screen.queryByRole("switch", { name: OWN_ANSWER });
+    const own = () => screen.getByRole("switch", { name: OWN_ANSWER });
+    const isOn = () => own().getAttribute("aria-checked") === "true";
+
+    it("is offered only for choice questions", async () => {
+      await openForm([view(studentNumber())]);
+      press("Edit Student number");
+      expect(queryOwn()).toBeNull();
+
+      for (const kind of ["Choose one", "Choose several"]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one change after another.
+        await pickSelectOption("Type", kind);
+        expect(isOn()).toBe(false);
+      }
+
+      await pickSelectOption("Type", "Yes or no");
+      expect(queryOwn()).toBeNull();
+    });
+
+    it("saves when switched on, and shows guests' Other option", async () => {
+      const { items } = await openForm([view(year())]);
+      expect(screen.queryByText("Other")).toBeNull();
+      press("Edit Year of study");
+
+      fireEvent.click(own());
+      clickAway();
+
+      await screen.findByText("Other");
+      expect(items()[0]).toMatchObject({
+        allowOther: true,
+        options: ["First", "Second", "Third"],
+      });
+    });
+
+    it("can be switched off", async () => {
+      const { items } = await openForm([view(year({ allowOther: true }))]);
+      press("Edit Year of study");
+      expect(isOn()).toBe(true);
+
+      fireEvent.click(own());
+      clickAway();
+
+      await waitFor(() => {
+        expect(items()[0]).toMatchObject({ allowOther: false });
+      });
+    });
+
+    it("stays on when something else is edited", async () => {
+      const { items } = await openForm([view(year({ allowOther: true }))]);
+      press("Edit Year of study");
+      type("Question", "Year group");
+      enter("Question");
+
+      await waitForLabels(["Year group"]);
+      expect(items()[0]).toMatchObject({
+        allowOther: true,
+        label: "Year group",
+      });
+    });
+
+    it("is dropped with the options when another type is saved", async () => {
+      const { items } = await openForm([view(year({ allowOther: true }))]);
+      press("Edit Year of study");
+      expect(isOn()).toBe(true);
+
+      await pickSelectOption("Type", "Paragraph");
+      clickAway();
+
+      await waitFor(() => {
+        expect(items()[0]).toMatchObject({
+          allowOther: false,
+          kind: "long_text",
+          options: [],
+        });
+      });
+    });
+  });
+
   describe("checks", () => {
     it.each([
       ["Edit Student number", "Question"],

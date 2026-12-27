@@ -48,8 +48,8 @@ const DayButton = ({
   );
 };
 
-// Every day the times span: a ring where something is free, filled where the guest picked.
-// A tap shows that day.
+// Every day the times span: a dot where something is free, a tick where the guest picked. A tap
+// shows that day.
 export const DayStrip = ({
   days,
   dayStates,

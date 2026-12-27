@@ -3,16 +3,29 @@ import { cn } from "@bmc/ui/lib/utils";
 import { ChevronLeftIcon } from "lucide-react";
 import { useState } from "react";
 
-import { ClockButtons } from "@/components/clock-buttons";
-import { ClockSelect } from "@/components/clock-select";
 import { useFormat } from "@/components/use-format";
+import type { ClockParts } from "@/lib/clock-parts";
 import { formatMinute, fromClockParts, toClockParts } from "@/lib/clock-parts";
 
 import { gridStarts } from "./start-times";
+import { TimeFields } from "./time-fields";
+
+// The value they all are; null when they differ or there are none.
+const onlyOne = (values: number[]): number | null => {
+  const [first = null, ...others] = new Set(values);
+
+  return others.length === 0 ? first : null;
+};
+
+// An hour alone reads as on the hour, so a start at any other minute is spelled out, as is one
+// that would move the meeting off its own minute.
+const isSpelledOut = (
+  shared: number | null,
+  start: ClockParts | null
+): boolean => shared !== null && (shared !== 0 || (start?.minute ?? 0) !== 0);
 
 // The second step: the hour, then the minute, from the day's available starts, or from
-// every start on the slot grid with the manual override on. Typed or picked from lists,
-// or on a phone pressed as large buttons.
+// every start on the slot grid with the manual override on.
 export const DayTimes = ({
   available,
   chosen,
@@ -37,14 +50,13 @@ export const DayTimes = ({
   // False on a phone.
   wide: boolean;
 }) => {
-  const { formatDayHeading, formatHour } = useFormat();
+  const { formatDayHeading, formatHour, formatTime } = useFormat();
   const start = current === null ? null : toClockParts(current);
   const [hour, setHour] = useState(start?.hour ?? null);
-  const [minute, setMinute] = useState(start?.minute ?? null);
+  const [chosenMinute, setChosenMinute] = useState(start?.minute ?? null);
 
-  const offered = override
-    ? gridStarts(slotMinutes)
-    : [...available].toSorted((a, b) => a - b);
+  const starts = override ? gridStarts(slotMinutes) : [...available];
+  const offered = starts.toSorted((a, b) => a - b);
   const hours = [...new Set(offered.map((offer) => toClockParts(offer).hour))];
   const minutesIn = (wanted: number | null): number[] =>
     offered
@@ -52,6 +64,9 @@ export const DayTimes = ({
       .filter((parts) => parts.hour === wanted)
       .map((parts) => parts.minute);
   const minutes = minutesIn(hour);
+  // The one minute every start in the day has, if so: there is then only the hour to choose.
+  const shared = onlyOne(offered.map((offer) => toClockParts(offer).minute));
+  const minute = shared ?? chosenMinute;
 
   const picks = [...chosen].map(toClockParts);
   const pickedHours = new Set(picks.map((parts) => parts.hour));
@@ -65,11 +80,10 @@ export const DayTimes = ({
 
   const chooseHour = (next: number) => {
     const choices = minutesIn(next);
-    const [only = null] = choices.length === 1 ? choices : [];
     const keeps = minute !== null && choices.includes(minute);
 
     setHour(next);
-    setMinute(keeps ? minute : only);
+    setChosenMinute(keeps ? minute : onlyOne(choices));
   };
   const submit = () => {
     if (time === null) {
@@ -90,12 +104,11 @@ export const DayTimes = ({
   const minuteProps = {
     format: formatMinute,
     label: "Minute",
-    onChange: setMinute,
+    onChange: setChosenMinute,
     options: minutes,
     picked: pickedMinutes,
     value: minute,
   };
-  const emptyText = override ? undefined : "Not a free time.";
 
   return (
     <div className={cn("flex flex-col gap-3", wide ? "p-3" : "p-1")}>
@@ -119,27 +132,17 @@ export const DayTimes = ({
         </p>
       ) : (
         <>
-          {wide ? (
-            <div className="flex items-center gap-2">
-              <ClockSelect
-                {...hourProps}
-                emptyText={emptyText}
-                placeholder="HH"
-              />
-              <span aria-hidden="true">:</span>
-              <ClockSelect
-                {...minuteProps}
-                disabled={minutes.length === 0}
-                emptyText={emptyText}
-                placeholder="MM"
-              />
-            </div>
-          ) : (
-            <ClockButtons {...hourProps} />
-          )}
-          {wide || minutes.length === 0 ? null : (
-            <ClockButtons {...minuteProps} />
-          )}
+          <TimeFields
+            emptyText={override ? undefined : "Not a free time."}
+            hour={hourProps}
+            minute={shared === null ? minuteProps : null}
+            wide={wide}
+          />
+          {canSet && isSpelledOut(shared, start) ? (
+            <p className="text-muted-foreground text-sm tabular-nums">
+              Starts at {formatTime(time)}
+            </p>
+          ) : null}
           <Button
             className={wide ? undefined : "h-11 w-full"}
             disabled={!canSet}

@@ -15,8 +15,9 @@ import type { Guest } from "./guest-types";
 import { isWaiting } from "./is-waiting";
 import { RemoveGuestsDialog } from "./remove-guests-dialog";
 import { SelectGuestItem } from "./select-guest-item";
+import { useAsksQuestions } from "./use-asks-questions";
 import { useScheduleGuests } from "./use-schedule-guests";
-import { useViewAnswers } from "./use-view-answers";
+import { ViewAnswersItems } from "./view-answers-items";
 
 // For a guest with no meeting; one with a meeting has MeetingActionsMenu.
 export const GuestActionsMenu = ({
@@ -29,10 +30,7 @@ export const GuestActionsMenu = ({
 }) => {
   const [removing, setRemoving] = useState(false);
   const { run } = useScheduleGuests(guest.eventId);
-  const answers = useViewAnswers(
-    guest.eventId,
-    guest.submittedAt === null ? [] : [guest]
-  );
+  const asksQuestions = useAsksQuestions(guest.eventId);
 
   const askToRemove = () => {
     setRemoving(true);
@@ -59,7 +57,9 @@ export const GuestActionsMenu = ({
         </WithTooltip>
         <DropdownMenuContent align="end" className="min-w-52">
           <SelectGuestItem onSelect={onSelect} />
-          {answers.items}
+          {asksQuestions && guest.submittedAt !== null ? (
+            <ViewAnswersItems eventId={guest.eventId} guests={[guest]} />
+          ) : null}
           {isWaiting(guest) ? (
             <DropdownMenuItem onClick={schedule}>
               Schedule guest
@@ -75,7 +75,6 @@ export const GuestActionsMenu = ({
         onOpenChange={setRemoving}
         open={removing}
       />
-      {answers.dialog}
     </>
   );
 };

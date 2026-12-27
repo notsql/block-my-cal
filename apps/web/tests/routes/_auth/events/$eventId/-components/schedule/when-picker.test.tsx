@@ -48,6 +48,7 @@ const SUNDAY = "2027-01-10";
 const FEB_10 = /February 10th/u;
 const JAN_9 = /January 9th/u;
 const JAN_10 = /January 10th/u;
+const GUEST_PICK = /guest's pick/u;
 const TWO_DIGITS = /^\d{2}$/u;
 const HOURS_IN_DAY = 24;
 
@@ -195,6 +196,62 @@ describe("WhenPicker", () => {
       expect(await clockValue("Minute")).toBe("");
       expect(await isSetTimeDisabled()).toBe(true);
     });
+  });
+
+  describe("on a day whose starts all share a minute", () => {
+    it("asks only for the hour, and sets that hour's start", async () => {
+      times.mockResolvedValue([
+        at("10:00"),
+        at("11:15", SUNDAY),
+        at("14:15", SUNDAY),
+      ]);
+      renderPicker();
+      await goToSunday();
+
+      expect(await clockOptions("Hour")).toEqual(["11", "14"]);
+      expect(screen.queryByRole("combobox", { name: "Minute" })).toBeNull();
+      expect(await isSetTimeDisabled()).toBe(true);
+
+      await pickClock("Hour", "14");
+      expect(screen.queryByRole("combobox", { name: "Minute" })).toBeNull();
+      fireEvent.click(await setTime());
+
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(at("14:15", SUNDAY));
+    });
+
+    it("never sets the meeting's own minute, which is not on offer", async () => {
+      times.mockResolvedValue([at("10:30"), at("14:30")]);
+      renderPicker();
+
+      await pickClock("Hour", "14");
+      fireEvent.click(await setTime());
+
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(at("14:30"));
+    });
+
+    it("asks only for the hour of an hourly event with the override on", async () => {
+      times.mockResolvedValue([at("10:00")]);
+      renderPicker({ slotMinutes: 60 });
+      await toggleOverride();
+
+      expect(await clockOptions("Hour")).toHaveLength(HOURS_IN_DAY);
+      expect(screen.queryByRole("combobox", { name: "Minute" })).toBeNull();
+      await pickClock("Hour", "15");
+      fireEvent.click(await setTime());
+
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(at("15:00"));
+    });
+  });
+
+  it("names the days the guests picked, and no others", async () => {
+    times.mockResolvedValue([at("10:00"), at("11:00", SUNDAY)]);
+    renderPicker({ startWithTimes: false, suggested: [at("11:00", SUNDAY)] });
+
+    const picked = await screen.findByRole("button", { name: JAN_10 });
+    expect(picked.getAttribute("aria-label")).toMatch(GUEST_PICK);
+    expect(
+      screen.getByRole("button", { name: JAN_9 }).getAttribute("aria-label")
+    ).not.toMatch(GUEST_PICK);
   });
 
   it("offers every start on the slot grid with the override on", async () => {
@@ -611,6 +668,22 @@ describe("WhenPicker on a phone", () => {
     expect(await pressedIn("Hour")).toEqual([hour]);
     expect(await pressedIn("Minute")).toEqual(minute);
     expect(await isSetTimeDisabled()).toBe(minute.length === 0);
+  });
+
+  it("asks only for the hour on a day whose starts all share a minute", async () => {
+    times.mockResolvedValue([
+      at("10:00"),
+      at("11:15", SUNDAY),
+      at("14:15", SUNDAY),
+    ]);
+    renderPicker();
+    await goToSunday();
+
+    await press("Hour", "14");
+    expect(screen.queryByRole("group", { name: "Minute" })).toBeNull();
+    fireEvent.click(await setTime());
+
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(at("14:15", SUNDAY));
   });
 
   it("shows every hour with the override on, even on a day with none free", async () => {

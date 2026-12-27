@@ -45,6 +45,8 @@ export const eventDefaults = (timeZone: string): EventSettings => ({
   name: "",
   startsOn: "",
   endsOn: "",
+  startTime: null,
+  endTime: null,
   slotMinutes: 30,
   format: EventFormat.Online,
   access: EventAccess.Open,
@@ -56,5 +58,7 @@ export const eventDefaults = (timeZone: string): EventSettings => ({
   maxTeams: null,
   requireRoom: false,
   autoReassign: false,
+  allowChanges: true,
   allowLateChanges: false,
+  thankYouMessage: "",
 });

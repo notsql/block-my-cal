@@ -10,21 +10,22 @@ import { cn } from "@bmc/ui/lib/utils";
 import { useFieldContext } from "./form-context";
 
 interface SwitchFieldProps {
-  // Shown on and out of reach, while the value keeps what was last chosen.
-  alwaysOn?: boolean;
   description?: string;
   // Only as wide as it needs, with the switch right beside its label.
   isCompact?: boolean;
   label: string;
+  // Shown this way and out of reach, while the value keeps what was last chosen.
+  lockedTo?: boolean;
 }
 
 export const SwitchField = ({
-  alwaysOn = false,
   description,
   isCompact = false,
   label,
+  lockedTo,
 }: SwitchFieldProps) => {
   const field = useFieldContext<boolean>();
+  const isLocked = lockedTo !== undefined;
   const handleChange = (checked: boolean) => {
     field.handleChange(checked);
   };
@@ -32,7 +33,7 @@ export const SwitchField = ({
   return (
     <Field
       className={cn(isCompact && "w-auto")}
-      data-disabled={alwaysOn}
+      data-disabled={isLocked}
       orientation="horizontal"
     >
       <FieldContent className={cn(isCompact && "flex-none")}>
@@ -42,8 +43,8 @@ export const SwitchField = ({
         )}
       </FieldContent>
       <Switch
-        checked={alwaysOn || field.state.value}
-        disabled={alwaysOn}
+        checked={lockedTo ?? field.state.value}
+        disabled={isLocked}
         id={field.name}
         name={field.name}
         onCheckedChange={handleChange}

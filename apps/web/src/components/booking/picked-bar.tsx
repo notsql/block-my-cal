@@ -24,11 +24,14 @@ const pickedSummary = (times: number, days: number): string => {
 export const PickedBar = ({
   children,
   chosen,
+  note,
   onClear,
   timeZone,
 }: {
   children: ReactNode;
   chosen: Date[];
+  // News of what the buttons did, in sight wherever the page is scrolled to.
+  note?: ReactNode;
   onClear: () => void;
   timeZone: string;
 }) => {
@@ -37,6 +40,7 @@ export const PickedBar = ({
 
   return (
     <div className="bg-card sticky bottom-0 -mx-4 -mt-4 -mb-8 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-4 py-3 sm:-mx-8 sm:gap-4 sm:rounded-b-xl sm:px-8 sm:py-5">
+      {note}
       <div className="flex items-center gap-2">
         <p
           aria-live="polite"

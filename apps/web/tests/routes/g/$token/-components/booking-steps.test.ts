@@ -31,6 +31,23 @@ describe.each(["immediate", "bulk"] as const)("in %s mode", (mode) => {
   });
 
   describe("canChangeTimes", () => {
+    it.each([
+      ["submitted", false],
+      ["drafted", false],
+      ["invited", true],
+      ["unassigned", true],
+    ] as const)(
+      "keeps a booking as it is when changes are off (%s: %s)",
+      (status, expected) => {
+        expect(
+          canChangeTimes(
+            status,
+            publicEventFixture({ allowChanges: false, mode })
+          )
+        ).toBe(expected);
+      }
+    );
+
     const BOOKED = ["submitted", "drafted", "unassigned"] as const;
 
     it.each(["invited", ...BOOKED] as const)(

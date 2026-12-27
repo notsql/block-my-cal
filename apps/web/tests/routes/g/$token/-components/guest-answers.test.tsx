@@ -100,6 +100,13 @@ const press = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
+const viewSent = async () => {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "View what you sent" })
+  );
+  await screen.findByRole("heading", { name: YOUR_TIMES });
+};
+
 const startChanging = async () => {
   fireEvent.click(
     await screen.findByRole("button", { name: "Change times or answers" })
@@ -118,6 +125,7 @@ describe("a guest's answers", () => {
   describe("on the summary", () => {
     it("are listed after the times", async () => {
       renderBooking();
+      await viewSent();
 
       const heading = await screen.findByRole("heading", {
         name: "Your answers",
@@ -147,6 +155,7 @@ describe("a guest's answers", () => {
 
     it("say Yes for a yes", async () => {
       renderBooking({ answers: [{ itemId: driver().id, value: true }] });
+      await viewSent();
 
       await screen.findByRole("heading", { name: "Your answers" });
       screen.getByText("Yes");
@@ -158,7 +167,7 @@ describe("a guest's answers", () => {
     ])("are left out when %s", async (_case, answers) => {
       renderBooking({ answers });
 
-      await screen.findByRole("button", { name: "Change times or answers" });
+      await viewSent();
       expect(
         screen.queryByRole("heading", { name: "Your answers" })
       ).toBeNull();
@@ -358,6 +367,34 @@ describe("a guest's answers", () => {
         slotStarts: [TEN],
         answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
       });
+    });
+  });
+
+  it("show one of the guest's own as Other, and save it again", async () => {
+    const answers: FormAnswer[] = [
+      { itemId: year().id, value: "Exchange" },
+      { itemId: diet().id, value: ["Vegan", "Kosher"] },
+    ];
+    renderBooking({ answers }, [
+      year({ allowOther: true }),
+      diet({ allowOther: true }),
+    ]);
+    await startChanging();
+
+    expect(isChecked(screen.getByRole("radio", { name: "Other" }))).toBe(true);
+    expect(isChecked(screen.getByRole("checkbox", { name: "Other" }))).toBe(
+      true
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Other answer to Year of study" })
+    ).toHaveProperty("value", "Exchange");
+    expect(
+      screen.getByRole("textbox", { name: "Other answer to Dietary needs" })
+    ).toHaveProperty("value", "Kosher");
+    press("Save changes");
+
+    await waitFor(() => {
+      expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({ answers });
     });
   });
 

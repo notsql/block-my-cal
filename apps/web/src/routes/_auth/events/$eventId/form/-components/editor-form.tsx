@@ -1,34 +1,19 @@
 import { Button } from "@bmc/ui/components/button";
 import { FieldGroup } from "@bmc/ui/components/field";
-import { ORPCError } from "@orpc/client";
 import { useBlocker } from "@tanstack/react-router";
 import type { KeyboardEvent, ReactNode, RefObject, SubmitEvent } from "react";
 import { useRef } from "react";
 
 import { FIRST_PROBLEM } from "@/components/booking/use-focus-request";
 import { FormAlert } from "@/components/form/form-alert";
-import { errorMessage } from "@/lib/error-message";
 
+import { failureMessage } from "../../-components/save-failure";
 import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
 import { ITEM_FORM_ID } from "./element-ids";
 import { isComposing } from "./is-composing";
 import { returnsFocus, SaveCause } from "./save-cause";
 import { useAway } from "./use-away";
 import type { Builder } from "./use-form-builder";
-
-const COULD_NOT_SAVE =
-  "We couldn't save this. Check your connection and try again.";
-
-// The API says why it refused. A dropped connection has only the browser's own words.
-const failureMessage = (error: Error | null): string | null => {
-  if (error === null) {
-    return null;
-  }
-
-  return error instanceof ORPCError
-    ? errorMessage(error, COULD_NOT_SAVE)
-    : COULD_NOT_SAVE;
-};
 
 const doNothing = () => undefined;
 

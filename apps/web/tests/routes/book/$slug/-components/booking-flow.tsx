@@ -18,9 +18,12 @@ export const WHO = "Who would you like to meet?";
 export const WHEN = "When are you free?";
 
 // The whole booking page for an event, which the organiser can then change under the guest.
-export const renderBooking = async (event: PublicEvent) => {
+export const renderBooking = async (
+  event: PublicEvent,
+  freeTimes: Date[] = [TEN]
+) => {
   calls.getPublic.mockResolvedValue(event);
-  calls.slots.mockResolvedValue([TEN]);
+  calls.slots.mockResolvedValue(freeTimes);
   const queryClient = createQueryClient();
   renderWithRouter(<BookingLoader slug={SLUG} />, "/", queryClient);
   await screen.findByRole("heading", { name: "Your details" });
@@ -76,6 +79,25 @@ export const backTo = async (heading: string) => {
 
 export const pickTen = async () => {
   fireEvent.click(await screen.findByRole("button", { name: TEN_LABEL }));
+};
+
+// From the times to the last step, the only one that can book.
+export const toReview = async () => {
+  press("Next");
+  await screen.findByRole("button", { name: "Book" });
+};
+
+export const book = async () => {
+  await toReview();
+  press("Book");
+};
+
+export const codeField = async () =>
+  await screen.findByRole<HTMLInputElement>("textbox", { name: "Code" });
+
+export const verifyCode = async (code = "123456") => {
+  type(await codeField(), code);
+  press("Verify and continue");
 };
 
 export const currentStep = () =>

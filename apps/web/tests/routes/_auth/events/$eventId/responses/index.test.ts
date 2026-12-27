@@ -1,5 +1,10 @@
-import type { GuestAnswer } from "@bmc/models/form-item";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Guest } from "@/routes/_auth/events/$eventId/-components/schedule/guest-types";
@@ -7,15 +12,11 @@ import type { Meeting } from "@/routes/_auth/events/$eventId/-components/schedul
 import { Route } from "@/routes/_auth/events/$eventId/responses/index";
 
 import { api, resetApi } from "../../../../../api-fake";
-import { neverSettles } from "../../../../../cached-list";
 import {
   aboutYou,
-  diet,
-  driver,
   motivation,
   studentNumber,
 } from "../../../../../components/booking/form-fixture";
-import { keepsLineBreaks } from "../../../../../components/booking/question-queries";
 import { openRoute } from "../../../../../open-routes";
 import { queryClientWithoutRetries } from "../../../../../settings-fixtures";
 import { stubPhone } from "../../../../../stub-phone";
@@ -44,11 +45,6 @@ const MEETING = "Sat 09/01 10:00–10:30";
 const QUESTIONS = [studentNumber(), aboutYou(), motivation()];
 
 const grace = guestFixture();
-const alan = guestFixture({
-  email: "alan@example.com",
-  id: "gst_01jh0000000000000000000002",
-  name: "",
-});
 const invited = guestFixture({
   email: "brian@example.com",
   id: "gst_01jh0000000000000000000005",
@@ -66,10 +62,8 @@ const seat = ({ email, id, name }: Guest) => ({
   name,
 });
 
-const answer = (
-  { id, kind, label }: ReturnType<typeof studentNumber>,
-  value: GuestAnswer["value"]
-): GuestAnswer => ({ itemId: id, kind, label, value });
+const RESPONSES = `/events/${EVENT_ID}/responses`;
+const pageOf = ({ id }: Guest) => `${RESPONSES}/${id}`;
 
 const openResponses = async ({
   form = QUESTIONS,
@@ -93,14 +87,38 @@ const openResponses = async ({
     form.map((item) => ({ ...item, answerCount: 0 }))
   );
 
-  await openRoute({
-    address: `/events/${EVENT_ID}/responses${view}`,
-    blank: [],
+  const { router } = await openRoute({
+    address: `${RESPONSES}${view}`,
+    // Each guest's own page.
+    blank: ["/events/$eventId/responses/$guestId"],
     id: "/_auth/events/$eventId/responses/",
     path: "/events/$eventId/responses/",
     queryClient: queryClientWithoutRetries(),
     route: Route,
   });
+
+  return {
+    path: () => router.state.location.pathname,
+    search: () => router.state.location.searchStr,
+  };
+};
+
+type Responses = Awaited<ReturnType<typeof openResponses>>;
+
+const expectPageOf = async ({ path }: Responses, guest: Guest) => {
+  await waitFor(() => {
+    expect(path()).toBe(pageOf(guest));
+  });
+};
+
+// Once everything already under way has finished.
+const expectStillOnResponses = async ({ path }: Responses) => {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+  });
+  expect(path()).toBe(RESPONSES);
 };
 
 const openMenu = async (name: RegExp | string) => {
@@ -118,8 +136,6 @@ const itemsIn = (menu: HTMLElement) =>
 const viewAnswers = async (menuName: RegExp | string, item = VIEW_ANSWERS) => {
   await openMenu(menuName);
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
-
-  return await screen.findByRole("dialog");
 };
 
 const waitForForm = async () => {
@@ -128,103 +144,13 @@ const waitForForm = async () => {
   });
 };
 
-describe("answers in Responses", () => {
+describe("viewing answers from Responses", () => {
   beforeEach(() => {
     resetApi();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it("lists every question with what the guest answered", async () => {
-    api("guest.answers").mockResolvedValue([
-      answer(studentNumber(), "A0123456X"),
-      answer(motivation(), "I like\nrobots"),
-      answer(diet(), ["Vegan", "Halal"]),
-      answer(driver(), false),
-      answer(driver({ id: "itm_yes", label: "Over 18?" }), true),
-      answer(studentNumber({ id: "itm_blank", label: "Nickname" }), null),
-    ]);
-    await openResponses();
-    await openMenu("Guest actions, Grace Hopper");
-    await screen.findByRole("menuitem", { name: VIEW_ANSWERS });
-    expect(api("guest.answers")).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("menuitem", { name: VIEW_ANSWERS }));
-
-    const dialog = await screen.findByRole("dialog", { name: "Grace Hopper" });
-    within(dialog).getByText("grace@example.com");
-    await within(dialog).findByText("Student number");
-    expect(api("guest.answers").mock.calls).toEqual([
-      [{ eventId: EVENT_ID, guestId: grace.id }],
-    ]);
-
-    // Each answer follows its question, in the form's order.
-    let from = 0;
-    for (const part of [
-      "Student number",
-      "A0123456X",
-      "Why robotics?",
-      "I like\nrobots",
-      "Dietary needs",
-      "Vegan, Halal",
-      "Can you drive?",
-      "No",
-      "Over 18?",
-      "Yes",
-      "Nickname",
-      "No answer",
-    ]) {
-      const at = dialog.textContent.indexOf(part, from);
-      expect(at, part).toBeGreaterThanOrEqual(from);
-      from = at + part.length;
-    }
-    // The innermost element with the text is the one whose styles count.
-    const lines = [...dialog.querySelectorAll<HTMLElement>("*")].findLast(
-      ({ textContent }) => textContent === "I like\nrobots"
-    ) as HTMLElement;
-    expect(keepsLineBreaks(lines)).toBe(true);
-  });
-
-  it("titles a nameless guest's answers with their email", async () => {
-    await openResponses({ guests: [alan] });
-
-    await viewAnswers("Guest actions, alan@example.com");
-
-    await screen.findByRole("dialog", { name: "alan@example.com" });
-  });
-
-  it("shows a skeleton while the answers load", async () => {
-    api("guest.answers").mockImplementation(neverSettles);
-    await openResponses();
-
-    const dialog = await viewAnswers("Guest actions, Grace Hopper");
-
-    expect(dialog.querySelector("[data-slot=skeleton]")).not.toBeNull();
-  });
-
-  it("offers another try when the answers cannot be loaded", async () => {
-    api("guest.answers")
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue([answer(studentNumber(), "A0123456X")]);
-    await openResponses();
-
-    const dialog = await viewAnswers("Guest actions, Grace Hopper");
-    fireEvent.click(
-      await within(dialog).findByRole("button", { name: "Try again" })
-    );
-
-    await within(dialog).findByText("A0123456X");
-  });
-
-  it("is offered beside the guest's other actions on a phone", async () => {
-    stubPhone();
-    await openResponses();
-
-    const dialog = await viewAnswers("Guest actions, Grace Hopper");
-
-    within(dialog).getByText("grace@example.com");
   });
 
   describe.each(["wide", "phone"])("on a %s screen", (size) => {
@@ -234,8 +160,17 @@ describe("answers in Responses", () => {
       }
     });
 
+    it("opens from the menu of a guest with no meeting", async () => {
+      const page = await openResponses();
+
+      await viewAnswers("Guest actions, Grace Hopper");
+
+      await expectPageOf(page, grace);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
     it("is offered on a meeting's menu", async () => {
-      await openResponses({
+      const page = await openResponses({
         guests: [
           { ...grace, meetingId: meetingFixture().id, status: "drafted" },
         ],
@@ -244,11 +179,11 @@ describe("answers in Responses", () => {
 
       await viewAnswers(`Meeting actions, ${MEETING}`);
 
-      await screen.findByRole("dialog", { name: "Grace Hopper" });
+      await expectPageOf(page, grace);
     });
 
     it("is all that a host's menu has", async () => {
-      await openResponses({
+      const page = await openResponses({
         guests: [
           { ...grace, meetingId: meetingFixture().id, status: "drafted" },
         ],
@@ -260,7 +195,7 @@ describe("answers in Responses", () => {
       expect(itemsIn(menu)).toEqual([VIEW_ANSWERS]);
       fireEvent.click(within(menu).getByRole("menuitem"));
 
-      await screen.findByRole("dialog", { name: "Grace Hopper" });
+      await expectPageOf(page, grace);
     });
 
     it("is not offered for a guest who has not submitted", async () => {
@@ -282,8 +217,8 @@ describe("answers in Responses", () => {
     });
   });
 
-  it("names one guest's answers simply in the calendar", async () => {
-    await openResponses({
+  it("names one guest's answers simply in the calendar, and keeps the view", async () => {
+    const page = await openResponses({
       guests: [{ ...grace, meetingId: meetingFixture().id, status: "drafted" }],
       meetings: [meetingFixture()],
       view: "?view=calendar",
@@ -294,7 +229,8 @@ describe("answers in Responses", () => {
 
     await viewAnswers(`Meeting actions, ${MEETING}`);
 
-    await screen.findByRole("dialog", { name: "Grace Hopper" });
+    await expectPageOf(page, grace);
+    expect(page.search()).toBe("?view=calendar");
   });
 
   it.each([
@@ -308,7 +244,7 @@ describe("answers in Responses", () => {
     });
     const group = [grace, ada];
     const meeting = meetingFixture({ guests: group.map(seat) });
-    await openResponses({
+    const page = await openResponses({
       guests: group.map((guest) => ({
         ...guest,
         meetingId: meeting.id,
@@ -337,11 +273,7 @@ describe("answers in Responses", () => {
       screen.getByRole("menuitem", { name: "View Ada Lovelace's answers" })
     );
 
-    await screen.findByRole("dialog", { name: "Ada Lovelace" });
-    expect(api("guest.answers")).toHaveBeenCalledWith({
-      eventId: EVENT_ID,
-      guestId: ada.id,
-    });
+    await expectPageOf(page, ada);
   });
 
   it("changes no menu when the form has no questions", async () => {
@@ -364,5 +296,159 @@ describe("answers in Responses", () => {
 
     await screen.findByText("Grace Hopper");
     expect(screen.queryByRole("button", { name: ANY_ACTIONS })).toBeNull();
+  });
+});
+
+describe("opening a guest from Responses", () => {
+  const meeting = meetingFixture();
+  const booked = {
+    guests: [{ ...grace, meetingId: meeting.id, status: "drafted" as const }],
+    meetings: [meeting],
+  };
+
+  beforeEach(() => {
+    resetApi();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  // The row or item of the only guest.
+  const row = async (): Promise<HTMLElement> => {
+    const name = await screen.findByText("Grace Hopper");
+    const found = name.closest<HTMLElement>("tr, [role=listitem]");
+
+    if (found === null) {
+      throw new Error("The guest is in no row");
+    }
+
+    return found;
+  };
+
+  const pressPicked = async () => {
+    fireEvent.click(within(await row()).getByText("2 times picked"));
+  };
+
+  describe.each(["wide", "phone"])("on a %s screen", (size) => {
+    beforeEach(() => {
+      if (size === "phone") {
+        stubPhone();
+      }
+    });
+
+    it("goes to their page from anywhere on their row", async () => {
+      const page = await openResponses();
+
+      await pressPicked();
+
+      await expectPageOf(page, grace);
+    });
+
+    it.each(["organiser", "host"] as const)(
+      "goes there from a row with a meeting too, for the %s",
+      async (role) => {
+        const page = await openResponses({ ...booked, role });
+
+        fireEvent.click(within(await row()).getByText("Scheduled"));
+
+        await expectPageOf(page, grace);
+      }
+    );
+
+    it("goes there from their name, which is a link", async () => {
+      const page = await openResponses();
+      const link = await screen.findByRole("link", { name: "Grace Hopper" });
+      expect(link.getAttribute("href")).toBe(pageOf(grace));
+
+      fireEvent.click(link);
+
+      await expectPageOf(page, grace);
+    });
+
+    it("goes nowhere when text on the row is being selected", async () => {
+      const page = await openResponses();
+      const text = within(await row()).getByText("grace@example.com");
+      window.getSelection()?.selectAllChildren(text);
+
+      fireEvent.click(text);
+
+      await expectStillOnResponses(page);
+      window.getSelection()?.removeAllRanges();
+      fireEvent.click(text);
+      await expectPageOf(page, grace);
+    });
+
+    it("goes nowhere from the row's menu, or a dialog it opens", async () => {
+      const page = await openResponses();
+      const menu = await openMenu("Guest actions, Grace Hopper");
+      await expectStillOnResponses(page);
+
+      fireEvent.click(
+        within(menu).getByRole("menuitem", { name: "Remove guest" })
+      );
+      const dialog = await screen.findByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("heading"));
+      await expectStillOnResponses(page);
+      const [first] = within(dialog).getAllByRole("button");
+      fireEvent.click(first as HTMLElement);
+      await expectStillOnResponses(page);
+
+      await pressPicked();
+      await expectPageOf(page, grace);
+    });
+
+    it("goes nowhere from the meeting's time and the picker it opens", async () => {
+      api("meetingEdit.times").mockResolvedValue([meeting.startsAt]);
+      const page = await openResponses(booked);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: `When, ${MEETING}` })
+      );
+      const override = await screen.findByRole("switch", {
+        name: "Manual override",
+      });
+      fireEvent.click(override);
+      fireEvent.click(screen.getByText("Manual override"));
+      await expectStillOnResponses(page);
+    });
+  });
+
+  it("goes nowhere when the guest is ticked", async () => {
+    const page = await openResponses();
+
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
+    );
+
+    await expectStillOnResponses(page);
+    screen.getByRole("checkbox", {
+      checked: true,
+      name: "Select Grace Hopper",
+    });
+    await pressPicked();
+    await expectPageOf(page, grace);
+  });
+
+  it("only selects the guest on a phone while selecting", async () => {
+    stubPhone();
+    const page = await openResponses();
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Grace Hopper" })
+    );
+    await screen.findByRole("checkbox", {
+      checked: true,
+      name: "Select Grace Hopper",
+    });
+    expect(screen.queryByRole("link", { name: "Grace Hopper" })).toBeNull();
+    await expectStillOnResponses(page);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByRole("button", { name: "Select" });
+    await pressPicked();
+    await expectPageOf(page, grace);
   });
 });

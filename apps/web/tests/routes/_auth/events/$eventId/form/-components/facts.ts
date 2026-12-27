@@ -7,11 +7,13 @@ import { press, settle } from "./form-page";
 // What the event's settings are, as `event.update` takes them.
 export const SETTINGS: EventSettings = {
   access: "invite_only",
+  allowChanges: false,
   allowLateChanges: false,
   allowedEmails: ["@example.com"],
   autoReassign: true,
   // In the event's own time zone.
   bulkDeadline: "2027-01-20T18:00",
+  endTime: "17:00",
   endsOn: "2027-01-23",
   format: "hybrid",
   groupCap: 3,
@@ -21,7 +23,9 @@ export const SETTINGS: EventSettings = {
   name: "Robotics Society Recruitment",
   requireRoom: true,
   slotMinutes: 45,
+  startTime: "09:00",
   startsOn: "2027-01-09",
+  thankYouMessage: "See you there.",
   timeZone: "Asia/Singapore",
   verifyEmail: true,
 };

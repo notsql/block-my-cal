@@ -30,7 +30,9 @@ const moveBy =
 // while the guest is filling the form in.
 export const useStep = (
   ids: string[],
-  requestFocus: (selector: string) => void
+  requestFocus: (selector: string) => void,
+  // Before the guest moves to another step.
+  onLeave: () => void
 ) => {
   const [place, setPlace] = useState<Place>({ id: StepId.Details, ids });
   const stepId = placeAmong(ids, place);
@@ -44,6 +46,7 @@ export const useStep = (
   }
 
   const move = (offset: number) => {
+    onLeave();
     setPlace(moveBy(offset));
     requestFocus(STEP_HEADING);
   };
@@ -51,8 +54,9 @@ export const useStep = (
   return {
     goBack: () => move(-1),
     goNext: () => move(1),
-    goToDetails: (focus: string) => {
-      setPlace((current) => ({ ...current, id: StepId.Details }));
+    goTo: (id: string, focus = STEP_HEADING) => {
+      onLeave();
+      setPlace((current) => ({ ...current, id }));
       requestFocus(focus);
     },
     stepId,

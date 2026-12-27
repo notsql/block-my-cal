@@ -15,6 +15,17 @@ const CHANGEABLE: GuestStatus[] = [
   GuestStatus.Unassigned,
 ];
 
+// Those whose choices stand. The others have yet to choose, or were asked to again, so they are
+// not changing a booking.
+const HOLDING_CHOICES: GuestStatus[] = [
+  GuestStatus.Submitted,
+  GuestStatus.Drafted,
+];
+
+// An older server does not say, and lets everyone change theirs.
+const isFixed = (status: GuestStatus, event: PublicEvent): boolean =>
+  event.allowChanges === false && HOLDING_CHOICES.includes(status);
+
 // After the deadline only those who have booked can change them, if the event lets them. An
 // older server does not say, which counts as no.
 const allowsLateChange = (status: GuestStatus, event: PublicEvent): boolean =>
@@ -24,6 +35,7 @@ const allowsLateChange = (status: GuestStatus, event: PublicEvent): boolean =>
 
 export const canChangeTimes = (status: GuestStatus, event: PublicEvent) =>
   CHANGEABLE.includes(status) &&
+  !isFixed(status, event) &&
   (isTakingChoices(event, new Date()) || allowsLateChange(status, event));
 
 // Nothing to match a meeting to: invited and yet to choose, or none of their times fitted.

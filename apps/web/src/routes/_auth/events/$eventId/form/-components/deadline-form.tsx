@@ -28,7 +28,7 @@ export const DeadlineForm = ({
     builder,
     event,
     openerId: DEADLINE_ID,
-    startsAt: `#${ITEM_FORM_ID} #bulkDeadline`,
+    startsAt: `#${ITEM_FORM_ID} button`,
   });
 
   const form = useAppForm({

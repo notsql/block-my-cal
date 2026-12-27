@@ -18,6 +18,7 @@ import { RoomCell } from "./room-cell";
 import type { Room } from "./room-types";
 import type { ScheduleRow as Row } from "./schedule-rows";
 import { openSeats, rowState } from "./schedule-rows";
+import { useOpenGuest } from "./use-open-guest";
 import { WaitingSlot } from "./waiting-slot";
 import { WarningIcon } from "./warning-icon";
 import { WhenCell } from "./when-cell";
@@ -51,6 +52,7 @@ export const ScheduleRow = ({
 }) => {
   const format = useFormat();
   const { guest, meeting } = row;
+  const openGuest = useOpenGuest(guest);
   const name =
     meeting === null ? null : meetingName(meeting, event.timeZone, format);
   const empty =
@@ -93,9 +95,10 @@ export const ScheduleRow = ({
 
   return (
     <TableRow
-      className="*:first:pl-4 *:last:pr-4"
+      className="cursor-pointer *:first:pl-4 *:last:pr-4"
       data-meeting={meeting?.id}
       data-state={rowState(selected)}
+      onClick={openGuest}
     >
       {canManage ? (
         <TableCell className="w-8">

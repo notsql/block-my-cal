@@ -4,6 +4,7 @@ import { itemPattern } from "@/components/booking/item-pattern";
 
 import { formatName } from "./answer-format";
 import { kindLabel } from "./kind-labels";
+import { shownOptions } from "./shown-options";
 
 const SENTENCE_END = /[.!?…]$/u;
 
@@ -18,7 +19,8 @@ export const answerPlaceholder = (item: FormItemView): string | undefined => {
 
 // A question in words, for screen readers: its row shows this in a view they skip.
 export const describeQuestion = (item: FormItemView): string => {
-  const { description, kind, options, required } = item;
+  const { description, kind, required } = item;
+  const options = shownOptions(item);
   const basics = [
     kindLabel(kind),
     formatName(itemPattern(item)),

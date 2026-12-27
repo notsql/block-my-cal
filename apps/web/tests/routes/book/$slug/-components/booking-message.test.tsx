@@ -18,10 +18,10 @@ import { follows } from "../../../../components/booking/question-queries";
 import {
   atStep,
   backTo,
+  book,
   fillDetails,
   nextTo,
   pickTen,
-  press,
   renderBooking,
   WHEN,
 } from "./booking-flow";
@@ -101,24 +101,11 @@ describe("the organiser's message on the booking page", () => {
     await nextTo(WHEN);
     await pickTen();
 
-    press("Book");
+    await book();
 
     await atStep(CHECK_EMAIL);
     expect(calls.submit).toHaveBeenCalledOnce();
     expect(queryMessage(MESSAGE)).toBeNull();
-  });
-
-  it("makes way for the email code", async () => {
-    await renderBooking(withMessage({ verifyEmail: true }));
-    getMessage(MESSAGE);
-    fillDetails();
-
-    await nextTo(CHECK_EMAIL);
-    expect(queryMessage(MESSAGE)).toBeNull();
-
-    press("Use a different email");
-    await atStep(DETAILS);
-    getMessage(MESSAGE);
   });
 
   it.each([

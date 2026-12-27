@@ -49,6 +49,8 @@ vi.mock("@/utils/orpc", () => {
 const TOKEN = "tok_abc";
 const TEN = new Date("2027-01-09T02:00:00Z");
 const HALF_TEN = new Date("2027-01-09T02:30:00Z");
+const YOUR_TIMES = /^Your times/u;
+const CHANGE = /^Change/u;
 const LEAVE_MEETING = /leave the meeting/u;
 
 const bookingFixture = (
@@ -98,10 +100,14 @@ describe("GuestBookingView", () => {
     calls.slots.mockReset().mockResolvedValue([TEN, HALF_TEN]);
   });
 
-  it("shows the times and teams a guest chose", async () => {
+  it("shows the times and teams a guest chose, once asked", async () => {
     renderView();
 
     await screen.findByRole("heading", { name: "We have your times" });
+    expect(screen.queryByRole("heading", { name: YOUR_TIMES })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View what you sent" }));
+
+    await screen.findByRole("heading", { name: YOUR_TIMES });
     screen.getByText("Software");
     screen.getByText("Sat 09/01");
     screen.getByText("10:00, 10:30");
@@ -219,6 +225,8 @@ describe("GuestBookingView", () => {
     renderView(bookingFixture({ event, teamIds: [] }), event);
 
     await screen.findByRole("heading", { name: "We have your times" });
+    fireEvent.click(screen.getByRole("button", { name: "View what you sent" }));
+    await screen.findByRole("heading", { name: YOUR_TIMES });
     expect(screen.queryByRole("heading", { name: "Meeting" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Change times" }));
@@ -389,6 +397,40 @@ describe("GuestBookingView", () => {
     await screen.findByRole("heading", { name: "We have your times" });
     expect(screen.queryByRole("button", { name: "Change times" })).toBeNull();
     screen.getByRole("button", { name: "Cancel booking" });
+  });
+
+  describe("when the organiser does not let guests change a booking", () => {
+    const fixed = publicEventFixture({
+      allowChanges: false,
+      allowLateChanges: true,
+    });
+
+    it.each(["submitted", "drafted"] as const)(
+      "offers a %s guest no way to change it, only to cancel",
+      async (status) => {
+        renderView(bookingFixture({ status }), fixed);
+
+        await screen.findByRole("heading", { name: "We have your times" });
+        expect(screen.queryByRole("button", { name: CHANGE })).toBeNull();
+        screen.getByRole("button", { name: "Cancel booking" });
+      }
+    );
+
+    it.each(["invited", "unassigned"] as const)(
+      "still takes the times of an %s guest",
+      async (status) => {
+        renderView(bookingFixture({ status }), fixed);
+
+        await screen.findByRole("button", {
+          name: "Sat 09/01, 10:00 to 10:30",
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Save times" }));
+
+        await waitFor(() => {
+          expect(calls.changeSlots).toHaveBeenCalledOnce();
+        });
+      }
+    );
   });
 
   describe.each(["immediate", "bulk"] as const)(

@@ -9,6 +9,8 @@ export const eventToSettings = (event: EventDetail): EventSettings => ({
   name: event.name,
   startsOn: event.startsOn,
   endsOn: event.endsOn,
+  startTime: event.startTime,
+  endTime: event.endTime,
   slotMinutes: event.slotMinutes,
   format: event.format,
   access: event.access,
@@ -25,5 +27,7 @@ export const eventToSettings = (event: EventDetail): EventSettings => ({
   autoReassign: event.autoReassign,
   allowedEmails: event.allowedEmails,
   verifyEmail: event.verifyEmail,
+  allowChanges: event.allowChanges,
   allowLateChanges: event.allowLateChanges,
+  thankYouMessage: event.thankYouMessage,
 });

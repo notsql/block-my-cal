@@ -1,20 +1,13 @@
 import { GuestStatus } from "@bmc/models/guest";
-import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { buttonVariants } from "@bmc/ui/components/button";
 import { useState } from "react";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
-import { hasQuestions } from "@/components/booking/form-answers";
-import { useFormat } from "@/components/use-format";
 
 import { AcceptMeetingButton } from "./accept-meeting-button";
 import { AddToCalendar } from "./add-to-calendar";
-import {
-  canChangeTimes,
-  isChoosingTimes,
-  needsTimes,
-  whatHappensNext,
-} from "./booking-steps";
-import { BookingSummary } from "./booking-summary";
+import { BookedPanel } from "./booked-panel";
+import { canChangeTimes, isChoosingTimes, needsTimes } from "./booking-steps";
 import { CancelBookingButton } from "./cancel-booking-button";
 import { ChangeTimes } from "./change-times";
 import { ChooseTimes } from "./choose-times";
@@ -33,10 +26,8 @@ export const GuestBookingBody = ({
   localTimeZone: string;
   token: string;
 }) => {
-  const format = useFormat();
   const [changing, setChanging] = useState(false);
   const canChange = canChangeTimes(booking.status, event);
-  const asksQuestions = hasQuestions(event.form ?? []);
   const startChanging = () => {
     setChanging(true);
   };
@@ -141,25 +132,12 @@ export const GuestBookingBody = ({
   }
 
   return (
-    <StatusPanel
-      actions={
-        <>
-          {canChange ? (
-            <Button onClick={startChanging} variant="outline">
-              {asksQuestions ? "Change times or answers" : "Change times"}
-            </Button>
-          ) : null}
-          <CancelBookingButton hasMeeting={false} token={token} />
-        </>
-      }
-      description={whatHappensNext(event, format)}
-      title="We have your times"
-    >
-      <BookingSummary
-        booking={booking}
-        event={event}
-        timeZone={localTimeZone}
-      />
-    </StatusPanel>
+    <BookedPanel
+      booking={booking}
+      event={event}
+      localTimeZone={localTimeZone}
+      onChange={canChange ? startChanging : undefined}
+      token={token}
+    />
   );
 };

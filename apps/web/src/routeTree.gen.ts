@@ -30,6 +30,7 @@ import { Route as AuthEventsEventIdAvailabilityIndexRouteImport } from './routes
 import { Route as AuthEventsEventIdFormIndexRouteImport } from './routes/_auth/events/$eventId/form/index'
 import { Route as AuthEventsEventIdResponsesIndexRouteImport } from './routes/_auth/events/$eventId/responses/index'
 import { Route as AuthEventsEventIdSettingsIndexRouteImport } from './routes/_auth/events/$eventId/settings/index'
+import { Route as AuthEventsEventIdResponsesGuestIdIndexRouteImport } from './routes/_auth/events/$eventId/responses/$guestId/index'
 import { Route as AuthEventsEventIdSettingsBookingIndexRouteImport } from './routes/_auth/events/$eventId/settings/booking/index'
 import { Route as AuthEventsEventIdSettingsConnectorsIndexRouteImport } from './routes/_auth/events/$eventId/settings/connectors/index'
 import { Route as AuthEventsEventIdSettingsGeneralIndexRouteImport } from './routes/_auth/events/$eventId/settings/general/index'
@@ -154,6 +155,12 @@ const AuthEventsEventIdSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthEventsEventIdSettingsRouteRoute,
   } as any)
+const AuthEventsEventIdResponsesGuestIdIndexRoute =
+  AuthEventsEventIdResponsesGuestIdIndexRouteImport.update({
+    id: '/responses/$guestId/',
+    path: '/responses/$guestId/',
+    getParentRoute: () => AuthEventsEventIdRouteRoute,
+  } as any)
 const AuthEventsEventIdSettingsBookingIndexRoute =
   AuthEventsEventIdSettingsBookingIndexRouteImport.update({
     id: '/booking/',
@@ -254,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/events/$eventId/form/': typeof AuthEventsEventIdFormIndexRoute
   '/events/$eventId/responses/': typeof AuthEventsEventIdResponsesIndexRoute
   '/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
+  '/events/$eventId/responses/$guestId/': typeof AuthEventsEventIdResponsesGuestIdIndexRoute
   '/events/$eventId/settings/booking/': typeof AuthEventsEventIdSettingsBookingIndexRoute
   '/events/$eventId/settings/connectors/': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
@@ -287,6 +295,7 @@ export interface FileRoutesByTo {
   '/events/$eventId/form': typeof AuthEventsEventIdFormIndexRoute
   '/events/$eventId/responses': typeof AuthEventsEventIdResponsesIndexRoute
   '/events/$eventId/settings': typeof AuthEventsEventIdSettingsIndexRoute
+  '/events/$eventId/responses/$guestId': typeof AuthEventsEventIdResponsesGuestIdIndexRoute
   '/events/$eventId/settings/booking': typeof AuthEventsEventIdSettingsBookingIndexRoute
   '/events/$eventId/settings/connectors': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/events/$eventId/settings/general': typeof AuthEventsEventIdSettingsGeneralIndexRoute
@@ -324,6 +333,7 @@ export interface FileRoutesById {
   '/_auth/events/$eventId/form/': typeof AuthEventsEventIdFormIndexRoute
   '/_auth/events/$eventId/responses/': typeof AuthEventsEventIdResponsesIndexRoute
   '/_auth/events/$eventId/settings/': typeof AuthEventsEventIdSettingsIndexRoute
+  '/_auth/events/$eventId/responses/$guestId/': typeof AuthEventsEventIdResponsesGuestIdIndexRoute
   '/_auth/events/$eventId/settings/booking/': typeof AuthEventsEventIdSettingsBookingIndexRoute
   '/_auth/events/$eventId/settings/connectors/': typeof AuthEventsEventIdSettingsConnectorsIndexRoute
   '/_auth/events/$eventId/settings/general/': typeof AuthEventsEventIdSettingsGeneralIndexRoute
@@ -361,6 +371,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/form/'
     | '/events/$eventId/responses/'
     | '/events/$eventId/settings/'
+    | '/events/$eventId/responses/$guestId/'
     | '/events/$eventId/settings/booking/'
     | '/events/$eventId/settings/connectors/'
     | '/events/$eventId/settings/general/'
@@ -394,6 +405,7 @@ export interface FileRouteTypes {
     | '/events/$eventId/form'
     | '/events/$eventId/responses'
     | '/events/$eventId/settings'
+    | '/events/$eventId/responses/$guestId'
     | '/events/$eventId/settings/booking'
     | '/events/$eventId/settings/connectors'
     | '/events/$eventId/settings/general'
@@ -430,6 +442,7 @@ export interface FileRouteTypes {
     | '/_auth/events/$eventId/form/'
     | '/_auth/events/$eventId/responses/'
     | '/_auth/events/$eventId/settings/'
+    | '/_auth/events/$eventId/responses/$guestId/'
     | '/_auth/events/$eventId/settings/booking/'
     | '/_auth/events/$eventId/settings/connectors/'
     | '/_auth/events/$eventId/settings/general/'
@@ -606,6 +619,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEventsEventIdSettingsIndexRouteImport
       parentRoute: typeof AuthEventsEventIdSettingsRouteRoute
     }
+    '/_auth/events/$eventId/responses/$guestId/': {
+      id: '/_auth/events/$eventId/responses/$guestId/'
+      path: '/responses/$guestId'
+      fullPath: '/events/$eventId/responses/$guestId/'
+      preLoaderRoute: typeof AuthEventsEventIdResponsesGuestIdIndexRouteImport
+      parentRoute: typeof AuthEventsEventIdRouteRoute
+    }
     '/_auth/events/$eventId/settings/booking/': {
       id: '/_auth/events/$eventId/settings/booking/'
       path: '/booking'
@@ -759,6 +779,7 @@ interface AuthEventsEventIdRouteRouteChildren {
   AuthEventsEventIdAvailabilityIndexRoute: typeof AuthEventsEventIdAvailabilityIndexRoute
   AuthEventsEventIdFormIndexRoute: typeof AuthEventsEventIdFormIndexRoute
   AuthEventsEventIdResponsesIndexRoute: typeof AuthEventsEventIdResponsesIndexRoute
+  AuthEventsEventIdResponsesGuestIdIndexRoute: typeof AuthEventsEventIdResponsesGuestIdIndexRoute
 }
 
 const AuthEventsEventIdRouteRouteChildren: AuthEventsEventIdRouteRouteChildren =
@@ -770,6 +791,8 @@ const AuthEventsEventIdRouteRouteChildren: AuthEventsEventIdRouteRouteChildren =
       AuthEventsEventIdAvailabilityIndexRoute,
     AuthEventsEventIdFormIndexRoute: AuthEventsEventIdFormIndexRoute,
     AuthEventsEventIdResponsesIndexRoute: AuthEventsEventIdResponsesIndexRoute,
+    AuthEventsEventIdResponsesGuestIdIndexRoute:
+      AuthEventsEventIdResponsesGuestIdIndexRoute,
   }
 
 const AuthEventsEventIdRouteRouteWithChildren =

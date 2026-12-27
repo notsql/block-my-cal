@@ -1,8 +1,10 @@
 import { Separator } from "@bmc/ui/components/separator";
 
 import { freeTintClass } from "@/components/event/team-hue";
+import { useFormat } from "@/components/use-format";
 
 import type { PublicEvent } from "./booking-types";
+import { interviewText } from "./interview-text";
 import { MeetingFacts } from "./meeting-facts";
 import { SlotPicker } from "./slot-picker";
 import { TeamPicker } from "./team-picker";
@@ -17,13 +19,17 @@ export const TimesField = ({
   choices,
   event,
   localTimeZone,
+  noTimesHint,
   step,
 }: {
   choices: Choices;
   event: PublicEvent;
   localTimeZone: string;
+  // What to do while no time is free.
+  noTimesHint?: string;
   step: number;
 }) => {
+  const format = useFormat();
   const teamNames = event.teams
     .filter(({ id }) => choices.teamIds.includes(id))
     .map(({ name }) => name);
@@ -36,16 +42,22 @@ export const TimesField = ({
       error={choices.timesError}
       eventTimeZone={event.timeZone}
       facts={
-        <MeetingFacts
-          event={event}
-          teamNames={teamNames}
-          timeZone={choices.inEventZone ? event.timeZone : localTimeZone}
-        />
+        <>
+          <p className="max-w-prose text-sm text-pretty tabular-nums">
+            {interviewText(event, localTimeZone, format)}
+          </p>
+          <MeetingFacts
+            event={event}
+            teamNames={teamNames}
+            timeZone={choices.inEventZone ? event.timeZone : localTimeZone}
+          />
+        </>
       }
       hasTeams={choices.ready}
       inEventZone={choices.inEventZone}
       loadError={choices.slots.error}
       localTimeZone={localTimeZone}
+      noTimesHint={noTimesHint}
       onInEventZoneChange={choices.setInEventZone}
       onPickedChange={choices.changePicked}
       picked={choices.picked}

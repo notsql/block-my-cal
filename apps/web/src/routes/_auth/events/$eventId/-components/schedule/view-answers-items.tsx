@@ -1,18 +1,29 @@
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
+import { Link } from "@tanstack/react-router";
 
-import type { AnsweringGuest } from "./answers-dialog";
 import { guestLabel } from "./guest-label";
+import type { MeetingGuest } from "./meeting-types";
+import { keepView } from "./schedule-view";
 
 // One item for each guest, who is named only when there are several.
 export const ViewAnswersItems = ({
+  eventId,
   guests,
-  onView,
 }: {
-  guests: AnsweringGuest[];
-  onView: (guest: AnsweringGuest) => void;
+  eventId: string;
+  guests: Pick<MeetingGuest, "email" | "id" | "name">[];
 }) =>
   guests.map((guest) => (
-    <DropdownMenuItem key={guest.id} onClick={() => onView(guest)}>
+    <DropdownMenuItem
+      key={guest.id}
+      render={
+        <Link
+          params={{ eventId, guestId: guest.id }}
+          search={keepView}
+          to="/events/$eventId/responses/$guestId"
+        />
+      }
+    >
       {guests.length === 1
         ? "View answers"
         : `View ${guestLabel(guest)}'s answers`}

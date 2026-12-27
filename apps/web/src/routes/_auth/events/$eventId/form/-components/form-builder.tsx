@@ -12,6 +12,7 @@ import { FormCard } from "./form-card";
 import { ImportSource } from "./import/import-source";
 import { ItemForm } from "./item-form";
 import { PhoneBackdrop } from "./phone-backdrop";
+import { ThankYouCard } from "./thank-you-card";
 import { TimesCard } from "./times-card";
 import { useFormBuilder } from "./use-form-builder";
 
@@ -96,6 +97,7 @@ export const FormBuilder = ({
       )}
 
       <TimesCard event={event} />
+      <ThankYouCard builder={builder} event={event} />
 
       {/* Always on the page, so screen readers announce the text when it arrives. */}
       <p className="sr-only" role="status">

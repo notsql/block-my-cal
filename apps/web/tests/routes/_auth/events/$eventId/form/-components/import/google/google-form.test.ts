@@ -105,6 +105,7 @@ describe("toImportedForm", () => {
       ],
     ])("turns %s into a notcal question", (_case, question, expected) => {
       expect(itemOf(googleQuestion("Tell us", question))).toEqual({
+        allowOther: false,
         description: "",
         label: "Tell us",
         options: [],
@@ -137,6 +138,7 @@ describe("toImportedForm", () => {
         pageBreakItem: {},
       })
     ).toEqual({
+      allowOther: false,
       description: "So we can place you.",
       kind: "section",
       label: "About you",
@@ -154,6 +156,7 @@ describe("toImportedForm", () => {
     ] as const)("of %s becomes a question per row", (type, kind) => {
       expect(importItems(grid(type)).items).toEqual([
         {
+          allowOther: false,
           description: "",
           kind,
           label: "Rate us: Food",
@@ -163,6 +166,7 @@ describe("toImportedForm", () => {
           required: true,
         },
         {
+          allowOther: false,
           description: "",
           kind,
           label: "Rate us: Venue",
@@ -258,14 +262,27 @@ describe("toImportedForm", () => {
       ).toEqual(["Red", "Blue"]);
     });
 
-    it("have Other for the guest's own answer", () => {
-      expect(optionsOf([...values("Red"), { isOther: true }])).toEqual([
-        "Red",
-        "Other",
-      ]);
-      expect(optionsOf([...values("Other"), { isOther: true }])).toEqual([
-        "Other",
-      ]);
+    it.each(["RADIO", "CHECKBOX"] as const)(
+      "leave out Other, which %s allows instead",
+      (type) => {
+        const { items } = importItems(
+          googleQuestion(
+            "Pick",
+            googleChoice(type, [...values("Red", "Other"), { isOther: true }])
+          ),
+          googleQuestion("Plain", googleChoice(type, values("Red")))
+        );
+
+        expect(items).toMatchObject([
+          { allowOther: true, options: ["Red"] },
+          { allowOther: false, options: ["Red"] },
+        ]);
+      }
+    );
+
+    it("have Other when there would be none without it", () => {
+      expect(optionsOf([{ isOther: true }])).toEqual(["Other"]);
+      expect(optionsOf([...values(" "), { isOther: true }])).toEqual(["Other"]);
     });
 
     it("are cut to 200 characters, then judged for repeats", () => {

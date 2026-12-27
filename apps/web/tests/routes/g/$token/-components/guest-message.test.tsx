@@ -95,6 +95,50 @@ const renderInvited = async (overrides: Partial<GuestBooking> = {}) => {
   };
 };
 
+describe("the organiser's thank-you message", () => {
+  const THANKS = "**Thank you!**\nRead [our FAQ](https://example.com/faq).";
+  const SHOWN = "Thank you!\nRead our FAQ.";
+
+  const renderStatus = async (
+    heading: string,
+    overrides: Partial<GuestBooking>
+  ) => {
+    resetCalls();
+    calls.slots.mockResolvedValue([TEN]);
+    calls.getMine.mockResolvedValue(
+      bookingWith({
+        event: eventWith({ thankYouMessage: THANKS }),
+        ...overrides,
+      })
+    );
+    renderWithRouter(
+      <GuestBookingLoader token="tok_abc" />,
+      "/",
+      createQueryClient()
+    );
+    await atHeading(heading);
+  };
+
+  it.each(["submitted", "drafted"] as const)(
+    "is what a %s guest reads first",
+    async (status) => {
+      await renderStatus(CHOSEN, { slotStarts: [TEN], status });
+
+      const message = getMessage(SHOWN);
+      expect(
+        follows(message, screen.getByRole("heading", { name: CHOSEN }))
+      ).toBe(true);
+      within(message).getByRole("link", { name: "our FAQ" });
+    }
+  );
+
+  it("is not shown before the guest has booked", async () => {
+    await renderStatus(FIRST_CHOICE, {});
+
+    expect(queryMessage(SHOWN)).toBeNull();
+  });
+});
+
 describe("the organiser's message on an invited guest's page", () => {
   beforeEach(() => {
     resetCalls();

@@ -4,12 +4,13 @@ import { EventAccess } from "@bmc/models/event";
 import { withForm } from "@/components/form/use-app-form";
 
 import { AllowedEmailsField } from "./allowed-emails-field";
+import { hasAllowedList } from "./can-guests-change";
 import { eventDefaults } from "./event-form-options";
 
 const selectAccess = (state: { values: EventSettings }): EventAccess =>
   state.values.access;
 const selectHasList = (state: { values: EventSettings }): boolean =>
-  (state.values.allowedEmails ?? []).length > 0;
+  hasAllowedList(state.values);
 
 // Who can book through the open link, so only for events open to anyone.
 export const EmailRulesFields = withForm({
@@ -27,13 +28,13 @@ export const EmailRulesFields = withForm({
                 <form.AppField name="verifyEmail">
                   {(field) => (
                     <field.SwitchField
-                      alwaysOn={hasList}
                       description={
                         hasList
                           ? "Always on when you limit who can book."
                           : "Guests enter a code we email them before they book."
                       }
                       label="Verify emails"
+                      lockedTo={hasList ? true : undefined}
                     />
                   )}
                 </form.AppField>

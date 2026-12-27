@@ -17,10 +17,12 @@ const recap = (timeCount: number, teamNames: string[]): string => {
 };
 
 export const BookedMessage = ({
+  canChange,
   email,
   teamNames,
   timeCount,
 }: {
+  canChange: boolean;
   email: string;
   teamNames: string[];
   timeCount: number;
@@ -43,8 +45,11 @@ export const BookedMessage = ({
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
         We've sent a link to{" "}
         <strong className="text-foreground">{email}</strong>. The organiser
-        confirms your time, and we email you when they do. Use the link to
-        change your times or cancel.
+        confirms your time, and we email you when they do. Use the link to{" "}
+        {canChange
+          ? "change your times or cancel"
+          : "see your booking or cancel"}
+        .
       </p>
     </div>
   );

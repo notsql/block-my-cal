@@ -84,6 +84,7 @@ const why = googleQuestion("Why?", { textQuestion: {} });
 const logo = { itemId: "4", title: "Logo", imageItem: {} };
 
 const NUMBER = {
+  allowOther: false,
   description: "",
   kind: "short_text",
   label: "Student number",

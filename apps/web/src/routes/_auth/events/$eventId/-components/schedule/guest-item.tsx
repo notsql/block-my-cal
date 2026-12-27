@@ -20,6 +20,7 @@ import { RoomCell } from "./room-cell";
 import type { Room } from "./room-types";
 import type { ScheduleRow as Row } from "./schedule-rows";
 import { openSeats } from "./schedule-rows";
+import { useOpenGuest } from "./use-open-guest";
 import { WaitingSlot } from "./waiting-slot";
 import { WarningIcon } from "./warning-icon";
 import { WhenCell } from "./when-cell";
@@ -58,6 +59,7 @@ export const GuestItem = ({
   const nameId = useId();
   const format = useFormat();
   const { guest, meeting } = row;
+  const openGuest = useOpenGuest(guest);
   const name =
     meeting === null ? null : meetingName(meeting, event.timeZone, format);
   const empty =
@@ -95,11 +97,13 @@ export const GuestItem = ({
       aria-labelledby={nameId}
       className={cn(
         "border-b-border relative flex-wrap items-start gap-x-3 gap-y-1 rounded-none border-x-0 border-t-0 px-5 py-4 last:border-b-0 sm:px-8",
+        selecting ? undefined : "cursor-pointer",
         selecting && selected
           ? "border-b-foreground/10 bg-selection"
           : undefined
       )}
       data-meeting={meeting?.id}
+      onClick={selecting ? undefined : openGuest}
       role="listitem"
       size="sm"
     >
@@ -107,6 +111,7 @@ export const GuestItem = ({
         guest={guest}
         meeting={meeting}
         nameId={nameId}
+        selecting={selecting}
         teams={teams}
       />
       <ItemActions className="gap-1">

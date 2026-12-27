@@ -44,7 +44,10 @@ vi.mock("@/utils/orpc", () => {
         cancel: mutation(),
         changeSlots: mutation(),
         getMine: { key: () => ["guestBooking", "getMine"] },
+        saveDraft: mutation(),
+        sendCode: mutation(),
         submit: mutation(),
+        verifyCode: mutation(),
       },
     },
   };
@@ -115,6 +118,9 @@ describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visit
       await signedInQueryClient()
     );
 
+    fireEvent.click(
+      await screen.findByRole("button", { name: "View what you sent" })
+    );
     await screen.findByText("Sat 09/01");
     screen.getByText("10:00");
   });

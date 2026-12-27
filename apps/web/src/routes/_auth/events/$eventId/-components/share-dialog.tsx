@@ -1,4 +1,5 @@
 import { EventAccess, EventStatus } from "@bmc/models/event";
+import { MemberRole } from "@bmc/models/event-member";
 import { Button } from "@bmc/ui/components/button";
 import {
   Dialog,
@@ -13,6 +14,7 @@ import { Share2Icon } from "lucide-react";
 
 import { BookingLink } from "./booking-link";
 import type { EventDetail } from "./event-detail";
+import { ShareDeadline } from "./share-deadline";
 import { useStatusAction } from "./use-status-action";
 
 const WHO_CAN_BOOK: Record<EventAccess, string> = {
@@ -65,6 +67,12 @@ export const ShareDialog = ({ event }: { event: EventDetail }) => {
               {status.label}
             </Button>
           </div>
+          {event.role === MemberRole.Organiser ? (
+            <>
+              <Separator />
+              <ShareDeadline event={event} />
+            </>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

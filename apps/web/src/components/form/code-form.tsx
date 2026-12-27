@@ -1,14 +1,11 @@
 import { Button } from "@bmc/ui/components/button";
 import { FieldGroup } from "@bmc/ui/components/field";
-import { useStore } from "@tanstack/react-form";
 import type { FormEvent } from "react";
-import { useState } from "react";
 
 import type { AuthFailure } from "@/lib/auth-answer";
 
-import { codeErrorMessage, codeSchema, withoutSpaces } from "./email-code";
 import { FormAlert } from "./form-alert";
-import { useAppForm } from "./use-app-form";
+import { useCodeEntry } from "./use-code-entry";
 
 interface CodeFormProps {
   label: string;
@@ -27,41 +24,14 @@ export const CodeForm = ({
   onSubmit,
   pendingLabel,
 }: CodeFormProps) => {
-  const [formError, setFormError] = useState<string | null>(null);
-  const [resending, setResending] = useState(false);
-  const [resent, setResent] = useState(false);
-
-  const form = useAppForm({
-    defaultValues: { code: "" },
-    validators: { onSubmit: codeSchema },
-    onSubmit: async ({ value }) => {
-      setFormError(null);
-      setResent(false);
-      const failure = await onSubmit(withoutSpaces(value.code));
-
-      if (failure !== null) {
-        setFormError(codeErrorMessage(failure));
-      }
-    },
-  });
-  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+  const { error, form, isSubmitting, resend, resending, resent } = useCodeEntry(
+    { onResend, onSubmit }
+  );
   const busy = isSubmitting || resending;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     form.handleSubmit();
-  };
-
-  const resend = async () => {
-    setFormError(null);
-    setResent(false);
-    setResending(true);
-
-    const failure = await onResend();
-
-    setResending(false);
-    setResent(failure === null);
-    setFormError(failure);
   };
 
   return (
@@ -78,7 +48,7 @@ export const CodeForm = ({
               />
             )}
           </form.AppField>
-          <FormAlert message={formError} />
+          <FormAlert message={error} />
           <form.AppForm>
             <form.SubmitButton
               disabled={resending}

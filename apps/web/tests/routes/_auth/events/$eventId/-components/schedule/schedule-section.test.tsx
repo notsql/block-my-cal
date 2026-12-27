@@ -329,6 +329,7 @@ const renderSection = ({
   meetings = [draft, flagged, sent],
   onViewChange = vi.fn(),
   queryClient = new QueryClient(),
+  teams: shownTeams = teams,
   view = "table",
 }: {
   event?: ReturnType<typeof eventFixture>;
@@ -336,6 +337,7 @@ const renderSection = ({
   meetings?: Meeting[];
   onViewChange?: (view: ScheduleView) => void;
   queryClient?: QueryClient;
+  teams?: typeof teams;
   view?: ScheduleView;
 } = {}) =>
   renderWithRouter(
@@ -346,12 +348,19 @@ const renderSection = ({
       members={members}
       onViewChange={onViewChange}
       rooms={rooms}
-      teams={teams}
+      teams={shownTeams}
       view={view}
     />,
     "/",
     queryClient
   );
+
+// A guest and their meeting in an event with no teams, which have none to name.
+const NO_TEAMS = {
+  guests: [{ ...grace, teamIds: [] }],
+  meetings: [meetingFixture({ teamIds: [] })],
+  teams: [],
+};
 
 const rowOf = async (guestName: string): Promise<HTMLElement> => {
   const row = (await screen.findByText(guestName)).closest("tr");
@@ -592,6 +601,14 @@ describe("ScheduleSection", () => {
     });
 
     within(await rowOf("Grace Hopper")).getByRole("img", { name: "All" });
+  });
+
+  it("marks no teams when the event has none", async () => {
+    renderSection(NO_TEAMS);
+
+    expect(
+      within(await rowOf("Grace Hopper")).queryByRole("img", { name: "All" })
+    ).toBeNull();
   });
 
   it("marks a guest meeting every team as Every team", async () => {
@@ -2425,6 +2442,14 @@ describe("ScheduleSection", () => {
       const views = screen.getByRole("tablist", { name: "View" });
       within(views).getByRole("tab", { name: "List", selected: true });
       within(views).getByRole("tab", { name: "Calendar", selected: false });
+    });
+
+    it("marks no teams when the event has none", async () => {
+      renderSection(NO_TEAMS);
+
+      expect(
+        within(await itemOf("Grace Hopper")).queryByRole("img", { name: "All" })
+      ).toBeNull();
     });
 
     it("shows a guest with no name by their email, once, with their own menu", async () => {

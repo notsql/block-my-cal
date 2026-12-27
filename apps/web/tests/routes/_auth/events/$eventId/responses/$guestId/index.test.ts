@@ -1,0 +1,298 @@
+import type { GuestAnswer } from "@bmc/models/form-item";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Guest } from "@/routes/_auth/events/$eventId/-components/schedule/guest-types";
+import type { Meeting } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-types";
+import { Route } from "@/routes/_auth/events/$eventId/responses/$guestId/index";
+import { orpc } from "@/utils/orpc";
+
+import { api, refusal, resetApi } from "../../../../../../api-fake";
+import {
+  aboutYou,
+  diet,
+  driver,
+  motivation,
+  studentNumber,
+} from "../../../../../../components/booking/form-fixture";
+import { openRoute } from "../../../../../../open-routes";
+import { queryClientWithoutRetries } from "../../../../../../settings-fixtures";
+import { eventFixture } from "../../-components/event-fixture";
+import { guestFixture } from "../../-components/schedule/guest-fixture";
+import {
+  EVENT_ID,
+  meetingFixture,
+  teams,
+} from "../../-components/schedule/meeting-fixture";
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+}));
+
+vi.mock(
+  "@/utils/orpc",
+  async () => (await import("../../../../../../api-fake")).apiFake
+);
+
+const RESPONSES = `/events/${EVENT_ID}/responses`;
+const NOT_FOUND = /find|found|removed|deleted/iu;
+const ZONE = /Singapore/u;
+
+// 09:00 on Saturday 9 January in Singapore, then 07:30 on Sunday, which is still Saturday in UTC.
+const grace = guestFixture({
+  slotStarts: [
+    new Date("2027-01-09T01:00:00Z"),
+    new Date("2027-01-09T23:30:00Z"),
+  ],
+});
+
+const answer = (
+  { id, kind, label }: ReturnType<typeof studentNumber>,
+  value: GuestAnswer["value"]
+): GuestAnswer => ({ itemId: id, kind, label, value });
+
+const openGuest = async ({
+  event = {},
+  form = [studentNumber()],
+  guestId = grace.id,
+  guests = [grace],
+  meetings = [],
+  queryClient = queryClientWithoutRetries(),
+  shownTeams = teams,
+  view = "",
+}: {
+  event?: Parameters<typeof eventFixture>[0];
+  form?: ReturnType<typeof studentNumber>[];
+  guestId?: string;
+  guests?: Guest[];
+  meetings?: Meeting[];
+  queryClient?: ReturnType<typeof queryClientWithoutRetries>;
+  shownTeams?: typeof teams;
+  view?: string;
+} = {}) => {
+  const isHost = event?.role === "host";
+  api("event.get").mockResolvedValue(eventFixture(event));
+  api("team.list").mockResolvedValue(shownTeams);
+  api("guest.list").mockResolvedValue(guests);
+  // The API gives each of these to one of the roles only.
+  if (isHost) {
+    api("meeting.list").mockRejectedValue(
+      refusal("FORBIDDEN", "[event] Only organisers can do this")
+    );
+  } else {
+    api("meeting.list").mockResolvedValue(meetings);
+  }
+  api("meeting.listMine").mockResolvedValue(isHost ? meetings : []);
+  api("form.get").mockResolvedValue(
+    form.map((item) => ({ ...item, answerCount: 0 }))
+  );
+
+  await openRoute({
+    address: `${RESPONSES}/${guestId}${view}`,
+    blank: ["/events/$eventId/responses"],
+    id: "/_auth/events/$eventId/responses/$guestId/",
+    path: "/events/$eventId/responses/$guestId/",
+    queryClient,
+    route: Route,
+  });
+};
+
+const section = async (name: "Answers" | "Times") =>
+  await screen.findByRole("region", { name });
+
+// Whether each comes after the one before it.
+const expectInOrder = (text: string, parts: string[]) => {
+  let from = 0;
+
+  for (const part of parts) {
+    const at = text.indexOf(part, from);
+    expect(at, part).toBeGreaterThanOrEqual(from);
+    from = at + part.length;
+  }
+};
+
+// A team by its name, whether written or as a named dot.
+const namesTeam = (area: HTMLElement, name: string): boolean =>
+  within(area).queryAllByText(name).length +
+    within(area).queryAllByRole("img", { name }).length >
+  0;
+
+describe("a guest's response", () => {
+  beforeEach(() => {
+    resetApi();
+  });
+
+  it("is headed by who they are and where they stand", async () => {
+    await openGuest();
+
+    await screen.findByRole("heading", { name: "Grace Hopper" });
+    screen.getByText("grace@example.com");
+    screen.getAllByText("Waiting for a meeting");
+  });
+
+  it("is headed by their email, once, when they gave no name", async () => {
+    await openGuest({ guests: [{ ...grace, name: "" }] });
+
+    await screen.findByRole("heading", { name: "grace@example.com" });
+    expect(screen.getAllByText("grace@example.com")).toHaveLength(1);
+  });
+
+  it.each([
+    ["the table", "", RESPONSES],
+    ["the calendar", "?view=calendar", `${RESPONSES}?view=calendar`],
+  ])("leads back to %s it was opened from", async (_case, view, href) => {
+    await openGuest({ view });
+
+    const back = await screen.findByRole("link", { name: "Responses" });
+    expect(back.getAttribute("href")).toBe(href);
+  });
+
+  describe("times", () => {
+    it("lists every time picked by day, in the event's own zone, named", async () => {
+      await openGuest();
+
+      const times = await section("Times");
+      expectInOrder(times.textContent, ["09/01", "09:00", "10/01", "07:30"]);
+      expect(times.textContent).toMatch(ZONE);
+    });
+
+    it("starts with the meeting, its hosts and its room", async () => {
+      const meeting = meetingFixture({
+        format: "in_person",
+        room: { id: "room_01jh0000000000000000000001", name: "Seminar Room 1" },
+      });
+      await openGuest({
+        event: { format: "in_person" },
+        guests: [{ ...grace, meetingId: meeting.id, status: "drafted" }],
+        meetings: [
+          // Somebody else's, which is not shown.
+          meetingFixture({
+            endsAt: new Date("2027-01-12T06:30:00Z"),
+            guests: [],
+            id: "mtg_01jh0000000000000000000009",
+            startsAt: new Date("2027-01-12T06:00:00Z"),
+          }),
+          meeting,
+        ],
+      });
+
+      const times = await section("Times");
+      expectInOrder(times.textContent, ["10:00", "09:00", "07:30"]);
+      expect(times.textContent).toContain("Hedy Lamarr");
+      expect(times.textContent).toContain("Seminar Room 1");
+      expect(times.textContent).not.toContain("12/01");
+      screen.getAllByText("Scheduled");
+    });
+
+    it("names teams only when the event has any", async () => {
+      await openGuest();
+      expect(namesTeam(await section("Times"), "Software")).toBe(true);
+    });
+
+    it("names no teams when the event has none", async () => {
+      await openGuest({
+        guests: [{ ...grace, teamIds: [] }],
+        shownTeams: [],
+      });
+
+      expect(namesTeam(await section("Times"), "All")).toBe(false);
+    });
+  });
+
+  describe("answers", () => {
+    it("follow their questions, in the form's order", async () => {
+      api("guest.answers").mockResolvedValue([
+        answer(studentNumber(), "A0123456X"),
+        answer(motivation(), "I like\nrobots"),
+        answer(diet(), ["Vegan", "Halal"]),
+        answer(driver(), false),
+        answer(studentNumber({ id: "itm_blank", label: "Nickname" }), null),
+      ]);
+      await openGuest();
+
+      const answers = await section("Answers");
+      await within(answers).findByText("A0123456X");
+      expect(api("guest.answers")).toHaveBeenCalledWith({
+        eventId: EVENT_ID,
+        guestId: grace.id,
+      });
+      expectInOrder(answers.textContent, [
+        "Student number",
+        "A0123456X",
+        "Why robotics?",
+        "I like\nrobots",
+        "Dietary needs",
+        "Vegan, Halal",
+        "Can you drive?",
+        "No",
+        "Nickname",
+        "No answer",
+      ]);
+      expect((await section("Times")).textContent).not.toContain("A0123456X");
+    });
+
+    it("are asked for again, even when they were just seen", async () => {
+      const queryClient = queryClientWithoutRetries();
+      queryClient.setQueryData(
+        orpc.guest.answers.queryKey({
+          input: { eventId: EVENT_ID, guestId: grace.id },
+        }),
+        [answer(studentNumber(), "Old answer")]
+      );
+      api("guest.answers").mockResolvedValue([
+        answer(studentNumber(), "New answer"),
+      ]);
+
+      await openGuest({ queryClient });
+
+      await screen.findByText("New answer");
+      expect(screen.queryByText("Old answer")).toBeNull();
+    });
+
+    it("can be asked for again when they cannot be loaded", async () => {
+      api("guest.answers")
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue([answer(studentNumber(), "A0123456X")]);
+      await openGuest();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+      await screen.findByText("A0123456X");
+    });
+
+    it("are left out when the form has no questions", async () => {
+      await openGuest({ form: [aboutYou()] });
+
+      await section("Times");
+      await waitFor(() => {
+        expect(api("form.get")).toHaveBeenCalled();
+      });
+      expect(screen.queryByRole("region", { name: "Answers" })).toBeNull();
+    });
+  });
+
+  it("opens for a host, from their own meetings", async () => {
+    const meeting = meetingFixture();
+    api("guest.answers").mockResolvedValue([
+      answer(studentNumber(), "A0123456X"),
+    ]);
+    await openGuest({
+      event: { role: "host" },
+      guests: [{ ...grace, meetingId: meeting.id, status: "drafted" }],
+      meetings: [meeting],
+    });
+
+    const times = await section("Times");
+    expect(times.textContent).toContain("Hedy Lamarr");
+    await screen.findByText("A0123456X");
+  });
+
+  it("says when there is no such guest, with the way back", async () => {
+    await openGuest({ guestId: "gst_01jh0000000000000000000099" });
+
+    await screen.findByText(NOT_FOUND);
+    screen.getByRole("link", { name: "Responses" });
+    expect(screen.queryByText("Grace Hopper")).toBeNull();
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+});

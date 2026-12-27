@@ -8,6 +8,7 @@ import {
 } from "@bmc/ui/components/field";
 
 import { kindLabel } from "../kind-labels";
+import { shownOptions } from "../shown-options";
 
 export const PreviewItem = ({
   checked,
@@ -19,6 +20,7 @@ export const PreviewItem = ({
   onCheckedChange: (ids: string[], checked: boolean) => void;
 }) => {
   const { id } = item;
+  const options = shownOptions(item);
   const detailsId = `${id}-details`;
   const summary = [kindLabel(item.kind), item.required ? "Required" : ""]
     .filter(Boolean)
@@ -43,8 +45,8 @@ export const PreviewItem = ({
           </FieldLabel>
           <div className="wrap-anywhere" id={detailsId}>
             <FieldDescription>{summary}</FieldDescription>
-            {item.options.length === 0 ? null : (
-              <FieldDescription>{item.options.join(", ")}</FieldDescription>
+            {options.length === 0 ? null : (
+              <FieldDescription>{options.join(", ")}</FieldDescription>
             )}
           </div>
         </FieldContent>

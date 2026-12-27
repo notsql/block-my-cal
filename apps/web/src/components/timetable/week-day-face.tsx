@@ -10,7 +10,7 @@ const letterFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 // A day as the week row writes it: its weekday's letter over its number,
-// with a dot under it for its state, if it has one.
+// with a dot or tick under it for its state, if it has one.
 export const WeekDayFace = ({
   day,
   state,

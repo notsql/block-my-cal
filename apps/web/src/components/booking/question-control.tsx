@@ -52,11 +52,14 @@ export const QuestionControl = ({
   if (item.kind === FormItemKind.MultiChoice) {
     return (
       <ManyChoices
+        allowOther={item.allowOther}
+        describedBy={describedBy}
         id={id}
         invalid={invalid}
         onChange={onChange}
         options={item.options}
         picks={Array.isArray(value) ? value : []}
+        question={item.label}
       />
     );
   }
@@ -67,6 +70,7 @@ export const QuestionControl = ({
   ) {
     return (
       <OneChoice
+        allowOther={item.allowOther}
         choices={
           item.kind === FormItemKind.YesNo
             ? YES_NO

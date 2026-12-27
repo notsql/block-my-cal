@@ -16,6 +16,7 @@ import {
   editButtonId,
   ITEM_FORM_ID,
   MESSAGE_ID,
+  THANK_YOU_ID,
 } from "./element-ids";
 import { formBlocks, movedMessage } from "./form-blocks";
 import { applyMove } from "./form-moves";
@@ -47,6 +48,7 @@ export const useFormBuilder = (event: EventDetail, items: FormItemView[]) => {
     EVENT_NAME_ID,
     ...(event.bulkDeadline === null ? [] : [DEADLINE_ID]),
     MESSAGE_ID,
+    THANK_YOU_ID,
     ADD_SECTION_ID,
     ...blocks.map(({ id }) => addButtonId(id)),
     ...items.map(({ id }) => editButtonId(id)),

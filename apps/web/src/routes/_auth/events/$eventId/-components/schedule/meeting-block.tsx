@@ -105,7 +105,9 @@ export const MeetingBlock = ({
         </div>
         <MeetingGuests guests={meeting.guests} />
         <div className="text-muted-foreground flex flex-col gap-1.5 text-sm">
-          <TeamNames teamIds={meeting.teamIds} teams={teams} />
+          {teams.length === 0 ? null : (
+            <TeamNames teamIds={meeting.teamIds} teams={teams} />
+          )}
           <MeetingHosts hosts={meeting.hosts} />
           <MeetingPlace format={meeting.format} room={meeting.room} />
         </div>

@@ -90,8 +90,10 @@ const back = () => {
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
 };
 
-const book = () => {
-  fireEvent.click(screen.getByRole("button", { name: "Book" }));
+// From the times, through the review.
+const book = async () => {
+  next();
+  fireEvent.click(await screen.findByRole("button", { name: "Book" }));
 };
 
 // Details given, on to choosing who to meet.
@@ -146,6 +148,7 @@ describe("BookingContent", () => {
       "Details",
       "Who",
       "Times",
+      "Review",
     ]);
     expect(items[0]?.getAttribute("aria-current")).toBe("step");
 
@@ -282,7 +285,7 @@ describe("BookingContent", () => {
     fillDetails();
     next();
     fireEvent.click(await slot(TEN));
-    book();
+    await book();
 
     await waitFor(() => {
       expect(calls.submit.mock.calls[0]?.[0]).toEqual({
@@ -310,7 +313,7 @@ describe("BookingContent", () => {
         fillDetails();
         next();
         fireEvent.click(await slot(TEN));
-        book();
+        await book();
 
         await screen.findByRole("heading", { name: "Check your email" });
         screen.getByText(ORGANISER_CONFIRMS);
@@ -347,7 +350,7 @@ describe("BookingContent", () => {
     renderContent();
 
     await pickSoftwareAt10();
-    book();
+    await book();
 
     await screen.findByText(ALREADY_BOOKED);
     const email = screen.getByLabelText("Email");
@@ -358,7 +361,7 @@ describe("BookingContent", () => {
     await screen.findByRole("heading", { name: "Who would you like to meet?" });
     next();
     await screen.findByRole("heading", { name: "When are you free?" });
-    book();
+    await book();
 
     await screen.findByRole("heading", { name: "Check your email" });
     expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({
@@ -655,7 +658,7 @@ describe("BookingContent", () => {
 
     await pickSoftwareAt10();
     fireEvent.click(await slot(HALF_TEN));
-    book();
+    await book();
 
     await waitFor(() => {
       expect(calls.submit.mock.calls[0]?.[0]).toEqual({
@@ -676,7 +679,7 @@ describe("BookingContent", () => {
     const { router } = renderContent();
 
     await pickSoftwareAt10();
-    book();
+    await book();
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/g/tok_new");
@@ -748,10 +751,10 @@ describe("BookingContent", () => {
 
     await pickSoftware();
     await slot(TEN);
-    book();
+    next();
 
     await screen.findByText("Pick at least one time that works.");
-    expect(calls.submit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "When are you free?" })
     );
@@ -762,7 +765,7 @@ describe("BookingContent", () => {
     renderContent();
 
     await pickSoftwareAt10();
-    book();
+    await book();
 
     const heading = await screen.findByRole("heading", {
       name: "Check your email",

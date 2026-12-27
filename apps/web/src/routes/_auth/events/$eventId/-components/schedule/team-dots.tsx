@@ -6,6 +6,7 @@ import { pickTeams } from "../team-names";
 
 // The guest's teams as coloured dots beside their name, each named on hover and to
 // screen readers. Every team of several reads as one "Every team"; no team is All.
+// An event with no teams shows none.
 export const TeamDots = ({
   teamIds,
   teams,
@@ -13,6 +14,10 @@ export const TeamDots = ({
   teamIds: string[];
   teams: Team[];
 }) => {
+  if (teams.length === 0) {
+    return null;
+  }
+
   const picked = pickTeams(teamIds, teams);
 
   if (picked === "all") {

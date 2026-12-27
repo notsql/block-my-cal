@@ -94,6 +94,22 @@ export const useChoices = (
     });
   };
 
+  // Puts saved choices in place of these. Teams the event no longer allows are asked for again.
+  // Returns the teams now chosen.
+  const restore = (saved: { slotStarts: Date[]; teamIds: string[] }) => {
+    const known = event.teams
+      .map(({ id }) => id)
+      .filter((id) => saved.teamIds.includes(id));
+    const tooMany = event.maxTeams !== null && known.length > event.maxTeams;
+    const next = startingTeams(event, tooMany ? [] : known);
+    setTeamIds(next);
+    changePicked(
+      () => new Set(saved.slotStarts.map((start) => start.toISOString()))
+    );
+
+    return next;
+  };
+
   // Says so beside the times when there is nothing to send.
   const hasTimes = (): boolean => {
     if (chosen.length > 0) {
@@ -117,6 +133,7 @@ export const useChoices = (
     inEventZone,
     picked,
     ready,
+    restore,
     setInEventZone,
     slots,
     teamIds,
