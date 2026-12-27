@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -14,10 +14,7 @@ import {
   queryMessage,
 } from "../../../../components/booking/message-queries";
 import { publicEventFixture } from "../../../../components/booking/public-event-fixture";
-import {
-  follows,
-  keepsLineBreaks,
-} from "../../../../components/booking/question-queries";
+import { follows } from "../../../../components/booking/question-queries";
 import {
   atStep,
   backTo,
@@ -42,6 +39,7 @@ vi.mock("@/lib/local-time-zone", () => ({
 const DETAILS = "Your details";
 const CHECK_EMAIL = "Check your email";
 const MESSAGE = "Welcome!\nRead https://example.com/faq first.";
+const MARKDOWN = "**Welcome!**\nRead [our FAQ](https://example.com/faq) first.";
 
 const withMessage = (
   overrides: Parameters<typeof publicEventFixture>[0] = {}
@@ -56,7 +54,6 @@ describe("the organiser's message on the booking page", () => {
     await renderBooking(withMessage());
 
     const message = getMessage(MESSAGE);
-    expect(keepsLineBreaks(message)).toBe(true);
     expect(follows(screen.getByRole("heading", { level: 1 }), message)).toBe(
       true
     );
@@ -67,6 +64,18 @@ describe("the organiser's message on the booking page", () => {
       follows(message, screen.getByRole("heading", { name: DETAILS }))
     ).toBe(true);
     screen.getByRole("link", { name: "https://example.com/faq" });
+  });
+
+  it("is formatted", async () => {
+    await renderBooking(withMessage({ formMessage: MARKDOWN }));
+
+    const message = getMessage("Welcome!\nRead our FAQ first.");
+    expect(within(message).getByRole("strong").textContent).toBe("Welcome!");
+    expect(
+      within(message)
+        .getByRole("link", { name: "our FAQ" })
+        .getAttribute("href")
+    ).toBe("https://example.com/faq");
   });
 
   it("is only on the first step, and there again on going back", async () => {

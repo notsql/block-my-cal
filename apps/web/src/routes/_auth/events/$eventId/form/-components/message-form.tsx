@@ -82,7 +82,7 @@ export const MessageForm = ({
         {(field) => (
           <field.TextAreaField
             autoFocus
-            description="Guests see this before they start."
+            description="Guests see this before they start. You can use **bold**, *italic*, - lists and [links](https://example.com)."
             inputClassName="border-input md:text-base"
             isInline
             label="Message"

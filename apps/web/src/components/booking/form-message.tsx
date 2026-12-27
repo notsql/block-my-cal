@@ -1,28 +1,17 @@
-import { messageParts } from "./message-parts";
+import Markdown from "react-markdown";
 
-// The organiser's message to guests: plain text, with its web links made real.
+import { escapeMarkdown } from "./escape-markdown";
+import { MESSAGE_MARKDOWN } from "./message-markdown";
+
+// The organiser's message to guests, with basic Markdown and its web links made real.
 export const FormMessage = ({ message }: { message: string }) => {
   if (message === "") {
     return null;
   }
 
   return (
-    <p className="max-w-prose wrap-break-word whitespace-pre-line">
-      {messageParts(message).map(({ isLink, start, text }) =>
-        isLink ? (
-          <a
-            className="underline underline-offset-4 hover:decoration-2"
-            href={text}
-            key={start}
-            rel="noopener noreferrer nofollow"
-            target="_blank"
-          >
-            {text}
-          </a>
-        ) : (
-          text
-        )
-      )}
-    </p>
+    <div className="max-w-prose space-y-4 wrap-break-word">
+      <Markdown {...MESSAGE_MARKDOWN}>{escapeMarkdown(message)}</Markdown>
+    </div>
   );
 };

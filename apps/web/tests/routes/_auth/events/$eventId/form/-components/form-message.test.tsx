@@ -12,10 +12,13 @@ import {
   driver,
   studentNumber,
 } from "../../../../../../components/booking/form-fixture";
-import { getMessage } from "../../../../../../components/booking/message-queries";
 import {
+  getMessage,
+  visibleText,
+} from "../../../../../../components/booking/message-queries";
+import {
+  descriptions,
   follows,
-  keepsLineBreaks,
 } from "../../../../../../components/booking/question-queries";
 import { handles, stubFinePointer } from "./drag";
 import {
@@ -47,7 +50,8 @@ vi.mock(
 
 const ADD = "Add a message";
 const EDIT = "Edit message";
-const HINT = "Guests see this before they start.";
+const HINT =
+  "Guests see this before they start. You can use **bold**, *italic*, - lists and [links](https://example.com).";
 const SAVES = "Saves when you click away";
 const TOO_LONG = "Keep the message under 5001 characters";
 const UNSAVED = "Leave without saving?";
@@ -109,7 +113,7 @@ describe("the message at the top of the form", () => {
       await openWith();
 
       const region = block("Message");
-      expect(keepsLineBreaks(getMessage(MESSAGE, region))).toBe(true);
+      getMessage(MESSAGE, region);
       expect(follows(region, block(DETAILS))).toBe(true);
       expect(screen.queryByRole("button", { name: ADD })).toBeNull();
     });
@@ -134,9 +138,48 @@ describe("the message at the top of the form", () => {
       expect(
         [
           ...region.querySelectorAll("a[href], [tabindex='0']:not(button)"),
-        ].filter((element) => element.closest("[inert]") === null)
+        ].filter((element) => element.closest("[inert], [hidden]") === null)
       ).toEqual([]);
     });
+
+    it("is shown formatted but inert, and edited as Markdown", async () => {
+      const message = "**Bring** your\n- [card](https://example.com)";
+      await openWith(message);
+
+      const region = block("Message");
+      const shown = [
+        ...region.querySelectorAll<HTMLElement>("strong, ul, a"),
+      ].filter((element) => element.closest("[hidden]") === null);
+      expect(shown.map((element) => visibleText(element))).toEqual([
+        "Bring",
+        "card",
+        "card",
+      ]);
+      expect(
+        shown.filter((element) => element.closest("[inert]") === null)
+      ).toEqual([]);
+
+      press(EDIT);
+
+      expect(field("Message")).toHaveProperty("value", message);
+    });
+
+    it.each([
+      ["**Bring** your [card](https://example.com)", "Bring your card"],
+      ["Welcome!\n\n- *Card*\n- Pen", "Welcome! Card Pen"],
+      ["**Pay** 5 * 3\nfor snake_case", "Pay 5 * 3 for snake_case"],
+    ])(
+      "describes its edit button without the markers (%j)",
+      async (message, description) => {
+        await openWith(message);
+
+        expect(
+          descriptions(button(EDIT))
+            .map((element) => visibleText(element).replace(/\s+/gu, " "))
+            .join(" ")
+        ).toBe(description);
+      }
+    );
 
     it("can be edited by a host", async () => {
       await openForm(FORM, { formMessage: MESSAGE, role: "host" });

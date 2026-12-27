@@ -59,9 +59,9 @@ export const MessageBlock = ({
         name="message"
       />
       {/* Screen readers skip what is inert, so they get the text from here. */}
-      <span hidden id={descriptionId}>
-        {message}
-      </span>
+      <div hidden id={descriptionId}>
+        <FormMessage message={message} />
+      </div>
       {/* Its links are only for guests: a click anywhere opens the editor. */}
       <div className="pointer-events-none relative" inert>
         <FormMessage message={message} />

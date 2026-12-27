@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GuestBookingLoader } from "@/routes/g/$token/-components/guest-booking-loader";
 import type { GuestBooking } from "@/routes/g/$token/-components/guest-booking-types";
@@ -16,10 +22,7 @@ import {
   publicEventFixture,
   SLUG,
 } from "../../../../components/booking/public-event-fixture";
-import {
-  follows,
-  keepsLineBreaks,
-} from "../../../../components/booking/question-queries";
+import { follows } from "../../../../components/booking/question-queries";
 import { renderWithRouter } from "../../../../render-with-router";
 
 vi.mock("sonner", () => ({
@@ -37,6 +40,7 @@ vi.mock("@/lib/local-time-zone", () => ({
 }));
 
 const MESSAGE = "Welcome!\nRead https://example.com/faq first.";
+const MARKDOWN = "**Welcome!**\nRead [our FAQ](https://example.com/faq) first.";
 const TEN = new Date("2027-01-09T02:00:00Z");
 const TEN_LABEL = "Sat 09/01, 10:00 to 10:30";
 const FIRST_CHOICE = "Choose your times";
@@ -101,7 +105,6 @@ describe("the organiser's message on an invited guest's page", () => {
     await renderInvited({ name: "" });
 
     const message = getMessage(MESSAGE);
-    expect(keepsLineBreaks(message)).toBe(true);
     expect(follows(screen.getByRole("heading", { level: 1 }), message)).toBe(
       true
     );
@@ -109,6 +112,18 @@ describe("the organiser's message on an invited guest's page", () => {
       follows(message, screen.getByRole("textbox", { name: "Your name" }))
     ).toBe(true);
     screen.getByRole("link", { name: "https://example.com/faq" });
+  });
+
+  it("is formatted", async () => {
+    await renderInvited({ event: eventWith({ formMessage: MARKDOWN }) });
+
+    const message = getMessage("Welcome!\nRead our FAQ first.");
+    expect(within(message).getByRole("strong").textContent).toBe("Welcome!");
+    expect(
+      within(message)
+        .getByRole("link", { name: "our FAQ" })
+        .getAttribute("href")
+    ).toBe("https://example.com/faq");
   });
 
   it("is gone once they have booked, and when changing their times", async () => {
