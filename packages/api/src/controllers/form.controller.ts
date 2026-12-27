@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { eventProcedure } from "../index";
 import { idSchema } from "../lib/id";
+import { readMicrosoftForm } from "../lib/microsoft-form/read";
 import { setFormMessage } from "../services/event.service";
 import {
   createFormItem,
@@ -15,6 +16,7 @@ import {
 } from "../services/form.service";
 
 const MAX_IMPORTED_ITEMS = 500;
+const MAX_LINK_LENGTH = 2000;
 
 const eventIdInput = z.object({ eventId: idSchema("evt") });
 
@@ -64,6 +66,13 @@ export const formController = {
           title: input.title,
         })
     ),
+  readMicrosoft: eventProcedure
+    .input(
+      eventIdInput.extend({
+        url: z.string().trim().min(1).max(MAX_LINK_LENGTH),
+      })
+    )
+    .handler(async ({ input }) => await readMicrosoftForm(input.url)),
   update: eventProcedure.input(itemInput.and(formItemSchema)).handler(
     async ({ context, input: { itemId, eventId: _eventId, ...settings } }) =>
       await updateFormItem(context.db, {

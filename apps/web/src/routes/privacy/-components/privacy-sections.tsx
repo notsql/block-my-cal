@@ -239,6 +239,12 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           </li>
         </LegalList>
         <p>
+          Importing a Microsoft Form does not use your Microsoft account. Our
+          servers open the public link you paste, as any visitor could, to read
+          the form’s title, description and questions. We keep only what you
+          choose to add, and do not read its responses.
+        </p>
+        <p>
           We store the tokens Microsoft gives us only to sign you in and make
           these changes, and never store the one the file picker uses. We do not
           use Microsoft user data for advertising or to train AI models.

@@ -1,6 +1,6 @@
 import { FormItemKind, MAX_OPTIONS } from "@bmc/models/form-item";
+import { fitOptions } from "@bmc/models/imported-form";
 
-import { fitOptions } from "./fit-text";
 import type { GoogleChoice, GoogleQuestion } from "./google-schema";
 
 // How a question is answered here, or why it cannot be.

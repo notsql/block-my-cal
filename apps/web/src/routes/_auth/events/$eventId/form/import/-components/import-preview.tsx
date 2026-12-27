@@ -1,3 +1,4 @@
+import type { ImportedForm } from "@bmc/models/imported-form";
 import { Button, buttonVariants } from "@bmc/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -9,7 +10,6 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
 import { useRefreshForm } from "../../-components/use-refresh-form";
-import type { ImportedForm } from "./google-form";
 import { LeftOut } from "./left-out";
 import { PreviewItem } from "./preview-item";
 import { PreviewMessage } from "./preview-message";

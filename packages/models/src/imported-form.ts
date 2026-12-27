@@ -1,4 +1,19 @@
-import { MAX_OPTION_LENGTH, MAX_OPTIONS } from "@bmc/models/form-item";
+import type { FormItemSettings } from "./form-item";
+import { MAX_OPTION_LENGTH, MAX_OPTIONS } from "./form-item";
+
+export interface SkippedItem {
+  label: string;
+  reason: string;
+}
+
+// Another service's form as notcal would hold it.
+export interface ImportedForm {
+  items: FormItemSettings[];
+  // The form's description, empty when it has none.
+  message: string;
+  skipped: SkippedItem[];
+  title: string;
+}
 
 // Half of an emoji or other wide character, which the database would refuse.
 const CUT_CHARACTER = /\p{Surrogate}$/u;

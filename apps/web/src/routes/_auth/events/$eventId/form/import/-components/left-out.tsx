@@ -1,6 +1,5 @@
+import type { SkippedItem } from "@bmc/models/imported-form";
 import { useId } from "react";
-
-import type { SkippedItem } from "./google-form";
 
 // What the form has that notcal cannot take, and why.
 export const LeftOut = ({ skipped }: { skipped: SkippedItem[] }) => {

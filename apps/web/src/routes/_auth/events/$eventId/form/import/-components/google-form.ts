@@ -1,31 +1,20 @@
 import { MAX_FORM_MESSAGE_LENGTH } from "@bmc/models/event";
-import type { FormItemSettings } from "@bmc/models/form-item";
 import {
   FormItemKind,
   MAX_DESCRIPTION_LENGTH,
   MAX_LABEL_LENGTH,
 } from "@bmc/models/form-item";
+import type { ImportedForm } from "@bmc/models/imported-form";
+import { fitText } from "@bmc/models/imported-form";
 
 import type { AnswerKind } from "./answer-kind";
 import { answerKind, googleChoiceKind, UNSUPPORTED } from "./answer-kind";
-import { fitText } from "./fit-text";
 import type { GoogleGrid, GoogleItem } from "./google-schema";
 import { googleFormSchema } from "./google-schema";
 
 const UNTITLED_QUESTION = "Untitled question";
 
-export interface SkippedItem {
-  label: string;
-  reason: string;
-}
-
-export interface ImportedForm {
-  items: FormItemSettings[];
-  // The form's description, empty when it has none.
-  message: string;
-  skipped: SkippedItem[];
-  title: string;
-}
+export type { ImportedForm, SkippedItem } from "@bmc/models/imported-form";
 
 type Imported = Pick<ImportedForm, "items" | "skipped">;
 
