@@ -12,6 +12,7 @@ import { BookingContent } from "@/routes/book/$slug/-components/booking-content"
 import {
   EVENT_DETAILS,
   factTexts,
+  queryFacts,
   YOUR_MEETING,
 } from "../../../../components/booking/fact-queries";
 import {
@@ -28,7 +29,12 @@ import { renderWithRouter } from "../../../../render-with-router";
 import { stubPhone } from "../../../../stub-phone";
 import { fakeSidewaysScroll, slidePages } from "../../../../swipe";
 
-const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
+// Whichever kind of toast it is.
+const { toast } = vi.hoisted(() => {
+  const say = vi.fn();
+
+  return { toast: Object.assign(say, { success: say }) };
+});
 
 vi.mock("sonner", () => ({ toast }));
 
@@ -325,7 +331,6 @@ describe("BookingContent", () => {
 
         await screen.findByText("This event is not taking bookings");
         screen.getByText("The deadline for choices has passed.");
-        screen.getByText("Choices close 20/01/2020 18:00");
         expect(screen.queryByLabelText("Name")).toBeNull();
         expect(calls.slots).not.toHaveBeenCalled();
       }
@@ -371,13 +376,6 @@ describe("BookingContent", () => {
     const policy = screen.getByRole("link", { name: "privacy policy" });
 
     expect(policy.getAttribute("href")).toBe("/privacy");
-  });
-
-  it("says how long each meeting is", async () => {
-    renderContent();
-
-    await pickSoftware();
-    expect(factTexts(YOUR_MEETING)).toContain("30 minutes");
   });
 
   it("explains that several teams means one meeting together", async () => {
@@ -673,6 +671,20 @@ describe("BookingContent", () => {
     screen.getByText("grace@example.com");
   });
 
+  it("goes to the guest's own page once booked, which takes this one's place", async () => {
+    calls.submit.mockResolvedValue({ token: "tok_new" });
+    const { router } = renderContent();
+
+    await pickSoftwareAt10();
+    book();
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/g/tok_new");
+    });
+    expect(router.history.length).toBe(1);
+    expect(toast).toHaveBeenCalledOnce();
+  });
+
   it("picks a whole day at once, and clears it again", async () => {
     renderContent();
 
@@ -745,7 +757,8 @@ describe("BookingContent", () => {
     );
   });
 
-  it("recaps the booking and moves focus to it", async () => {
+  // As an API from before it sent the token answers.
+  it("recaps the booking and moves focus to it when there is no page to go to", async () => {
     renderContent();
 
     await pickSoftwareAt10();
@@ -804,8 +817,6 @@ describe("BookingContent", () => {
 
     await screen.findByText(message);
     expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
-    expect(factTexts(EVENT_DETAILS)).toEqual(
-      expect.arrayContaining(["30 minutes", "Singapore Time"])
-    );
+    expect(queryFacts(EVENT_DETAILS)).toBeNull();
   });
 });

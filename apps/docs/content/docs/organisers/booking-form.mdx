@@ -29,7 +29,7 @@ Turn on **Required** if guests must answer. Select **Help text** to add a note u
 
 Select **Answer format** on a short answer to accept only an email, phone number, number or link.
 
-For anything else, choose **Custom** and type an example. Letters stand for any letter and digits for any digit, so `A0000000A` accepts `B1234567C`.
+For anything else, choose **Custom** and enter a regex that the whole answer must match. For example, `[A-Z]\d{7}[A-Z]` accepts `B1234567C`. Add an **Error message** to tell guests what to enter when their answer doesn't match.
 
 ## Sections
 
@@ -42,7 +42,7 @@ Drag questions and sections to reorder them, or use **Move up** and **Move down*
 Copy questions from a form you already have in Google Forms or Microsoft Forms.
 
 1. Select **Import questions** and paste the link people use to fill in the form, then select **Read form**. The form must be open and let anyone respond.
-2. Untick anything you don't want. Name, email and times are always asked, so untick questions for those.
+2. Untick anything you don't want. Unticking a section unticks all its questions. Name, email and times are always asked, so untick questions for those.
 3. Select **Add to form**. The questions go at the end of your form.
 
 For a Google Form that is closed or private, select **Choose from Google Drive** instead. The first time, select **Connect Google** and allow access. notcal sees only the form you pick.

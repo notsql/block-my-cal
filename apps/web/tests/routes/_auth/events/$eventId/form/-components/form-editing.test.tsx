@@ -315,7 +315,8 @@ describe("editing the form in place", () => {
         typeSelect(),
         required(),
         screen.getByRole("combobox", { name: "Answer format" }),
-        field("Example answer"),
+        field("Regex"),
+        field("Error message"),
         screen.getByText(HINT),
         button("Cancel"),
       ]);

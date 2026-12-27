@@ -3,7 +3,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { eventFacts } from "@/components/booking/event-fact";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
@@ -12,9 +11,9 @@ import {
   ADD_SECTION_ID,
   actionsButtonId,
   addButtonId,
+  DEADLINE_ID,
   EVENT_NAME_ID,
   editButtonId,
-  factButtonId,
   ITEM_FORM_ID,
   MESSAGE_ID,
 } from "./element-ids";
@@ -46,7 +45,7 @@ export const useFormBuilder = (event: EventDetail, items: FormItemView[]) => {
   // What someone else takes away meanwhile, an item or the deadline, takes its editor with it.
   const editors = [
     EVENT_NAME_ID,
-    ...eventFacts(event).map(factButtonId),
+    ...(event.bulkDeadline === null ? [] : [DEADLINE_ID]),
     MESSAGE_ID,
     ADD_SECTION_ID,
     ...blocks.map(({ id }) => addButtonId(id)),

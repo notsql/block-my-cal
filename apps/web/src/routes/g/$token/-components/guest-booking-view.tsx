@@ -4,7 +4,6 @@ import { BookingHeader } from "@/components/booking/booking-header";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { GuestCard } from "@/components/booking/guest-card";
 
-import { isChoosingTimes } from "./booking-steps";
 import { GuestBookingBody } from "./guest-booking-body";
 import type { GuestBooking } from "./guest-booking-types";
 
@@ -20,10 +19,7 @@ export const GuestBookingView = ({
   token: string;
 }) => (
   <GuestCard>
-    <BookingHeader
-      event={event}
-      showsDetails={!isChoosingTimes(booking, event)}
-    />
+    <BookingHeader event={event} />
     <CardContent className="px-4 sm:px-8">
       <GuestBookingBody
         booking={booking}

@@ -274,6 +274,27 @@ describe("booking an event with a form", () => {
     await nextTo("About you");
   });
 
+  it("shows the organiser's own message for an answer that does not fit", async () => {
+    await renderBooking(
+      noTeams([
+        studentNumber({
+          pattern: String.raw`(IS|CS)\d{3}`,
+          patternMessage: "Enter a course code",
+        }),
+      ])
+    );
+    fillDetails();
+    type(question("textbox", "Student number"), "IS1234");
+
+    press("Next");
+
+    await screen.findByText("Enter a course code");
+    screen.getByRole("heading", { name: "Your details" });
+
+    type(question("textbox", "Student number"), "IS123");
+    await nextTo(WHEN);
+  });
+
   it("stays on a section until an answer fits its format", async () => {
     await renderBooking(
       noTeams([aboutYou(), studentNumber({ pattern: STUDENT_PATTERN })])

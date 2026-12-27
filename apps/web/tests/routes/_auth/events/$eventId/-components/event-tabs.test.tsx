@@ -103,7 +103,7 @@ describe("EventTabs", () => {
     );
     expect(
       screen.getByRole("tab", { name: "Responses" }).getAttribute("href")
-    ).toBe(`/events/${EVENT_ID}`);
+    ).toBe(`/events/${EVENT_ID}/responses`);
     expect(
       screen.getByRole("tab", { name: "Availability" }).getAttribute("href")
     ).toBe(`/events/${EVENT_ID}/availability`);
@@ -125,7 +125,7 @@ describe("EventTabs", () => {
 
   it.each([
     { current: "Form", path: `/events/${EVENT_ID}/form` },
-    { current: "Responses", path: `/events/${EVENT_ID}` },
+    { current: "Responses", path: `/events/${EVENT_ID}/responses` },
     { current: NOT_SET, path: `/events/${EVENT_ID}/availability` },
     { current: "Settings", path: `/events/${EVENT_ID}/settings` },
   ])(
@@ -145,7 +145,7 @@ describe("EventTabs", () => {
         screen.getAllByRole("tab").map((tab) => tab.getAttribute("href"))
       ).toEqual([
         `/events/${EVENT_ID}/form`,
-        `/events/${EVENT_ID}`,
+        `/events/${EVENT_ID}/responses`,
         `/events/${EVENT_ID}/availability`,
         `/events/${EVENT_ID}/settings`,
       ]);

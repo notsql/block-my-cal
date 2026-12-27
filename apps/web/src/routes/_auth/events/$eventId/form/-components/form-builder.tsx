@@ -30,7 +30,7 @@ export const FormBuilder = ({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PhoneBackdrop />
       {/* The tab already names the page for those who can see it. */}
       <h2 className="sr-only">Form</h2>

@@ -14,6 +14,7 @@ export interface NewItem {
   label?: string;
   options?: string[];
   pattern?: string;
+  patternMessage?: string;
   required?: boolean;
 }
 

@@ -126,6 +126,7 @@ describe("a guest's answers", () => {
       description: "Unisex",
       options: ["Small", "Large"],
       pattern: "",
+      patternMessage: "",
       required: false,
     } as const;
 
@@ -136,7 +137,11 @@ describe("a guest's answers", () => {
         label: "About you",
         afterId: null,
       });
-      const number = await add({ label: "Student number", pattern: PATTERN });
+      const number = await add({
+        label: "Student number",
+        pattern: PATTERN,
+        patternMessage: "It is on your card",
+      });
       await submit();
 
       const [found, mine] = await Promise.all([
@@ -156,6 +161,7 @@ describe("a guest's answers", () => {
           description: "",
           options: [],
           pattern: "",
+          patternMessage: "",
           required: false,
         },
         { id: size.id, ...FIELDS },
@@ -166,6 +172,7 @@ describe("a guest's answers", () => {
           description: "",
           options: [],
           pattern: PATTERN,
+          patternMessage: "It is on your card",
           required: false,
         },
       ];

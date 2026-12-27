@@ -109,6 +109,7 @@ describe("toImportedForm", () => {
         label: "Tell us",
         options: [],
         pattern: "",
+        patternMessage: "",
         required: false,
         ...expected,
       });
@@ -141,6 +142,7 @@ describe("toImportedForm", () => {
       label: "About you",
       options: [],
       pattern: "",
+      patternMessage: "",
       required: false,
     });
   });
@@ -157,6 +159,7 @@ describe("toImportedForm", () => {
           label: "Rate us: Food",
           options: ["Good", "Bad"],
           pattern: "",
+          patternMessage: "",
           required: true,
         },
         {
@@ -165,6 +168,7 @@ describe("toImportedForm", () => {
           label: "Rate us: Venue",
           options: ["Good", "Bad"],
           pattern: "",
+          patternMessage: "",
           required: false,
         },
       ]);

@@ -8,14 +8,12 @@ import type { PublicEvent } from "@/components/booking/booking-types";
 export const BookingLayout = ({
   children,
   event,
-  showsDetails = true,
 }: {
   children: ReactNode;
   event: PublicEvent;
-  showsDetails?: boolean;
 }) => (
   <>
-    <BookingHeader event={event} showsDetails={showsDetails} />
+    <BookingHeader event={event} />
     <CardContent className="px-4 sm:px-8">{children}</CardContent>
   </>
 );

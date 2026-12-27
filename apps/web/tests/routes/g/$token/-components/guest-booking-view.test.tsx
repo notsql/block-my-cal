@@ -409,7 +409,6 @@ describe("GuestBookingView", () => {
           renderView(bookingFixture(), closed(allowLateChanges));
 
           await screen.findByRole("heading", { name: "We have your times" });
-          screen.getByText("Choices close 20/01/2020 18:00");
           screen.getByText(
             "The organiser confirms your meeting, and we email you when they do."
           );

@@ -108,6 +108,7 @@ describe("form.import", () => {
         description: "On your card",
         options: [],
         pattern: "",
+        patternMessage: "",
         required: false,
         answerCount: 0,
       },
@@ -118,6 +119,7 @@ describe("form.import", () => {
         description: "",
         options: ["Vegan", "Halal"],
         pattern: "",
+        patternMessage: "",
         required: true,
         answerCount: 0,
       },
@@ -165,6 +167,7 @@ describe("form.import", () => {
         description: "",
         options: [],
         pattern: "",
+        patternMessage: "",
         required: false,
         answerCount: 0,
       });
@@ -265,6 +268,7 @@ describe("form.import", () => {
     ["a blank label", { label: "  " }],
     ["a choice without options", { kind: "single_choice" }],
     ["repeated options", { kind: "multi_choice", options: ["Vegan", "Vegan"] }],
+    ["a slow answer format", { pattern: "(a+)+" }],
     ["a required section", { kind: "section", required: true }],
   ])("stores nothing when one item has %s", async (_case, bad) => {
     await add({ label: "Year" });

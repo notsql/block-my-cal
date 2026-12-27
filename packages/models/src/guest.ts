@@ -66,6 +66,11 @@ export interface Booking {
   teamIds: string[];
 }
 
+// A booking just made. The token is that of the guest's own link, as emailed to them.
+export interface SubmittedBooking extends Booking {
+  token: string;
+}
+
 // A guest's own page: their booking with its event, in one call. The event is null
 // when it is no longer public.
 export interface BookingWithEvent extends Booking {

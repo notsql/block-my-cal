@@ -17,10 +17,8 @@ export const EventTabs = ({
   const isUnset = useAvailabilityUnset(event, userId);
   const matchRoute = useMatchRoute();
   const current =
-    EVENT_TABS.find(
-      (tab) =>
-        tab.to !== "/events/$eventId" && matchRoute({ to: tab.to, fuzzy: true })
-    )?.to ?? "/events/$eventId";
+    EVENT_TABS.find((tab) => matchRoute({ to: tab.to, fuzzy: true }))?.to ??
+    "/events/$eventId/form";
 
   return (
     <Tabs value={current}>

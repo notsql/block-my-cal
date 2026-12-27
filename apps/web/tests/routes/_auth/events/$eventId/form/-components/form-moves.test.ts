@@ -17,6 +17,7 @@ const form = (...letters: string[]): FormItemView[] =>
     label: id,
     options: [],
     pattern: "",
+    patternMessage: "",
     required: false,
   }));
 

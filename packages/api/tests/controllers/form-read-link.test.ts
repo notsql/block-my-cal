@@ -58,6 +58,7 @@ const IMPORTED = {
       label: "Size",
       options: ["S", "M"],
       pattern: "",
+      patternMessage: "",
       required: true,
     },
   ],

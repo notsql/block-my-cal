@@ -1,6 +1,10 @@
 import type { Database } from "@bmc/db";
 import type { FormAnswer } from "@bmc/models/form-item";
-import type { Booking, BookingWithEvent } from "@bmc/models/guest";
+import type {
+  Booking,
+  BookingWithEvent,
+  SubmittedBooking,
+} from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 
 import { guestChoicesEmail } from "../emails/guest-choices";
@@ -110,7 +114,7 @@ export const submitBooking = async (
     slug: string;
     webUrl: string;
   }
-): Promise<Booking> => {
+): Promise<SubmittedBooking> => {
   const found = await findPublicEvent(db, request.slug);
 
   assertOpenAccess(found);
@@ -162,7 +166,7 @@ export const submitBooking = async (
     // Not a guest procedure, which would queue it: a new guest has no link yet.
     await enqueueSheetSync(tx, found.id);
 
-    return booking;
+    return { ...booking, token };
   });
 };
 

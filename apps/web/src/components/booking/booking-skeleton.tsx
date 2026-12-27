@@ -11,12 +11,8 @@ export const BookingSkeleton = () => (
       <Skeleton className="h-8 w-3/4" />
     </CardHeader>
     <CardContent className="flex flex-col gap-4 px-4 sm:px-8">
-      <Skeleton className="h-5 w-48" />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Skeleton className="h-6 w-full" />
-        <Skeleton className="h-6 w-full" />
-      </div>
-      <Skeleton className="mt-4 h-5 w-40" />
+      <Skeleton className="h-6 w-40" />
+      <Skeleton className="h-5 w-3/4" />
       <Skeleton className="h-24 w-full" />
     </CardContent>
   </GuestCard>

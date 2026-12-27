@@ -42,6 +42,7 @@ const IMPORTED = {
       label: "Year",
       options: [],
       pattern: "",
+      patternMessage: "",
       required: false,
     },
   ],

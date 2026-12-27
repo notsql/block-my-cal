@@ -17,7 +17,6 @@ import { visibleText } from "../../../../../../visible-text";
 import {
   button,
   clickAway,
-  enter,
   expectNothingSent,
   field,
   openForm,
@@ -42,11 +41,9 @@ vi.mock(
 
 const ADD = "Add answer format";
 const FORMAT = "Answer format";
-const EXAMPLE = "Example answer";
-const HELP =
-  "Letters stand for any letter and digits for any digit, like A0000000A.";
-const BAD_EXAMPLE =
-  "Enter an example using letters, digits, spaces and - / . _ #";
+const REGEX = "Regex";
+const MESSAGE = "Error message";
+const COURSE = String.raw`(IS|CS)\d{3}`;
 const PRESETS = ["Email", "Phone number", "Number", "Link"];
 
 const patternOf = (label: string) =>
@@ -56,7 +53,7 @@ const queryFormat = () => screen.queryByRole("combobox", { name: FORMAT });
 
 const queryAdd = () => screen.queryByRole("button", { name: ADD });
 
-const queryExample = () => screen.queryByRole("textbox", { name: EXAMPLE });
+const queryRegex = () => screen.queryByRole("textbox", { name: REGEX });
 
 // Picks from a Select as a person does, with every event a click sends.
 const pick = async (select: string, option: string) => {
@@ -99,7 +96,7 @@ describe("a short answer's format", () => {
     press("Add question to Your details");
 
     expect(queryFormat()).toBeNull();
-    expect(queryExample()).toBeNull();
+    expect(queryRegex()).toBeNull();
     expect(visibleText(button(ADD))).toBe("Answer format");
     expect(button(ADD).querySelector("svg")).not.toBeNull();
   });
@@ -113,7 +110,7 @@ describe("a short answer's format", () => {
     expect(document.activeElement).toBe(select);
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(await selectedOption(FORMAT)).toBe("Any text");
-    expect(queryExample()).toBeNull();
+    expect(queryRegex()).toBeNull();
     expect(queryAdd()).toBeNull();
     expect(
       follows(screen.getByRole("combobox", { name: "Type" }), select)
@@ -179,7 +176,7 @@ describe("a short answer's format", () => {
     // Picking it is not a click away.
     expectNothingSent();
     expect(await selectedOption(FORMAT)).toBe(label);
-    expect(queryExample()).toBeNull();
+    expect(queryRegex()).toBeNull();
     clickAway();
 
     await waitForClosedEditor();
@@ -193,7 +190,7 @@ describe("a short answer's format", () => {
     await openStudentNumber(STUDENT_PATTERN);
 
     await pick(FORMAT, "Any text");
-    expect(queryExample()).toBeNull();
+    expect(queryRegex()).toBeNull();
     // The select stays until the editor closes.
     expect(await selectedOption(FORMAT)).toBe("Any text");
     expect(queryAdd()).toBeNull();
@@ -206,86 +203,60 @@ describe("a short answer's format", () => {
     expect(queryFormat()).toBeNull();
   });
 
-  describe("made from an example", () => {
-    it("is typed in a field of its own, which takes focus", async () => {
-      const { items } = await openStudentNumber(patternOf("Email"));
-
+  describe("made from a regex", () => {
+    it("is saved with the message guests see, and opens with both", async () => {
+      await openAndAdd();
       await pick(FORMAT, "Custom");
+      type(REGEX, COURSE);
+      type(MESSAGE, "Enter a course code");
 
-      await waitForFocus(() => field(EXAMPLE));
-      screen.getByRole("textbox", { description: HELP, name: EXAMPLE });
-      expect(field(EXAMPLE)).toHaveProperty("value", "");
-      expect(
-        follows(screen.getByRole("combobox", { name: FORMAT }), field(EXAMPLE))
-      ).toBe(true);
-
-      type(EXAMPLE, "B1234567C");
       clickAway();
 
       await waitForClosedEditor();
-      expect(sentPattern()).toBe(STUDENT_PATTERN);
-      expect(items()[0]?.pattern).toBe(STUDENT_PATTERN);
+      expect(api("form.update").mock.calls[0]?.[0]).toMatchObject({
+        pattern: COURSE,
+        patternMessage: "Enter a course code",
+      });
+      press("Edit Student number");
+      expect(await selectedOption(FORMAT)).toBe("Custom");
+      expect(field(REGEX)).toHaveProperty("value", COURSE);
+      expect(field(MESSAGE)).toHaveProperty("value", "Enter a course code");
     });
 
-    it("is shown as its example, and left alone when unchanged", async () => {
+    it("shows one saved from an example, and leaves it alone when unchanged", async () => {
       await openStudentNumber(STUDENT_PATTERN);
 
       expect(await selectedOption(FORMAT)).toBe("Custom");
-      expect(field(EXAMPLE)).toHaveProperty("value", "A0000000A");
-      // Opening it still starts at the question.
-      await waitForFocus(() => field("Question"));
+      expect(field(REGEX)).toHaveProperty("value", STUDENT_PATTERN);
 
       clickAway();
       await waitForClosedEditor();
       expectNothingSent();
     });
 
-    it("saves on Enter, as the question does", async () => {
+    it("is not saved while the regex could be slow", async () => {
       await openAndAdd();
       await pick(FORMAT, "Custom");
-      type(EXAMPLE, "A0000000A");
+      type(REGEX, "(a+)+");
 
-      enter(EXAMPLE);
-
-      await waitForFocus(() => button("Edit Student number"));
-      expect(sentPattern()).toBe(STUDENT_PATTERN);
-    });
-
-    it.each([
-      ["nothing typed", "", clickAway],
-      ["only spaces", "  ", clickAway],
-      ["other characters", "(65) 0000", clickAway],
-      ["too many characters", "0".repeat(51), clickAway],
-      ["nothing typed, on Enter", "", () => enter(EXAMPLE)],
-    ])("is refused with %s", async (_case, example, leave) => {
-      await openAndAdd();
-      await pick(FORMAT, "Custom");
-      if (example !== "") {
-        type(EXAMPLE, example);
-      }
-
-      leave();
-
-      await screen.findByText(BAD_EXAMPLE);
-      expect(field(EXAMPLE).getAttribute("aria-invalid")).toBe("true");
-      await waitForFocus(() => field(EXAMPLE));
-      expectNothingSent();
-
-      type(EXAMPLE, "A0000000A");
       clickAway();
-      await waitForClosedEditor();
-      expect(sentPattern()).toBe(STUDENT_PATTERN);
+
+      await screen.findByText(
+        "This regex could be too slow. Avoid repeats inside repeats, like (a+)+"
+      );
+      expect(field(REGEX).getAttribute("aria-invalid")).toBe("true");
+      expectNothingSent();
     });
   });
 
   it("goes when the type changes, even an unfinished one", async () => {
     await openStudentNumber(patternOf("Email"));
     await pick(FORMAT, "Custom");
-    type(EXAMPLE, "(");
+    type(REGEX, "(");
 
     await pick("Type", "Paragraph");
     expect(queryFormat()).toBeNull();
-    expect(queryExample()).toBeNull();
+    expect(queryRegex()).toBeNull();
     clickAway();
 
     await waitForClosedEditor();
@@ -298,12 +269,12 @@ describe("a short answer's format", () => {
   it("is asked for afresh when the type changes back", async () => {
     await openStudentNumber(patternOf("Email"));
     await pick(FORMAT, "Custom");
-    type(EXAMPLE, "(");
+    type(REGEX, "(");
 
     await pick("Type", "Paragraph");
     await pick("Type", "Short answer");
     expect(queryFormat()).toBeNull();
-    expect(queryExample()).toBeNull();
+    expect(queryRegex()).toBeNull();
     press(ADD);
     expect(await selectedOption(FORMAT)).toBe("Any text");
     clickAway();
@@ -328,16 +299,22 @@ describe("a short answer's format", () => {
 
   it("is kept by a duplicate", async () => {
     const { items } = await openForm([
-      view(studentNumber({ pattern: STUDENT_PATTERN })),
+      view(
+        studentNumber({
+          pattern: COURSE,
+          patternMessage: "Enter a course code",
+        })
+      ),
     ]);
 
     await pickAction("Question actions, Student number", "Duplicate");
 
     await waitForLabels(["Student number", "Student number"]);
     expect(api("form.create").mock.calls[0]?.[0]).toMatchObject({
-      pattern: STUDENT_PATTERN,
+      pattern: COURSE,
+      patternMessage: "Enter a course code",
     });
-    expect(items()[1]?.pattern).toBe(STUDENT_PATTERN);
+    expect(items()[1]?.pattern).toBe(COURSE);
   });
 
   it("is any text when an older API sends none", async () => {

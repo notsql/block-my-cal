@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
 import { click } from "../../click";
@@ -21,14 +21,22 @@ export const queryLateChanges = () =>
 export const lateChanges = () =>
   screen.getByRole("switch", { name: LATE_CHANGES });
 
-export const isTimeDisabled = (): boolean => {
-  const time = screen.getByRole("combobox", { name: "Time" });
+// The browser's own time input, which has no role to find it by.
+export const closingTime = (): HTMLInputElement => {
+  const time = screen.getByLabelText("Time");
 
-  return (
-    time.hasAttribute("disabled") ||
-    time.getAttribute("aria-disabled") === "true"
-  );
+  if (!(time instanceof HTMLInputElement) || time.type !== "time") {
+    throw new Error("The closing time is not a time input");
+  }
+
+  return time;
 };
+
+export const typeClosingTime = (value: string) => {
+  fireEvent.change(closingTime(), { target: { value } });
+};
+
+export const isTimeDisabled = (): boolean => closingTime().disabled;
 
 // Clears the date, which leaves the field empty with focus on its date button.
 export const clearClosingDate = async () => {

@@ -1,8 +1,4 @@
-import {
-  ANSWER_FORMATS,
-  exampleFromPattern,
-  patternFromExample,
-} from "@bmc/models/answer-pattern";
+import { ANSWER_FORMATS, exampleFromPattern } from "@bmc/models/answer-pattern";
 
 // What the editor picks from: a ready-made format goes by its pattern.
 export const ANY_TEXT = "any";
@@ -15,30 +11,27 @@ export const FORMAT_CHOICES = [
 ];
 
 export interface FormatDraft {
-  // Only used for a custom format.
-  example: string;
   format: string;
+  // Only used for a custom format.
+  regex: string;
 }
+
+const presetOf = (pattern: string) =>
+  ANSWER_FORMATS.find((format) => format.pattern === pattern);
 
 export const formatDraft = (pattern: string): FormatDraft => {
   if (pattern === "") {
-    return { format: ANY_TEXT, example: "" };
+    return { format: ANY_TEXT, regex: "" };
   }
 
-  const example = exampleFromPattern(pattern);
-
-  return example === null
-    ? { format: pattern, example: "" }
-    : { format: CUSTOM, example };
+  return presetOf(pattern) === undefined
+    ? { format: CUSTOM, regex: pattern }
+    : { format: pattern, regex: "" };
 };
 
-// Null when the example for a custom format is of no use.
-export const draftPattern = ({
-  example,
-  format,
-}: FormatDraft): string | null => {
+export const draftPattern = ({ format, regex }: FormatDraft): string => {
   if (format === CUSTOM) {
-    return patternFromExample(example);
+    return regex;
   }
 
   return format === ANY_TEXT ? "" : format;
@@ -50,7 +43,13 @@ export const formatName = (pattern: string): string => {
     return "";
   }
 
-  const preset = ANSWER_FORMATS.find((format) => format.pattern === pattern);
+  const preset = presetOf(pattern);
 
-  return preset?.label ?? `like ${exampleFromPattern(pattern)}`;
+  if (preset !== undefined) {
+    return preset.label;
+  }
+
+  const example = exampleFromPattern(pattern);
+
+  return example === null ? "custom format" : `like ${example}`;
 };

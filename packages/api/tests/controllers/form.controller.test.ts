@@ -202,6 +202,7 @@ describe("form controller", () => {
         description: "",
         options: [],
         pattern: "",
+        patternMessage: "",
         required: false,
         answerCount: 0,
       });
@@ -277,6 +278,7 @@ describe("form controller", () => {
         description: "Unisex",
         options: ["Small", "Large"],
         pattern: "",
+        patternMessage: "",
         required: true,
         answerCount: 0,
       });
@@ -599,6 +601,42 @@ describe("form controller", () => {
       expect(await formats()).toEqual([""]);
     });
 
+    it("keep their own message through create, update and import, only while there is one", async () => {
+      const custom = {
+        pattern: String.raw`(IS|CS)\d{3}`,
+        patternMessage: "Enter a course code",
+      };
+      const stored = async () =>
+        (await getForm(db, alice, eventId)).map(
+          ({ pattern, patternMessage }) => ({ pattern, patternMessage })
+        );
+
+      const { id } = await add({
+        ...custom,
+        patternMessage: ` ${custom.patternMessage} `,
+      });
+      await call(
+        appRouter.form.import,
+        {
+          eventId,
+          title: "Imported",
+          items: [{ kind: "short_text", label: "Course", ...custom }],
+        },
+        { context: contextFor(db, alice) }
+      );
+      expect(await stored()).toEqual([custom, custom]);
+
+      const changed = { ...custom, patternMessage: "Like IS123" };
+      await update(id, changed);
+      expect(await stored()).toEqual([changed, custom]);
+
+      await update(id, { pattern: "", patternMessage: "Left over" });
+      expect(await stored()).toEqual([
+        { pattern: "", patternMessage: "" },
+        custom,
+      ]);
+    });
+
     it("go along when a question is moved", async () => {
       const { id } = await add({ pattern: PATTERN });
       const last = await add();
@@ -609,7 +647,7 @@ describe("form controller", () => {
     });
 
     it.each<[string, NewItem]>([
-      ["one that is not ours", { pattern: "(a+)+$" }],
+      ["one that could be slow", { pattern: "(a+)+$" }],
       ["one on a paragraph", { kind: "long_text", pattern: PATTERN }],
     ])("refuse %s", async (_case, item) => {
       const { id } = await add();

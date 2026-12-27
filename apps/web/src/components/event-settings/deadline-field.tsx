@@ -5,52 +5,33 @@ import {
   FieldError,
   FieldLabel,
 } from "@bmc/ui/components/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@bmc/ui/components/select";
+import { Input } from "@bmc/ui/components/input";
 import { XIcon } from "lucide-react";
+import type { ChangeEvent } from "react";
 
 import { DatePicker } from "@/components/form/date-picker";
 import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
-import { useFormat } from "@/components/use-format";
-import { toClock } from "@/lib/format";
-import { minutesOfDay } from "@/lib/zoned-clock-time";
 
 import { DEFAULT_DEADLINE_TIME } from "./event-form-options";
 
 const TIME_ID = "bulkDeadline-time";
-const STEP_MINUTES = 15;
-const MINUTES_PER_DAY = 24 * 60;
-// 00:00, 00:15 … 23:45: always 24-hour in the value, shown the way the person chose.
-const TIMES = Array.from(
-  { length: MINUTES_PER_DAY / STEP_MINUTES },
-  (_, step) => toClock(step * STEP_MINUTES)
-);
 
-// When bookings close: "YYYY-MM-DDTHH:mm" in the event's time zone, or null for never.
+// When bookings close: "YYYY-MM-DDTHH:mm" in the event's time zone, or null for never. An
+// emptied time leaves "YYYY-MM-DDT", which the settings' own rules refuse.
 export const DeadlineField = () => {
   const field = useFieldContext<string | null>();
-  const { formatTime } = useFormat();
   const [date = "", time = DEFAULT_DEADLINE_TIME] = (
     field.state.value ?? ""
   ).split("T");
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;
-  const timeLabel = (clock: string) => formatTime(minutesOfDay(clock));
+  const lacksTime = time === "";
   const handleDate = (isoDate: string) => {
     field.handleChange(`${isoDate}T${time}`);
   };
-  const handleTime = (picked: unknown) => {
-    if (typeof picked !== "string") {
-      return;
-    }
-
-    field.handleChange(`${date}T${picked}`);
+  const handleTime = (event: ChangeEvent<HTMLInputElement>) => {
+    field.handleChange(`${date}T${event.target.value}`);
   };
   const handleClear = () => {
     // Moved first, as the button that has focus goes with the date.
@@ -67,7 +48,7 @@ export const DeadlineField = () => {
             <div className="min-w-0 flex-1">
               <DatePicker
                 id={field.name}
-                invalid={invalid}
+                invalid={invalid && !lacksTime}
                 onChange={handleDate}
                 value={date}
               />
@@ -87,26 +68,15 @@ export const DeadlineField = () => {
         </Field>
         <Field>
           <FieldLabel htmlFor={TIME_ID}>Time</FieldLabel>
-          <Select
+          <Input
+            aria-invalid={invalid && lacksTime}
+            className="tabular-nums"
             disabled={date === ""}
-            onValueChange={handleTime}
+            id={TIME_ID}
+            onChange={handleTime}
+            type="time"
             value={time}
-          >
-            <SelectTrigger className="w-full tabular-nums" id={TIME_ID}>
-              <SelectValue>{timeLabel}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {TIMES.map((option) => (
-                <SelectItem
-                  className="tabular-nums"
-                  key={option}
-                  value={option}
-                >
-                  {timeLabel(option)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </Field>
       </div>
       <FieldDescription>Optional. In the event's time zone.</FieldDescription>

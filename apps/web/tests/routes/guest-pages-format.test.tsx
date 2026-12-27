@@ -21,7 +21,6 @@ const AMERICAN = {
   weekStart: "sunday",
 };
 const ZONE = "Asia/Singapore";
-const CLOSES = /08\/01\/2099 18:05/u;
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { getSession: vi.fn(), useSession: vi.fn() },
@@ -36,7 +35,7 @@ vi.mock("@/utils/orpc", () => {
         list: {
           queryOptions: ({ input }: { input: object }) => ({
             queryKey: ["guestSlot", "list", input],
-            queryFn: () => [],
+            queryFn: () => [new Date("2027-01-09T06:00:00Z")],
           }),
         },
       },
@@ -91,8 +90,7 @@ describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visit
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     await screen.findByRole("heading", { name: "When are you free?" });
-    screen.getByText("09/01/2027 – 23/01/2027");
-    screen.getByText(CLOSES);
+    await screen.findByRole("button", { name: "Sat 09/01, 14:00 to 14:30" });
   });
 
   it("on a guest's own page", async () => {

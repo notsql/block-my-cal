@@ -130,6 +130,7 @@ describe("toImportedForm", () => {
       description: "",
       options: [],
       pattern: "",
+      patternMessage: "",
       required: false,
     };
     const helping = {
@@ -227,6 +228,7 @@ describe("toImportedForm", () => {
         label: "Tell us",
         options: [],
         pattern: "",
+        patternMessage: "",
         required: false,
         ...expected,
       });
@@ -274,6 +276,7 @@ describe("toImportedForm", () => {
       label: "About you",
       options: [],
       pattern: "",
+      patternMessage: "",
       required: false,
     });
   });
@@ -300,6 +303,7 @@ describe("toImportedForm", () => {
         kind,
         options: ["Good", "Bad"],
         pattern: "",
+        patternMessage: "",
       };
       expect(skipped).toEqual([]);
       expect(items).toEqual([

@@ -1,9 +1,11 @@
+import type { FormItem } from "@bmc/models/form-item";
 import type { ImportedForm } from "@bmc/models/imported-form";
 import { Button } from "@bmc/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { formSections } from "@/components/booking/form-answers";
 import { FormAlert } from "@/components/form/form-alert";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
@@ -12,7 +14,9 @@ import { useRefreshForm } from "../use-refresh-form";
 import { LeftOut } from "./left-out";
 import { PreviewItem } from "./preview-item";
 import { PreviewMessage } from "./preview-message";
+import { PreviewSection } from "./preview-section";
 import { useMessageChoice } from "./use-message-choice";
+import { wantedItems } from "./wanted-items";
 import { Working } from "./working";
 
 const COULD_NOT_ADD =
@@ -38,10 +42,12 @@ export const ImportPreview = ({
   const [unticked, setUnticked] = useState<string[]>([]);
   // Two items can be the same in every way, so each goes by its place.
   const rows = form.items.map((item, index) => ({
+    ...item,
     id: `${id}-${index}`,
-    item,
   }));
-  const ticked = rows.filter((row) => !unticked.includes(row.id));
+  const grouped = formSections(rows);
+  const isTicked = (row: FormItem) => !unticked.includes(row.id);
+  const wanted = wantedItems(grouped, isTicked);
   const isEmpty = rows.length === 0 && form.message === "";
   const save = useMutation(
     orpc.form.import.mutationOptions({
@@ -63,10 +69,12 @@ export const ImportPreview = ({
     })
   );
 
-  const tick = (rowId: string, checked: boolean) => {
-    setUnticked((current) =>
-      checked ? current.filter((other) => other !== rowId) : [...current, rowId]
-    );
+  const tick = (rowIds: string[], checked: boolean) => {
+    setUnticked((current) => {
+      const others = current.filter((other) => !rowIds.includes(other));
+
+      return checked ? others : [...others, ...rowIds];
+    });
   };
 
   const add = () => {
@@ -74,7 +82,7 @@ export const ImportPreview = ({
       {
         eventId,
         title: form.title,
-        items: ticked.map(({ item }) => item),
+        items: wanted.map(({ id: _id, ...item }) => item),
         ...(message.checked ? { message: form.message } : {}),
       },
       // Not called once this has gone, so a late answer cannot take anyone off another page.
@@ -107,13 +115,21 @@ export const ImportPreview = ({
               replaces={message.replaces}
             />
           )}
-          {rows.map((row) => (
+          {grouped.details.map((row) => (
             <PreviewItem
-              checked={!unticked.includes(row.id)}
-              id={row.id}
-              item={row.item}
+              checked={isTicked(row)}
+              item={row}
               key={row.id}
               onCheckedChange={tick}
+            />
+          ))}
+          {grouped.sections.map(({ questions, section }) => (
+            <PreviewSection
+              isTicked={isTicked}
+              key={section.id}
+              onCheckedChange={tick}
+              questions={questions}
+              section={section}
             />
           ))}
         </ul>
@@ -129,7 +145,7 @@ export const ImportPreview = ({
         {isEmpty ? null : (
           <Button
             disabled={
-              (ticked.length === 0 && !message.checked) || save.isPending
+              (wanted.length === 0 && !message.checked) || save.isPending
             }
             onClick={add}
             type="button"

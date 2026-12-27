@@ -63,6 +63,7 @@ const NUMBER = {
   label: "Student number",
   options: [],
   pattern: "",
+  patternMessage: "",
   required: false,
 };
 const COLOUR = {

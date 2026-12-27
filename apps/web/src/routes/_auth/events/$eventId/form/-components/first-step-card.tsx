@@ -1,6 +1,6 @@
 import type { EventDetail } from "../../-components/event-detail";
 import { DetailsBlock } from "./details-block";
-import { EventFacts } from "./event-facts";
+import { EventDeadline } from "./event-deadline";
 import { EventName } from "./event-name";
 import type { FormBlock } from "./form-blocks";
 import { FormCard } from "./form-card";
@@ -22,7 +22,7 @@ export const FirstStepCard = ({
   <div className="relative">
     <FormCard>
       <EventName builder={builder} event={event} />
-      <EventFacts builder={builder} event={event} />
+      <EventDeadline builder={builder} event={event} />
       {/* An older server does not send a message. */}
       <MessageBlock builder={builder} message={event.formMessage ?? ""} />
       <DetailsBlock block={block} builder={builder} />

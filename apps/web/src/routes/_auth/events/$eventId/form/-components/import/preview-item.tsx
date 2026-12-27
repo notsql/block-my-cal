@@ -1,5 +1,4 @@
-import type { FormItemSettings } from "@bmc/models/form-item";
-import { FormItemKind } from "@bmc/models/form-item";
+import type { FormItem } from "@bmc/models/form-item";
 import { Checkbox } from "@bmc/ui/components/checkbox";
 import {
   Field,
@@ -12,25 +11,21 @@ import { kindLabel } from "../kind-labels";
 
 export const PreviewItem = ({
   checked,
-  id,
   item,
   onCheckedChange,
 }: {
   checked: boolean;
-  id: string;
-  item: FormItemSettings;
-  onCheckedChange: (id: string, checked: boolean) => void;
+  item: FormItem;
+  onCheckedChange: (ids: string[], checked: boolean) => void;
 }) => {
+  const { id } = item;
   const detailsId = `${id}-details`;
-  const summary = [
-    item.kind === FormItemKind.Section ? "Section" : kindLabel(item.kind),
-    item.required ? "Required" : "",
-  ]
+  const summary = [kindLabel(item.kind), item.required ? "Required" : ""]
     .filter(Boolean)
     .join(" · ");
 
   const change = (next: boolean) => {
-    onCheckedChange(id, next);
+    onCheckedChange([id], next);
   };
 
   return (

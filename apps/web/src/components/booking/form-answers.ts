@@ -6,7 +6,7 @@ import {
   MAX_SHORT_TEXT_LENGTH,
 } from "@bmc/models/form-item";
 
-import { itemPattern } from "./item-pattern";
+import { itemPattern, itemPatternMessage } from "./item-pattern";
 
 const BLANK = "Answer this question";
 
@@ -84,7 +84,9 @@ const answerError = (
     return `Keep it under ${maxLength(kind)} characters`;
   }
 
-  return matchesPattern(pattern, text) ? null : patternMessage(pattern);
+  return matchesPattern(pattern, text)
+    ? null
+    : patternMessage(pattern, itemPatternMessage(item));
 };
 
 export const answerErrors = (

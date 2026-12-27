@@ -1,5 +1,12 @@
-// The formats a short answer can be held to. Each is stored as a regex source string, always one
-// written here, so that no stored one can be broken or slow to run.
+import { patternWays } from "./pattern-ways";
+
+// The formats a short answer can be held to. Each is stored as a regex source string: one
+// written here, or an organiser's own once patternProblem finds nothing wrong with it, so that
+// no stored one can be broken or slow to run.
+
+export const MAX_PATTERN_LENGTH = 200;
+
+const MAX_WAYS = 500 ** 3;
 
 // Each part of these matches only what the part before cannot, so none backtracks far.
 export const ANSWER_FORMATS = [
@@ -86,13 +93,60 @@ export const exampleFromPattern = (pattern: string): string | null => {
 const formatOf = (pattern: string) =>
   ANSWER_FORMATS.find((format) => format.pattern === pattern);
 
+const compiles = (pattern: string): boolean => {
+  try {
+    return new RegExp(pattern, "u") instanceof RegExp;
+  } catch {
+    return false;
+  }
+};
+
+// What is wrong with an organiser's own regex, or null.
+export const patternProblem = (pattern: string): string | null => {
+  if (pattern.trim() === "") {
+    return "Enter a regex";
+  }
+
+  if (pattern.length > MAX_PATTERN_LENGTH) {
+    return `Keep the regex under ${MAX_PATTERN_LENGTH + 1} characters`;
+  }
+
+  if (!compiles(pattern)) {
+    return "This isn't a valid regex";
+  }
+
+  if (patternWays(pattern) > MAX_WAYS) {
+    return "This regex could be too slow. Avoid repeats inside repeats, like (a+)+";
+  }
+
+  return null;
+};
+
+// One made from a long example can be over the limit on length, but never slow.
 export const isAnswerPattern = (pattern: string): boolean =>
-  formatOf(pattern) !== undefined || exampleFromPattern(pattern) !== null;
+  formatOf(pattern) !== undefined ||
+  exampleFromPattern(pattern) !== null ||
+  patternProblem(pattern) === null;
 
-// An empty pattern takes anything.
+// The whole answer must match. An empty pattern takes anything.
 export const matchesPattern = (pattern: string, value: string): boolean =>
-  pattern === "" || new RegExp(pattern, "u").test(value);
+  pattern === "" || new RegExp(`^(?:${pattern})$`, "u").test(value);
 
-// What to say of an answer that does not match.
-export const patternMessage = (pattern: string): string =>
-  formatOf(pattern)?.message ?? `Enter it like ${exampleFromPattern(pattern)}`;
+// What to say of an answer that does not match, with the organiser's own message if any.
+export const patternMessage = (pattern: string, custom = ""): string => {
+  const format = formatOf(pattern);
+
+  if (format) {
+    return format.message;
+  }
+
+  if (custom.trim() !== "") {
+    return custom;
+  }
+
+  const example = exampleFromPattern(pattern);
+
+  return example === null
+    ? "Enter this in the format asked for"
+    : `Enter it like ${example}`;
+};

@@ -1,7 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import { BookingHeader } from "@/components/booking/booking-header";
 
 import { resetApi } from "../../../../../../api-fake";
 import {
@@ -9,9 +7,7 @@ import {
   driver,
   studentNumber,
 } from "../../../../../../components/booking/form-fixture";
-import { publicEventFixture } from "../../../../../../components/booking/public-event-fixture";
 import { follows } from "../../../../../../components/booking/question-queries";
-import { factList, facts } from "./facts";
 import {
   block,
   button,
@@ -37,15 +33,6 @@ const EMAIL_NOTE =
   "We email you a link to your booking, so you can change it later.";
 const FORM = [view(studentNumber()), view(aboutYou()), view(driver())];
 
-const BULK = {
-  bulkDeadline: new Date("2027-01-20T10:00:00Z"),
-  endsOn: null,
-  format: "in_person",
-  mode: "bulk",
-  slotMinutes: 45,
-  timeZone: "Europe/London",
-} as const;
-
 const title = () => screen.getByRole("heading", { level: 3, name: NAME });
 
 const cardOf = (element: HTMLElement) => element.closest("[data-slot=card]");
@@ -63,56 +50,6 @@ describe("the guest's first step, at the top of the Form tab", () => {
   });
 
   it.each([
-    [
-      "one that books at once",
-      {},
-      [
-        "09/01/2027\u2009–\u200923/01/2027",
-        "30 minutes",
-        "Online",
-        "Singapore Time",
-      ],
-    ],
-    [
-      "one that books at once, with its deadline",
-      { ...BULK, mode: "immediate" as const },
-      [
-        "From 09/01/2027",
-        "45 minutes",
-        "In person",
-        "United Kingdom Time",
-        "Choices close 20/01/2027 10:00",
-      ],
-    ],
-    [
-      "a bulk one, with its deadline",
-      BULK,
-      [
-        "From 09/01/2027",
-        "45 minutes",
-        "In person",
-        "United Kingdom Time",
-        "Choices close 20/01/2027 10:00",
-      ],
-    ],
-  ])(
-    "lists the event's facts as the guest page does (%s)",
-    async (_case, overrides, expected) => {
-      const { unmount } = render(
-        <BookingHeader event={publicEventFixture(overrides)} />
-      );
-      expect(facts()).toEqual(expected);
-      unmount();
-
-      await openForm(FORM, overrides);
-
-      expect(facts()).toEqual(expected);
-      expect(follows(title(), factList())).toBe(true);
-      expect(follows(factList(), block(DETAILS))).toBe(true);
-    }
-  );
-
-  it.each([
     ["the message", MESSAGE, () => block("Message")],
     ["a way to add one", "", () => button("Add a message")],
   ])(
@@ -123,7 +60,7 @@ describe("the guest's first step, at the top of the Form tab", () => {
       const details = block(DETAILS);
       const card = cardOf(title());
       expect(card).not.toBeNull();
-      expect(follows(factList(), message())).toBe(true);
+      expect(follows(title(), message())).toBe(true);
       expect(follows(message(), details)).toBe(true);
       for (const part of [
         message(),

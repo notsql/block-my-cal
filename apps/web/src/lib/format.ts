@@ -58,7 +58,7 @@ const toTwelveHour = (clock: string): string => {
 };
 
 // Minutes after midnight → "09:30", whatever anyone prefers: for values, not for people.
-export const toClock = (minutes: number): string =>
+const toClock = (minutes: number): string =>
   clockFormat.format(new Date(minutes * MS_PER_MINUTE));
 
 // "2027-01-09" → "Sat 9", as a calendar heads its days, whatever anyone prefers.

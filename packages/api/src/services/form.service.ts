@@ -33,6 +33,7 @@ const findItems = async (
       description: true,
       options: true,
       pattern: true,
+      patternMessage: true,
       required: true,
       position: true,
     },
@@ -147,6 +148,7 @@ const sectionTitled = (label: string): FormItemSettings => ({
   description: "",
   options: [],
   pattern: "",
+  patternMessage: "",
   required: false,
 });
 

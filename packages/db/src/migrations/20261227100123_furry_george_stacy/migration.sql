@@ -1,0 +1,1 @@
+ALTER TABLE "form_item" ADD COLUMN "pattern_message" text DEFAULT '' NOT NULL;

@@ -31,6 +31,8 @@ import { useExtra } from "./use-extra";
 import type { Builder } from "./use-form-builder";
 import { useRefreshForm } from "./use-refresh-form";
 
+const REGEX_EXAMPLE = String.raw`[A-Z]\d{7}[A-Z]`;
+
 const selectKind = (state: { values: ItemDraft }): FormItemKind =>
   state.values.kind;
 const selectIsCustom = (state: { values: ItemDraft }): boolean =>
@@ -124,7 +126,8 @@ export const ItemForm = ({
   const dropFormat = ({ value }: { value: FormItemKind }) => {
     if (value !== FormItemKind.ShortText) {
       form.setFieldValue("format", ANY_TEXT);
-      form.setFieldValue("example", "");
+      form.setFieldValue("regex", "");
+      form.setFieldValue("patternMessage", "");
       format.hide();
     }
   };
@@ -225,15 +228,21 @@ export const ItemForm = ({
               <form.Subscribe selector={selectIsCustom}>
                 {(isCustom) =>
                   isCustom ? (
-                    // Clear of the format's label, to line up with its select.
-                    <div className="sm:pt-8">
-                      <form.AppField name="example">
+                    <div className="flex flex-col gap-5">
+                      <form.AppField name="regex">
                         {(field) => (
                           <field.TextField
-                            description="Letters stand for any letter and digits for any digit, like A0000000A."
-                            isInline
-                            label="Example answer"
-                            placeholder="Example answer"
+                            description="The whole answer must match."
+                            label="Regex"
+                            placeholder={REGEX_EXAMPLE}
+                          />
+                        )}
+                      </form.AppField>
+                      <form.AppField name="patternMessage">
+                        {(field) => (
+                          <field.TextField
+                            description="Optional. Guests see this when their answer doesn't match."
+                            label="Error message"
                           />
                         )}
                       </form.AppField>

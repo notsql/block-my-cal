@@ -75,12 +75,7 @@ export const BlockHeader = ({
               <FormMessage message={description} />
             </div>
             {/* Its links are only for guests: a click anywhere opens the editor. */}
-            <div
-              className={cn("max-w-prose", POINTED_TEXT)}
-              data-piece
-              inert
-              ref={descriptionRef}
-            >
+            <div className={POINTED_TEXT} data-piece inert ref={descriptionRef}>
               <FormMessage
                 className="text-muted-foreground"
                 message={description}

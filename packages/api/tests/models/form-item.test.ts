@@ -33,6 +33,7 @@ describe("formItemSchema", () => {
       description: "",
       options: [],
       pattern: "",
+      patternMessage: "",
       required: false,
     });
   });
@@ -52,6 +53,7 @@ describe("formItemSchema", () => {
       description: "Tick all that apply",
       options: ["Halal", "Vegan"],
       pattern: "",
+      patternMessage: "",
       required: true,
     });
   });
@@ -81,11 +83,11 @@ describe("formItemSchema", () => {
       .safeParse(item)
       .error?.issues.map(({ message, path }) => ({ message, path }));
 
-  it.each(["^.*$", "(a+)+$", "[", "A0000000A", "x", String.raw`^\d\d$`])(
-    "refuses a format that is not one of ours (%s)",
+  it.each(["(a+)+$", "["])(
+    "refuses a format that is slow or broken (%s)",
     (pattern) => {
-      expect(issuesWith({ ...TEXT, pattern })).toEqual([
-        { message: "Choose an answer format", path: ["pattern"] },
+      expect(issuesWith({ ...TEXT, pattern })).toMatchObject([
+        { path: ["pattern"] },
       ]);
     }
   );

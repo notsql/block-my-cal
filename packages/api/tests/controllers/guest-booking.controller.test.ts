@@ -62,6 +62,22 @@ describe("guest booking controller", () => {
       });
     });
 
+    it("returns the token of the link emailed, which opens the booking", async () => {
+      const { token } = await submitAnonymously();
+
+      expect(token).toBe(await emailedToken());
+      const mine = await call(
+        appRouter.guestBooking.getMine,
+        { token },
+        { context: contextFor(db, null) }
+      );
+      expect(mine).toMatchObject({
+        email: "gina@example.com",
+        slotStarts: [START],
+      });
+      expect(mine).not.toHaveProperty("token");
+    });
+
     it("is limited by the caller's IP", async () => {
       const keys: string[] = [];
 

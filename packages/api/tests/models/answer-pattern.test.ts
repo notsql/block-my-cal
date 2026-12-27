@@ -5,6 +5,7 @@ import {
   matchesPattern,
   patternFromExample,
   patternMessage,
+  patternProblem,
 } from "@bmc/models/answer-pattern";
 import { describe, expect, it } from "vitest";
 
@@ -201,6 +202,20 @@ describe("exampleFromPattern", () => {
   it.each(ANSWER_FORMATS)("has none for $label", ({ pattern }) => {
     expect(exampleFromPattern(pattern)).toBeNull();
   });
+
+  // The last few mean what one of ours could, but are not how it would be written.
+  it.each([
+    "",
+    "[",
+    "^.*$",
+    String.raw`\d{7}`,
+    String.raw`^\d{51}$`,
+    String.raw`^\d{1}$`,
+    String.raw`^\d\d$`,
+    String.raw`^\d{2}\d{3}$`,
+  ])("has none for %s", (pattern) => {
+    expect(exampleFromPattern(pattern)).toBeNull();
+  });
 });
 
 describe("isAnswerPattern", () => {
@@ -212,26 +227,37 @@ describe("isAnswerPattern", () => {
     expect(isAnswerPattern(fromExample(example))).toBe(true);
   });
 
-  // The last few mean what one of ours could, but are not how it would be written.
-  it.each([
-    "",
-    "A0000000A",
-    "[",
-    "^.*$",
-    "(a+)+$",
-    "^$",
-    String.raw`^(\d{2})+$`,
-    String.raw`\d{7}`,
-    String.raw`^\d{51}$`,
-    String.raw`^\d{999999999}$`,
-    String.raw`^\d{0}$`,
-    String.raw`^\d{1}$`,
-    String.raw`^\d\d$`,
-    String.raw`^\d{2}\d{3}$`,
-    String.raw`^ \d$`,
-  ])("does not know %s", (pattern) => {
+  it.each(["", "[", "(a+)+$"])("does not know %s", (pattern) => {
     expect(isAnswerPattern(pattern)).toBe(false);
-    expect(exampleFromPattern(pattern)).toBeNull();
+  });
+});
+
+describe("patternProblem", () => {
+  it.each([
+    String.raw`[A-Z]\d{7}[A-Z]`,
+    String.raw`^A\d+$`,
+    String.raw`(IS|CS)\d{3}`,
+    String.raw`\d+-\d+-\d+`,
+    String.raw`[A-Za-z .]+@smu\.edu\.sg`,
+    "(?:Y1|Y2|Y3|Y4|Y5|Y6|Y7|Y8|Y9|Z1|Z2|Z3)",
+  ])("accepts %s", (pattern) => {
+    expect(patternProblem(pattern)).toBeNull();
+    expect(isAnswerPattern(pattern)).toBe(true);
+  });
+
+  it.each([
+    "(a+)+",
+    "(a|a)*",
+    "(a?){30}",
+    `${"a?".repeat(30)}a{30}`,
+    ".*a.*b.*c.*d",
+    String.raw`(.+)\1`,
+    "((a{1,9}){1,9}){1,9}",
+  ])("refuses %s, which could be slow", (pattern) => {
+    expect(patternProblem(pattern)).toBe(
+      "This regex could be too slow. Avoid repeats inside repeats, like (a+)+"
+    );
+    expect(isAnswerPattern(pattern)).toBe(false);
   });
 });
 
@@ -248,6 +274,22 @@ describe("matchesPattern", () => {
     expect(matchesPattern(STUDENT, "A0123456X\n")).toBe(false);
     expect(matchesPattern(STUDENT, "A0123456XY")).toBe(false);
     expect(matchesPattern(STUDENT, "AA0123456X")).toBe(false);
+  });
+
+  it.each([
+    [
+      String.raw`[A-Z]\d{7}`,
+      "A0123456",
+      ["xA0123456", "A01234567", "A0123456\n"],
+    ],
+    [String.raw`^[A-Z]\d{7}$`, "A0123456", ["xA0123456", "A01234567"]],
+    ["A|B", "A", ["AB", "Ax", "xA", ""]],
+    ["A|B", "B", ["AB", "Bx", "xB", ""]],
+  ])("holds the whole answer to %s, taking %s", (pattern, fits, others) => {
+    expect(matchesPattern(pattern, fits)).toBe(true);
+    for (const other of others) {
+      expect(matchesPattern(pattern, other)).toBe(false);
+    }
   });
 });
 

@@ -22,8 +22,10 @@ export const formItem = pgTable(
     label: text("label").notNull(),
     description: text("description").default("").notNull(),
     options: jsonb("options").$type<string[]>().default([]).notNull(),
-    // A regex, only ever one that @bmc/models/answer-pattern makes.
+    // A regex, only ever one that @bmc/models/answer-pattern accepts.
     pattern: text("pattern").default("").notNull(),
+    // What guests see when their answer does not match; empty for the usual message.
+    patternMessage: text("pattern_message").default("").notNull(),
     required: boolean("required").default(false).notNull(),
     // Orders the event's form; gaps are fine. A question belongs to the nearest section before it.
     position: integer("position").notNull(),

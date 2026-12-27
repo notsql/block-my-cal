@@ -80,6 +80,7 @@ const colour = googleQuestion(
   "Colour",
   googleChoice("RADIO", values("Red", "Blue"))
 );
+const why = googleQuestion("Why?", { textQuestion: {} });
 const logo = { itemId: "4", title: "Logo", imageItem: {} };
 
 const NUMBER = {
@@ -88,9 +89,11 @@ const NUMBER = {
   label: "Student number",
   options: [],
   pattern: "",
+  patternMessage: "",
   required: false,
 };
 const ABOUT = { ...NUMBER, kind: "section", label: "About you" };
+const WHY = { ...NUMBER, label: "Why?" };
 const COLOUR = {
   ...NUMBER,
   kind: "single_choice",
@@ -451,7 +454,6 @@ describe("importing from Google Drive", () => {
     });
 
     it.each<[string, object, string[]]>([
-      ["a section", about, ["Section"]],
       ["a short question", number, ["Short answer"]],
       [
         "a long question",
@@ -560,16 +562,29 @@ describe("importing from Google Drive", () => {
       });
     };
 
-    it("sends the ticked items in the form's order", async () => {
-      await openPreview(number, about, colour);
+    it("leaves out a section that is unticked, with all its questions", async () => {
+      await openPreview(number, about, colour, why);
+
       click(box("About you"));
+
+      expect(isTicked(box("Student number"))).toBe(true);
+      expect(isTicked(box("Colour"))).toBe(false);
+      expect(isTicked(box("Why?"))).toBe(false);
+      await press(ADD);
+      await expectSent(NUMBER);
+    });
+
+    it("sends a partly ticked section with only its ticked questions, in the form's order", async () => {
+      await openPreview(number, about, colour, why);
+
+      click(box("Colour"));
       // Ticked again last, but still first in the form.
       click(box("Student number"));
       click(box("Student number"));
 
+      expect(box("About you").getAttribute("aria-checked")).toBe("mixed");
       await press(ADD);
-
-      await expectSent(NUMBER, COLOUR);
+      await expectSent(NUMBER, ABOUT, WHY);
     });
 
     it("tells items with the same label apart", async () => {

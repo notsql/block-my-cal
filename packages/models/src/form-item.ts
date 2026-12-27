@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isAnswerPattern } from "./answer-pattern";
+import { isAnswerPattern, patternProblem } from "./answer-pattern";
 
 // One entry in an event's form: a question, or a section heading for the questions after it.
 export const FormItemKind = {
@@ -24,6 +24,8 @@ export interface FormItem {
   options: string[];
   // The regex a short answer must match. Empty when unset.
   pattern: string;
+  // What guests see when their answer does not match. Empty for the usual message.
+  patternMessage: string;
   required: boolean;
 }
 
@@ -57,6 +59,7 @@ export const MAX_LABEL_LENGTH = 500;
 export const MAX_DESCRIPTION_LENGTH = 2000;
 export const MAX_OPTION_LENGTH = 200;
 export const MAX_OPTIONS = 100;
+export const MAX_PATTERN_MESSAGE_LENGTH = 200;
 
 const CHOICE_KINDS: FormItemKind[] = [
   FormItemKind.SingleChoice,
@@ -101,9 +104,23 @@ export const formItemSchema = z
       .default([]),
     pattern: z
       .string()
-      .refine(
-        (pattern) => pattern === "" || isAnswerPattern(pattern),
-        "Choose an answer format"
+      .superRefine((pattern, context) => {
+        if (pattern === "" || isAnswerPattern(pattern)) {
+          return;
+        }
+
+        context.addIssue({
+          code: "custom",
+          message: patternProblem(pattern) ?? "Choose an answer format",
+        });
+      })
+      .default(""),
+    patternMessage: z
+      .string()
+      .trim()
+      .max(
+        MAX_PATTERN_MESSAGE_LENGTH,
+        `Keep the message under ${MAX_PATTERN_MESSAGE_LENGTH + 1} characters`
       )
       .default(""),
     required: z.boolean().default(false),
@@ -123,6 +140,10 @@ export const formItemSchema = z
   .refine(({ kind, required }) => kind !== FormItemKind.Section || !required, {
     message: "A section cannot be required",
     path: ["required"],
-  });
+  })
+  .transform((item) => ({
+    ...item,
+    patternMessage: item.pattern === "" ? "" : item.patternMessage,
+  }));
 
 export type FormItemSettings = z.infer<typeof formItemSchema>;

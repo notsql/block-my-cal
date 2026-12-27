@@ -1,8 +1,11 @@
+import type { SubmittedBooking } from "@bmc/models/guest";
 import { Button } from "@bmc/ui/components/button";
 import { FieldError, FieldGroup } from "@bmc/ui/components/field";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { z } from "zod";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { TimesField } from "@/components/booking/choices-fields";
@@ -88,6 +91,7 @@ export const BookingForm = ({
   const [codeEmail, setCodeEmail] = useState<string | null>(null);
   const [verified, setVerified] = useState<Verified | null>(null);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const stepIndex = steps.findIndex(({ id }) => id === stepId);
   const part = steps[stepIndex]?.part;
@@ -180,7 +184,8 @@ export const BookingForm = ({
     setSubmitError(null);
 
     try {
-      await submit.mutateAsync({
+      // An older API does not send the token.
+      const { token }: Partial<SubmittedBooking> = await submit.mutateAsync({
         slug: event.publicSlug,
         name,
         email,
@@ -189,6 +194,17 @@ export const BookingForm = ({
         answers: toFormAnswers(formItems, answers.answers),
         proof: proofFor(email),
       });
+
+      if (token !== undefined) {
+        toast.success("Booked. We've emailed you a link to this page.");
+        await navigate({
+          to: "/g/$token",
+          params: { token },
+          replace: true,
+        });
+        return;
+      }
+
       setBooked({
         email,
         teamNames: event.teams
@@ -296,7 +312,7 @@ export const BookingForm = ({
 
   if (codeEmail !== null) {
     return (
-      <BookingLayout event={event} showsDetails={false}>
+      <BookingLayout event={event}>
         <div className="flex flex-col gap-8">
           {progress}
           <VerifyStep
@@ -319,7 +335,7 @@ export const BookingForm = ({
   }
 
   return (
-    <BookingLayout event={event} showsDetails={false}>
+    <BookingLayout event={event}>
       <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
         <form.AppForm>
           {stepId === StepId.Details ? (

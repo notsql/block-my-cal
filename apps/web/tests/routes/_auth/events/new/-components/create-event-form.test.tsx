@@ -14,17 +14,15 @@ import {
   CLOSES,
   clearClosingDate,
   closingDate,
+  closingTime,
   isTimeDisabled,
   LATE_CHANGES,
   LATE_CHANGES_HELP,
   MANUALLY,
   queryClear,
   queryLateChanges,
+  typeClosingTime,
 } from "../../../../../components/event-settings/deadline-queries";
-import {
-  pickSelectOption,
-  selectedOption,
-} from "../../../../../pick-select-option";
 import { renderWithPreferences } from "../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../render-with-router";
 
@@ -175,15 +173,15 @@ describe("CreateEventForm", () => {
     screen.getByText(
       "Guests pick slots, and you draft the meetings when you're ready."
     );
-    const expectEmptyDeadline = async () => {
+    const expectEmptyDeadline = () => {
       expect(closingDate().textContent).toBe("Pick a date");
-      expect(await selectedOption("Time")).toBe("18:00");
+      expect(closingTime().value).toBe("18:00");
       expect(isTimeDisabled()).toBe(true);
       expect(queryClear()).toBeNull();
       expect(queryLateChanges()).toBeNull();
       screen.getByText("Optional. In the event's time zone.");
     };
-    await expectEmptyDeadline();
+    expectEmptyDeadline();
     expect(
       follows(
         screen.getByRole("group", { name: "When meetings are drafted" }),
@@ -194,7 +192,7 @@ describe("CreateEventForm", () => {
     fireEvent.click(manually);
 
     await screen.findByRole("radio", { name: MANUALLY, checked: true });
-    await expectEmptyDeadline();
+    expectEmptyDeadline();
   });
 
   it("picks the start and end as one range", async () => {
@@ -285,7 +283,7 @@ describe("CreateEventForm", () => {
     ["immediate", EACH_BOOKING],
     ["bulk", MANUALLY],
   ])(
-    "sends the deadline as the day and 24-hour time picked in %s mode",
+    "sends the deadline as the day picked and the time typed, to the minute, in %s mode",
     async (mode, choice) => {
       renderWithRouter(<CreateEventForm />);
       await screen.findByRole("button", { name: CLOSES });
@@ -295,15 +293,30 @@ describe("CreateEventForm", () => {
       await waitFor(() => {
         expect(isTimeDisabled()).toBe(false);
       });
-      await pickSelectOption("Time", "17:30");
+      typeClosingTime("23:59");
       fireEvent.click(screen.getByRole("button", { name: "Create event" }));
 
       expect(await created()).toMatchObject({
         mode,
-        bulkDeadline: "2027-01-15T17:30",
+        bulkDeadline: "2027-01-15T23:59",
       });
     }
   );
+
+  it("refuses a closing time that has been emptied", async () => {
+    renderWithRouter(<CreateEventForm />);
+    await screen.findByRole("button", { name: CLOSES });
+    await fillRequired();
+    await pickDay(CLOSES, 15);
+    typeClosingTime("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+
+    await waitFor(() => {
+      expect(closingTime().getAttribute("aria-invalid")).toBe("true");
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
 
   it("closes at 18:00 unless told otherwise, whichever way the drafting is changed", async () => {
     renderWithRouter(<CreateEventForm />);
@@ -470,35 +483,5 @@ describe("CreateEventForm", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
     expect(await dates()).toBe("01/20/2027 – pick an end");
-  });
-
-  it("offers 12-hour deadline times to somebody who chose them, but sends 24-hour ones", async () => {
-    renderWithPreferences(<CreateEventForm />, {
-      dateFormat: "mdy",
-      timeFormat: "12h",
-    });
-
-    fireEvent.change(await screen.findByLabelText("Event name"), {
-      target: { value: "Robotics" },
-    });
-    await pickDay("Dates", 20);
-    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
-    await pickDay("Bookings close on", 15);
-    await pickSelectOption("Time", "5:30 pm");
-
-    await waitFor(async () => {
-      expect(await selectedOption("Time")).toBe("5:30 pm");
-    });
-    expect(
-      screen.getByRole("button", { name: "Bookings close on" }).textContent
-    ).toBe("01/15/2027");
-    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
-
-    await waitFor(() => {
-      expect(create).toHaveBeenCalled();
-    });
-    expect(create.mock.calls[0]?.[0]).toMatchObject({
-      bulkDeadline: "2027-01-15T17:30",
-    });
   });
 });

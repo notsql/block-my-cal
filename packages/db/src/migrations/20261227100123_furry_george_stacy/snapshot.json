@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ab277819-7408-4084-ac5f-4caa52899112",
+  "prevIds": [
+    "384225ff-804f-44d2-ae7f-1d1cebea5347"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "form_item",
+        "pattern_message"
+      ],
+      "writes": [
+        "s|col|public.form_item.pattern_message",
+        "n|col|public.form_item.pattern_message",
+        "e|col|public.form_item.pattern_message"
+      ],
+      "reads": [
+        "n|tbl|public.form_item",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_item",
+        "name": "pattern_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

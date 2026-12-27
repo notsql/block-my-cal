@@ -132,6 +132,7 @@ describe("toImportedForm", () => {
         label: "Tell us",
         options: [],
         pattern: "",
+        patternMessage: "",
         required: false,
         ...expected,
       });
@@ -210,6 +211,7 @@ describe("toImportedForm", () => {
             label: "About you",
             options: [],
             pattern: "",
+            patternMessage: "",
             required: false,
           },
         ],
@@ -271,6 +273,7 @@ describe("toImportedForm", () => {
         kind: "single_choice",
         options: ["Good", "Fine", "Bad"],
         pattern: "",
+        patternMessage: "",
       };
       expect(skipped).toEqual([]);
       expect(items).toHaveLength(4);
@@ -502,6 +505,7 @@ describe("toImportedForm", () => {
           label: "Untitled question",
           options: [],
           pattern: "",
+          patternMessage: "",
           required: false,
         },
       ],

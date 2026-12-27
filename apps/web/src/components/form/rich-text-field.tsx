@@ -52,7 +52,6 @@ export const RichTextField = ({
         "aria-invalid:border-destructive min-h-9! border px-0! py-1.75! text-base outline-none",
         INLINE_INPUT,
         MESSAGE_CLASS,
-        "max-w-none *:max-w-prose",
         inputClassName
       ),
       role: "textbox",
