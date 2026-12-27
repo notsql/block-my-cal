@@ -23,6 +23,8 @@ Add a question, or select one to edit it. It saves when you click away or press 
 | Choose several | Any number of options from a list                   |
 | Yes or no      | A simple yes or no                                  |
 
+For a list of options, turn on **Let guests write their own answer** to add an **Other** option with a text box.
+
 Turn on **Required** if guests must answer. Select **Help text** to add a note under the question.
 
 ## Check short answers
@@ -30,6 +32,10 @@ Turn on **Required** if guests must answer. Select **Help text** to add a note u
 Select **Answer format** on a short answer to accept only an email, phone number, number or link.
 
 For anything else, choose **Custom** and enter a regex that the whole answer must match. For example, `[A-Z]\d{7}[A-Z]` accepts `B1234567C`. Add an **Error message** to tell guests what to enter when their answer doesn't match.
+
+## Thank-you message
+
+Select **Add thank-you message** at the end of the form to write what guests see once they have booked. Clear it to remove it.
 
 ## Sections
 
@@ -56,7 +62,7 @@ Some things change on the way:
 | Drop-down, scale, rating, Net Promoter Score   | Choose one                          |
 | Grid or Likert                                 | One question for each row           |
 | Date, time                                     | Short answer                        |
-| "Other" with a text box                        | An option called Other, with no box |
+| "Other" with a text box                        | The same, an Other option with a box |
 | File upload, ranking, image, video, text block | Left out                            |
 
 A Google Forms link also keeps the check that an answer is an email address or a link. Other answer checks, pictures on questions, close dates, response limits and rules that skip to a section are not copied. Later changes to the other form don't reach notcal.
@@ -66,4 +72,4 @@ A Google Forms link also keeps the check that an answer is an email address or a
 - You can no longer change the type of a question that has answers.
 - Deleting a question deletes its answers. Deleting a section deletes its questions and their answers. You cannot undo either.
 
-To read a guest's answers, open their menu on the **Responses** tab and select **View answers**. Hosts can do this for guests on their own meetings.
+To read a guest's answers, select their row on the **Responses** tab. Their page shows their times and their answers. Hosts can do this for guests on their own meetings.
