@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ImportQuestions } from "./-components/import-questions";
+import { ImportLink } from "./-components/import-link";
 
 const ImportPage = () => {
   const { eventId } = Route.useParams();
@@ -8,7 +8,7 @@ const ImportPage = () => {
   return (
     <div className="flex flex-col gap-6">
       <h2 className="text-lg font-semibold">Import questions</h2>
-      <ImportQuestions eventId={eventId} />
+      <ImportLink eventId={eventId} />
     </div>
   );
 };

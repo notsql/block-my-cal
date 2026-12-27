@@ -1,13 +1,14 @@
 import type { FormItemView } from "@bmc/models/form-item";
-import { Button } from "@bmc/ui/components/button";
-import { PlusIcon } from "lucide-react";
+import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { cn } from "@bmc/ui/lib/utils";
+import { Link } from "@tanstack/react-router";
+import { ImportIcon, PlusIcon } from "lucide-react";
 
 import type { EventDetail } from "../../-components/event-detail";
 import { ADD_SECTION_ID } from "./element-ids";
 import { FirstStepCard } from "./first-step-card";
 import { FormBlockCard } from "./form-block-card";
 import { FormCard } from "./form-card";
-import { ImportMenu } from "./import-menu";
 import { ItemForm } from "./item-form";
 import { TimesCard } from "./times-card";
 import { useFormBuilder } from "./use-form-builder";
@@ -70,7 +71,17 @@ export const FormBuilder = ({
               <PlusIcon aria-hidden="true" />
               Add section
             </Button>
-            <ImportMenu eventId={event.id} />
+            <Link
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "h-12 w-full rounded-xl"
+              )}
+              params={{ eventId: event.id }}
+              to="/events/$eventId/form/import"
+            >
+              <ImportIcon aria-hidden="true" />
+              Import questions
+            </Link>
           </div>
           <p className="text-muted-foreground text-center text-sm">
             Guests see each section as a new step.

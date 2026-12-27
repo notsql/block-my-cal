@@ -1,10 +1,11 @@
+import { isPlainHttps, parseLink } from "../form-import/link";
+
 const HOSTS = new Set([
   "forms.office.com",
   "forms.cloud.microsoft",
   "forms.microsoft.com",
 ]);
 
-const SCHEME = /^[a-z][a-z\d+.-]*:\/\//iu;
 const SHORT_PATH = /^\/[reg]\/[^/]+\/?$/iu;
 const RESPONSE_PATH = "/pages/responsepage.aspx";
 const FORM_API_PATH = "/formapi/";
@@ -13,15 +14,11 @@ export const isListedHost = ({ hostname }: URL): boolean => HOSTS.has(hostname);
 
 // Safe to fetch: Microsoft Forms itself, over https.
 export const isFormsAddress = (url: URL): boolean =>
-  isListedHost(url) &&
-  url.protocol === "https:" &&
-  url.port === "" &&
-  url.username === "" &&
-  url.password === "";
+  isListedHost(url) && isPlainHttps(url);
 
 // The address guests fill a form in at, or null when the link is anything else.
 export const parseFormLink = (link: string): URL | null => {
-  const url = URL.parse(SCHEME.test(link) ? link : `https://${link}`);
+  const url = parseLink(link);
 
   if (url === null || !isFormsAddress(url)) {
     return null;

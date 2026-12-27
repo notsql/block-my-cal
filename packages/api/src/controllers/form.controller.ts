@@ -3,8 +3,8 @@ import { formItemSchema, MAX_LABEL_LENGTH } from "@bmc/models/form-item";
 import { z } from "zod";
 
 import { eventProcedure } from "../index";
+import { readFormLink } from "../lib/form-link";
 import { idSchema } from "../lib/id";
-import { readMicrosoftForm } from "../lib/microsoft-form/read";
 import { setFormMessage } from "../services/event.service";
 import {
   createFormItem,
@@ -66,13 +66,13 @@ export const formController = {
           title: input.title,
         })
     ),
-  readMicrosoft: eventProcedure
+  readLink: eventProcedure
     .input(
       eventIdInput.extend({
         url: z.string().trim().min(1).max(MAX_LINK_LENGTH),
       })
     )
-    .handler(async ({ input }) => await readMicrosoftForm(input.url)),
+    .handler(async ({ input }) => await readFormLink(input.url)),
   update: eventProcedure.input(itemInput.and(formItemSchema)).handler(
     async ({ context, input: { itemId, eventId: _eventId, ...settings } }) =>
       await updateFormItem(context.db, {

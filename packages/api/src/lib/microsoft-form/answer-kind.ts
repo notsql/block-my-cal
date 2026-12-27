@@ -1,25 +1,16 @@
 import { FormItemKind, MAX_OPTIONS } from "@bmc/models/form-item";
-import { fitOptions } from "@bmc/models/imported-form";
 
+import type { AnswerKind } from "../form-import/answer-kind";
+import {
+  choiceOf,
+  FILE_UPLOAD,
+  scaleOf,
+  UNSUPPORTED,
+} from "../form-import/answer-kind";
 import type { MicrosoftQuestion } from "./schema";
-
-// How a question is answered here, or why it cannot be.
-export type AnswerKind =
-  { kind: FormItemKind; options: string[] } | { reason: string };
 
 const MULTIPLE_ANSWERS = 2;
 const MAX_NPS = 10;
-
-export const choiceOf = (kind: FormItemKind, wanted: string[]): AnswerKind => {
-  const options = fitOptions(wanted);
-
-  return options.length === 0
-    ? { reason: "It has no options" }
-    : { kind, options };
-};
-
-const withLabel = (number: number, label: string): string =>
-  label.trim() === "" ? String(number) : `${number} (${label.trim()})`;
 
 const scaleKind = (
   low: number,
@@ -28,17 +19,13 @@ const scaleKind = (
 ): AnswerKind => {
   // No longer than the options there is room for, whatever Microsoft says.
   const length = Math.min(Math.max(high - low + 1, 0), MAX_OPTIONS);
-  const options = Array.from({ length }, (_, index) => {
-    const number = low + index;
+  const numbers = Array.from({ length }, (_, index) => low + index);
 
-    if (number === low) {
-      return withLabel(number, LeftDescription);
-    }
-
-    return withLabel(number, number === high ? RightDescription : "");
-  });
-
-  return choiceOf(FormItemKind.SingleChoice, options);
+  return scaleOf(
+    numbers.map(String),
+    LeftDescription,
+    numbers.at(-1) === high ? RightDescription : ""
+  );
 };
 
 export const answerKind = ({
@@ -73,13 +60,13 @@ export const answerKind = ({
       return { kind: FormItemKind.ShortText, options: [] };
     }
     case "Question.FileUpload": {
-      return { reason: "File uploads aren't supported" };
+      return FILE_UPLOAD;
     }
     case "Question.Ranking": {
       return { reason: "Ranking isn't supported" };
     }
     default: {
-      return { reason: "This question type isn't supported" };
+      return UNSUPPORTED;
     }
   }
 };

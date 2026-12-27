@@ -38,7 +38,7 @@ export const LinkForm = ({
           {(field) => (
             <field.TextField
               autoComplete="off"
-              description="Paste the link people use to fill in the form. The form must be open and let anyone respond."
+              description="Paste the link people use to fill in the form, from Google Forms or Microsoft Forms. The form must be open and let anyone respond."
               inputMode="url"
               label="Form link"
             />
@@ -61,6 +61,16 @@ export const LinkForm = ({
             Cancel
           </Link>
         </div>
+        <p className="text-muted-foreground text-sm">
+          <Link
+            className="text-foreground underline underline-offset-4"
+            params={{ eventId }}
+            to="/events/$eventId/form/import/google"
+          >
+            Choose from Google Drive
+          </Link>
+          , which also works for your closed or private Google Forms.
+        </p>
       </FieldGroup>
     </form>
   );

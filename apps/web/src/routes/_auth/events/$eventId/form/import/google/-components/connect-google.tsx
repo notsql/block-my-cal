@@ -17,7 +17,7 @@ export const ConnectGoogle = ({
   const [opening, setOpening] = useState(false);
 
   const connect = async () => {
-    const page = `${window.location.origin}/events/${eventId}/form/import`;
+    const page = `${window.location.origin}/events/${eventId}/form/import/google`;
 
     setOpening(true);
     await authClient.linkSocial(

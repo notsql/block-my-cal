@@ -1,21 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ImportMicrosoft } from "./-components/import-microsoft";
+import { ImportQuestions } from "./-components/import-questions";
 
-const ImportMicrosoftPage = () => {
+const ImportGooglePage = () => {
   const { eventId } = Route.useParams();
 
   return (
     <div className="flex flex-col gap-6">
       <h2 className="text-lg font-semibold">Import questions</h2>
-      <ImportMicrosoft eventId={eventId} />
+      <ImportQuestions eventId={eventId} />
     </div>
   );
 };
 
 export const Route = createFileRoute(
-  "/_auth/events/$eventId/form/import/microsoft/"
+  "/_auth/events/$eventId/form/import/google/"
 )({
   ssr: false,
-  component: ImportMicrosoftPage,
+  component: ImportGooglePage,
 });

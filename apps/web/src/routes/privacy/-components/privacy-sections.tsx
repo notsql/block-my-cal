@@ -160,10 +160,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Google Forms</strong> (drive.file): to read the title,
-            description and questions of a form you pick, so you can copy them
-            into your event. Your browser reads the form straight from Google,
-            and only its title and what you choose to add reach our servers. We
-            do not read its responses.
+            description and questions of a form you pick from your Drive, so you
+            can copy them into your event. Your browser reads the form straight
+            from Google, and only its title and what you choose to add reach our
+            servers. We do not read its responses.
           </li>
         </LegalList>
         <p>
@@ -239,10 +239,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           </li>
         </LegalList>
         <p>
-          Importing a Microsoft Form does not use your Microsoft account. Our
-          servers open the public link you paste, as any visitor could, to read
-          the form’s title, description and questions. We keep only what you
-          choose to add, and do not read its responses.
+          Importing a form from its link does not use your Google or Microsoft
+          account. Our servers open the public link you paste, as any visitor
+          could, to read the form’s title, description and questions. We keep
+          only what you choose to add, and do not read its responses.
         </p>
         <p>
           We store the tokens Microsoft gives us only to sign you in and make

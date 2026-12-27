@@ -4,11 +4,11 @@ import { useCallback } from "react";
 
 import { DrivePicker } from "@/components/drive-picker/drive-picker";
 
+import { ImportPreview } from "../../-components/import-preview";
+import { Working } from "../../-components/working";
 import { ConnectGoogle } from "./connect-google";
 import { FormAccessError, readGoogleForm } from "./google-form";
-import { ImportPreview } from "./import-preview";
 import { ReadFailed } from "./read-failed";
-import { Working } from "./working";
 
 const GOOGLE_FORM_TYPE = "application/vnd.google-apps.form";
 

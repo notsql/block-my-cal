@@ -4,16 +4,16 @@ import { useNavigate } from "@tanstack/react-router";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
-import { ImportPreview } from "../../-components/import-preview";
+import { ImportPreview } from "./import-preview";
 import { LinkForm } from "./link-form";
 
 const COULD_NOT_READ = "We couldn't read that form.";
 
 // One form's way in: its link pasted, read by the server, then previewed.
-export const ImportMicrosoft = ({ eventId }: { eventId: string }) => {
+export const ImportLink = ({ eventId }: { eventId: string }) => {
   const navigate = useNavigate();
   const read = useMutation(
-    orpc.form.readMicrosoft.mutationOptions({
+    orpc.form.readLink.mutationOptions({
       // Being offline is a failure to show, not a reason to wait.
       networkMode: "always",
     })

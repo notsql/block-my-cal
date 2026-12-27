@@ -1,23 +1,23 @@
 import { MAX_FORM_MESSAGE_LENGTH } from "@bmc/models/event";
-import {
-  FormItemKind,
-  MAX_DESCRIPTION_LENGTH,
-  MAX_LABEL_LENGTH,
-} from "@bmc/models/form-item";
+import { FormItemKind, MAX_LABEL_LENGTH } from "@bmc/models/form-item";
 import type { ImportedForm } from "@bmc/models/imported-form";
 import { fitText } from "@bmc/models/imported-form";
-import type { AnswerKind } from "./answer-kind";
-import { answerKind, choiceOf } from "./answer-kind";
+
+import { choiceOf } from "../form-import/answer-kind";
+import type { ImportedItems } from "../form-import/imported-items";
+import {
+  joinItems,
+  questionItems,
+  rowLabel,
+  sectionItems,
+} from "../form-import/imported-items";
+import { answerKind } from "./answer-kind";
 import type { MicrosoftQuestion } from "./schema";
 import { microsoftFormSchema } from "./schema";
 
 const SECTION = "Question.ColumnGroup";
 const MATRIX = "Question.MatrixChoiceGroup";
 const MATRIX_ROW = "Question.MatrixChoice";
-
-const UNTITLED_QUESTION = "Untitled question";
-
-type Imported = Pick<ImportedForm, "items" | "skipped">;
 
 const byOrder = (a: { order: number }, b: { order: number }): number =>
   a.order - b.order;
@@ -29,71 +29,30 @@ const isBlankSection = ({
 }: MicrosoftQuestion): boolean =>
   type === SECTION && title.trim() === "" && subtitle.trim() === "";
 
-const questions = (
-  { subtitle, title }: { subtitle: string; title: string },
-  answer: AnswerKind,
-  rows: { label: string; required: boolean }[]
-): Imported => {
-  if ("reason" in answer) {
-    return {
-      items: [],
-      skipped: [
-        {
-          label: fitText(title, MAX_LABEL_LENGTH) || "Untitled item",
-          reason: answer.reason,
-        },
-      ],
-    };
-  }
-
-  return {
-    items: rows.map(({ label, required }) => ({
-      kind: answer.kind,
-      label: fitText(label, MAX_LABEL_LENGTH) || UNTITLED_QUESTION,
-      description: fitText(subtitle, MAX_DESCRIPTION_LENGTH),
-      options: answer.options,
-      pattern: "",
-      required,
-    })),
-    skipped: [],
-  };
-};
-
-const section = ({ subtitle, title }: MicrosoftQuestion): Imported => ({
-  items: [
-    {
-      kind: FormItemKind.Section,
-      label: fitText(title, MAX_LABEL_LENGTH) || "Untitled section",
-      description: fitText(subtitle, MAX_DESCRIPTION_LENGTH),
-      options: [],
-      pattern: "",
-      required: false,
-    },
-  ],
-  skipped: [],
+const headingOf = ({ subtitle, title }: MicrosoftQuestion) => ({
+  description: subtitle,
+  title,
 });
 
 // A question for each row, all with the matrix's choices as their options.
 const matrixQuestions = (
   matrix: MicrosoftQuestion,
   rows: MicrosoftQuestion[]
-): Imported => {
-  const title = matrix.title.trim();
+): ImportedItems => {
   const options = matrix.choices
     .toSorted(byOrder)
     .map(({ displayText }) => displayText);
 
-  return questions(
-    { subtitle: matrix.subtitle, title: title || (rows[0]?.title ?? "") },
+  return questionItems(
+    {
+      description: matrix.subtitle,
+      title: matrix.title.trim() || (rows[0]?.title ?? ""),
+    },
     choiceOf(FormItemKind.SingleChoice, options),
-    rows.map((row) => {
-      const label = row.title.trim() || UNTITLED_QUESTION;
-
-      return {
-        label: title === "" ? label : `${title}: ${label}`,
-        required: matrix.required || row.required,
-      };
-    })
+    rows.map((row) => ({
+      label: rowLabel(matrix.title, row.title),
+      required: matrix.required || row.required,
+    }))
   );
 };
 
@@ -124,22 +83,21 @@ export const toImportedForm = (body: unknown): ImportedForm => {
 
   const imported = (start === -1 ? [] : placed.slice(start)).map((entry) => {
     if (entry.type === SECTION) {
-      return section(entry);
+      return sectionItems(headingOf(entry));
     }
 
     if (entry.type === MATRIX) {
       return matrixQuestions(entry, rowsOf.get(entry.id) ?? []);
     }
 
-    return questions(entry, answerKind(entry), [
+    return questionItems(headingOf(entry), answerKind(entry), [
       { label: entry.title, required: entry.required },
     ]);
   });
 
   return {
-    items: imported.flatMap(({ items }) => items),
+    ...joinItems(imported),
     message: fitText(form.description, MAX_FORM_MESSAGE_LENGTH),
-    skipped: imported.flatMap(({ skipped }) => skipped),
     title: fitText(form.title ?? "", MAX_LABEL_LENGTH) || "Imported questions",
   };
 };
