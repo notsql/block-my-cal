@@ -1,9 +1,7 @@
 import { z } from "zod";
 
-import type {
-  MeetingColumn,
-  MeetingTable,
-} from "../../services/meeting-rows.service";
+import type { SheetColumn, SheetTable } from "../../lib/sheet-table";
+import { cutText } from "../../lib/sheet-table";
 import type { ClientConfig, LinkedAccount } from "../shared/access";
 import { AccessError, accessTokenFor } from "../shared/access";
 
@@ -15,6 +13,9 @@ const DRIVE_URL = "https://graph.microsoft.com/v1.0/me/drive";
 const XLSX_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_NAME_LENGTH = 100;
+const MAX_CELL_LENGTH = 32_767;
+// The longest name a table's column can have.
+export const MAX_COLUMN_NAME_LENGTH = 255;
 
 export interface ExcelClient {
   // The new workbook's tab is known only by its name; ensureTab finds its ID.
@@ -22,11 +23,13 @@ export interface ExcelClient {
     account: LinkedAccount,
     title: string
   ) => Promise<{ webUrl: string; workbookId: string; worksheetId: string }>;
-  // The tab meetings are written to: the one given if it is still there, else a new one.
+  // The tab to write to: the one given if it is still there, else a new one. `title` names a
+  // new tab, "Meetings" when left out.
   ensureTab: (
     account: LinkedAccount,
     workbookId: string,
-    worksheetId: string | null
+    worksheetId: string | null,
+    title?: string
   ) => Promise<string>;
   // Where the workbook opens in a browser.
   findUrl: (account: LinkedAccount, workbookId: string) => Promise<string>;
@@ -34,7 +37,7 @@ export interface ExcelClient {
     account: LinkedAccount,
     workbookId: string,
     worksheetId: string,
-    table: MeetingTable
+    table: SheetTable
   ) => Promise<void>;
 }
 
@@ -51,7 +54,12 @@ const REFUSED_STATUSES = new Set([401, 403, 404]);
 const fileSchema = z.object({ id: z.string(), webUrl: z.string() });
 const tabSchema = z.object({ id: z.string(), name: z.string() });
 const tabsSchema = z.object({ value: z.array(tabSchema) });
-const usedSchema = z.object({ rowCount: z.number(), rowIndex: z.number() });
+const usedSchema = z.object({
+  columnCount: z.number().default(0),
+  columnIndex: z.number().default(0),
+  rowCount: z.number(),
+  rowIndex: z.number(),
+});
 const tablesSchema = z.object({ value: z.array(z.object({ id: z.string() })) });
 const tableRangeSchema = z.object({
   columnCount: z.number(),
@@ -78,40 +86,55 @@ const fileNameFor = (title: string): string => {
 };
 
 // "Meetings", or "Meetings 2" and so on. Excel holds names that differ only in case the same.
-const freeName = (names: string[]): string => {
+const freeName = (title: string, names: string[]): string => {
   const taken = new Set(names.map((name) => name.toLowerCase()));
 
-  if (!taken.has(BLANK_WORKBOOK_TAB.toLowerCase())) {
-    return BLANK_WORKBOOK_TAB;
+  if (!taken.has(title.toLowerCase())) {
+    return title;
   }
 
   let suffix = 2;
 
-  while (taken.has(`${BLANK_WORKBOOK_TAB} ${suffix}`.toLowerCase())) {
+  while (taken.has(`${title} ${suffix}`.toLowerCase())) {
     suffix += 1;
   }
 
-  return `${BLANK_WORKBOOK_TAB} ${suffix}`;
+  return `${title} ${suffix}`;
 };
 
 // A leading apostrophe marks a cell as text and is not shown, so a name such as "=1+1" never
 // runs as a formula.
 const FORMULA_START = /^[=+\-@']/u;
 
-const toCell = (value: number | string): number | string =>
-  typeof value === "string" && FORMULA_START.test(value) ? `'${value}` : value;
+const toCell = (value: number | string): number | string => {
+  if (typeof value === "number") {
+    return value;
+  }
+
+  return cutText(
+    FORMULA_START.test(value) ? `'${value}` : value,
+    MAX_CELL_LENGTH
+  );
+};
 
 const TEXT_FORMAT = "@";
 const DATE_FORMAT = "dd/mm/yyyy";
 
-const formatOf = ({ type }: MeetingColumn): string =>
+const formatOf = ({ type }: SheetColumn): string =>
   type === "date" ? DATE_FORMAT : TEXT_FORMAT;
 
 const FIRST_COLUMN_CODE = "A".charCodeAt(0);
+const LETTERS = 26;
 
-// The table is a handful of columns, well short of Z.
-const lastColumn = (columns: MeetingColumn[]): string =>
-  String.fromCharCode(FIRST_COLUMN_CODE + columns.length - 1);
+// The letters of a column, counted from 1: A to Z, then AA, AB and so on.
+const columnLetters = (column: number): string => {
+  const index = column - 1;
+  const letter = String.fromCharCode(FIRST_COLUMN_CODE + (index % LETTERS));
+
+  return index < LETTERS
+    ? letter
+    : `${columnLetters(Math.floor(index / LETTERS))}${letter}`;
+};
 
 const workbookPath = (workbookId: string): string =>
   `/items/${encodeURIComponent(workbookId)}/workbook/worksheets`;
@@ -178,7 +201,8 @@ export const createMicrosoftExcel = (config: ClientConfig): ExcelClient => {
   const ensureTab: ExcelClient["ensureTab"] = async (
     account,
     workbookId,
-    worksheetId
+    worksheetId,
+    title = BLANK_WORKBOOK_TAB
   ) => {
     const response = await call(account, {
       method: "GET",
@@ -196,7 +220,12 @@ export const createMicrosoftExcel = (config: ClientConfig): ExcelClient => {
     const added = await call(account, {
       method: "POST",
       path: `${workbookPath(workbookId)}/add`,
-      body: JSON.stringify({ name: freeName(tabs.map(({ name }) => name)) }),
+      body: JSON.stringify({
+        name: freeName(
+          title,
+          tabs.map(({ name }) => name)
+        ),
+      }),
     });
 
     return tabSchema.parse(await added.json()).id;
@@ -226,28 +255,46 @@ export const createMicrosoftExcel = (config: ClientConfig): ExcelClient => {
     return tables;
   };
 
-  // Empties the rows an older sync left below the last one.
-  const clearBelow = async (
+  const clear = async (
     account: LinkedAccount,
     tab: string,
-    { column, lastRow }: { column: string; lastRow: number }
+    address: string
   ): Promise<void> => {
-    const response = await call(account, {
-      method: "GET",
-      path: `${tab}/usedRange(valuesOnly=true)?$select=rowIndex,rowCount`,
-    });
-    const { rowCount, rowIndex } = usedSchema.parse(await response.json());
-    const lastUsedRow = rowIndex + rowCount;
-
-    if (lastUsedRow <= lastRow) {
-      return;
-    }
-
     await call(account, {
       method: "POST",
-      path: `${tab}/range(address='A${lastRow + 1}:${column}${lastUsedRow}')/clear`,
+      path: `${tab}/range(address='${address}')/clear`,
       body: JSON.stringify({ applyTo: "Contents" }),
     });
+  };
+
+  // Empties what an older sync left below the last row, and to the right of the last column as
+  // far as `oldWidth`.
+  const clearLeftovers = async (
+    account: LinkedAccount,
+    tab: string,
+    size: { lastRow: number; oldWidth: number; width: number }
+  ): Promise<void> => {
+    const { lastRow, oldWidth, width } = size;
+    const response = await call(account, {
+      method: "GET",
+      path: `${tab}/usedRange(valuesOnly=true)?$select=rowIndex,columnIndex,rowCount,columnCount`,
+    });
+    const used = usedSchema.parse(await response.json());
+    const lastUsedRow = used.rowIndex + used.rowCount;
+    const lastStaleColumn = Math.min(
+      used.columnIndex + used.columnCount,
+      oldWidth
+    );
+
+    if (lastUsedRow > lastRow) {
+      const last = `${columnLetters(width)}${lastUsedRow}`;
+      await clear(account, tab, `A${lastRow + 1}:${last}`);
+    }
+
+    if (lastStaleColumn > width) {
+      const last = `${columnLetters(lastStaleColumn)}${lastUsedRow}`;
+      await clear(account, tab, `${columnLetters(width + 1)}1:${last}`);
+    }
   };
 
   // Written first and cleared after, so the tab never stands empty; Graph cannot do both in
@@ -260,18 +307,21 @@ export const createMicrosoftExcel = (config: ClientConfig): ExcelClient => {
     { columns, rows }
   ) => {
     const tab = `${workbookPath(workbookId)}/${encodeURIComponent(worksheetId)}`;
-    const column = lastColumn(columns);
+    const width = columns.length;
+    const column = columnLetters(width);
     // A table cannot be only a header, so an empty one has a blank row.
     const body = rows.length > 0 ? rows : [columns.map(() => "")];
     const lastRow = 1 + body.length;
     const address = `A1:${column}${lastRow}`;
 
     const tables = await listTables(account, tab);
-    const ours = tables.find(
-      ({ columnCount, columnIndex, rowIndex }) =>
-        rowIndex === 0 && columnIndex === 0 && columnCount === columns.length
+    const current = tables.find(
+      ({ columnIndex, rowIndex }) => rowIndex === 0 && columnIndex === 0
     );
+    const ours = current?.columnCount === width ? current : undefined;
     const oldLastRow = ours?.rowCount ?? lastRow;
+    // With no table, a sync may have failed after giving up a wider one, so any width.
+    const oldWidth = current?.columnCount ?? Number.POSITIVE_INFINITY;
 
     for (const other of tables.filter((one) => one !== ours)) {
       // biome-ignore lint/performance/noAwaitInLoops: Graph wants one call at a time on a workbook.
@@ -316,7 +366,7 @@ export const createMicrosoftExcel = (config: ClientConfig): ExcelClient => {
       });
     }
 
-    await clearBelow(account, tab, { column, lastRow });
+    await clearLeftovers(account, tab, { lastRow, oldWidth, width });
 
     if (!ours) {
       await call(account, {

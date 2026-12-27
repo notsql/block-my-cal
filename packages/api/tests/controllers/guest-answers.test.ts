@@ -23,7 +23,12 @@ import {
 import { runAsLockIsTaken } from "../helpers/event-lock";
 import type { NewItem } from "../helpers/form";
 import { addItem } from "../helpers/form";
-import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
+import {
+  lastEmailedToken,
+  requireVerifiedEmails,
+  setUpBookableEvent,
+  slot,
+} from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
@@ -127,6 +132,7 @@ describe("a guest's answers", () => {
       options: ["Small", "Large"],
       pattern: "",
       patternMessage: "",
+      allowOther: true,
       required: false,
     } as const;
 
@@ -162,6 +168,7 @@ describe("a guest's answers", () => {
           options: [],
           pattern: "",
           patternMessage: "",
+          allowOther: false,
           required: false,
         },
         { id: size.id, ...FIELDS },
@@ -173,6 +180,7 @@ describe("a guest's answers", () => {
           options: [],
           pattern: PATTERN,
           patternMessage: "It is on your card",
+          allowOther: false,
           required: false,
         },
       ];
@@ -424,12 +432,81 @@ describe("a guest's answers", () => {
     });
   });
 
+  describe("other answers", () => {
+    const single: NewItem = {
+      kind: "single_choice",
+      label: "Size",
+      options: ["Small", "Large"],
+      allowOther: true,
+    };
+    const multi: NewItem = {
+      kind: "multi_choice",
+      label: "Diet",
+      options: ["Vegan", "Halal"],
+      allowOther: true,
+    };
+    const longest = "a".repeat(500);
+
+    it.each<[string, NewItem, AnswerValue, AnswerValue]>([
+      ["to a single choice", single, "  Medium ", "Medium"],
+      ["of 500 characters", single, ` ${longest} `, longest],
+      [
+        "beside an option of a multiple choice",
+        multi,
+        ["Vegan", "  No nuts "],
+        ["Vegan", "No nuts"],
+      ],
+    ])(
+      "are stored as the guest's own text %s",
+      async (_case, item, value, kept) => {
+        const { id } = await add(item);
+
+        await submit([{ itemId: id, value }]);
+
+        expect(await myAnswers()).toEqual({ [id]: kept });
+      }
+    );
+
+    it("cannot be blank when one is required", async () => {
+      const { id } = await add({ ...single, required: true });
+
+      await expect(submit([{ itemId: id, value: "  " }])).rejects.toMatchObject(
+        REQUIRED_MISSING
+      );
+    });
+
+    it.each<[string, NewItem, AnswerValue]>([
+      ["over 500 characters", single, `${longest}a`],
+      ["over 500 characters among several", multi, [`${longest}a`]],
+      ["two to one question", multi, ["No nuts", "No eggs"]],
+      ["the same as a picked option once trimmed", multi, ["Vegan", " Vegan "]],
+    ])("are refused when they are %s", async (_case, item, value) => {
+      const { id } = await add(item);
+      // The same question takes a good one, so only this answer is at fault.
+      const good = item.kind === "multi_choice" ? ["No nuts"] : "Medium";
+
+      await expect(submit([{ itemId: id, value }])).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining("Check your answer to"),
+      });
+      await submit([{ itemId: id, value: good }]);
+
+      expect(await myAnswers()).toEqual({ [id]: good });
+    });
+  });
+
   describe("changeSlots", () => {
+    // Booked, on an event whose guests can change their booking.
+    const book = async (...request: Parameters<typeof submit>) => {
+      await submit(...request);
+      await requireVerifiedEmails(db);
+    };
+
     it("replaces the whole set of answers", async () => {
       const year = await add({ label: "Year" });
       const course = await add({ label: "Course" });
       const club = await add({ label: "Club" });
-      await submit([
+      await book([
         { itemId: year.id, value: "Two" },
         { itemId: course.id, value: "Law" },
       ]);
@@ -447,7 +524,7 @@ describe("a guest's answers", () => {
 
     it("clears the answers given an empty set", async () => {
       const { id } = await add();
-      await submit([{ itemId: id, value: "Two" }]);
+      await book([{ itemId: id, value: "Two" }]);
 
       await change(await lastEmailedToken(db), []);
 
@@ -461,7 +538,7 @@ describe("a guest's answers", () => {
         time: "01:30",
       });
       const halsToken = await lastEmailedToken(db);
-      await submit([{ itemId: id, value: "Gina's" }]);
+      await book([{ itemId: id, value: "Gina's" }]);
 
       await change(await lastEmailedToken(db), []);
 
@@ -474,7 +551,7 @@ describe("a guest's answers", () => {
       "keeps a %s guest's answers when none are sent, whatever is required now",
       async (status) => {
         const { id } = await add();
-        await submit([{ itemId: id, value: "Two" }]);
+        await book([{ itemId: id, value: "Two" }]);
         await add({ label: "Added later", required: true });
         await setStatus(status);
 
@@ -487,7 +564,7 @@ describe("a guest's answers", () => {
 
     it("refuses a set without a required answer, changing nothing", async () => {
       const { id } = await add({ required: true });
-      await submit([{ itemId: id, value: "Two" }]);
+      await book([{ itemId: id, value: "Two" }]);
       const token = await lastEmailedToken(db);
       const before = await everythingIn(client);
 
@@ -497,7 +574,7 @@ describe("a guest's answers", () => {
 
     it("refuses a bad answer, changing nothing", async () => {
       const { id } = await add({ label: "Year" });
-      await submit([{ itemId: id, value: "Two" }]);
+      await book([{ itemId: id, value: "Two" }]);
       const token = await lastEmailedToken(db);
       const before = await everythingIn(client);
 
@@ -512,7 +589,7 @@ describe("a guest's answers", () => {
 
     it("refuses an answer that does not fit its format, changing nothing", async () => {
       const { id } = await add({ label: "Student number", pattern: PATTERN });
-      await submit([{ itemId: id, value: "A0123456X" }]);
+      await book([{ itemId: id, value: "A0123456X" }]);
       const token = await lastEmailedToken(db);
       const before = await everythingIn(client);
 
@@ -524,7 +601,7 @@ describe("a guest's answers", () => {
 
     it("keeps the old answers when the new times are not free", async () => {
       const { id } = await add();
-      await submit([{ itemId: id, value: "Two" }]);
+      await book([{ itemId: id, value: "Two" }]);
       const token = await lastEmailedToken(db);
       const before = await everythingIn(client);
 
@@ -536,7 +613,7 @@ describe("a guest's answers", () => {
 
     it("refuses answers once the meeting has been sent", async () => {
       const { id } = await add();
-      await submit([{ itemId: id, value: "Two" }]);
+      await book([{ itemId: id, value: "Two" }]);
       await setStatus("sent");
 
       await expect(
@@ -573,7 +650,7 @@ describe("a guest's answers", () => {
 
     it("checks against the form as it is once it has the event's lock", async () => {
       const { id } = await add();
-      await submit([{ itemId: id, value: "Two" }]);
+      await book([{ itemId: id, value: "Two" }]);
       const token = await lastEmailedToken(db);
       runAsLockIsTaken(
         client,

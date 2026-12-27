@@ -14,6 +14,9 @@ export const FormItemKind = {
 export type FormItemKind = (typeof FormItemKind)[keyof typeof FormItemKind];
 
 export interface FormItem {
+  // Whether guests can give an answer of their own beside the options. Only for the choice
+  // kinds. Optional, as an older server does not send it.
+  allowOther?: boolean;
   // Empty when unset.
   description: string;
   id: string;
@@ -123,6 +126,7 @@ export const formItemSchema = z
         `Keep the message under ${MAX_PATTERN_MESSAGE_LENGTH + 1} characters`
       )
       .default(""),
+    allowOther: z.boolean().default(false),
     required: z.boolean().default(false),
   })
   .refine(
@@ -132,6 +136,13 @@ export const formItemSchema = z
   .refine(
     ({ kind, options }) => CHOICE_KINDS.includes(kind) || options.length === 0,
     { message: "Only choice questions have options", path: ["options"] }
+  )
+  .refine(
+    ({ allowOther, kind }) => CHOICE_KINDS.includes(kind) || !allowOther,
+    {
+      message: "Only choice questions can allow other answers",
+      path: ["allowOther"],
+    }
   )
   .refine(
     ({ kind, pattern }) => kind === FormItemKind.ShortText || pattern === "",
@@ -146,4 +157,9 @@ export const formItemSchema = z
     patternMessage: item.pattern === "" ? "" : item.patternMessage,
   }));
 
-export type FormItemSettings = z.infer<typeof formItemSchema>;
+// `allowOther` is optional as on FormItem; left out, it is off.
+export type FormItemSettings = Omit<
+  z.infer<typeof formItemSchema>,
+  "allowOther"
+> &
+  Pick<FormItem, "allowOther">;

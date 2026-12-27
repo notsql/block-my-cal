@@ -6,11 +6,13 @@ import type { MeetingFormat } from "./meeting";
 
 const MAX_GUEST_NAME = 200;
 
-export const guestNameSchema = z
+// A draft may not have a name yet.
+export const draftNameSchema = z
   .string()
   .trim()
-  .min(1, "Enter a name")
   .max(MAX_GUEST_NAME, `Keep the name under ${MAX_GUEST_NAME} characters`);
+
+export const guestNameSchema = draftNameSchema.min(1, "Enter a name");
 
 // Guests and members alike: stored trimmed and lowercased, so one address is one person.
 export const emailSchema = z
@@ -63,6 +65,14 @@ export interface Booking {
   publicSlug: string;
   slotStarts: Date[];
   status: GuestStatus;
+  teamIds: string[];
+}
+
+// What a guest has filled in and saved to finish later. It is not a booking.
+export interface GuestDraft {
+  answers: FormAnswer[];
+  name: string;
+  slotStarts: Date[];
   teamIds: string[];
 }
 

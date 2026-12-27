@@ -32,13 +32,32 @@ export const DEADLINE_PASSED = {
   message: expect.stringContaining("The deadline for choices has passed"),
 };
 
+// Asks every event for verified addresses, without which an open event's guests cannot change
+// a booking. For after they have booked, so that booking itself needs no code.
+export const requireVerifiedEmails = async (db: Database): Promise<void> => {
+  await db.execute(sql`update event set verify_email = true`);
+};
+
 // Sets whether guests who have booked can change their times after the deadline, on every
-// event. In SQL, so that a missing column fails the test rather than being left out.
+// event. In SQL, so that a missing column fails the test rather than being left out. It only
+// matters where guests can change a booking at all, so allowing it verifies addresses too.
 export const setLateChanges = async (
   db: Database,
   allowed: boolean
 ): Promise<void> => {
   await db.execute(sql`update event set allow_late_changes = ${allowed}`);
+
+  if (allowed) {
+    await requireVerifiedEmails(db);
+  }
+};
+
+// Sets the organiser's own choice of whether guests can change a booking, on every event.
+export const setAllowChanges = async (
+  db: Database,
+  allowed: boolean
+): Promise<void> => {
+  await db.execute(sql`update event set allow_changes = ${allowed}`);
 };
 
 export interface BookableEvent {

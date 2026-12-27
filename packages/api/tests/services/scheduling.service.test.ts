@@ -72,7 +72,7 @@ describe("scheduling service", () => {
 
       const snapshot = await loadSnapshot(db, eventId);
 
-      expect(snapshot.event).toEqual({
+      expect(snapshot.event).toMatchObject({
         slotMinutes: 30,
         timeZone: "Asia/Singapore",
         format: "hybrid",

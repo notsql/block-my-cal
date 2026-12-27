@@ -30,6 +30,7 @@ export const guestController = {
         )
     ),
   invite: inviteProcedure
+    .use(syncsEventSheet)
     .input(
       eventIdInput.extend({
         // Guests invited by email alone give their name with their first choices.

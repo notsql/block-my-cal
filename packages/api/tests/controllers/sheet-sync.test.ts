@@ -15,6 +15,7 @@ import {
   insertGuest,
   insertMember,
 } from "../helpers/db";
+import { addItem } from "../helpers/form";
 import type { BookableEvent } from "../helpers/guest";
 import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
 
@@ -39,7 +40,7 @@ describe("Google Sheets procedures", () => {
       eventId,
       kind: "google-sheets",
       accountId,
-      settings: { spreadsheetId: null, tabId: null },
+      settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
     });
   };
 
@@ -134,6 +135,59 @@ describe("Google Sheets procedures", () => {
       await call(
         appRouter.meeting.scheduleGuests,
         { eventId, guestIds: [waiting.id] },
+        asAlice()
+      );
+
+      expect(await sheetJobs()).toHaveLength(1);
+    });
+
+    it("queues a sync after every change to the form", async () => {
+      const first = await addItem(db, alice, eventId, { label: "Year" });
+      const second = await addItem(db, alice, eventId, { label: "Course" });
+      const item = { eventId, itemId: second.id };
+      const question = { kind: "short_text", label: "Subject" } as const;
+      await linkDirectly();
+
+      const changes = {
+        create: () => addItem(db, alice, eventId, { label: "Diet" }),
+        import: () =>
+          call(
+            appRouter.form.import,
+            { eventId, title: "Old form", items: [question] },
+            asAlice()
+          ),
+        update: () =>
+          call(appRouter.form.update, { ...item, ...question }, asAlice()),
+        move: () =>
+          call(appRouter.form.move, { ...item, afterId: null }, asAlice()),
+        remove: () =>
+          call(appRouter.form.remove, { eventId, itemId: first.id }, asAlice()),
+      };
+      const queued: Record<string, number> = {};
+
+      for (const [name, change] of Object.entries(changes)) {
+        // As if the sync before had run, so each change must queue its own.
+        // biome-ignore lint/performance/noAwaitInLoops: one change at a time.
+        await db.delete(job);
+        await change();
+        queued[name] = (await sheetJobs()).length;
+      }
+
+      expect(queued).toEqual({
+        create: 1,
+        import: 1,
+        update: 1,
+        move: 1,
+        remove: 1,
+      });
+    });
+
+    it("queues a sync when a guest is invited", async () => {
+      await linkDirectly();
+
+      await call(
+        appRouter.guest.invite,
+        { eventId, name: "Gina", email: "gina@example.com" },
         asAlice()
       );
 

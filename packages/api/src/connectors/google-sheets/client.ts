@@ -1,32 +1,35 @@
 import { z } from "zod";
 
-import type {
-  MeetingColumn,
-  MeetingTable,
-} from "../../services/meeting-rows.service";
+import type { SheetColumn, SheetTable } from "../../lib/sheet-table";
+import { cutText } from "../../lib/sheet-table";
 import type { ClientConfig, LinkedAccount } from "../shared/access";
 import { AccessError, accessTokenFor } from "../shared/access";
 
 // Plain calls to the Sheets REST API, as with the calendar: the googleapis SDK is built for Node.
 const SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets";
 const TAB_TITLE = "Meetings";
+const MAX_CELL_LENGTH = 50_000;
 
 export interface SheetsClient {
   create: (
     account: LinkedAccount,
     title: string
   ) => Promise<{ spreadsheetId: string; tabId: number }>;
-  // The tab meetings are written to: the one given if it is still there, else a new one.
+  // The tab to write to: the one given if it is still there, else a new one. `title` names a
+  // new tab, "Meetings" when left out.
   ensureTab: (
     account: LinkedAccount,
     spreadsheetId: string,
-    tabId: number | null
+    tabId: number | null,
+    title?: string
   ) => Promise<number>;
+  // `title` starts the name of the tab's table, as with a new tab.
   write: (
     account: LinkedAccount,
     spreadsheetId: string,
     tabId: number,
-    table: MeetingTable
+    table: SheetTable,
+    title?: string
   ) => Promise<void>;
 }
 
@@ -80,6 +83,7 @@ const layoutSchema = z.object({
         range: z.object({
           startRowIndex: z.number().default(0),
           startColumnIndex: z.number().default(0),
+          endColumnIndex: z.number().default(0),
         }),
       })
     )
@@ -98,40 +102,46 @@ const tabProperties = (title: string) => ({
 });
 
 // "Meetings", or "Meetings 2" and so on when the sheet already has a tab of that name.
-const freeTitle = (taken: Set<string>): string => {
-  if (!taken.has(TAB_TITLE)) {
-    return TAB_TITLE;
+const freeTitle = (title: string, taken: Set<string>): string => {
+  if (!taken.has(title)) {
+    return title;
   }
 
   let suffix = 2;
 
-  while (taken.has(`${TAB_TITLE} ${suffix}`)) {
+  while (taken.has(`${title} ${suffix}`)) {
     suffix += 1;
   }
 
-  return `${TAB_TITLE} ${suffix}`;
+  return `${title} ${suffix}`;
 };
 
 // Text goes as a string value, so Sheets never runs a name such as "=1+1". Numbers are dates.
-const toCell = (value: number | string) =>
-  typeof value === "number"
-    ? {
-        userEnteredValue: { numberValue: value },
-        userEnteredFormat: {
-          numberFormat: { type: "DATE", pattern: "dd/mm/yyyy" },
-        },
-      }
-    : { userEnteredValue: { stringValue: value } };
+// Nothing is sent for a blank, which empties the cell.
+const toCell = (value: number | string) => {
+  if (typeof value === "number") {
+    return {
+      userEnteredValue: { numberValue: value },
+      userEnteredFormat: {
+        numberFormat: { type: "DATE", pattern: "dd/mm/yyyy" },
+      },
+    };
+  }
+
+  return value === ""
+    ? {}
+    : { userEnteredValue: { stringValue: cutText(value, MAX_CELL_LENGTH) } };
+};
 
 const toRow = (values: (number | string)[]) => ({ values: values.map(toCell) });
 
-const COLUMN_TYPES: Record<MeetingColumn["type"], string> = {
+const COLUMN_TYPES: Record<SheetColumn["type"], string> = {
   choice: "DROPDOWN",
   date: "DATE",
   text: "TEXT",
 };
 
-const toColumnProperties = (column: MeetingColumn, columnIndex: number) => {
+const toColumnProperties = (column: SheetColumn, columnIndex: number) => {
   const properties = {
     columnIndex,
     columnName: column.name,
@@ -181,7 +191,8 @@ const growRequests = (
 
 const writeRequests = (
   tab: TabLayout,
-  { columns, rows }: MeetingTable
+  { columns, rows }: SheetTable,
+  title: string
 ): object[] => {
   const { sheetId } = tab.properties;
   const ours = tab.tables.find(
@@ -201,28 +212,34 @@ const writeRequests = (
     columnProperties: columns.map(toColumnProperties),
   };
 
+  const updateCells = {
+    updateCells: {
+      range: { sheetId },
+      fields: "userEnteredValue,userEnteredFormat.numberFormat",
+      rows: [columns.map(({ name }) => name), ...rows].map(toRow),
+    },
+  };
+  const setTable = ours
+    ? {
+        updateTable: {
+          table: { tableId: ours.tableId, ...shape },
+          fields: "range,columnProperties",
+        },
+      }
+    : {
+        // Names are unique in a spreadsheet, which two events can share.
+        addTable: { table: { name: `${title}_${sheetId}`, ...shape } },
+      };
+  // A table losing columns lets go of them before they are emptied, as Google can name a blank
+  // header itself.
+  const isResized =
+    ours !== undefined && ours.range.endColumnIndex !== columns.length;
+
   return [
     ...others.map(({ tableId }) => ({ deleteTable: { tableId } })),
     ...(ours ? [] : unblockRequests(tab)),
     ...growRequests(tab, { columnCount: columns.length, rowCount }),
-    {
-      updateCells: {
-        range: { sheetId },
-        fields: "userEnteredValue,userEnteredFormat.numberFormat",
-        rows: [columns.map(({ name }) => name), ...rows].map(toRow),
-      },
-    },
-    ours
-      ? {
-          updateTable: {
-            table: { tableId: ours.tableId, ...shape },
-            fields: "range,columnProperties",
-          },
-        }
-      : {
-          // Names are unique in a spreadsheet, which two events can share.
-          addTable: { table: { name: `Meetings_${sheetId}`, ...shape } },
-        },
+    ...(isResized ? [setTable, updateCells] : [updateCells, setTable]),
   ];
 };
 
@@ -289,7 +306,8 @@ export const createGoogleSheets = (config: ClientConfig): SheetsClient => {
   const ensureTab: SheetsClient["ensureTab"] = async (
     account,
     spreadsheetId,
-    tabId
+    tabId,
+    title = TAB_TITLE
   ) => {
     const url = new URL(`${SHEETS_URL}/${spreadsheetId}`);
     url.searchParams.set("fields", "sheets.properties(sheetId,title)");
@@ -300,10 +318,13 @@ export const createGoogleSheets = (config: ClientConfig): SheetsClient => {
       return tabId ?? 0;
     }
 
-    const title = freeTitle(new Set(properties.map((tab) => tab.title)));
+    const newTitle = freeTitle(
+      title,
+      new Set(properties.map((tab) => tab.title))
+    );
     const added = addedSchema.parse(
       await batchUpdate(account, spreadsheetId, [
-        { addSheet: { properties: tabProperties(title) } },
+        { addSheet: { properties: tabProperties(newTitle) } },
       ])
     );
 
@@ -315,7 +336,8 @@ export const createGoogleSheets = (config: ClientConfig): SheetsClient => {
     account,
     spreadsheetId,
     tabId,
-    table
+    table,
+    title = TAB_TITLE
   ) => {
     const url = new URL(`${SHEETS_URL}/${spreadsheetId}`);
     url.searchParams.set("fields", LAYOUT_FIELDS);
@@ -325,10 +347,10 @@ export const createGoogleSheets = (config: ClientConfig): SheetsClient => {
     const tab = sheets.find(({ properties }) => properties.sheetId === tabId);
 
     if (!tab) {
-      throw new Error("[sheets] The meetings tab is gone");
+      throw new Error("[sheets] The tab is gone");
     }
 
-    await batchUpdate(account, spreadsheetId, writeRequests(tab, table));
+    await batchUpdate(account, spreadsheetId, writeRequests(tab, table, title));
   };
 
   return { create, ensureTab, write };

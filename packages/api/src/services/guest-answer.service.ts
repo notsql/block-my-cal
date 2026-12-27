@@ -20,14 +20,41 @@ import { findEventGuest, guestNotFound } from "./guest.service";
 
 const MODULE = "guestAnswer";
 
-const trimmed = (value: AnswerValue): AnswerValue =>
-  typeof value === "string" ? value.trim() : value;
+// Text is trimmed; so are the picks where one of them may be the guest's own text.
+const trimmed = (item: FormItem, value: AnswerValue): AnswerValue => {
+  if (typeof value === "string") {
+    return value.trim();
+  }
+
+  return Array.isArray(value) && item.allowOther
+    ? value.map((pick) => pick.trim())
+    : value;
+};
 
 // A blank answer is the same as none; `false` is an answer.
 const isBlank = (value: AnswerValue | undefined): boolean =>
   value === undefined ||
   value === "" ||
   (Array.isArray(value) && value.length === 0);
+
+const isOption = (item: FormItem, pick: string): boolean =>
+  item.options.includes(pick);
+
+// The guest's own answer to a question that takes one. Nothing marks it as such.
+const isOther = (item: FormItem, pick: string): boolean =>
+  item.allowOther === true &&
+  pick !== "" &&
+  pick.length <= MAX_SHORT_TEXT_LENGTH;
+
+const areValidPicks = (item: FormItem, picks: string[]): boolean => {
+  const others = picks.filter((pick) => !isOption(item, pick));
+
+  return (
+    new Set(picks).size === picks.length &&
+    others.length <= 1 &&
+    others.every((pick) => isOther(item, pick))
+  );
+};
 
 const isValid = (item: FormItem, value: AnswerValue): boolean => {
   switch (item.kind) {
@@ -40,13 +67,12 @@ const isValid = (item: FormItem, value: AnswerValue): boolean => {
     case FormItemKind.LongText:
       return typeof value === "string" && value.length <= MAX_LONG_TEXT_LENGTH;
     case FormItemKind.SingleChoice:
-      return typeof value === "string" && item.options.includes(value);
-    case FormItemKind.MultiChoice:
       return (
-        Array.isArray(value) &&
-        new Set(value).size === value.length &&
-        value.every((option) => item.options.includes(option))
+        typeof value === "string" &&
+        (isOption(item, value) || isOther(item, value))
       );
+    case FormItemKind.MultiChoice:
+      return Array.isArray(value) && areValidPicks(item, value);
     case FormItemKind.YesNo:
       return typeof value === "boolean";
     default:
@@ -60,13 +86,12 @@ const checkAnswers = (
   form: FormItem[],
   answers: FormAnswer[]
 ): FormAnswer[] => {
-  const given = new Map(
-    answers.map(({ itemId, value }) => [itemId, trimmed(value)])
-  );
+  const given = new Map(answers.map(({ itemId, value }) => [itemId, value]));
   const kept: FormAnswer[] = [];
 
   for (const item of form) {
-    const value = given.get(item.id);
+    const raw = given.get(item.id);
+    const value = raw === undefined ? undefined : trimmed(item, raw);
 
     if (item.kind === FormItemKind.Section) {
       continue;
@@ -117,6 +142,26 @@ export const saveAnswers = async (
   await db
     .insert(guestAnswer)
     .values(answers.map((answer) => ({ ...answer, guestId })));
+};
+
+// What each of the event's guests answered, by guest ID and then question ID.
+export const listEventAnswers = async (
+  db: Database,
+  eventId: string
+): Promise<Map<string, Map<string, AnswerValue>>> => {
+  const rows = await db.query.guestAnswer.findMany({
+    where: { guest: { eventId } },
+    columns: { guestId: true, itemId: true, value: true },
+  });
+  const byGuest = new Map<string, Map<string, AnswerValue>>();
+
+  for (const { guestId, itemId, value } of rows) {
+    const answers = byGuest.get(guestId) ?? new Map<string, AnswerValue>();
+    answers.set(itemId, value);
+    byGuest.set(guestId, answers);
+  }
+
+  return byGuest;
 };
 
 // Every question on the form with what the guest answered.

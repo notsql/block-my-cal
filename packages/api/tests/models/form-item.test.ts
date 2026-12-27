@@ -26,6 +26,11 @@ describe("FormItemKind", () => {
 });
 
 describe("formItemSchema", () => {
+  const issuesWith = (item: unknown) =>
+    formItemSchema
+      .safeParse(item)
+      .error?.issues.map(({ message, path }) => ({ message, path }));
+
   it("fills in what is left out", () => {
     expect(formItemSchema.parse(TEXT)).toEqual({
       kind: "short_text",
@@ -34,6 +39,7 @@ describe("formItemSchema", () => {
       options: [],
       pattern: "",
       patternMessage: "",
+      allowOther: false,
       required: false,
     });
   });
@@ -54,6 +60,7 @@ describe("formItemSchema", () => {
       options: ["Halal", "Vegan"],
       pattern: "",
       patternMessage: "",
+      allowOther: false,
       required: true,
     });
   });
@@ -78,10 +85,31 @@ describe("formItemSchema", () => {
     );
   });
 
-  const issuesWith = (item: unknown) =>
-    formItemSchema
-      .safeParse(item)
-      .error?.issues.map(({ message, path }) => ({ message, path }));
+  it.each(["single_choice", "multi_choice"])(
+    "lets a %s question take other answers",
+    (kind) => {
+      expect(
+        formItemSchema.parse({
+          ...CHOICE,
+          kind,
+          options: ["Small"],
+          allowOther: true,
+        }).allowOther
+      ).toBe(true);
+    }
+  );
+
+  it.each(["section", "short_text", "long_text", "yes_no"])(
+    "refuses other answers on %s",
+    (kind) => {
+      expect(issuesWith({ ...TEXT, kind, allowOther: true })).toEqual([
+        {
+          message: "Only choice questions can allow other answers",
+          path: ["allowOther"],
+        },
+      ]);
+    }
+  );
 
   it.each(["(a+)+$", "["])(
     "refuses a format that is slow or broken (%s)",

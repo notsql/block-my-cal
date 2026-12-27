@@ -9,6 +9,7 @@ import { contextFor } from "./db";
 export interface NewItem {
   // Left out to add at the end; null for the very start.
   afterId?: string | null;
+  allowOther?: boolean;
   description?: string;
   kind?: FormItemKind;
   label?: string;

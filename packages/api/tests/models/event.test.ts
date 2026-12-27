@@ -35,6 +35,60 @@ describe("eventSettingsSchema booking deadline", () => {
   });
 });
 
+describe("eventSettingsSchema start and end times", () => {
+  const issuesWith = (rules: object) =>
+    (parse(rules).error?.issues ?? []).map(({ message, path }) => ({
+      message,
+      path,
+    }));
+  const oneDay = { startsOn: "2027-01-11", endsOn: "2027-01-11" };
+
+  it("takes a time, none, or nothing said", () => {
+    expect(parse({ startTime: "09:30", endTime: null }).data).toMatchObject({
+      startTime: "09:30",
+      endTime: null,
+    });
+    expect(parse({}).success).toBe(true);
+  });
+
+  it.each(["9:30", "25:00", "09:60", "09:30:00", ""])(
+    "refuses %j as a time",
+    (time) => {
+      expect(issuesWith({ startTime: time })).toMatchObject([
+        { path: ["startTime"] },
+      ]);
+      expect(issuesWith({ endTime: time })).toMatchObject([
+        { path: ["endTime"] },
+      ]);
+    }
+  );
+
+  it.each(["09:30", "09:00"])(
+    "refuses a one-day event from 09:30 to %s",
+    (endTime) => {
+      expect(issuesWith({ ...oneDay, startTime: "09:30", endTime })).toEqual([
+        { message: "End after the start time", path: ["endTime"] },
+      ]);
+    }
+  );
+
+  it("takes an earlier end time on a later day", () => {
+    expect(parse({ startTime: "18:00", endTime: "09:00" }).data).toMatchObject({
+      startTime: "18:00",
+      endTime: "09:00",
+    });
+  });
+});
+
+describe("eventSettingsSchema thank-you message", () => {
+  it("is trimmed, and takes up to 5000 characters", () => {
+    expect(
+      parse({ thankYouMessage: " Thanks!\n\nSee you. \n" }).data
+    ).toMatchObject({ thankYouMessage: "Thanks!\n\nSee you." });
+    expect(parse({ thankYouMessage: "a".repeat(5001) }).success).toBe(false);
+  });
+});
+
 describe("eventSettingsSchema email rules", () => {
   it("trims, lowercases and drops duplicates from the allowed emails", () => {
     const parsed = parse({

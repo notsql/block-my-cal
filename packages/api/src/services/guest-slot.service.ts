@@ -9,7 +9,12 @@ import { assignImmediate, feasibleStarts } from "../scheduling/assign";
 import { assignBulk } from "../scheduling/bulk";
 import type { DraftMeeting, Snapshot } from "../scheduling/types";
 import type { BookableEvent } from "./event.service";
-import { eventNotFound, findBookableEvent, findEvent } from "./event.service";
+import {
+  eventNotFound,
+  findBookableEvent,
+  findEvent,
+  guestsMayChange,
+} from "./event.service";
 import {
   findGuestStatusByToken,
   guestLink,
@@ -61,6 +66,9 @@ const BOOKED: GuestStatus[] = [
 const isPastDeadline = (found: BookableEvent, now: Date): boolean =>
   found.bulkDeadline !== null && now >= found.bulkDeadline;
 
+const takesLateChanges = (found: BookableEvent): boolean =>
+  found.allowLateChanges && guestsMayChange(found);
+
 // Whether an open event lets a guest who already has this status choose again after its
 // deadline. Without a status they are new, and nobody new gets in then.
 const allowsLateChange = (
@@ -68,7 +76,7 @@ const allowsLateChange = (
   status: GuestStatus | undefined
 ): boolean =>
   found.status === EventStatus.Open &&
-  found.allowLateChanges &&
+  takesLateChanges(found) &&
   status !== undefined &&
   BOOKED.includes(status);
 
@@ -296,7 +304,7 @@ export const scheduleWaitingGuests = async (
     // Hashed before the writes, so the new links are stored in the same round trip.
     const canChooseAgain =
       found.status === EventStatus.Open &&
-      (found.allowLateChanges || !isPastDeadline(found, request.now));
+      (takesLateChanges(found) || !isPastDeadline(found, request.now));
     const issued = canChooseAgain
       ? await issueGuestTokens(newlyUnplaced.map(({ id }) => id))
       : [];

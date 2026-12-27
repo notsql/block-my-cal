@@ -66,10 +66,18 @@ export const answerKind = (
     case GoogleType.Radio:
     case GoogleType.DropDown:
     case GoogleType.Rating: {
-      return choiceOf(FormItemKind.SingleChoice, entry.options);
+      return choiceOf(
+        FormItemKind.SingleChoice,
+        entry.options,
+        entry.offersOther
+      );
     }
     case GoogleType.Checkboxes: {
-      return choiceOf(FormItemKind.MultiChoice, entry.options);
+      return choiceOf(
+        FormItemKind.MultiChoice,
+        entry.options,
+        entry.offersOther
+      );
     }
     case GoogleType.Scale: {
       const [firstLabel = "", lastLabel = ""] = entry.labels;

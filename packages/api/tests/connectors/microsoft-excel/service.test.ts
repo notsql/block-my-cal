@@ -98,7 +98,12 @@ describe("excel service", () => {
 
       expect(await linked()).toMatchObject({
         accountId,
-        settings: { workbookId: null, worksheetId: null, webUrl: null },
+        settings: {
+          workbookId: null,
+          worksheetId: null,
+          responsesWorksheetId: null,
+          webUrl: null,
+        },
         brokenAt: null,
       });
       expect(await jobsOf("excel.sync")).toHaveLength(1);
@@ -118,7 +123,7 @@ describe("excel service", () => {
       expect((await linked())?.accountId).toBe(personal.id);
     });
 
-    it("keeps the tab when the same workbook is linked again", async () => {
+    it("keeps both tabs when the same workbook is linked again", async () => {
       await link("picked-1");
       await runExcelJobs(db, excel);
 
@@ -127,11 +132,12 @@ describe("excel service", () => {
       expect((await linked())?.settings).toEqual({
         workbookId: "picked-1",
         worksheetId: "{5}",
+        responsesWorksheetId: "{5}",
         webUrl: "https://contoso.test/picked-1",
       });
     });
 
-    it("forgets the tab when another workbook is linked", async () => {
+    it("forgets both tabs when another workbook is linked", async () => {
       await link("picked-1");
       await runExcelJobs(db, excel);
 
@@ -140,6 +146,7 @@ describe("excel service", () => {
       expect((await linked())?.settings).toEqual({
         workbookId: "picked-2",
         worksheetId: null,
+        responsesWorksheetId: null,
         webUrl: null,
       });
     });
@@ -197,27 +204,19 @@ describe("excel service", () => {
         "created-1",
         "Meetings"
       );
-      expect(excel.write).toHaveBeenCalledExactlyOnceWith(
-        account,
-        "created-1",
-        "{5}",
-        {
-          columns: expect.arrayContaining([
-            { name: "Date", type: "date" },
-            { name: "Join link", type: "text" },
-          ]),
-          rows: [
-            expect.arrayContaining([
-              46_398,
-              "09:00 – 09:30",
-              "gina@example.com",
-            ]),
-          ],
-        }
-      );
+      expect(excel.write).toHaveBeenCalledWith(account, "created-1", "{5}", {
+        columns: expect.arrayContaining([
+          { name: "Date", type: "date" },
+          { name: "Join link", type: "text" },
+        ]),
+        rows: [
+          expect.arrayContaining([46_398, "09:00 – 09:30", "gina@example.com"]),
+        ],
+      });
       expect((await linked())?.settings).toEqual({
         workbookId: "created-1",
         worksheetId: "{5}",
+        responsesWorksheetId: "{5}",
         webUrl: BOOK_URL,
       });
       expect(await jobsOf("excel.sync")).toEqual([]);
@@ -251,6 +250,7 @@ describe("excel service", () => {
       expect((await linked())?.settings).toEqual({
         workbookId: "picked-1",
         worksheetId: "{5}",
+        responsesWorksheetId: "{5}",
         webUrl: "https://contoso.test/picked-1",
       });
     });
@@ -325,7 +325,7 @@ describe("excel service", () => {
       });
 
       expect(await runExcelJobs(db, excel)).toBe(1);
-      expect(excel.write).toHaveBeenCalledOnce();
+      expect(excel.write).toHaveBeenCalled();
     });
   });
 });

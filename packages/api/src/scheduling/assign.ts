@@ -1,3 +1,4 @@
+import { isDuringEvent } from "./event-bounds";
 import { formPanel } from "./panel";
 import { choosePlace } from "./rooms";
 import { gridSlots, isGridStart, slotLength } from "./slots";
@@ -27,7 +28,11 @@ const joinOption = (
     indexOf(snapshot).bySlotAndTeams.get(slotAndTeamsKey(slot.startsAt, key)) ??
     [];
   const open = sameSlotAndTeams
-    .filter((candidate) => candidate.guestCount < snapshot.event.groupCap)
+    .filter(
+      (candidate) =>
+        candidate.guestCount < snapshot.event.groupCap &&
+        isDuringEvent(snapshot.event, candidate)
+    )
     .sort((a, b) => compareIds(a.id, b.id));
   const [meeting] = open;
 
@@ -55,6 +60,10 @@ const newPanelOption = (
   slot: Range,
   key: string
 ): Option | null => {
+  if (!isDuringEvent(snapshot.event, slot)) {
+    return null;
+  }
+
   // The room is the cheaper check, so a slot with none free skips forming a panel.
   const place = choosePlace(snapshot, slot);
 
@@ -89,6 +98,7 @@ const newPanelOption = (
 
 // Whether a new meeting could be formed at the slot, without weighing its load.
 const canFormPanel = (snapshot: Snapshot, slot: Range, key: string): boolean =>
+  isDuringEvent(snapshot.event, slot) &&
   choosePlace(snapshot, slot) !== null &&
   formPanel(snapshot, slot, teamsOfKey(key)) !== null;
 

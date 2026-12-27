@@ -4,16 +4,22 @@ import { z } from "zod";
 const text = z.string().catch("");
 const list = z.array(z.unknown()).catch([]);
 
-const optionSchema = list.transform(([label, , , , isOther]) =>
-  isOther === 1 ? "Other" : text.parse(label)
-);
+const optionSchema = list.transform(([label, , , , isOther]) => ({
+  isOther: isOther === 1,
+  label: text.parse(label),
+}));
 
 const entrySchema = list.transform((entry) => {
-  const [, options, required, labels, validation] = entry;
+  const [, choices, required, labels, validation] = entry;
+  const options = z.array(optionSchema).catch([]).parse(choices);
 
   return {
     labels: z.array(text).catch([]).parse(labels),
-    options: z.array(optionSchema).catch([]).parse(options),
+    // Whether guests can give an answer of their own.
+    offersOther: options.some(({ isOther }) => isOther),
+    options: options
+      .filter(({ isOther }) => !isOther)
+      .map(({ label }) => label),
     required: required === 1,
     // Only a grid's row says so.
     takesSeveral: list.parse(entry[11])[0] === 1,

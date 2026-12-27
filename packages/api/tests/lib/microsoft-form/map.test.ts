@@ -133,6 +133,7 @@ describe("toImportedForm", () => {
         options: [],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
         required: false,
         ...expected,
       });
@@ -212,6 +213,7 @@ describe("toImportedForm", () => {
             options: [],
             pattern: "",
             patternMessage: "",
+            allowOther: false,
             required: false,
           },
         ],
@@ -274,6 +276,7 @@ describe("toImportedForm", () => {
         options: ["Good", "Fine", "Bad"],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
       };
       expect(skipped).toEqual([]);
       expect(items).toHaveLength(4);
@@ -409,13 +412,21 @@ describe("toImportedForm", () => {
       ]);
     });
 
-    it("end with Other when guests can give their own answer", () => {
+    it("leave out Other, which the question allows instead", () => {
       expect(
-        optionsOf({ ...choices("Red", "Blue"), AllowOtherAnswer: true })
-      ).toEqual(["Red", "Blue", "Other"]);
-      expect(
-        optionsOf({ ...choices("Red", "Other"), AllowOtherAnswer: true })
-      ).toEqual(["Red", "Other"]);
+        itemOf(
+          microsoftQuestion("Choice", "Pick", {
+            ...choices("Red", "Blue"),
+            AllowOtherAnswer: true,
+          })
+        )
+      ).toMatchObject({ allowOther: true, options: ["Red", "Blue"] });
+    });
+
+    it("have Other when there would be none without it", () => {
+      expect(optionsOf({ ...choices(), AllowOtherAnswer: true })).toEqual([
+        "Other",
+      ]);
     });
 
     it("are cut to 200 characters, and stop at 100", () => {
@@ -506,6 +517,7 @@ describe("toImportedForm", () => {
           options: [],
           pattern: "",
           patternMessage: "",
+          allowOther: false,
           required: false,
         },
       ],

@@ -17,8 +17,10 @@ import {
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
+  insertBlock,
   insertEvent,
   insertGuest,
+  insertMeeting,
   insertTeam,
   WEB_URL,
 } from "../helpers/db";
@@ -29,6 +31,7 @@ import {
   lastEmailedGuest,
   meetingsOf,
   NOW,
+  setAllowChanges,
   setLateChanges,
   setUpBookableEvent,
   slot,
@@ -103,6 +106,66 @@ describe("guest slot service", () => {
       await expect(
         listSlots(db, { slug, teamIds: [techId], now: NOW })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("listSlots on an event with start and end times", () => {
+    const list = async () =>
+      await listSlots(db, { slug, teamIds: [techId], now: NOW });
+
+    // 09:30 and 10:45 in Singapore are 01:30Z and 02:45Z.
+    it("lists only interviews that start and finish while it is on", async () => {
+      await setUp({
+        startsOn: "2027-01-11",
+        endsOn: "2027-01-11",
+        startTime: "09:30",
+        endTime: "10:45",
+      });
+
+      expect(await list()).toEqual([slot("01:30"), slot("02:00")]);
+    });
+
+    it("bounds the whole event, not each of its days", async () => {
+      const last = "2027-01-12";
+      await setUp({
+        startsOn: "2027-01-11",
+        endsOn: last,
+        startTime: "09:30",
+        endTime: "10:00",
+      });
+      await insertBlock(db, {
+        eventId,
+        memberId: host.id,
+        startsAt: `${last}T01:00:00Z`,
+        endsAt: `${last}T03:00:00Z`,
+      });
+
+      expect(await list()).toEqual([
+        slot("01:30"),
+        slot("02:00"),
+        slot("02:30"),
+        slot("01:00", last),
+        slot("01:30", last),
+      ]);
+    });
+
+    it("opens at its start time when it has no end date", async () => {
+      await setUp({ endsOn: null, startTime: "10:00" });
+
+      expect(await list()).toEqual([slot("02:00"), slot("02:30")]);
+    });
+
+    it("offers no group meeting an organiser put outside it", async () => {
+      await setUp({ groupCap: 2, startTime: "10:00" });
+      await insertMeeting(db, {
+        eventId,
+        startsAt: "2027-01-11T01:00:00Z",
+        endsAt: "2027-01-11T01:30:00Z",
+        hosts: [host],
+        teamIds: [techId],
+      });
+
+      expect(await list()).toEqual([slot("02:00"), slot("02:30")]);
     });
   });
 
@@ -408,11 +471,14 @@ describe("guest slot service", () => {
       "once the deadline is reached in %s mode",
       (mode) => {
         // Two waiting guests who want the same time, so only the first gets a meeting.
-        const scheduleLate = async () => {
+        // The rules are set once they have booked, as those asking for verified emails would
+        // otherwise need a code first.
+        const scheduleLate = async (setRules?: () => Promise<void>) => {
           const gina = await submit("gina@example.com", [slot("01:00")]);
           const hal = await submit("hal@example.com", [slot("01:00")]);
           await submittedFirst(gina.id);
           await db.update(event).set({ mode });
+          await setRules?.();
           const before = (await emailsSent(db)).length;
 
           const result = await schedule(new Date("2027-01-10T12:00:00Z"));
@@ -436,15 +502,41 @@ describe("guest slot service", () => {
         });
 
         it("sends them a new link when guests can still change their times", async () => {
-          await setLateChanges(db, true);
-
-          const { hal, text } = await scheduleLate();
+          const { hal, text } = await scheduleLate(
+            async () => await setLateChanges(db, true)
+          );
 
           expect(text).toMatch(TOKEN_IN_LINK);
           expect((await lastEmailedGuest(db)).id).toBe(hal.id);
         });
+
+        it("sends no link when guests cannot change a booking at all", async () => {
+          const { text } = await scheduleLate(async () => {
+            await setLateChanges(db, true);
+            await setAllowChanges(db, false);
+          });
+
+          expect(text).not.toMatch(TOKEN_IN_LINK);
+        });
       }
     );
+
+    it("does not place a guest at a time now outside the event", async () => {
+      const gina = await submit("gina@example.com", [slot("01:00")]);
+      const hal = await submit("hal@example.com", [
+        slot("01:00"),
+        slot("02:00"),
+      ]);
+      // 10:00 in Singapore is 02:00Z.
+      await db.update(event).set({ startTime: "10:00", bulkDeadline: null });
+
+      expect(await schedule()).toEqual({ scheduled: 1, unplaced: 1 });
+      expect(await statusOf(gina.id)).toBe("unassigned");
+      expect(await statusOf(hal.id)).toBe("drafted");
+      expect(
+        (await meetingsOf(db, eventId)).map(({ startsAt }) => startsAt)
+      ).toEqual([slot("02:00")]);
+    });
 
     it("does not email a guest who was already unassigned", async () => {
       const gina = await submit("gina@example.com", [slot("01:00")]);

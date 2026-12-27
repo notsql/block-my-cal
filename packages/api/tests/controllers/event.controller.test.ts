@@ -166,6 +166,108 @@ describe("event controller", () => {
     });
   });
 
+  describe("times, thank-you message and booking changes", () => {
+    const SETTINGS = {
+      startTime: "09:30",
+      endTime: "17:00",
+      thankYouMessage: "Thanks!",
+      allowChanges: false,
+    };
+
+    const create = async (rules = {}) =>
+      await call(
+        appRouter.event.create,
+        { ...eventSettings, ...rules },
+        { context: contextFor(db, alice) }
+      );
+
+    const update = async (eventId: string, rules = {}) =>
+      await call(
+        appRouter.event.update,
+        { eventId, ...eventSettings, ...rules },
+        { context: contextFor(db, alice) }
+      );
+
+    const get = async (eventId: string) =>
+      await call(
+        appRouter.event.get,
+        { eventId },
+        { context: contextFor(db, alice) }
+      );
+
+    it("start as whole days, no message and changes switched on", async () => {
+      const { id } = await create();
+
+      // The organiser's own choice, even though this event's guests cannot change theirs.
+      expect(await get(id)).toMatchObject({
+        startTime: null,
+        endTime: null,
+        thankYouMessage: "",
+        allowChanges: true,
+        verifyEmail: false,
+      });
+    });
+
+    it("are stored, and stay as they are when an update leaves them out", async () => {
+      const { id } = await create(SETTINGS);
+      expect(await get(id)).toMatchObject(SETTINGS);
+
+      await update(id, { name: "Renamed" });
+      expect(await get(id)).toMatchObject({ ...SETTINGS, name: "Renamed" });
+    });
+
+    it("can be changed and cleared", async () => {
+      const { id } = await create(SETTINGS);
+      const cleared = {
+        startTime: null,
+        endTime: null,
+        thankYouMessage: "",
+        allowChanges: true,
+      };
+
+      await update(id, cleared);
+
+      expect(await get(id)).toMatchObject(cleared);
+    });
+
+    it("keep no end time without an end date", async () => {
+      const created = await create({ ...SETTINGS, endsOn: null });
+      const updated = await create(SETTINGS);
+      await update(updated.id, { ...SETTINGS, endsOn: null });
+
+      for (const { id } of [created, updated]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one event after another.
+        expect(await get(id)).toMatchObject({
+          startTime: "09:30",
+          endTime: null,
+        });
+      }
+    });
+
+    it("refuse an update that ends a one-day event before it starts", async () => {
+      const { id } = await create();
+
+      await expect(
+        update(id, {
+          endsOn: eventSettings.startsOn,
+          startTime: "17:00",
+          endTime: "09:30",
+        })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("leave the message out of the list of events", async () => {
+      await create(SETTINGS);
+
+      const [listed] = await call(appRouter.event.list, undefined, {
+        context: contextFor(db, alice),
+      });
+
+      expect(listed).toMatchObject({ allowChanges: false });
+      expect(listed).not.toHaveProperty("thankYouMessage");
+    });
+  });
+
   describe("time changes after the deadline", () => {
     const create = async (rules = {}) =>
       await call(

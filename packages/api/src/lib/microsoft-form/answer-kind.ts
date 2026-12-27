@@ -44,10 +44,8 @@ export const answerKind = ({
         info.ChoiceType === MULTIPLE_ANSWERS
           ? FormItemKind.MultiChoice
           : FormItemKind.SingleChoice,
-        [
-          ...info.Choices.map(({ Description }) => Description),
-          ...(info.AllowOtherAnswer ? ["Other"] : []),
-        ]
+        info.Choices.map(({ Description }) => Description),
+        info.AllowOtherAnswer
       );
     }
     case "Question.Rating": {

@@ -190,7 +190,7 @@ describe("calendar service", () => {
       eventId,
       kind: "google-sheets",
       accountId,
-      settings: { spreadsheetId: null, tabId: null },
+      settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
     });
     await link();
     await acceptedMeeting();

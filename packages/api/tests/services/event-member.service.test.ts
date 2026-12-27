@@ -30,7 +30,7 @@ import {
 import { changeMemberAsLockIsTaken } from "../helpers/event-lock";
 import { emailRecipients, emailsSent } from "../helpers/guest";
 
-const INVITE_LINK = /\/invite\/(?<token>[A-Za-z0-9_-]{43})/u;
+const INVITE_LINK = /\/invite\/(?<token>[A-Za-z0-9_-]{22})/u;
 
 const ORGANISERS_ONLY = /Only organisers can do this$/u;
 

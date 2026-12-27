@@ -1,4 +1,4 @@
-const TOKEN_BYTES = 32;
+const TOKEN_BYTES = 16;
 
 // Links carry the token; the database keeps only its SHA-256, so a leaked database leaks no working links.
 export const hashToken = async (token: string): Promise<string> => {

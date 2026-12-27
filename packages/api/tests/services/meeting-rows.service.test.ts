@@ -24,6 +24,7 @@ const COLUMNS = [
   },
   { name: "Teams", type: "text" },
   { name: "Hosts", type: "text" },
+  { name: "Host emails", type: "text" },
   { name: "Guests", type: "text" },
   { name: "Guest emails", type: "text" },
   { name: "Room", type: "text" },
@@ -112,6 +113,7 @@ describe("meetingTable", () => {
         "Sent",
         "Tech",
         "alice",
+        "alice@example.com",
         "Gina",
         "gina@example.com",
         "Room 1",
@@ -124,6 +126,7 @@ describe("meetingTable", () => {
         "Cancelled",
         "Design",
         "bob",
+        "bob@example.com",
         "Hugo",
         "hugo@example.com",
         "",
@@ -131,6 +134,39 @@ describe("meetingTable", () => {
         "",
       ],
     ]);
+  });
+
+  it("lists the hosts' addresses in the same order as their names", async () => {
+    const found = await insertEvent(db);
+    const [zoe, adam] = await Promise.all([
+      createUser(db, "zoe"),
+      createUser(db, "adam"),
+    ]);
+    const hosts = await Promise.all(
+      [zoe, adam].map((user) =>
+        insertMember(db, {
+          eventId: found.id,
+          user,
+          role: "host",
+          status: "active",
+        })
+      )
+    );
+    await insertMeeting(db, {
+      eventId: found.id,
+      startsAt: "2027-01-11T01:00:00Z",
+      endsAt: "2027-01-11T01:30:00Z",
+      hosts,
+    });
+
+    const { columns, rows } = await meetingTable(db, found);
+    const at = columns.findIndex(({ name }) => name === "Hosts");
+    const names = String(rows[0]?.[at]).split(", ");
+
+    expect(names.toSorted()).toEqual(["adam", "zoe"]);
+    expect(rows[0]?.[at + 1]).toBe(
+      names.map((name) => `${name}@example.com`).join(", ")
+    );
   });
 
   it("dates a meeting by the event's day when UTC is still on the day before", async () => {

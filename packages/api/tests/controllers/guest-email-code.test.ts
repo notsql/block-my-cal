@@ -80,7 +80,7 @@ describe("guest booking with email verification", () => {
     const verified = await verifyCode(await emailedCode());
     const booked = await submit(verified.proof);
 
-    expect(verified).toEqual({ proof: expect.any(String) });
+    expect(verified).toEqual({ draft: null, proof: expect.any(String) });
     expect(booked).toMatchObject({
       email: "gina@example.com",
       status: "drafted",

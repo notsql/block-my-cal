@@ -203,6 +203,7 @@ describe("form controller", () => {
         options: [],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
         required: false,
         answerCount: 0,
       });
@@ -279,6 +280,7 @@ describe("form controller", () => {
         options: ["Small", "Large"],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
         required: true,
         answerCount: 0,
       });

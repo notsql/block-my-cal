@@ -2,7 +2,7 @@ import { formMessageSchema } from "@bmc/models/event";
 import { formItemSchema, MAX_LABEL_LENGTH } from "@bmc/models/form-item";
 import { z } from "zod";
 
-import { eventProcedure } from "../index";
+import { eventProcedure, syncsEventSheet } from "../index";
 import { readFormLink } from "../lib/form-link";
 import { idSchema } from "../lib/id";
 import { setFormMessage } from "../services/event.service";
@@ -29,6 +29,7 @@ export const formController = {
       async ({ context }) => await listForm(context.db, context.member.eventId)
     ),
   create: eventProcedure
+    .use(syncsEventSheet)
     .input(
       eventIdInput
         // Null for the very start; left out for the end.
@@ -44,6 +45,7 @@ export const formController = {
         })
     ),
   import: eventProcedure
+    .use(syncsEventSheet)
     .input(
       eventIdInput
         .extend({
@@ -73,15 +75,19 @@ export const formController = {
       })
     )
     .handler(async ({ input }) => await readFormLink(input.url)),
-  update: eventProcedure.input(itemInput.and(formItemSchema)).handler(
-    async ({ context, input: { itemId, eventId: _eventId, ...settings } }) =>
-      await updateFormItem(context.db, {
-        eventId: context.member.eventId,
-        itemId,
-        settings,
-      })
-  ),
+  update: eventProcedure
+    .use(syncsEventSheet)
+    .input(itemInput.and(formItemSchema))
+    .handler(
+      async ({ context, input: { itemId, eventId: _eventId, ...settings } }) =>
+        await updateFormItem(context.db, {
+          eventId: context.member.eventId,
+          itemId,
+          settings,
+        })
+    ),
   remove: eventProcedure
+    .use(syncsEventSheet)
     .input(itemInput)
     .handler(async ({ context, input }) => {
       await removeFormItem(context.db, {
@@ -90,6 +96,7 @@ export const formController = {
       });
     }),
   move: eventProcedure
+    .use(syncsEventSheet)
     .input(itemInput.extend({ afterId: idSchema("itm").nullable() }))
     .handler(
       async ({ context, input }) =>

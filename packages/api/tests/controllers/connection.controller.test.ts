@@ -72,7 +72,11 @@ describe("connection procedures", () => {
         accountEmail: "alice.work@gmail.com",
         brokenAt: null,
         kind: "google-sheets",
-        settings: { spreadsheetId: "picked-1", tabId: null },
+        settings: {
+          spreadsheetId: "picked-1",
+          tabId: null,
+          responsesTabId: null,
+        },
       },
     ]);
 
@@ -158,7 +162,12 @@ describe("connection procedures", () => {
         accountEmail: "alice@contoso.com",
         brokenAt: null,
         kind: "microsoft-excel",
-        settings: { workbookId: "picked-1", worksheetId: null, webUrl: null },
+        settings: {
+          workbookId: "picked-1",
+          worksheetId: null,
+          responsesWorksheetId: null,
+          webUrl: null,
+        },
       },
     ]);
     expect(await jobKinds()).toEqual(["excel.sync"]);

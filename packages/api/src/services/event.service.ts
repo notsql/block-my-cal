@@ -6,7 +6,12 @@ import { eventMember } from "@bmc/db/schema/event-member";
 import type { NamedEvent } from "@bmc/models/account";
 import type { ConnectorKind } from "@bmc/models/connector";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
-import { EventStatus } from "@bmc/models/event";
+import {
+  END_TIME_RULE,
+  EventAccess,
+  EventStatus,
+  endsAfterItStarts,
+} from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
 import type { AnyColumn } from "drizzle-orm";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -33,6 +38,7 @@ export const eventNotFound = () =>
 export type BookableEvent = Pick<
   Event,
   | "access"
+  | "allowChanges"
   | "allowLateChanges"
   | "allowedEmails"
   | "bulkDeadline"
@@ -52,6 +58,7 @@ export const bookableColumns = {
   status: true,
   maxTeams: true,
   bulkDeadline: true,
+  allowChanges: true,
   allowLateChanges: true,
   allowedEmails: true,
   verifyEmail: true,
@@ -63,6 +70,17 @@ export const requiresVerification = ({
   verifyEmail,
 }: Pick<Event, "allowedEmails" | "verifyEmail">): boolean =>
   verifyEmail || allowedEmails.length > 0;
+
+// Whether guests really can change a booking: only when their address is proven, by an
+// invitation sent to it or by a code.
+export const guestsMayChange = (
+  found: Pick<
+    Event,
+    "access" | "allowChanges" | "allowedEmails" | "verifyEmail"
+  >
+): boolean =>
+  found.allowChanges &&
+  (found.access === EventAccess.InviteOnly || requiresVerification(found));
 
 export const findEvent = async (
   db: Database,
@@ -134,6 +152,10 @@ export const findEngineEvent = async (
       hostsPerTeam: true,
       requireRoom: true,
       autoReassign: true,
+      startsOn: true,
+      startTime: true,
+      endsOn: true,
+      endTime: true,
     },
   });
 
@@ -147,17 +169,19 @@ export const lockEvent = async (
   );
 };
 
-// The creator becomes the event's first organiser in the same transaction. The member row is
-// written here rather than through eventMember, which itself depends on this service.
-// Settings arrive as typed; the deadline becomes an exact moment in the event's zone.
+// Settings arrive as typed; the deadline becomes an exact moment in the event's zone, and an
+// end time means nothing without an end date. Those left out are undefined, which writes nothing.
 const toColumns = (settings: EventSettings) => ({
   ...settings,
+  endTime: settings.endsOn === null ? null : settings.endTime,
   bulkDeadline:
     settings.bulkDeadline === null
       ? null
       : zonedToInstant(settings.bulkDeadline, settings.timeZone),
 });
 
+// The creator becomes the event's first organiser in the same transaction. The member row is
+// written here rather than through eventMember, which itself depends on this service.
 export const createEvent = async (
   db: Database,
   creator: { id: string; email: string },
@@ -193,8 +217,10 @@ export const createEvent = async (
   });
 };
 
-// Without the message, which can be long and is not for lists.
-type ListedEvent = Omit<Event, "formMessage"> & { role: MemberRole };
+// Without the messages, which can be long and are not for lists.
+type ListedEvent = Omit<Event, "formMessage" | "thankYouMessage"> & {
+  role: MemberRole;
+};
 
 export const listEventsForUser = async (
   db: Database,
@@ -203,7 +229,7 @@ export const listEventsForUser = async (
   const membership = { userId, status: MemberStatus.Active };
   const events = await db.query.event.findMany({
     where: { members: membership },
-    columns: { formMessage: false },
+    columns: { formMessage: false, thankYouMessage: false },
     with: { members: { where: membership, columns: { role: true } } },
     orderBy: { createdAt: "desc", id: "desc" },
   });
@@ -319,15 +345,30 @@ export const updateEvent = async (
   settings: EventSettings
 ): Promise<Event> =>
   await db.transaction(async (tx) => {
-    // The update is sent behind the lock on the same connection, so it runs once it is held.
-    const [, [updated]] = await Promise.all([
+    // The read is sent behind the lock on the same connection, so it runs once it is held.
+    const [, current] = await Promise.all([
       lockEvent(tx, eventId),
-      tx
-        .update(event)
-        .set(toColumns(settings))
-        .where(eq(event.id, eventId))
-        .returning(),
+      findEvent(tx, eventId),
     ]);
+
+    if (!current) {
+      throw eventNotFound();
+    }
+
+    const columns = toColumns(settings);
+    const { startTime = current.startTime, endTime = current.endTime } =
+      columns;
+
+    // Times that were left out stay as stored, which the settings' own rules cannot see.
+    if (!endsAfterItStarts({ ...columns, startTime, endTime })) {
+      throw moduleError("event", "BAD_REQUEST", END_TIME_RULE);
+    }
+
+    const [updated] = await tx
+      .update(event)
+      .set(columns)
+      .where(eq(event.id, eventId))
+      .returning();
 
     if (!updated) {
       throw eventNotFound();
@@ -442,16 +483,27 @@ export const publicEventQuery = {
     maxTeams: true,
     timeZone: true,
     startsOn: true,
+    startTime: true,
     endsOn: true,
+    endTime: true,
     bulkDeadline: true,
     allowLateChanges: true,
     formMessage: true,
+    thankYouMessage: true,
     status: true,
   },
   extras: {
     // As requiresVerification, in SQL so that the allowed list is never read here.
     verifyEmail: (t: { allowedEmails: AnyColumn; verifyEmail: AnyColumn }) =>
       sql<boolean>`(${t.verifyEmail} or cardinality(${t.allowedEmails}) > 0)`,
+    // As guestsMayChange.
+    allowChanges: (t: {
+      access: AnyColumn;
+      allowChanges: AnyColumn;
+      allowedEmails: AnyColumn;
+      verifyEmail: AnyColumn;
+    }) =>
+      sql<boolean>`(${t.allowChanges} and (${t.access} = ${EventAccess.InviteOnly} or ${t.verifyEmail} or cardinality(${t.allowedEmails}) > 0))`,
   },
   with: {
     form: {
@@ -461,6 +513,7 @@ export const publicEventQuery = {
         label: true,
         description: true,
         options: true,
+        allowOther: true,
         pattern: true,
         patternMessage: true,
         required: true,

@@ -30,6 +30,8 @@ const sheetsSettings = z.object({
   spreadsheetId: z.string().nullable(),
   // The tab meetings are written to; an ID, so renaming the tab does not lose it.
   tabId: z.number().int().nullable(),
+  // The same for the tab guests' responses are written to. Older links have none stored.
+  responsesTabId: z.number().int().nullable().default(null),
 });
 
 const excelSettings = z.object({
@@ -37,6 +39,8 @@ const excelSettings = z.object({
   workbookId: z.string().nullable(),
   // The tab meetings are written to; an ID, so renaming the tab does not lose it.
   worksheetId: z.string().nullable(),
+  // The same for the tab guests' responses are written to. Older links have none stored.
+  responsesWorksheetId: z.string().nullable().default(null),
   // Where the workbook opens in a browser. Microsoft gives it on the first sync.
   webUrl: z.string().nullable(),
 });

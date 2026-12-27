@@ -37,6 +37,8 @@ import {
   lastEmailedToken,
   meetingsOf,
   NOW,
+  requireVerifiedEmails,
+  setAllowChanges,
   setLateChanges,
   setUpBookableEvent,
   slot,
@@ -70,6 +72,9 @@ vi.mock("../../src/services/guest.service", async (importOriginal) => {
     },
   };
 });
+
+// Wording that tells a guest they can change their booking.
+const PROMISES_CHANGE = /(?:how you|you can|view or|to) change/iu;
 
 describe("guest booking service", () => {
   let db: Database;
@@ -326,6 +331,7 @@ describe("guest booking service", () => {
 
       it("refuses a guest's changes after it, keeping what they had, but lets them cancel", async () => {
         await submitAt(BEFORE);
+        await requireVerifiedEmails(db);
         const guest = await guestByToken();
         const before = [await getBooking(db, guest.id), await liveMeetings()];
 
@@ -441,6 +447,16 @@ describe("guest booking service", () => {
         }
       );
 
+      it("refuses an unassigned guest after it when they cannot change a booking at all", async () => {
+        await setLateChanges(db, true);
+        await setAllowChanges(db, false);
+        const guest = await insertGuest(db, { eventId, status: "unassigned" });
+
+        await expect(changeAt(AFTER, guest.id)).rejects.toMatchObject(
+          DEADLINE_PASSED
+        );
+      });
+
       it.each(["sent", "accepted", "cancelled"] as const)(
         "still refuses changes from a guest who is %s when they are allowed after it",
         async (status) => {
@@ -469,10 +485,170 @@ describe("guest booking service", () => {
     }
   );
 
+  describe.each(["immediate", "bulk"] as const)(
+    "on an event with start and end times in %s mode",
+    (mode) => {
+      // 09:30 and 10:45 in Singapore are 01:30Z and 02:45Z.
+      const OUTSIDE = [slot("01:00"), slot("02:30")];
+
+      beforeEach(async () => {
+        await setUp({
+          mode,
+          startsOn: "2027-01-11",
+          endsOn: "2027-01-11",
+          startTime: "09:30",
+          endTime: "10:45",
+        });
+      });
+
+      it("books no interview that starts before it opens or finishes after it ends", async () => {
+        for (const start of OUTSIDE) {
+          // biome-ignore lint/performance/noAwaitInLoops: one time after another.
+          await expect(
+            submit("gina@example.com", [start])
+          ).rejects.toMatchObject({ code: "CONFLICT" });
+        }
+
+        expect(await db.query.guest.findMany()).toEqual([]);
+        expect(await liveMeetings()).toEqual([]);
+        expect(await submit("gina@example.com", [slot("01:30")])).toMatchObject(
+          { slotStarts: [slot("01:30")] }
+        );
+      });
+
+      it("moves no guest to one either", async () => {
+        await submit("gina@example.com", [slot("02:00")]);
+        await requireVerifiedEmails(db);
+        const guest = await guestByToken();
+
+        for (const start of OUTSIDE) {
+          // biome-ignore lint/performance/noAwaitInLoops: one time after another.
+          await expect(
+            changeChoices(db, {
+              eventId,
+              guestId: guest.id,
+              token: "tok_from_the_email",
+              teamIds: [techId],
+              slotStarts: [start],
+              now: NOW,
+              webUrl: WEB_URL,
+            })
+          ).rejects.toMatchObject({ code: "CONFLICT" });
+        }
+
+        expect(await getBooking(db, guest.id)).toMatchObject({
+          slotStarts: [slot("02:00")],
+        });
+      });
+    }
+  );
+
+  describe("when guests cannot change a booking", () => {
+    const CHANGE_REFUSED = {
+      code: "FORBIDDEN",
+      message: expect.stringContaining(
+        "This event doesn't let guests change their booking"
+      ),
+    };
+
+    const choose = async (guestId: string) =>
+      await changeChoices(db, {
+        eventId,
+        guestId,
+        token: "tok_from_the_email",
+        teamIds: [techId],
+        slotStarts: [slot("02:30")],
+        now: NOW,
+        webUrl: WEB_URL,
+      });
+
+    it.each<[string, "drafted" | "submitted", Partial<NewEvent>, boolean]>([
+      [
+        "submitted, with changes off",
+        "submitted",
+        { verifyEmail: true },
+        false,
+      ],
+      ["drafted, with changes off", "drafted", { verifyEmail: true }, false],
+      [
+        "drafted through an invitation, with changes off",
+        "drafted",
+        { access: "invite_only" },
+        false,
+      ],
+      ["drafted and never verified", "drafted", {}, true],
+    ])(
+      "refuses a guest who is %s, changing nothing",
+      async (_case, status, values, allowed) => {
+        await setUp(values);
+        await setAllowChanges(db, allowed);
+        const guest = await insertGuest(db, { eventId, status });
+        await insertMeeting(db, {
+          eventId,
+          startsAt: "2027-01-11T01:00:00Z",
+          endsAt: "2027-01-11T01:30:00Z",
+          hosts: [host],
+          guestIds: status === "drafted" ? [guest.id] : [],
+          teamIds: [techId],
+        });
+        const before = [await getBooking(db, guest.id), await liveMeetings()];
+
+        await expect(choose(guest.id)).rejects.toMatchObject(CHANGE_REFUSED);
+
+        expect([await getBooking(db, guest.id), await liveMeetings()]).toEqual(
+          before
+        );
+        expect(await emails()).toEqual([]);
+      }
+    );
+
+    it.each(["invited", "unassigned"] as const)(
+      "still lets a guest who is %s choose, promising no later change",
+      async (status) => {
+        await setUp({ access: "invite_only" });
+        await setAllowChanges(db, false);
+        const guest = await insertGuest(db, { eventId, status });
+
+        expect(await choose(guest.id)).toMatchObject({
+          slotStarts: [slot("02:30")],
+          status: "drafted",
+        });
+        expect((await emails()).at(-1)?.text).not.toMatch(PROMISES_CHANGE);
+      }
+    );
+
+    it("does not tell a guest who books that they can change it", async () => {
+      await setUp();
+
+      await submit("gina@example.com", [slot("01:00")]);
+
+      const sent = (await emails()).at(-1);
+      expect(sent?.to).toBe("gina@example.com");
+      expect(sent?.text).toContain("/g/");
+      expect(sent?.text).not.toMatch(PROMISES_CHANGE);
+    });
+
+    it("says so on their own page", async () => {
+      await setUp({ verifyEmail: true });
+      const token = "tok_from_the_email";
+      await insertGuest(db, { eventId, tokenHash: await hashToken(token) });
+      expect((await getBookingByToken(db, token)).event?.allowChanges).toBe(
+        true
+      );
+
+      await setAllowChanges(db, false);
+
+      expect((await getBookingByToken(db, token)).event?.allowChanges).toBe(
+        false
+      );
+    });
+  });
+
   describe("changeChoices", () => {
     it("moves a drafted guest, deleting the meeting they leave", async () => {
       await setUp();
       await submit("gina@example.com", [slot("01:00")]);
+      await requireVerifiedEmails(db);
       const guest = await guestByToken();
 
       const booking = await changeChoices(db, {
@@ -525,6 +701,7 @@ describe("guest booking service", () => {
     it("reads the guest's status under the event lock", async () => {
       await setUp();
       await submit("gina@example.com", [slot("01:00")]);
+      await requireVerifiedEmails(db);
       const guest = await guestByToken();
       locksAtStatusRead.length = 0;
 

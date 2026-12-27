@@ -109,6 +109,7 @@ describe("form.import", () => {
         options: [],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
         required: false,
         answerCount: 0,
       },
@@ -120,6 +121,7 @@ describe("form.import", () => {
         options: ["Vegan", "Halal"],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
         required: true,
         answerCount: 0,
       },
@@ -168,6 +170,7 @@ describe("form.import", () => {
         options: [],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
         required: false,
         answerCount: 0,
       });

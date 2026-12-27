@@ -420,6 +420,9 @@ describe("event service", () => {
           maxTeams: 2,
           allowedEmails: ["@u.nus.edu"],
           formMessage: "Welcome!\nBring ID.",
+          startTime: "09:30",
+          endTime: "17:00",
+          thankYouMessage: "Thanks!",
         });
         const tech = await insertTeam(db, created.id, "Tech");
         const design = await insertTeam(db, created.id, "Design");
@@ -438,6 +441,10 @@ describe("event service", () => {
           bulkDeadline: null,
           allowLateChanges: false,
           formMessage: "Welcome!\nBring ID.",
+          startTime: "09:30",
+          endTime: "17:00",
+          thankYouMessage: "Thanks!",
+          allowChanges: true,
           status,
           teams: [
             { id: design.id, name: "Design" },
@@ -476,6 +483,41 @@ describe("event service", () => {
         allowLateChanges: true,
       });
     });
+
+    it.each([
+      ["open to anyone, unverified", {}, false],
+      ["open with verified emails", { verifyEmail: true }, true],
+      [
+        "open to certain emails only",
+        { allowedEmails: ["gina@example.com"] },
+        true,
+      ],
+      ["by invitation only", { access: "invite_only" }, true],
+      [
+        "by invitation only, with changes switched off",
+        { access: "invite_only", allowChanges: false },
+        false,
+      ],
+      [
+        "open with verified emails, with changes switched off",
+        { allowChanges: false, verifyEmail: true },
+        false,
+      ],
+    ] as const)(
+      "says whether guests can change a booking when it is %s",
+      async (_case, rules, allowed) => {
+        const created = await insertEvent(db, {
+          status: "open",
+          ...rules,
+          allowedEmails:
+            "allowedEmails" in rules ? [...rules.allowedEmails] : [],
+        });
+
+        expect(
+          (await getPublicEvent(db, created.publicSlug)).allowChanges
+        ).toBe(allowed);
+      }
+    );
 
     it("says a draft event is not published, without its details", async () => {
       const created = await insertEvent(db);

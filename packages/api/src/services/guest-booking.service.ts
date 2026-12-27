@@ -13,7 +13,12 @@ import { moduleError } from "../lib/errors";
 import { newToken } from "../lib/token";
 import { enqueueSheetSync } from "./connection.service";
 import type { BookableEvent } from "./event.service";
-import { eventNotFound, findEvent, lockEvent } from "./event.service";
+import {
+  eventNotFound,
+  findEvent,
+  guestsMayChange,
+  lockEvent,
+} from "./event.service";
 import { findOrganiserId } from "./event-member.service";
 import {
   findBooking,
@@ -28,6 +33,7 @@ import {
   setGuestStatus,
 } from "./guest.service";
 import { saveAnswers } from "./guest-answer.service";
+import { deleteDraft } from "./guest-draft.service";
 import {
   alreadyBooked,
   assertMayBook,
@@ -55,6 +61,13 @@ const CHANGEABLE: GuestStatus[] = [
   GuestStatus.Unassigned,
 ];
 
+// Those who already have choices that stand. An unassigned guest has been asked to choose
+// again, and an invited one has not chosen yet, so neither is changing a booking.
+const HOLDING_CHOICES: GuestStatus[] = [
+  GuestStatus.Submitted,
+  GuestStatus.Drafted,
+];
+
 const sendChoicesEmail = async (
   db: Database,
   found: BookableEvent,
@@ -68,7 +81,11 @@ const sendChoicesEmail = async (
   }
 
   await enqueueEmail(db, {
-    ...guestChoicesEmail({ eventName: found.name, link }),
+    ...guestChoicesEmail({
+      canChange: guestsMayChange(found),
+      eventName: found.name,
+      link,
+    }),
     guestId,
     replyToId,
   });
@@ -158,9 +175,15 @@ export const submitBooking = async (
     await placeChoices(tx, found.id, created.id, request);
 
     // The booking read does not touch the email queue, so it is sent alongside.
-    const [, , booking] = await Promise.all([
-      sendChoicesEmail(tx, found, created.id, guestLink(request.webUrl, token)),
+    const [, , , booking] = await Promise.all([
+      sendChoicesEmail(
+        tx,
+        current,
+        created.id,
+        guestLink(request.webUrl, token)
+      ),
       deleteEmailCode(tx, found.id, request.email),
+      deleteDraft(tx, found.id, request.email),
       getBooking(tx, created.id),
     ]);
     // Not a guest procedure, which would queue it: a new guest has no link yet.
@@ -202,6 +225,17 @@ export const changeChoices = async (
         MODULE,
         "CONFLICT",
         "This booking can no longer be changed"
+      );
+    }
+
+    if (
+      HOLDING_CHOICES.includes(current.status) &&
+      !guestsMayChange(current.event)
+    ) {
+      throw moduleError(
+        MODULE,
+        "FORBIDDEN",
+        "This event doesn't let guests change their booking"
       );
     }
 

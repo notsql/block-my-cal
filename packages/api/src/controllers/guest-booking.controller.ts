@@ -1,4 +1,8 @@
-import { emailSchema, guestNameSchema } from "@bmc/models/guest";
+import {
+  draftNameSchema,
+  emailSchema,
+  guestNameSchema,
+} from "@bmc/models/guest";
 import { z } from "zod";
 
 import type { Context } from "../context";
@@ -11,10 +15,8 @@ import {
   getBookingByToken,
   submitBooking,
 } from "../services/guest-booking.service";
-import {
-  sendEmailCode,
-  verifyEmailCode,
-} from "../services/guest-email-code.service";
+import { saveDraft, verifyCodeForDraft } from "../services/guest-draft.service";
+import { sendEmailCode } from "../services/guest-email-code.service";
 import { acceptMeeting } from "../services/meeting-status.service";
 import { teamIdsSchema } from "./guest-slot.controller";
 
@@ -42,10 +44,12 @@ const answersSchema = z
   )
   .max(MAX_ANSWERS);
 
+const slotStartsSchema = z.array(z.date()).max(MAX_SLOT_CHOICES);
+
 const choicesShape = {
   answers: answersSchema.optional(),
   teamIds: teamIdsSchema,
-  slotStarts: z.array(z.date()).min(1).max(MAX_SLOT_CHOICES),
+  slotStarts: slotStartsSchema.min(1),
 };
 const MODULE = "guestBooking";
 
@@ -68,7 +72,7 @@ const limitSubmits = async (
 
 export const guestBookingController = {
   sendCode: publicProcedure
-    .input(emailInput)
+    .input(emailInput.extend({ forDraft: z.boolean().optional() }))
     .handler(async ({ context, input }) => {
       await limitSubmits(context, input, "code:");
 
@@ -79,7 +83,29 @@ export const guestBookingController = {
     .handler(async ({ context, input }) => {
       await limitSubmits(context, input, "verify:");
 
-      return await verifyEmailCode(context.db, { ...input, now: new Date() });
+      return await verifyCodeForDraft(context.db, {
+        ...input,
+        now: new Date(),
+      });
+    }),
+  saveDraft: publicProcedure
+    .input(
+      emailInput.extend({
+        proof: z.string().max(MAX_PROOF),
+        name: draftNameSchema,
+        answers: answersSchema,
+        teamIds: teamIdsSchema,
+        slotStarts: slotStartsSchema,
+      })
+    )
+    .handler(async ({ context, input }) => {
+      await limitSubmits(context, input, "draft:");
+
+      await saveDraft(context.db, {
+        ...input,
+        now: new Date(),
+        webUrl: context.webUrl,
+      });
     }),
   submit: publicProcedure
     .input(

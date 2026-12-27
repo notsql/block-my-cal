@@ -367,7 +367,7 @@ export const enqueueCalendarSync = async (
   ]);
 };
 
-// Called after each change to the event's meetings; a no-op while it has neither a sheet nor
+// Called after each change to the event's meetings or responses; a no-op while it has neither a sheet nor
 // an Excel workbook. For each, one statement checks the link, checks for a sync already
 // waiting, and queues.
 export const enqueueSheetSync = async (

@@ -10,12 +10,18 @@ export interface Range {
 
 export interface EngineEvent {
   autoReassign: boolean;
+  // The event's dates and the times it opens and ends on them, in its own zone. Without a time
+  // the engine leaves that side unbounded.
+  endsOn?: string | null;
+  endTime?: string | null;
   format: EventFormat;
   groupCap: number;
   // Hosts each chosen team needs; a host in several chosen teams counts for each.
   hostsPerTeam: number;
   requireRoom: boolean;
   slotMinutes: number;
+  startsOn?: string;
+  startTime?: string | null;
   timeZone: string;
 }
 

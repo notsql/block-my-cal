@@ -19,6 +19,7 @@ import {
   bookableColumns,
   eventNotFound,
   findEvent,
+  guestsMayChange,
   isPublished,
   lockEvent,
   publicEventQuery,
@@ -575,6 +576,7 @@ export const inviteGuest = async (
 
     await enqueueEmail(tx, {
       ...guestInvitationEmail({
+        canChange: guestsMayChange(found),
         inviterName: invite.inviter.name,
         eventName: found.name,
         link: guestLink(invite.webUrl, token),

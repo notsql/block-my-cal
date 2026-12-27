@@ -56,7 +56,7 @@ const findEventOrThrow = async (
 };
 
 // A domain entry starts with its @, so it matches that exact domain and no subdomain.
-const assertAllowed = (
+export const assertAllowed = (
   { allowedEmails }: Pick<BookableEvent, "allowedEmails">,
   email: string
 ): void => {
@@ -103,7 +103,8 @@ const deleteExpiredCodes = async (
 // Says nothing of whether the address has already booked: only its owner may learn that.
 export const sendEmailCode = async (
   db: Database,
-  request: { email: string; now: Date; slug: string }
+  // `forDraft` is for saving a draft, which needs a proven address on any event.
+  request: { email: string; forDraft?: boolean; now: Date; slug: string }
 ): Promise<void> => {
   const { email, now } = request;
   const found = await findEventOrThrow(db, request.slug);
@@ -111,7 +112,7 @@ export const sendEmailCode = async (
   assertOpenAccess(found);
   assertTakingChoices(found, now);
 
-  if (!requiresVerification(found)) {
+  if (!(request.forDraft || requiresVerification(found))) {
     throw moduleError(
       MODULE,
       "BAD_REQUEST",
@@ -156,7 +157,7 @@ export const sendEmailCode = async (
 export const verifyEmailCode = async (
   db: Database,
   request: { code: string; email: string; now: Date; slug: string }
-): Promise<{ proof: string }> => {
+): Promise<{ eventId: string; proof: string }> => {
   const { email, now } = request;
   const [found, codeHash, { token: proof, hash: proofHash }] =
     await Promise.all([
@@ -201,7 +202,31 @@ export const verifyEmailCode = async (
     throw alreadyBooked();
   }
 
-  return { proof };
+  return { eventId: found.id, proof };
+};
+
+// Whatever the event asks for: the proof must be live, and for this event and address.
+export const assertProven = async (
+  db: Database,
+  eventId: string,
+  request: { email: string; now: Date; proof?: string }
+): Promise<void> => {
+  const verified =
+    request.proof === undefined
+      ? undefined
+      : await db.query.guestEmailCode.findFirst({
+          where: {
+            eventId,
+            email: request.email,
+            proofHash: await hashToken(request.proof),
+            proofExpiresAt: { gt: request.now },
+          },
+          columns: { id: true },
+        });
+
+  if (!verified) {
+    throw moduleError(MODULE, "FORBIDDEN", "Verify your email first");
+  }
 };
 
 // Refuses an address that the event's rules keep out of its open link.
@@ -215,23 +240,7 @@ export const assertMayBook = async (
   }
 
   assertAllowed(found, request.email);
-
-  const verified =
-    request.proof === undefined
-      ? undefined
-      : await db.query.guestEmailCode.findFirst({
-          where: {
-            eventId: found.id,
-            email: request.email,
-            proofHash: await hashToken(request.proof),
-            proofExpiresAt: { gt: request.now },
-          },
-          columns: { id: true },
-        });
-
-  if (!verified) {
-    throw moduleError(MODULE, "FORBIDDEN", "Verify your email first");
-  }
+  await assertProven(db, found.id, request);
 };
 
 export const deleteEmailCode = async (

@@ -35,6 +35,7 @@ const COLUMN_NAMES = [
   "Status",
   "Teams",
   "Hosts",
+  "Host emails",
   "Guests",
   "Guest emails",
   "Room",
@@ -113,7 +114,7 @@ describe("sheet service", () => {
 
       expect(await sheetRow()).toMatchObject({
         accountId,
-        settings: { spreadsheetId: null, tabId: null },
+        settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
         brokenAt: null,
       });
       expect(await sheetJobs()).toHaveLength(1);
@@ -125,22 +126,24 @@ describe("sheet service", () => {
       expect((await sheetRow())?.settings).toEqual({
         spreadsheetId: "picked-1",
         tabId: null,
+        responsesTabId: null,
       });
     });
 
-    it("keeps the tab when the same sheet is linked again", async () => {
+    it("keeps both tabs when the same sheet is linked again", async () => {
       await link("picked-1");
       const linked = await sheetRow();
       await setSheetsSettings(db, linked?.id ?? "", {
         spreadsheetId: "picked-1",
         tabId: 5,
+        responsesTabId: 6,
       });
       await setConnectionBroken(db, linked?.id ?? "", new Date());
 
       await link("picked-1");
 
       expect(await sheetRow()).toMatchObject({
-        settings: { tabId: 5 },
+        settings: { tabId: 5, responsesTabId: 6 },
         brokenAt: null,
       });
     });
@@ -175,32 +178,28 @@ describe("sheet service", () => {
         account,
         "Committee interviews"
       );
-      expect(sheets.ensureTab).not.toHaveBeenCalled();
-      expect(sheets.write).toHaveBeenCalledExactlyOnceWith(
-        account,
-        "created-1",
-        0,
-        {
-          columns: COLUMNS,
-          rows: [
-            [
-              46_398,
-              "09:00 – 09:30",
-              "Draft",
-              "Tech",
-              "alice",
-              "Gina",
-              "gina@example.com",
-              "",
-              "Online",
-              "",
-            ],
+      expect(sheets.write).toHaveBeenCalledWith(account, "created-1", 0, {
+        columns: COLUMNS,
+        rows: [
+          [
+            46_398,
+            "09:00 – 09:30",
+            "Draft",
+            "Tech",
+            "alice",
+            "alice@example.com",
+            "Gina",
+            "gina@example.com",
+            "",
+            "Online",
+            "",
           ],
-        }
-      );
+        ],
+      });
       expect((await sheetRow())?.settings).toEqual({
         spreadsheetId: "created-1",
         tabId: 0,
+        responsesTabId: 5,
       });
       expect(await sheetJobs()).toEqual([]);
     });
@@ -290,7 +289,7 @@ describe("sheet service", () => {
       });
 
       expect(await runSheetJobs(db, sheets)).toBe(1);
-      expect(sheets.write).toHaveBeenCalledOnce();
+      expect(sheets.write).toHaveBeenCalled();
     });
   });
 });

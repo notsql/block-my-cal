@@ -1,0 +1,146 @@
+import type { Database } from "@bmc/db";
+import type { Event } from "@bmc/db/schema/event";
+import type { AnswerValue, FormItem } from "@bmc/models/form-item";
+import { FormItemKind } from "@bmc/models/form-item";
+import type { GuestView } from "@bmc/models/guest";
+import { GuestStatus } from "@bmc/models/guest";
+
+import type { SheetColumn, SheetTable } from "../lib/sheet-table";
+import { clockFor, cutText, serialDateOf } from "../lib/sheet-table";
+import { listForm } from "./form.service";
+import { listGuests } from "./guest.service";
+import { listEventAnswers } from "./guest-answer.service";
+import { listTeams } from "./team.service";
+
+// The event's guests with their choices and answers as a typed table, the same on a Google
+// Sheet and in an Excel workbook.
+
+const MS_PER_MINUTE = 60_000;
+
+// As the web app names them.
+const STATUS_LABELS: Record<GuestStatus, string> = {
+  [GuestStatus.Invited]: "Invited",
+  [GuestStatus.Submitted]: "Waiting for a meeting",
+  [GuestStatus.Drafted]: "Scheduled",
+  [GuestStatus.Sent]: "Contacted",
+  [GuestStatus.Accepted]: "Confirmed",
+  [GuestStatus.Unassigned]: "No slot found",
+  [GuestStatus.Cancelled]: "Cancelled",
+};
+
+const FIXED_COLUMNS: SheetColumn[] = [
+  { name: "Name", type: "text" },
+  { name: "Email", type: "text" },
+  { name: "Status", type: "choice", options: Object.values(STATUS_LABELS) },
+  { name: "Teams", type: "text" },
+  { name: "Submitted", type: "date" },
+  { name: "Times picked", type: "text" },
+];
+
+// The label, or "Label (2)" and so on once it is taken in any case, within the limit.
+const freeName = (
+  label: string,
+  taken: Set<string>,
+  maxLength: number
+): string => {
+  let name = cutText(label, maxLength);
+  let count = 2;
+
+  while (taken.has(name.toLowerCase())) {
+    const suffix = ` (${count})`;
+    name = `${cutText(label, maxLength - suffix.length)}${suffix}`;
+    count += 1;
+  }
+
+  return name;
+};
+
+const questionColumns = (
+  questions: FormItem[],
+  maxLength: number
+): SheetColumn[] => {
+  const taken = new Set(FIXED_COLUMNS.map(({ name }) => name.toLowerCase()));
+
+  return questions.map(({ label }) => {
+    const name = freeName(label, taken, maxLength);
+    taken.add(name.toLowerCase());
+
+    return { name, type: "text" };
+  });
+};
+
+const toText = (value: AnswerValue | undefined): string => {
+  if (value === undefined) {
+    return "";
+  }
+
+  if (typeof value === "boolean") {
+    return value ? "Yes" : "No";
+  }
+
+  return Array.isArray(value) ? value.join(", ") : value;
+};
+
+// "11/01/2027 09:00 – 09:30" for each time picked.
+const slotFormatter = ({ slotMinutes, timeZone }: Event) => {
+  const clock = clockFor(timeZone);
+  const day = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+  return (startsAt: Date): string => {
+    const endsAt = new Date(startsAt.getTime() + slotMinutes * MS_PER_MINUTE);
+
+    return `${day.format(startsAt)} ${clock.format(startsAt)} – ${clock.format(endsAt)}`;
+  };
+};
+
+const toRow = (
+  found: GuestView,
+  context: {
+    answers: Map<string, AnswerValue> | undefined;
+    formatSlot: (startsAt: Date) => string;
+    questions: FormItem[];
+    teamNames: Map<string, string>;
+    timeZone: string;
+  }
+): (number | string)[] => [
+  found.name,
+  found.email,
+  STATUS_LABELS[found.status],
+  found.teamIds.map((id) => context.teamNames.get(id) ?? "").join(", "),
+  found.submittedAt ? serialDateOf(found.submittedAt, context.timeZone) : "",
+  found.slotStarts.map(context.formatSlot).join(", "),
+  ...context.questions.map(({ id }) => toText(context.answers?.get(id))),
+];
+
+export const responseTable = async (
+  db: Database,
+  found: Event,
+  // The longest column name the service takes.
+  maxNameLength = Number.POSITIVE_INFINITY
+): Promise<SheetTable> => {
+  const [guests, form, teams, answers] = await Promise.all([
+    listGuests(db, found.id),
+    listForm(db, found.id),
+    listTeams(db, found.id),
+    listEventAnswers(db, found.id),
+  ]);
+  const questions = form.filter(({ kind }) => kind !== FormItemKind.Section);
+  const context = {
+    formatSlot: slotFormatter(found),
+    questions,
+    teamNames: new Map(teams.map(({ id, name }) => [id, name])),
+    timeZone: found.timeZone,
+  };
+
+  return {
+    columns: [...FIXED_COLUMNS, ...questionColumns(questions, maxNameLength)],
+    rows: guests.map((one) =>
+      toRow(one, { ...context, answers: answers.get(one.id) })
+    ),
+  };
+};

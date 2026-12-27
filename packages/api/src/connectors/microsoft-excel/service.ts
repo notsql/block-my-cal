@@ -22,23 +22,29 @@ import {
   runJobsInOrder,
 } from "../../services/job.service";
 import { meetingTable } from "../../services/meeting-rows.service";
+import { responseTable } from "../../services/response-rows.service";
 import type { LinkedAccount } from "../shared/access";
 import type { ExcelClient } from "./client";
-import { WorkbookAccessError } from "./client";
+import { MAX_COLUMN_NAME_LENGTH, WorkbookAccessError } from "./client";
 import { findExcelConnection, setExcelSettings } from "./connection";
 
-// The event's meetings in an Excel workbook, rewritten whole after each change, as on a Google
+// The event's meetings and its guests' responses in an Excel workbook, rewritten whole after each change, as on a Google
 // Sheet. Changes queue through enqueueSheetSync, which serves both.
 
 const MODULE = "connection";
+
+const RESPONSES_TITLE = "Responses";
 
 const syncPayload = z.object({ eventId: z.string() });
 
 const NO_WORKBOOK: ExcelSettings = {
   workbookId: null,
   worksheetId: null,
+  responsesWorksheetId: null,
   webUrl: null,
 };
+
+type Workbook = ExcelSettings & { webUrl: string; workbookId: string };
 
 // The workbook to write to, made on the first sync when the organiser picked none. Saved as
 // soon as it is made, so a sync that fails later does not make another.
@@ -47,35 +53,39 @@ const workbookFor = async (
   excel: ExcelClient,
   account: LinkedAccount,
   linked: Connection<ExcelSettings> & { eventName: string }
-): Promise<{
-  webUrl: string;
-  workbookId: string;
-  worksheetId: string | null;
-}> => {
-  const { webUrl, workbookId, worksheetId } = linked.settings;
+): Promise<Workbook> => {
+  const { webUrl, workbookId } = linked.settings;
 
   if (workbookId === null) {
-    const created = await excel.create(account, linked.eventName);
+    const created = {
+      ...(await excel.create(account, linked.eventName)),
+      responsesWorksheetId: null,
+    };
     await setExcelSettings(db, linked.id, created);
 
     return created;
   }
 
   return {
+    ...linked.settings,
     workbookId,
-    worksheetId,
     webUrl: webUrl ?? (await excel.findUrl(account, workbookId)),
   };
 };
 
-const tabFor = async (
+// The workbook with both its tabs, each saved as soon as it is made too.
+const tabsFor = async (
   db: Database,
   excel: ExcelClient,
   account: LinkedAccount,
   linked: Connection<ExcelSettings> & { eventName: string }
-): Promise<{ workbookId: string; worksheetId: string }> => {
+): Promise<{
+  responsesWorksheetId: string;
+  workbookId: string;
+  worksheetId: string;
+}> => {
   const workbook = await workbookFor(db, excel, account, linked);
-  const { webUrl, workbookId } = workbook;
+  const { workbookId } = workbook;
   const worksheetId = await excel.ensureTab(
     account,
     workbookId,
@@ -84,12 +94,27 @@ const tabFor = async (
 
   if (
     worksheetId !== linked.settings.worksheetId ||
-    webUrl !== linked.settings.webUrl
+    workbook.webUrl !== linked.settings.webUrl
   ) {
-    await setExcelSettings(db, linked.id, { workbookId, worksheetId, webUrl });
+    await setExcelSettings(db, linked.id, { ...workbook, worksheetId });
   }
 
-  return { workbookId, worksheetId };
+  const responsesWorksheetId = await excel.ensureTab(
+    account,
+    workbookId,
+    workbook.responsesWorksheetId,
+    RESPONSES_TITLE
+  );
+
+  if (responsesWorksheetId !== workbook.responsesWorksheetId) {
+    await setExcelSettings(db, linked.id, {
+      ...workbook,
+      worksheetId,
+      responsesWorksheetId,
+    });
+  }
+
+  return { workbookId, worksheetId, responsesWorksheetId };
 };
 
 // Microsoft refusing the workbook marks the event, so organisers see it needs reconnecting;
@@ -117,11 +142,14 @@ const syncWorkbook = async (
   const account = { id: linked.accountId, userId: owner.userId };
 
   try {
-    const [tab, table] = await Promise.all([
-      tabFor(db, excel, account, { ...linked, eventName: found.name }),
+    const [tabs, meetings, responses] = await Promise.all([
+      tabsFor(db, excel, account, { ...linked, eventName: found.name }),
       meetingTable(db, found),
+      responseTable(db, found, MAX_COLUMN_NAME_LENGTH),
     ]);
-    await excel.write(account, tab.workbookId, tab.worksheetId, table);
+    const { responsesWorksheetId, workbookId, worksheetId } = tabs;
+    await excel.write(account, workbookId, worksheetId, meetings);
+    await excel.write(account, workbookId, responsesWorksheetId, responses);
   } catch (error) {
     if (error instanceof WorkbookAccessError) {
       await setConnectionBroken(db, linked.id, new Date());
@@ -147,7 +175,7 @@ export const runExcelJobs = async (
 
 // Meetings go in a workbook in the OneDrive of the organiser who links it: the one they
 // picked, or, with none, one the first sync creates. Linking the same workbook again keeps its
-// tab. Linking queues the first sync, which fills the tab with the meetings so far.
+// tabs. Linking queues the first sync, which fills them with the meetings so far.
 export const linkEventWorkbook = async (
   db: Database,
   request: { eventId: string; userId: string; workbookId?: string }

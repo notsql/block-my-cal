@@ -22,6 +22,8 @@ export const formItem = pgTable(
     label: text("label").notNull(),
     description: text("description").default("").notNull(),
     options: jsonb("options").$type<string[]>().default([]).notNull(),
+    // Whether guests can give an answer of their own; only for the choice kinds.
+    allowOther: boolean("allow_other").default(false).notNull(),
     // A regex, only ever one that @bmc/models/answer-pattern accepts.
     pattern: text("pattern").default("").notNull(),
     // What guests see when their answer does not match; empty for the usual message.

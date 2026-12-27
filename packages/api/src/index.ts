@@ -123,8 +123,8 @@ export const guestProcedure = publicProcedure.use(
   }
 );
 
-// For procedures that can change what the event's meetings look like on its sheet: once the
-// change has succeeded, a sync is queued. Reads never use these.
+// For procedures that can change what the event's meetings or responses look like on its
+// sheet: once the change has succeeded, a sync is queued. Reads never use these.
 export const syncsEventSheet = os
   .$context<Context & { event: { id: string } }>()
   .middleware(async ({ context, next }) => {

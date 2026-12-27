@@ -131,6 +131,7 @@ describe("toImportedForm", () => {
       options: [],
       pattern: "",
       patternMessage: "",
+      allowOther: false,
       required: false,
     };
     const helping = {
@@ -151,7 +152,8 @@ describe("toImportedForm", () => {
           description: "Help text",
           kind: "single_choice",
           label: "Do you agree?",
-          options: ["Yes", "No", "Other"],
+          options: ["Yes", "No"],
+          allowOther: true,
           required: true,
         },
         { ...helping, label: "When can you help?: Mondays" },
@@ -229,6 +231,7 @@ describe("toImportedForm", () => {
         options: [],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
         required: false,
         ...expected,
       });
@@ -277,6 +280,7 @@ describe("toImportedForm", () => {
       options: [],
       pattern: "",
       patternMessage: "",
+      allowOther: false,
       required: false,
     });
   });
@@ -304,6 +308,7 @@ describe("toImportedForm", () => {
         options: ["Good", "Bad"],
         pattern: "",
         patternMessage: "",
+        allowOther: false,
       };
       expect(skipped).toEqual([]);
       expect(items).toEqual([
@@ -458,12 +463,19 @@ describe("toImportedForm", () => {
       ]);
     });
 
-    it("have Other for the guest's own answer", () => {
-      expect(optionsOf([...options("Red"), OTHER_OPTION])).toEqual([
-        "Red",
-        "Other",
-      ]);
-      expect(optionsOf([...options("Other"), OTHER_OPTION])).toEqual(["Other"]);
+    it.each([
+      ["radio buttons", RADIO],
+      ["checkboxes", CHECKBOXES],
+    ])("leave out Other, which %s allow instead", (_case, type) => {
+      expect(
+        itemOf(
+          googleItem(type, "Pick", [entry([...options("Red"), OTHER_OPTION])])
+        )
+      ).toMatchObject({ allowOther: true, options: ["Red"] });
+    });
+
+    it("have Other when there would be none without it", () => {
+      expect(optionsOf([OTHER_OPTION])).toEqual(["Other"]);
     });
 
     it("are cut to 200 characters, then judged for repeats", () => {

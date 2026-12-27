@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { hashToken, newToken } from "../../src/lib/token";
 
-const BASE64URL_32_BYTES = /^[A-Za-z0-9_-]{43}$/u;
+const BASE64URL_16_BYTES = /^[A-Za-z0-9_-]{22}$/u;
 const SHA256_HEX = /^[0-9a-f]{64}$/u;
 
 describe("hashToken", () => {
@@ -14,10 +14,10 @@ describe("hashToken", () => {
 });
 
 describe("newToken", () => {
-  it("makes a base64url token of 32 bytes", async () => {
+  it("makes a base64url token of 16 bytes", async () => {
     const { token } = await newToken();
 
-    expect(token).toMatch(BASE64URL_32_BYTES);
+    expect(token).toMatch(BASE64URL_16_BYTES);
   });
 
   it("returns the SHA-256 hex hash of the token", async () => {

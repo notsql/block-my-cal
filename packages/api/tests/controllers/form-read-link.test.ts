@@ -59,6 +59,7 @@ const IMPORTED = {
       options: ["S", "M"],
       pattern: "",
       patternMessage: "",
+      allowOther: false,
       required: true,
     },
   ],

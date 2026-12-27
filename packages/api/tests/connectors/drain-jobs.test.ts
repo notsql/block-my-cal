@@ -350,7 +350,10 @@ describe("drainJobs", () => {
         "video",
         "google calendar",
         "outlook",
+        // Each spreadsheet gets two tabs: Meetings and Responses.
         "sheets",
+        "sheets",
+        "excel",
         "excel",
       ]);
     });
@@ -413,7 +416,8 @@ describe("drainJobs", () => {
       await drainJobs(db, clients, { maxMs: LONG_MS, paceMs: 0 });
 
       expect(clients.calendar.upsert).toHaveBeenCalledOnce();
-      expect(clients.sheets.write).toHaveBeenCalledOnce();
+      // One sync: the Meetings tab and the Responses tab.
+      expect(clients.sheets.write).toHaveBeenCalledTimes(2);
       expect(await jobsLeft()).toEqual([]);
     });
 

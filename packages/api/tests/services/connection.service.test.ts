@@ -55,7 +55,16 @@ describe("connector registry", () => {
         spreadsheetId: null,
         tabId: null,
       })
-    ).toEqual({ spreadsheetId: null, tabId: null });
+    ).toEqual({ spreadsheetId: null, tabId: null, responsesTabId: null });
+  });
+
+  it("reads a workbook linked before there was a Responses tab", () => {
+    const stored = { workbookId: "book-1", worksheetId: "{5}", webUrl: null };
+
+    expect(connectors["microsoft-excel"].settings.parse(stored)).toEqual({
+      ...stored,
+      responsesWorksheetId: null,
+    });
   });
 });
 
@@ -148,7 +157,7 @@ describe("connection service", () => {
         eventId,
         kind: "google-sheets",
         userId: alice.id,
-        settings: { spreadsheetId: "picked-1", tabId: 5 },
+        settings: { spreadsheetId: "picked-1", tabId: 5, responsesTabId: 6 },
       });
       const first = await findSheetsConnection(db, eventId);
       await setConnectionBroken(db, first?.id ?? "", BROKEN_AT);
@@ -157,14 +166,14 @@ describe("connection service", () => {
         eventId,
         kind: "google-sheets",
         userId: bob.id,
-        settings: { spreadsheetId: null, tabId: null },
+        settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
       });
 
       expect(await db.$count(eventConnection)).toBe(1);
       expect(await findSheetsConnection(db, eventId)).toMatchObject({
         accountId: bobs.id,
         brokenAt: null,
-        settings: { spreadsheetId: null, tabId: null },
+        settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
       });
     });
   });
@@ -175,7 +184,11 @@ describe("connection service", () => {
       eventId,
       kind: "google-sheets",
       userId: alice.id,
-      settings: { spreadsheetId: "picked-1", tabId: null },
+      settings: {
+        spreadsheetId: "picked-1",
+        tabId: null,
+        responsesTabId: null,
+      },
     });
     await linkConnection(db, {
       eventId,
@@ -202,7 +215,11 @@ describe("connection service", () => {
         accountEmail: "alice.work@gmail.com",
         brokenAt: null,
         kind: "google-sheets",
-        settings: { spreadsheetId: "picked-1", tabId: null },
+        settings: {
+          spreadsheetId: "picked-1",
+          tabId: null,
+          responsesTabId: null,
+        },
       },
     ]);
   });
@@ -219,7 +236,7 @@ describe("connection service", () => {
       eventId,
       kind: "google-sheets",
       userId: alice.id,
-      settings: { spreadsheetId: null, tabId: null },
+      settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
     });
 
     await unlinkConnection(db, eventId, "google-calendar");
@@ -246,7 +263,7 @@ describe("connection service", () => {
       eventId,
       kind: "google-sheets",
       userId: alice.id,
-      settings: { spreadsheetId: null, tabId: null },
+      settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
     });
     const accountId = (await findConnectionRow(db, eventId, "google-calendar"))
       ?.accountId;
@@ -274,18 +291,20 @@ describe("connection service", () => {
       eventId,
       kind: "google-sheets",
       userId: alice.id,
-      settings: { spreadsheetId: null, tabId: null },
+      settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
     });
     const linked = await findSheetsConnection(db, eventId);
 
     await setSheetsSettings(db, linked?.id ?? "", {
       spreadsheetId: "created-1",
       tabId: 0,
+      responsesTabId: 7,
     });
 
     expect((await findSheetsConnection(db, eventId))?.settings).toEqual({
       spreadsheetId: "created-1",
       tabId: 0,
+      responsesTabId: 7,
     });
   });
 

@@ -43,10 +43,16 @@ export const event = pgTable(
     timeZone: text("time_zone").notNull(),
     startsOn: date("starts_on").notNull(),
     endsOn: date("ends_on"),
+    // "HH:mm" in the event's zone: when it opens on its first day and ends on its last. Null
+    // for the whole day, and there is no end time without an end date.
+    startTime: text("start_time"),
+    endTime: text("end_time"),
     // When bookings close, in either mode; null for never.
     bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
     // Whether guests who have booked can change their times after the deadline.
     allowLateChanges: boolean("allow_late_changes").default(false).notNull(),
+    // The organiser's choice; guests also need a proven address to change a booking.
+    allowChanges: boolean("allow_changes").default(true).notNull(),
     video: videoProvider("video").default(VideoProvider.None).notNull(),
     // The organiser's own link, for custom video only.
     videoUrl: text("video_url"),
@@ -57,6 +63,8 @@ export const event = pgTable(
     verifyEmail: boolean("verify_email").default(false).notNull(),
     // What guests read before they start the form; empty for none.
     formMessage: text("form_message").default("").notNull(),
+    // What guests read once they have booked; empty for none.
+    thankYouMessage: text("thank_you_message").default("").notNull(),
     status: eventStatus("status").default(EventStatus.Draft).notNull(),
     ...timestamps,
   },
