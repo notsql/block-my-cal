@@ -1,6 +1,7 @@
 import { Button } from "@bmc/ui/components/button";
 
 import type { FormSection } from "@/components/booking/form-answers";
+import { FormMessage } from "@/components/booking/form-message";
 import { QuestionFields } from "@/components/booking/question-fields";
 import { StepHeading } from "@/components/booking/step-heading";
 import type { AnswersState } from "@/components/booking/use-answers";
@@ -25,11 +26,10 @@ export const SectionStep = ({
       <StepHeading focusable id={SECTION_HEADING_ID} step={step}>
         <span className="min-w-0 wrap-break-word">{section.label}</span>
       </StepHeading>
-      {section.description === "" ? null : (
-        <p className="text-muted-foreground max-w-prose text-sm wrap-break-word whitespace-pre-line">
-          {section.description}
-        </p>
-      )}
+      <FormMessage
+        className="text-muted-foreground text-sm"
+        message={section.description}
+      />
     </div>
     {questions.length === 0 ? null : (
       <QuestionFields

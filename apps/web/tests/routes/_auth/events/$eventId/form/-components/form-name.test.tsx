@@ -33,6 +33,7 @@ import {
   press,
   settle,
   tabTo,
+  textIn,
   type,
   view,
   waitForFocus,
@@ -339,7 +340,7 @@ describe("the event's name on the Form tab", () => {
         press(other);
 
         await waitForFocus(() => field(input));
-        expect(field(input)).toHaveProperty("value", value);
+        expect(textIn(input)).toBe(value);
         await waitForClosed();
         await findTitle(CHANGED);
         expect(name()).toBe(CHANGED);

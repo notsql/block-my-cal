@@ -4,6 +4,7 @@ import { ChoiceField } from "./choice-field";
 import { DateField } from "./date-field";
 import { fieldContext, formContext } from "./form-context";
 import { NumberField } from "./number-field";
+import { RichTextField } from "./rich-text-field";
 import { SubmitButton } from "./submit-button";
 import { SwitchField } from "./switch-field";
 import { TextAreaField } from "./text-area-field";
@@ -18,6 +19,7 @@ export const { useAppForm, withForm } = createFormHook({
     ChoiceField,
     DateField,
     NumberField,
+    RichTextField,
     SwitchField,
     TextAreaField,
     TextField,

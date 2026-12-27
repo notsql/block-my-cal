@@ -10,14 +10,17 @@ import {
   year,
 } from "../../../../../../components/booking/form-fixture";
 import {
+  boxesOf,
   button,
   clickAway,
   expectNothingSent,
   field,
+  hasCaretAtEnd,
   holdSave,
   openForm,
   press,
   settle,
+  textIn,
   type,
   view,
   waitForClosedEditor,
@@ -62,9 +65,9 @@ const OUTSIDE = { clientX: 150, clientY: 180 };
 
 // jsdom lays nothing out, so this says where the text is.
 const placeSubtext = (subtext: string, box = BOX) => {
-  vi.spyOn(screen.getByText(subtext), "getBoundingClientRect").mockReturnValue(
-    box
-  );
+  for (const element of boxesOf(subtext)) {
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue(box);
+  }
 };
 
 // A mouse click on a row, which its Edit button covers, so the button gets it wherever it is.
@@ -99,12 +102,8 @@ const expectToStayAt = async (name: string) => {
 };
 
 const expectCaretAtEnd = (name: string) => {
-  const { selectionEnd, selectionStart, value } = field(
-    name
-  ) as HTMLTextAreaElement;
-
-  expect(value).not.toBe("");
-  expect([selectionStart, selectionEnd]).toEqual([value.length, value.length]);
+  expect(textIn(name)).not.toBe("");
+  expect(hasCaretAtEnd(name)).toBe(true);
 };
 
 describe("clicking the text under a title", () => {
@@ -237,7 +236,7 @@ describe("clicking the text under a title", () => {
 
       it("adds no button or tab stop", async () => {
         await openForm(FORM);
-        const text = screen.getByText(subtext);
+        const [text] = boxesOf(subtext) as [HTMLElement];
         const row = button(`Edit ${label}`).parentElement;
 
         expect(text.tabIndex).toBe(-1);

@@ -11,6 +11,7 @@ import {
   studentNumber,
   year,
 } from "../../../../../../components/booking/form-fixture";
+import { getMessage } from "../../../../../../components/booking/message-queries";
 import { visibleText } from "../../../../../../visible-text";
 import { handles, stubFinePointer } from "./drag";
 import {
@@ -145,7 +146,7 @@ describe("the Form tab", () => {
     const about = within(block("About you"));
     const heading = about.getByRole("heading", { name: "About you" });
     expect(heading.closest("button, [inert]")).toBeNull();
-    about.getByText("So we can place you.");
+    getMessage("So we can place you.", block("About you"));
     about.getByRole("button", { name: "Edit About you" });
     about.getByRole("button", { name: "Edit Why robotics?" });
     about.getByRole("button", { name: "Edit Dietary needs" });

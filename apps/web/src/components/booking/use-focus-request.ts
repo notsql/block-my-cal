@@ -5,6 +5,7 @@ export const FIRST_PROBLEM = [
   "button",
   "input",
   "textarea",
+  "[role=textbox]",
   "[role=radio]",
   "[role=checkbox]",
 ]

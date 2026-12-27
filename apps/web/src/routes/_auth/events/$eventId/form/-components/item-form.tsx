@@ -154,10 +154,9 @@ export const ItemForm = ({
           </form.AppField>
           <form.AppField name="description">
             {(field) => (
-              <field.TextAreaField
+              <field.RichTextField
                 autoFocus={startsAt === "subtext"}
                 inputClassName="text-muted-foreground"
-                isInline
                 label="Description"
                 placeholder="Description (optional)"
               />

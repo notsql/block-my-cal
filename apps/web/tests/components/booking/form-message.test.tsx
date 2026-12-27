@@ -37,6 +37,17 @@ describe("FormMessage", () => {
     expect(container.childNodes).toHaveLength(0);
   });
 
+  it("takes classes for what is around it, besides its own", () => {
+    const { container, rerender } = render(<FormMessage message="Hi" />);
+    const own = [...(container.firstElementChild?.classList ?? [])];
+
+    rerender(<FormMessage className="text-sm" message="Hi" />);
+
+    expect([...(container.firstElementChild?.classList ?? [])]).toEqual(
+      expect.arrayContaining([...own, "text-sm"])
+    );
+  });
+
   describe("lines and paragraphs", () => {
     it("shows one line break as a line break", () => {
       const message = "Welcome!\nBring your student card.";

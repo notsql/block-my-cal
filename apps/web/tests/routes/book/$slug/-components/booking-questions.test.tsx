@@ -18,6 +18,7 @@ import {
   refusal,
   resetCalls,
 } from "../../../../components/booking/guest-orpc-mock";
+import { getMessage } from "../../../../components/booking/message-queries";
 import {
   publicEventFixture,
   SLUG,
@@ -114,6 +115,28 @@ describe("booking an event with a form", () => {
     await backTo("Experience");
     await backTo("About you");
     await backTo("Your details");
+  });
+
+  it("shows a section's description formatted, muted and small", async () => {
+    await renderBooking(
+      noTeams([
+        aboutYou({
+          description: "**Bring** your\n- [card](https://example.com/card)",
+        }),
+      ])
+    );
+    fillDetails();
+    await nextTo("About you");
+
+    const shown = getMessage("Bring your\ncard");
+    expect(within(shown).getByRole("strong").textContent).toBe("Bring");
+    within(shown).getByRole("listitem");
+    const link = within(shown).getByRole("link", { name: "card" });
+    expect(link.getAttribute("href")).toBe("https://example.com/card");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.closest("[inert]")).toBeNull();
+    expect(shown.closest(".text-muted-foreground")).not.toBeNull();
+    expect(shown.closest(".text-sm")).not.toBeNull();
   });
 
   it("labels a section's step with its title", async () => {

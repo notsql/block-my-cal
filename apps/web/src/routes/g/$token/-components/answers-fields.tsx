@@ -2,6 +2,7 @@ import type { FormItem } from "@bmc/models/form-item";
 import { Separator } from "@bmc/ui/components/separator";
 
 import { formSections } from "@/components/booking/form-answers";
+import { FormMessage } from "@/components/booking/form-message";
 import { QuestionFields } from "@/components/booking/question-fields";
 import type { AnswersState } from "@/components/booking/use-answers";
 
@@ -38,11 +39,10 @@ export const AnswersFields = ({
             >
               {section.label}
             </h2>
-            {section.description === "" ? null : (
-              <p className="text-muted-foreground max-w-prose text-sm wrap-break-word whitespace-pre-line">
-                {section.description}
-              </p>
-            )}
+            <FormMessage
+              className="text-muted-foreground text-sm"
+              message={section.description}
+            />
           </div>
           {questions.length === 0 ? null : (
             <QuestionFields {...shared} items={questions} />

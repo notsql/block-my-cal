@@ -12,6 +12,7 @@ import {
 import { EVENT, FACTS, SHOWN } from "./facts";
 import {
   block,
+  boxesOf,
   button,
   DETAILS,
   EDIT_NAME,
@@ -180,10 +181,22 @@ describe("pointing at a closed row", () => {
   it("marks a section's heading or description", async () => {
     await openForm([view(aboutYou({ description: INTRO }))]);
 
-    expectEachPointed("Edit About you", [
-      screen.getByRole("heading", { name: "About you" }),
-      screen.getByText(INTRO),
-    ]);
+    const heading = screen.getByRole("heading", { name: "About you" });
+    const boxes = boxesOf(INTRO);
+    place([heading]);
+    for (const box of boxes) {
+      vi.spyOn(box, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(LEFT, top(1), RIGHT - LEFT, HEIGHT)
+      );
+    }
+
+    point("Edit About you", inside(0));
+    expectPointed(heading);
+    point("Edit About you", inside(1));
+    expect(pointed()).toHaveLength(1);
+    expect(boxes).toContain(pointed()[0]);
+    point("Edit About you", below(1));
+    expect(pointed()).toEqual([]);
   });
 
   it("marks the event's name", async () => {

@@ -17,9 +17,15 @@ import {
   visibleText,
 } from "../../../../../../components/booking/message-queries";
 import {
+  editorShape,
+  guestShape,
+  guestText,
+} from "../../../../../../components/booking/message-shape";
+import {
   descriptions,
   follows,
 } from "../../../../../../components/booking/question-queries";
+import { insertText, placeCaret } from "../../../../../../rich-text";
 import { handles, stubFinePointer } from "./drag";
 import {
   block,
@@ -34,6 +40,7 @@ import {
   press,
   settle,
   tabTo,
+  textIn,
   type,
   view,
   waitForFocus,
@@ -50,8 +57,7 @@ vi.mock(
 
 const ADD = "Add a message";
 const EDIT = "Edit message";
-const HINT =
-  "Guests see this before they start. You can use **bold**, *italic*, - lists and [links](https://example.com).";
+const HINT = "Guests see this before they start.";
 const SAVES = "Saves when you click away";
 const TOO_LONG = "Keep the message under 5001 characters";
 const UNSAVED = "Leave without saving?";
@@ -67,6 +73,7 @@ const openWith = async (formMessage: string | undefined = MESSAGE) =>
 const openChanged = async (text = CHANGED) => {
   const page = await openWith();
   press(EDIT);
+  await waitForFocus(() => field("Message"));
   type("Message", text);
 
   return page;
@@ -142,7 +149,7 @@ describe("the message at the top of the form", () => {
       ).toEqual([]);
     });
 
-    it("is shown formatted but inert, and edited as Markdown", async () => {
+    it("is shown formatted but inert, and edited formatted", async () => {
       const message = "**Bring** your\n- [card](https://example.com)";
       await openWith(message);
 
@@ -161,7 +168,7 @@ describe("the message at the top of the form", () => {
 
       press(EDIT);
 
-      expect(field("Message")).toHaveProperty("value", message);
+      expect(editorShape(field("Message"))).toEqual(guestShape(message));
     });
 
     it.each([
@@ -186,7 +193,7 @@ describe("the message at the top of the form", () => {
 
       press(EDIT);
 
-      expect(field("Message")).toHaveProperty("value", MESSAGE);
+      expect(textIn("Message")).toBe(MESSAGE);
     });
   });
 
@@ -199,8 +206,8 @@ describe("the message at the top of the form", () => {
     press(opener);
 
     await waitForFocus(() => field("Message"));
-    expect(field("Message").tagName).toBe("TEXTAREA");
-    expect(field("Message")).toHaveProperty("value", message);
+    expect(field("Message").getAttribute("aria-multiline")).toBe("true");
+    expect(textIn("Message")).toBe(message);
     expect(follows(field("Message"), block(DETAILS))).toBe(true);
     screen.getByText(HINT);
     screen.getByText(SAVES);
@@ -225,9 +232,9 @@ describe("the message at the top of the form", () => {
       await waitFor(() => {
         expect(screen.getByRole("status").textContent).toBe("Saved");
       });
-      expect(message()).toBe(CHANGED);
+      expect(guestText(message())).toBe(CHANGED);
       expect(api("form.setMessage").mock.calls).toEqual([
-        [{ eventId: EVENT_ID, message: CHANGED }],
+        [{ eventId: EVENT_ID, message: expect.any(String) }],
       ]);
       // Focus is not pulled back to it.
       expect(document.activeElement).toBe(document.body);
@@ -264,19 +271,21 @@ describe("the message at the top of the form", () => {
       expect(api("form.setMessage")).toHaveBeenCalledOnce();
     });
 
-    it("does not happen on Enter, which makes a new line", async () => {
+    it("does not happen on Enter, which makes a new paragraph", async () => {
       await openChanged();
 
-      const carriesOn = pressKey("Enter");
+      placeCaret(field("Message"), "end");
+      pressKey("Enter");
+      insertText(field("Message"), "Thanks");
       await settle();
 
-      expect(carriesOn).toBe(true);
-      expect(field("Message")).toHaveProperty("value", CHANGED);
+      expect(textIn("Message")).toBe(`${CHANGED}\n\nThanks`);
       expectNothingSent();
     });
 
     it("sends nothing when the text is unchanged", async () => {
-      await openChanged(MESSAGE);
+      await openWith();
+      press(EDIT);
 
       clickAway();
 
@@ -320,7 +329,7 @@ describe("the message at the top of the form", () => {
       expectNothingSent();
 
       press(opener);
-      expect(field("Message")).toHaveProperty("value", before);
+      expect(textIn("Message")).toBe(before);
     }
   );
 
@@ -362,13 +371,13 @@ describe("the message at the top of the form", () => {
         clickAway();
 
         await screen.findByText(alert);
-        expect(field("Message")).toHaveProperty("value", CHANGED);
+        expect(textIn("Message")).toBe(CHANGED);
         expect(screen.getByRole("status").textContent).not.toBe("Saved");
         expect(message()).toBe(MESSAGE);
 
         clickAway();
         await waitForClosed();
-        expect(message()).toBe(CHANGED);
+        expect(guestText(message())).toBe(CHANGED);
         expect(api("form.setMessage")).toHaveBeenCalledTimes(2);
       }
     );
@@ -391,7 +400,7 @@ describe("the message at the top of the form", () => {
         expect(field(name)).toHaveProperty("value", value);
         await waitForClosed();
         await waitForMessage(CHANGED);
-        expect(message()).toBe(CHANGED);
+        expect(guestText(message())).toBe(CHANGED);
         expect(api("form.setMessage")).toHaveBeenCalledOnce();
       }
     );
@@ -422,7 +431,7 @@ describe("the message at the top of the form", () => {
         press(opener);
 
         await waitForFocus(() => field("Message"));
-        expect(field("Message")).toHaveProperty("value", message);
+        expect(textIn("Message")).toBe(message);
         await screen.findByRole("button", { name: "Edit Shoe size" });
         expect(screen.queryByRole("textbox", { name })).toBeNull();
         expect(items().map(({ label }) => label)).toContain("Shoe size");
@@ -462,8 +471,15 @@ describe("the message at the top of the form", () => {
   });
 
   describe("leaving the page", () => {
-    const leaveWith = async (text: string) => {
-      const { message, router } = await openChanged(text);
+    // Without a text, it is left as it was.
+    const leaveWith = async (text?: string) => {
+      const { message, router } = await openWith();
+      press(EDIT);
+      await waitForFocus(() => field("Message"));
+
+      if (text !== undefined) {
+        type("Message", text);
+      }
 
       return {
         leave: () => {
@@ -492,12 +508,12 @@ describe("the message at the top of the form", () => {
         expect(path()).toBe(SETTINGS_PATH);
       });
       expect(screen.queryByRole("alertdialog")).toBeNull();
-      expect(message()).toBe(CHANGED);
+      expect(guestText(message())).toBe(CHANGED);
       expect(api("form.setMessage")).toHaveBeenCalledOnce();
     });
 
     it("goes straight away when it is unchanged", async () => {
-      const { leave, path } = await leaveWith(MESSAGE);
+      const { leave, path } = await leaveWith();
 
       leave();
 
@@ -520,7 +536,7 @@ describe("the message at the top of the form", () => {
       });
       expect(path()).toBe(FORM_PATH);
       screen.getByText(TOO_LONG);
-      expect(field("Message")).toHaveProperty("value", text);
+      expect(textIn("Message")).toBe(text);
 
       leave();
       await screen.findByRole("alertdialog", { name: UNSAVED });
@@ -543,7 +559,7 @@ describe("the message at the top of the form", () => {
 
       await screen.findByText("Event not found");
       expect(path()).toBe(FORM_PATH);
-      expect(field("Message")).toHaveProperty("value", CHANGED);
+      expect(textIn("Message")).toBe(CHANGED);
     });
   });
 });

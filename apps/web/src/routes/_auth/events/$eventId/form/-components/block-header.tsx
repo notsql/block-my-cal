@@ -1,6 +1,8 @@
 import type { FormItemView } from "@bmc/models/form-item";
 import { cn } from "@bmc/ui/lib/utils";
-import { useRef } from "react";
+import { useId, useRef } from "react";
+
+import { FormMessage } from "@/components/booking/form-message";
 
 import { DragHandle } from "./drag-handle";
 import { EditButton } from "./edit-button";
@@ -23,7 +25,9 @@ export const BlockHeader = ({
   section: FormItemView;
 }) => {
   const { drag } = builder;
-  const descriptionRef = useRef<HTMLParagraphElement>(null);
+  const descriptionRef = useRef<HTMLDivElement>(null);
+  const descriptionId = useId();
+  const { description } = section;
   const editorId = editButtonId(section.id);
 
   if (builder.openEditor === editorId) {
@@ -51,6 +55,7 @@ export const BlockHeader = ({
       <EditButton
         builder={builder}
         className="md:rounded-t-xl"
+        describedBy={description === "" ? undefined : descriptionId}
         editorId={editorId}
         name={section.label}
         subtextRef={descriptionRef}
@@ -63,17 +68,25 @@ export const BlockHeader = ({
         >
           {section.label}
         </h3>
-        {section.description === "" ? null : (
-          <p
-            className={cn(
-              "text-muted-foreground max-w-prose wrap-break-word whitespace-pre-line",
-              POINTED_TEXT
-            )}
-            data-piece
-            ref={descriptionRef}
-          >
-            {section.description}
-          </p>
+        {description === "" ? null : (
+          <>
+            {/* Screen readers skip what is inert, so they get the text from here. */}
+            <div hidden id={descriptionId}>
+              <FormMessage message={description} />
+            </div>
+            {/* Its links are only for guests: a click anywhere opens the editor. */}
+            <div
+              className={cn("max-w-prose", POINTED_TEXT)}
+              data-piece
+              inert
+              ref={descriptionRef}
+            >
+              <FormMessage
+                className="text-muted-foreground"
+                message={description}
+              />
+            </div>
+          </>
         )}
       </div>
       <ItemActions block={block} builder={builder} item={section} />

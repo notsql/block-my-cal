@@ -58,7 +58,7 @@ const fieldToReturnTo = (): HTMLElement | null =>
     `#${ITEM_FORM_ID} :is(${FIRST_PROBLEM})`
   ) ??
   document.querySelector<HTMLElement>(
-    `#${ITEM_FORM_ID} :is(button, input, textarea)`
+    `#${ITEM_FORM_ID} :is(button:not(.rte-toolbar *), input, textarea, [role=textbox])`
   );
 
 // The form around whatever is being edited. It saves and closes on Enter in a title, or once

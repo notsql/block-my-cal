@@ -14,8 +14,13 @@ import { Route } from "@/routes/_auth/events/$eventId/form/index";
 
 import { api } from "../../../../../../api-fake";
 import { click } from "../../../../../../click";
+import {
+  queryMessage,
+  visibleText,
+} from "../../../../../../components/booking/message-queries";
 import { openRoute } from "../../../../../../open-routes";
 import { pressEnter } from "../../../../../../press-enter";
+import { isCaretAtEnd, replaceText } from "../../../../../../rich-text";
 import { queryClientWithoutRetries } from "../../../../../../settings-fixtures";
 import { eventFixture } from "../../-components/event-fixture";
 
@@ -190,8 +195,55 @@ export const block = (name: string) => screen.getByRole("region", { name });
 
 export const field = (name: string) => screen.getByRole("textbox", { name });
 
+const isPlainField = (
+  control: HTMLElement
+): control is HTMLInputElement | HTMLTextAreaElement =>
+  control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement;
+
+// Puts text in place of what a field holds. In a formatted one, "\n" is a line break and "\n\n" a
+// new paragraph, and nothing in it is taken for formatting.
 export const type = (name: string, value: string) => {
-  fireEvent.change(field(name), { target: { value } });
+  const control = field(name);
+
+  if (isPlainField(control)) {
+    fireEvent.change(control, { target: { value } });
+    return;
+  }
+
+  replaceText(control, value);
+};
+
+// The text a field shows, which for a formatted one is without any markers.
+export const textIn = (name: string): string => {
+  const control = field(name);
+
+  return isPlainField(control) ? control.value : visibleText(control);
+};
+
+export const hasCaretAtEnd = (name: string): boolean => {
+  const control = field(name);
+
+  return isPlainField(control)
+    ? control.selectionStart === control.value.length &&
+        control.selectionEnd === control.value.length
+    : isCaretAtEnd(control);
+};
+
+// Every box around exactly this text, from the outermost.
+export const boxesOf = (text: string): HTMLElement[] => {
+  const boxes: HTMLElement[] = [];
+  let box = queryMessage(text);
+
+  while (box !== null && visibleText(box) === text) {
+    boxes.unshift(box);
+    box = box.parentElement;
+  }
+
+  if (boxes.length === 0) {
+    throw new Error(`"${text}" is not on the page`);
+  }
+
+  return boxes;
 };
 
 // Lets a save through only when told to.

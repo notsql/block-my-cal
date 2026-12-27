@@ -10,12 +10,15 @@ import {
   studentNumber,
   year,
 } from "../../../../../../components/booking/form-fixture";
+import { getMessage } from "../../../../../../components/booking/message-queries";
+import { guestText } from "../../../../../../components/booking/message-shape";
 import { follows } from "../../../../../../components/booking/question-queries";
 import {
   pickSelectOption,
   selectedOption,
 } from "../../../../../../pick-select-option";
 import { pressEnter } from "../../../../../../press-enter";
+import { placeholderOf } from "../../../../../../rich-text";
 import { visibleText } from "../../../../../../visible-text";
 import {
   block,
@@ -29,6 +32,7 @@ import {
   isDisabled,
   openForm,
   press,
+  textIn,
   type,
   view,
   waitForFocus,
@@ -88,6 +92,7 @@ describe("editing the form in place", () => {
     press("Edit Student number");
 
     expect(field("Question")).toHaveProperty("value", "Student number");
+    expect(field("Help text").tagName).toBe("TEXTAREA");
     expect(field("Help text")).toHaveProperty("value", "On your card.");
     expect(screen.queryByRole("button", { name: ADD_HELP })).toBeNull();
     expect(await selectedOption("Type")).toBe("Short answer");
@@ -136,7 +141,7 @@ describe("editing the form in place", () => {
     expect(field("Section title")).toHaveProperty("value", "About you");
     expect(screen.queryByRole("combobox", { name: "Type" })).toBeNull();
     expect(screen.queryByRole("switch", { name: "Required" })).toBeNull();
-    expect(field("Description")).toHaveProperty("value", "");
+    expect(textIn("Description")).toBe("");
     expect(screen.queryByRole("button", { name: ADD_HELP })).toBeNull();
 
     type("Section title", "Your studies");
@@ -144,10 +149,11 @@ describe("editing the form in place", () => {
     enter("Section title");
 
     await waitFor(() => {
-      within(block("Your studies")).getByText("So we can place you.");
+      getMessage("So we can place you.", block("Your studies"));
     });
-    expect(api("form.update").mock.calls[0]?.[0]).toMatchObject({
-      description: "So we can place you.",
+    const sent = api("form.update").mock.calls[0]?.[0];
+    expect(guestText(sent?.description ?? "")).toBe("So we can place you.");
+    expect(sent).toMatchObject({
       eventId: EVENT_ID,
       itemId: aboutYou().id,
       kind: "section",
@@ -447,7 +453,7 @@ describe("editing the form in place", () => {
       expect(field("Section title").getAttribute("placeholder")).toBe(
         "Section title"
       );
-      expect(field("Description").getAttribute("placeholder")).toBe(
+      expect(placeholderOf(field("Description"))).toBe(
         "Description (optional)"
       );
       const seen = visibleText(editor());

@@ -80,11 +80,10 @@ export const MessageForm = ({
     >
       <form.AppField name="message">
         {(field) => (
-          <field.TextAreaField
+          <field.RichTextField
             autoFocus
-            description="Guests see this before they start. You can use **bold**, *italic*, - lists and [links](https://example.com)."
-            inputClassName="border-input md:text-base"
-            isInline
+            description="Guests see this before they start."
+            inputClassName="border-input"
             label="Message"
             placeholder="Message"
           />

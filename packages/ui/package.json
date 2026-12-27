@@ -15,8 +15,14 @@
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
+    "@floating-ui/dom": "catalog:",
     "@shadcn/react": "catalog:",
+    "@tiptap/core": "catalog:",
+    "@tiptap/extension-link": "catalog:",
+    "@tiptap/pm": "catalog:",
+    "@tiptap/react": "catalog:",
     "class-variance-authority": "catalog:",
+    "clsx": "catalog:",
     "cn": "catalog:",
     "lucide-react": "catalog:",
     "next-themes": "catalog:",
@@ -25,6 +31,7 @@
     "react-dom": "catalog:",
     "shadcn": "catalog:",
     "sonner": "catalog:",
+    "tailwind-merge": "catalog:",
     "tw-animate-css": "catalog:"
   },
   "devDependencies": {

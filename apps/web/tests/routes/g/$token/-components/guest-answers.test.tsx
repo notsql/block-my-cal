@@ -1,5 +1,5 @@
 import type { FormAnswer, FormItem } from "@bmc/models/form-item";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GuestBooking } from "@/routes/g/$token/-components/guest-booking-types";
@@ -18,6 +18,7 @@ import {
   calls,
   resetCalls,
 } from "../../../../components/booking/guest-orpc-mock";
+import { getMessage } from "../../../../components/booking/message-queries";
 import {
   publicEventFixture,
   SLUG,
@@ -194,6 +195,26 @@ describe("a guest's answers", () => {
       ).toBe(true);
       expect(who.textContent).toBe("1Who would you like to meet?");
       expect(when.textContent).toBe("2When are you free?");
+    });
+
+    it("show a section's description formatted, muted and small", async () => {
+      renderBooking({}, [
+        aboutYou({
+          description: "**Bring** your\n- [card](https://example.com/card)",
+        }),
+        motivation(),
+      ]);
+      await startChanging();
+
+      const shown = getMessage("Bring your\ncard");
+      expect(within(shown).getByRole("strong").textContent).toBe("Bring");
+      within(shown).getByRole("listitem");
+      const link = within(shown).getByRole("link", { name: "card" });
+      expect(link.getAttribute("href")).toBe("https://example.com/card");
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.closest("[inert]")).toBeNull();
+      expect(shown.closest(".text-muted-foreground")).not.toBeNull();
+      expect(shown.closest(".text-sm")).not.toBeNull();
     });
 
     it("start from the ones saved, and are saved with the times", async () => {

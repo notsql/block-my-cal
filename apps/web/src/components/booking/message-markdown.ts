@@ -1,12 +1,25 @@
 import type { ExtraProps, Options } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 
+import {
+  BULLETED_LIST_CLASS,
+  LINK_CLASS,
+  LIST_ITEM_CLASS,
+  NUMBERED_LIST_CLASS,
+} from "./message-classes";
 import { messageParts } from "./message-parts";
 
 type HtmlElement = NonNullable<ExtraProps["node"]>;
-type HtmlNode = HtmlElement["children"][number];
+export type HtmlNode = HtmlElement["children"][number];
 
 const WEB_ADDRESS = /^https?:\/\//iu;
+
+// Never shown. Parts what Markdown would read otherwise side by side: a formatting marker from
+// punctuation or another marker, and two lists.
+export const JOINER = "\u2060";
+
+export const isWebLink = (href: string): boolean =>
+  WEB_ADDRESS.test(href) && URL.canParse(href);
 
 // Markdown that messages do not support, by its name in the parser.
 const UNSUPPORTED = [
@@ -26,15 +39,15 @@ const UNSUPPORTED = [
 ];
 
 const CLASS_NAMES: Partial<Record<string, string[]>> = {
-  li: ["space-y-1"],
-  ol: ["list-decimal", "space-y-1", "pl-6"],
-  ul: ["list-disc", "space-y-1", "pl-6"],
+  li: [LIST_ITEM_CLASS],
+  ol: [NUMBERED_LIST_CLASS],
+  ul: [BULLETED_LIST_CLASS],
 };
 
 const linkTo = (href: string, children: HtmlElement["children"]): HtmlNode => ({
   children,
   properties: {
-    className: ["underline", "underline-offset-4", "hover:decoration-2"],
+    className: [LINK_CLASS],
     href,
     rel: ["noopener", "noreferrer", "nofollow"],
     target: "_blank",
@@ -52,7 +65,7 @@ const linkAddresses = (text: string): HtmlNode[] =>
 
 const styleNode = (node: HtmlNode): HtmlNode[] => {
   if (node.type === "text") {
-    return linkAddresses(node.value);
+    return linkAddresses(node.value.replaceAll(JOINER, ""));
   }
 
   if (node.type !== "element") {
@@ -61,9 +74,8 @@ const styleNode = (node: HtmlNode): HtmlNode[] => {
 
   if (node.tagName === "a") {
     const href = String(node.properties.href);
-    const isWeb = WEB_ADDRESS.test(href) && URL.canParse(href);
 
-    return isWeb ? [linkTo(href, node.children)] : node.children;
+    return isWebLink(href) ? [linkTo(href, node.children)] : node.children;
   }
 
   return [
