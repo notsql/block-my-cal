@@ -11,7 +11,9 @@ import { editButtonId } from "./element-ids";
 import type { FormBlock } from "./form-blocks";
 import { ItemActions } from "./item-actions";
 import { ItemForm } from "./item-form";
+import { isChoiceKind } from "./kind-labels";
 import { LandingLine } from "./landing-line";
+import { POINTED_TEXT } from "./pointed-piece";
 import type { Builder } from "./use-form-builder";
 
 const doNothing = () => undefined;
@@ -28,6 +30,7 @@ export const QuestionRow = ({
 }) => {
   const { drag } = builder;
   const descriptionId = useId();
+  const questionRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLParagraphElement>(null);
   const editorId = editButtonId(item.id);
 
@@ -52,10 +55,15 @@ export const QuestionRow = ({
         describedBy={descriptionId}
         editorId={editorId}
         name={item.label}
+        optionsRef={isChoiceKind(item.kind) ? questionRef : undefined}
         subtextRef={helpRef}
       />
       <DragHandle drag={drag} itemId={item.id} />
-      <div className="pointer-events-none relative min-w-0 flex-1" inert>
+      <div
+        className="**:data-pointed:bg-foreground/5 dark:**:data-pointed:bg-foreground/5 pointer-events-none relative min-w-0 flex-1 **:data-slot:transition **:data-slot:duration-200"
+        inert
+        ref={questionRef}
+      >
         <QuestionField
           error={undefined}
           helpRef={helpRef}
@@ -63,6 +71,7 @@ export const QuestionRow = ({
           item={item}
           onChange={doNothing}
           placeholder={answerPlaceholder(item)}
+          textClassName={POINTED_TEXT}
           value={undefined}
         />
       </div>

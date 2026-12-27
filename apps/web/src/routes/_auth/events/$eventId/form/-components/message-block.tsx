@@ -1,4 +1,5 @@
 import { Button } from "@bmc/ui/components/button";
+import { cn } from "@bmc/ui/lib/utils";
 import { PlusIcon } from "lucide-react";
 import { useId } from "react";
 
@@ -7,6 +8,7 @@ import { FormMessage } from "@/components/booking/form-message";
 import { EditButton } from "./edit-button";
 import { MESSAGE_ID } from "./element-ids";
 import { MessageForm } from "./message-form";
+import { POINTED_TEXT } from "./pointed-piece";
 import type { Builder } from "./use-form-builder";
 
 // The message guests read before they start, or a way to add one.
@@ -63,7 +65,11 @@ export const MessageBlock = ({
         <FormMessage message={message} />
       </div>
       {/* Its links are only for guests: a click anywhere opens the editor. */}
-      <div className="pointer-events-none relative" inert>
+      <div
+        className={cn("pointer-events-none relative", POINTED_TEXT)}
+        data-piece
+        inert
+      >
         <FormMessage message={message} />
       </div>
     </section>

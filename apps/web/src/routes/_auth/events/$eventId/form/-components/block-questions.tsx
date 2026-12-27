@@ -1,6 +1,6 @@
 import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
-import { PlusIcon } from "lucide-react";
+import { ListPlusIcon } from "lucide-react";
 
 import { addButtonId } from "./element-ids";
 import type { FormBlock } from "./form-blocks";
@@ -54,7 +54,7 @@ export const BlockQuestions = ({
             type="button"
             variant="ghost"
           >
-            <PlusIcon aria-hidden="true" />
+            <ListPlusIcon aria-hidden="true" />
             Add question
           </Button>
         )}

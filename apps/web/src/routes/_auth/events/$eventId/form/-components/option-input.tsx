@@ -1,10 +1,12 @@
-import { Button } from "@bmc/ui/components/button";
-import { Input } from "@bmc/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@bmc/ui/components/input-group";
 import type { LucideIcon } from "lucide-react";
 import { XIcon } from "lucide-react";
 import type { ChangeEvent, KeyboardEvent } from "react";
-
-import { INLINE_INPUT } from "@/components/form/inline-input";
 
 import { isComposing } from "./is-composing";
 
@@ -45,16 +47,16 @@ export const OptionInput = ({
   };
 
   return (
-    <div className="flex items-center gap-3">
-      <Marker
-        aria-hidden="true"
-        className="text-muted-foreground size-4 shrink-0"
-      />
-      <Input
+    // Drawn like the option guests pick.
+    <InputGroup className="bg-card hover:not-focus-within:bg-muted h-11 transition duration-200">
+      <InputGroupAddon className="pr-1.5 pl-3">
+        <Marker aria-hidden="true" />
+      </InputGroupAddon>
+      <InputGroupInput
         aria-describedby={describedBy}
         aria-invalid={invalid}
         aria-label={`Option ${number}`}
-        className={INLINE_INPUT}
+        className="font-medium"
         id={id}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
@@ -63,16 +65,16 @@ export const OptionInput = ({
         value={value}
       />
       {onRemove === undefined ? null : (
-        <Button
-          aria-label={`Remove option ${number}`}
-          onClick={onRemove}
-          size="icon"
-          type="button"
-          variant="ghost"
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            aria-label={`Remove option ${number}`}
+            onClick={onRemove}
+            size="icon-sm"
+          >
+            <XIcon aria-hidden="true" />
+          </InputGroupButton>
+        </InputGroupAddon>
       )}
-    </div>
+    </InputGroup>
   );
 };

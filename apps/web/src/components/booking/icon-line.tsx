@@ -15,6 +15,7 @@ export const IconLine = ({
       "text-foreground flex items-start gap-2.5 text-sm tabular-nums",
       className
     )}
+    data-slot="icon-line"
   >
     {/* Level with the first line of text, should it wrap. */}
     <Icon

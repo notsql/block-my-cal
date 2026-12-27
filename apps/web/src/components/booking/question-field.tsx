@@ -25,6 +25,7 @@ export const QuestionField = ({
   item,
   onChange,
   placeholder,
+  textClassName,
   value,
 }: {
   error: string | undefined;
@@ -36,6 +37,8 @@ export const QuestionField = ({
   onChange: (itemId: string, value: AnswerValue | undefined) => void;
   // In a text question while it is empty.
   placeholder?: string;
+  // For the question and its help text.
+  textClassName?: string;
   value: AnswerValue | undefined;
 }) => {
   const id = useId();
@@ -55,7 +58,7 @@ export const QuestionField = ({
       ? { "aria-describedby": describedBy, "aria-labelledby": labelId }
       : {};
 
-  const labelClass = cn(isLarge && "text-base");
+  const labelClass = cn(isLarge && "text-base", textClassName);
   const label = (
     <span className="min-w-0 wrap-break-word">
       {item.label}
@@ -78,7 +81,7 @@ export const QuestionField = ({
       )}
       {hasHelp ? (
         <FieldDescription
-          className="wrap-break-word whitespace-pre-line"
+          className={cn("wrap-break-word whitespace-pre-line", textClassName)}
           id={helpId}
           ref={helpRef}
         >

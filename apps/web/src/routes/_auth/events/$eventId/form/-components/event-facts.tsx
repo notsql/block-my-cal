@@ -1,3 +1,5 @@
+import { cn } from "@bmc/ui/lib/utils";
+
 import { EventFact, eventFacts } from "@/components/booking/event-fact";
 import { FactLine } from "@/components/booking/fact-line";
 import { FormatContext, GUEST_FORMAT } from "@/components/use-format";
@@ -6,6 +8,7 @@ import type { EventDetail } from "../../-components/event-detail";
 import { EditButton } from "./edit-button";
 import { factButtonId } from "./element-ids";
 import { FactForm } from "./fact-form";
+import { POINTED_TEXT } from "./pointed-piece";
 import type { Builder } from "./use-form-builder";
 
 const FACT_NAME: Record<EventFact, string> = {
@@ -46,7 +49,7 @@ export const EventFacts = ({
           {/* Worded as guests see it, not in the format chosen for signed-in screens. */}
           <FormatContext value={GUEST_FORMAT}>
             <FactLine
-              className="pointer-events-none relative"
+              className={cn("pointer-events-none relative", POINTED_TEXT)}
               event={event}
               fact={fact}
             />

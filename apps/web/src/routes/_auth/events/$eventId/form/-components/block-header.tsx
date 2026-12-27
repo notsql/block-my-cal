@@ -9,6 +9,7 @@ import type { FormBlock } from "./form-blocks";
 import { ItemActions } from "./item-actions";
 import { ItemForm } from "./item-form";
 import { LandingLine } from "./landing-line";
+import { POINTED_TEXT } from "./pointed-piece";
 import type { Builder } from "./use-form-builder";
 
 // A section's title and description, with its controls.
@@ -56,12 +57,19 @@ export const BlockHeader = ({
       />
       <DragHandle drag={drag} itemId={section.id} />
       <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1">
-        <h3 className="text-lg font-semibold wrap-break-word">
+        <h3
+          className={cn("text-lg font-semibold wrap-break-word", POINTED_TEXT)}
+          data-piece
+        >
           {section.label}
         </h3>
         {section.description === "" ? null : (
           <p
-            className="text-muted-foreground max-w-prose wrap-break-word whitespace-pre-line"
+            className={cn(
+              "text-muted-foreground max-w-prose wrap-break-word whitespace-pre-line",
+              POINTED_TEXT
+            )}
+            data-piece
             ref={descriptionRef}
           >
             {section.description}

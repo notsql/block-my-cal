@@ -20,6 +20,7 @@ import {
 } from "./element-ids";
 import { formBlocks, movedMessage } from "./form-blocks";
 import { applyMove } from "./form-moves";
+import type { StartField } from "./start-field";
 import { useFocusReturn } from "./use-focus-return";
 import { useItemDrag } from "./use-item-drag";
 import { useMoveItem } from "./use-move-item";
@@ -28,8 +29,7 @@ import { useRefreshForm } from "./use-refresh-form";
 interface Opened {
   // Goes by the ID of the button that opens it.
   editor: string;
-  // Starts at the help text or description, rather than the title.
-  startsAtSubtext: boolean;
+  startsAt: StartField;
 }
 
 // The form being built: which editor is open, and what each row's controls do.
@@ -74,8 +74,8 @@ export const useFormBuilder = (event: EventDetail, items: FormItemView[]) => {
     setOpened(chosen);
   };
   // An editor already open saves first, and closes if it can.
-  const open = (editor: string, startsAtSubtext = false) => {
-    const chosen = { editor, startsAtSubtext };
+  const open = (editor: string, startsAt: StartField = "title") => {
+    const chosen = { editor, startsAt };
 
     if (openEditor === null) {
       switchTo(chosen);
@@ -151,7 +151,7 @@ export const useFormBuilder = (event: EventDetail, items: FormItemView[]) => {
     open,
     openEditor,
     setNews,
-    startsAtSubtext: opened?.startsAtSubtext ?? false,
+    startsAt: opened?.startsAt ?? "title",
     stay,
   };
 };

@@ -12,3 +12,6 @@ export const MESSAGE_ID = "form-message";
 
 // Only one editor is open at a time.
 export const ITEM_FORM_ID = "item-form";
+
+// A field for an option in the open editor, by its place from 0.
+export const optionInputId = (index: number): string => `form-option-${index}`;

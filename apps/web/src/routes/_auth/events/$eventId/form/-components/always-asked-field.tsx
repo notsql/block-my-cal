@@ -2,6 +2,8 @@ import { Field, FieldLabel } from "@bmc/ui/components/field";
 import { Input } from "@bmc/ui/components/input";
 import { useId } from "react";
 
+import { AlwaysAsked } from "./always-asked";
+
 // A detail every guest gives, drawn as they see it. There is nothing to change.
 export const AlwaysAskedField = ({
   label,
@@ -19,11 +21,16 @@ export const AlwaysAskedField = ({
         <FieldLabel className="text-base" htmlFor={id}>
           {label}
         </FieldLabel>
-        <span className="text-muted-foreground text-xs">Always asked</span>
+        <AlwaysAsked className="text-xs" />
       </div>
       {/* Only the input is inert, so screen readers still hear what is asked. */}
       <div inert>
-        <Input id={id} placeholder={placeholder} type="text" />
+        <Input
+          className="bg-muted"
+          id={id}
+          placeholder={placeholder}
+          type="text"
+        />
       </div>
     </Field>
   );

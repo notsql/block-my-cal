@@ -2,7 +2,7 @@ import type { FormItemView } from "@bmc/models/form-item";
 import { Button, buttonVariants } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { ImportIcon, PlusIcon } from "lucide-react";
+import { BetweenHorizontalStartIcon, FileInputIcon } from "lucide-react";
 
 import type { EventDetail } from "../../-components/event-detail";
 import { ADD_SECTION_ID } from "./element-ids";
@@ -59,8 +59,8 @@ export const FormBuilder = ({
           </div>
         </FormCard>
       ) : (
-        <div className="flex flex-col gap-2">
-          <div className="grid gap-2 sm:grid-cols-2">
+        <div className="flex flex-col gap-4 py-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Button
               className="h-12 w-full rounded-xl"
               id={ADD_SECTION_ID}
@@ -68,7 +68,7 @@ export const FormBuilder = ({
               type="button"
               variant="outline"
             >
-              <PlusIcon aria-hidden="true" />
+              <BetweenHorizontalStartIcon aria-hidden="true" />
               Add section
             </Button>
             <Link
@@ -79,7 +79,7 @@ export const FormBuilder = ({
               params={{ eventId: event.id }}
               to="/events/$eventId/form/import"
             >
-              <ImportIcon aria-hidden="true" />
+              <FileInputIcon aria-hidden="true" />
               Import questions
             </Link>
           </div>

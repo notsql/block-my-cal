@@ -7,6 +7,7 @@ import { useFocusRequest } from "@/components/booking/use-focus-request";
 import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
 
+import { optionInputId } from "./element-ids";
 import { OptionInput } from "./option-input";
 
 export const OptionsField = ({
@@ -21,19 +22,18 @@ export const OptionsField = ({
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;
   const errorId = `${id}-error`;
-  const inputId = (index: number): string => `${id}-${index}`;
 
   const change = (index: number, option: string) => {
     field.handleChange(options.with(index, option));
   };
   const addAt = (index: number) => {
     field.handleChange(options.toSpliced(index, 0, ""));
-    requestFocus(`#${inputId(index)}`);
+    requestFocus(`#${optionInputId(index)}`);
   };
   // The button goes with its option, so focus moves to the one that takes its place.
   const remove = (index: number) => {
     field.handleChange(options.toSpliced(index, 1));
-    requestFocus(`#${inputId(Math.min(index, options.length - 2))}`);
+    requestFocus(`#${optionInputId(Math.min(index, options.length - 2))}`);
   };
   const addLast = () => {
     addAt(options.length);
@@ -48,7 +48,7 @@ export const OptionsField = ({
         return (
           <OptionInput
             describedBy={invalid ? errorId : undefined}
-            id={inputId(index)}
+            id={optionInputId(index)}
             invalid={invalid}
             key={number}
             marker={isSingleChoice ? CircleIcon : SquareIcon}
@@ -63,7 +63,7 @@ export const OptionsField = ({
       <FieldError errors={messages} id={errorId} />
       {/* Its icon sits under the markers, and its words under the options. */}
       <Button
-        className="text-muted-foreground -ml-2.5 gap-3 self-start"
+        className="text-muted-foreground gap-3 self-start px-3"
         onClick={addLast}
         type="button"
         variant="ghost"

@@ -11,6 +11,7 @@ import { cellMinutes } from "@/components/timetable/grid-geometry";
 import { zoneName } from "@/lib/zone-name";
 
 import type { EventDetail } from "../../-components/event-detail";
+import { AlwaysAsked } from "./always-asked";
 import { exampleTimes } from "./example-times";
 import { FormCard } from "./form-card";
 
@@ -28,43 +29,44 @@ export const TimesCard = ({ event }: { event: EventDetail }) => {
   return (
     <section aria-label={HEADING}>
       <FormCard>
-        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 sm:px-8 md:px-6">
-          <h3 className="text-lg font-semibold">{HEADING}</h3>
-          <span className="text-muted-foreground shrink-0 text-sm">
-            Always asked
-          </span>
-        </div>
-        <p className="text-muted-foreground px-5 sm:px-8 md:px-6">
-          Example times in {zoneName(timeZone)}. Guests pick from the times your
-          teams are free.
-        </p>
-        {/* On a phone the calendar reaches 16px out, to the card's edges. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none flex flex-col gap-3 px-4 pt-3 select-none sm:px-8 md:px-6"
-          inert
-        >
-          <div className="max-sm:px-1">
-            <GridLegend tint={TINT} />
+        {/* Greyed by a layer on top, so the calendar's own white edges are greyed too. */}
+        <div className="after:bg-foreground/5 relative after:pointer-events-none after:absolute after:inset-0">
+          <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 sm:px-8 md:px-6">
+            <h3 className="text-lg font-semibold">{HEADING}</h3>
+            <AlwaysAsked className="text-sm" />
           </div>
-          {/* Only the top of the calendar, fading into the card. */}
-          <div className="relative max-h-52 overflow-hidden max-sm:-mx-4 max-sm:px-4">
-            <CalendarBox>
-              <AvailabilityGrid
-                blocks={slotRanges(picked, slotMinutes)}
-                cell={cell}
-                dayStates={statesByDay(offered, picked, timeZone)}
-                days={days}
-                headerTop="top-0"
-                label="Times you can meet"
-                offered={slotRanges(offered, slotMinutes)}
-                onChange={doNothing}
-                rows={slotSpan(offered, timeZone, cell)?.rows ?? []}
-                timeZone={timeZone}
-                tint={TINT}
-              />
-            </CalendarBox>
-            <div className="from-card absolute inset-x-0 bottom-0 h-36 bg-linear-to-t to-transparent" />
+          <p className="text-muted-foreground px-5 sm:px-8 md:px-6">
+            Example times in {zoneName(timeZone)}. Guests pick from the times
+            your teams are free.
+          </p>
+          {/* On a phone the calendar reaches 16px out, to the card's edges. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none flex flex-col gap-3 px-4 pt-3 select-none sm:px-8 md:px-6"
+            inert
+          >
+            <div className="max-sm:px-1">
+              <GridLegend tint={TINT} />
+            </div>
+            {/* Only the top of the calendar, fading into the card. */}
+            <div className="relative max-h-52 overflow-hidden max-sm:-mx-4 max-sm:px-4">
+              <CalendarBox>
+                <AvailabilityGrid
+                  blocks={slotRanges(picked, slotMinutes)}
+                  cell={cell}
+                  dayStates={statesByDay(offered, picked, timeZone)}
+                  days={days}
+                  headerTop="top-0"
+                  label="Times you can meet"
+                  offered={slotRanges(offered, slotMinutes)}
+                  onChange={doNothing}
+                  rows={slotSpan(offered, timeZone, cell)?.rows ?? []}
+                  timeZone={timeZone}
+                  tint={TINT}
+                />
+              </CalendarBox>
+              <div className="from-card absolute inset-x-0 bottom-0 h-36 bg-linear-to-t to-transparent" />
+            </div>
           </div>
         </div>
       </FormCard>

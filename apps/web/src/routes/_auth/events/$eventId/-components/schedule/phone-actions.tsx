@@ -37,12 +37,7 @@ export const PhoneActions = ({
   if (selection.selecting) {
     return (
       <PhoneBar label="Selection actions">
-        {/* Its padding hangs in the gutter, so the row fits the narrowest phones. */}
-        <Button
-          className="mr-auto -ml-2.5"
-          onClick={selection.end}
-          variant="ghost"
-        >
+        <Button className="mr-auto" onClick={selection.end} variant="outline">
           Cancel
         </Button>
         {selectedGuests.length === 0 ? null : (

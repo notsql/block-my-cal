@@ -12,6 +12,7 @@ import { useId } from "react";
 import { fieldMessages } from "./field-messages";
 import { useFieldContext } from "./form-context";
 import { INLINE_INPUT } from "./inline-input";
+import { InlineShade } from "./inline-shade";
 
 interface TextAreaFieldProps {
   // Takes the keyboard as it appears, at the end of its text.
@@ -43,29 +44,36 @@ export const TextAreaField = ({
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     field.handleChange(event.target.value);
   };
+  const textarea = (
+    <Textarea
+      aria-invalid={invalid}
+      autoFocus={autoFocus}
+      className={cn(
+        "min-h-9 py-1.75 leading-5",
+        isInline && INLINE_INPUT,
+        inputClassName
+      )}
+      id={id}
+      name={field.name}
+      onBlur={field.handleBlur}
+      onChange={handleChange}
+      placeholder={placeholder}
+      ref={autoFocus ? moveCaretToEnd : undefined}
+      rows={1}
+      value={field.state.value}
+    />
+  );
 
   return (
     <Field data-invalid={invalid}>
       <FieldLabel className={cn(isInline && "sr-only")} htmlFor={id}>
         {label}
       </FieldLabel>
-      <Textarea
-        aria-invalid={invalid}
-        autoFocus={autoFocus}
-        className={cn(
-          "min-h-9 py-1.75 leading-5",
-          isInline && INLINE_INPUT,
-          inputClassName
-        )}
-        id={id}
-        name={field.name}
-        onBlur={field.handleBlur}
-        onChange={handleChange}
-        placeholder={placeholder}
-        ref={autoFocus ? moveCaretToEnd : undefined}
-        rows={1}
-        value={field.state.value}
-      />
+      {isInline ? (
+        <InlineShade startsShaded={autoFocus}>{textarea}</InlineShade>
+      ) : (
+        textarea
+      )}
       {description === undefined ? null : (
         <FieldDescription>{description}</FieldDescription>
       )}

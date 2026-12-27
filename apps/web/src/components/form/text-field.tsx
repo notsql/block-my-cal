@@ -12,6 +12,7 @@ import { useId } from "react";
 import { fieldMessages } from "./field-messages";
 import { useFieldContext } from "./form-context";
 import { INLINE_INPUT } from "./inline-input";
+import { InlineShade } from "./inline-shade";
 
 interface TextFieldProps {
   action?: ReactNode;
@@ -52,7 +53,7 @@ export const TextField = ({
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     field.handleChange(event.target.value);
   };
-  const input = (
+  const plainInput = (
     <Input
       aria-describedby={description === undefined ? undefined : helpId}
       aria-invalid={invalid}
@@ -68,6 +69,11 @@ export const TextField = ({
       type={type}
       value={field.state.value}
     />
+  );
+  const input = isInline ? (
+    <InlineShade startsShaded={autoFocus}>{plainInput}</InlineShade>
+  ) : (
+    plainInput
   );
 
   return (

@@ -1,6 +1,5 @@
 import { Button } from "@bmc/ui/components/button";
 import { FieldGroup } from "@bmc/ui/components/field";
-import { cn } from "@bmc/ui/lib/utils";
 import { ORPCError } from "@orpc/client";
 import { useBlocker } from "@tanstack/react-router";
 import type { KeyboardEvent, ReactNode, RefObject, SubmitEvent } from "react";
@@ -196,11 +195,10 @@ export const EditorForm = ({
             {status}
           </p>
           <Button
-            className={cn(!isNew && "-mr-2.5")}
             disabled={isPending}
             onClick={cancel}
             type="button"
-            variant="ghost"
+            variant="outline"
           >
             Cancel
           </Button>

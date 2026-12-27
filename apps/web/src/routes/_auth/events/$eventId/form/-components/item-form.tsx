@@ -2,7 +2,7 @@ import type { FormItemView } from "@bmc/models/form-item";
 import { FormItemKind, formItemSchema } from "@bmc/models/form-item";
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   FIRST_PROBLEM,
@@ -14,7 +14,7 @@ import { orpc } from "@/utils/orpc";
 import { AddExtraButton } from "./add-extra-button";
 import { ANY_TEXT, CUSTOM } from "./answer-format";
 import { EditorForm } from "./editor-form";
-import { editButtonId } from "./element-ids";
+import { editButtonId, optionInputId } from "./element-ids";
 import { FormatField } from "./format-field";
 import type { ItemDraft } from "./item-draft";
 import {
@@ -53,7 +53,7 @@ export const ItemForm = ({
   // The button that opened this, which gets focus back if nothing is saved.
   openerId: string;
 }) => {
-  const { close, eventId, setNews, startsAtSubtext, stay } = builder;
+  const { close, eventId, setNews, startsAt, stay } = builder;
   const refresh = useRefreshForm();
   const requestFocus = useFocusRequest();
   const isNew = item === undefined;
@@ -66,6 +66,21 @@ export const ItemForm = ({
   const create = useMutation(orpc.form.create.mutationOptions(saveOptions));
   const update = useMutation(orpc.form.update.mutationOptions(saveOptions));
   const { error, isPending } = item === undefined ? create : update;
+
+  // Only as the editor opens, as options come and go with the type. The title has focus until
+  // then, and keeps it if the option has gone meanwhile.
+  useEffect(() => {
+    if (typeof startsAt !== "number") {
+      return;
+    }
+
+    const input = document.querySelector<HTMLInputElement>(
+      `#${optionInputId(startsAt)}`
+    );
+
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }, [startsAt]);
 
   // Not called once this editor has gone, so a late answer cannot close another.
   const whenAnswered = {
@@ -129,7 +144,7 @@ export const ItemForm = ({
           <form.AppField name="label">
             {(field) => (
               <field.TextField
-                autoFocus={!startsAtSubtext}
+                autoFocus={startsAt !== "subtext"}
                 inputClassName="border-input text-lg font-semibold md:text-lg"
                 isInline
                 label="Section title"
@@ -140,7 +155,7 @@ export const ItemForm = ({
           <form.AppField name="description">
             {(field) => (
               <field.TextAreaField
-                autoFocus={startsAtSubtext}
+                autoFocus={startsAt === "subtext"}
                 inputClassName="text-muted-foreground"
                 isInline
                 label="Description"
@@ -156,7 +171,7 @@ export const ItemForm = ({
               <form.AppField name="label">
                 {(field) => (
                   <field.TextField
-                    autoFocus={!startsAtSubtext}
+                    autoFocus={startsAt !== "subtext"}
                     inputClassName="border-input font-medium md:text-base"
                     isInline
                     label="Question"
@@ -167,7 +182,7 @@ export const ItemForm = ({
               <form.AppField name="description">
                 {(field) => (
                   <field.TextAreaField
-                    autoFocus={startsAtSubtext}
+                    autoFocus={startsAt === "subtext"}
                     inputClassName="text-muted-foreground"
                     isInline
                     label="Help text"
