@@ -16,7 +16,7 @@ import { eq } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import { listForm } from "./form.service";
-import { findEventGuest, guestNotFound } from "./guest.service";
+import { findEventGuest, guestNotFound, notDraft } from "./guest.service";
 
 const MODULE = "guestAnswer";
 
@@ -121,16 +121,11 @@ const checkAnswers = (
   return kept;
 };
 
-// Replaces the guest's whole set. Call it under the event's lock, inside the transaction that
-// stores their choices, so the form cannot change between the check and the write.
-export const saveAnswers = async (
+const replaceAnswers = async (
   db: Database,
-  request: { answers: FormAnswer[]; eventId: string; guestId: string }
+  guestId: string,
+  answers: FormAnswer[]
 ): Promise<void> => {
-  const { eventId, guestId } = request;
-  const form = await listForm(db, eventId);
-  const answers = checkAnswers(form, request.answers);
-
   await db.delete(guestAnswer).where(eq(guestAnswer.guestId, guestId));
 
   if (answers.length === 0) {
@@ -142,13 +137,41 @@ export const saveAnswers = async (
     .values(answers.map((answer) => ({ ...answer, guestId })));
 };
 
+// Replaces the guest's whole set. Call it under the event's lock, inside the transaction that
+// stores their choices, so the form cannot change between the check and the write.
+export const saveAnswers = async (
+  db: Database,
+  request: { answers: FormAnswer[]; eventId: string; guestId: string }
+): Promise<void> => {
+  const { eventId, guestId } = request;
+  const form = await listForm(db, eventId);
+
+  await replaceAnswers(db, guestId, checkAnswers(form, request.answers));
+};
+
+// As saveAnswers, but for a draft: unfinished and invalid answers are stored as given.
+export const saveDraftAnswers = async (
+  db: Database,
+  request: { answers: FormAnswer[]; eventId: string; guestId: string }
+): Promise<void> => {
+  const form = await listForm(db, request.eventId);
+  const given = new Map(
+    request.answers.map((answer) => [answer.itemId, answer])
+  );
+  const answers = form
+    .filter(({ kind }) => kind !== FormItemKind.Section)
+    .flatMap(({ id }) => given.get(id) ?? []);
+
+  await replaceAnswers(db, request.guestId, answers);
+};
+
 // What each of the event's guests answered, by guest ID and then question ID.
 export const listEventAnswers = async (
   db: Database,
   eventId: string
 ): Promise<Map<string, Map<string, AnswerValue>>> => {
   const rows = await db.query.guestAnswer.findMany({
-    where: { guest: { eventId } },
+    where: { guest: { eventId, ...notDraft } },
     columns: { guestId: true, itemId: true, value: true },
   });
   const byGuest = new Map<string, Map<string, AnswerValue>>();

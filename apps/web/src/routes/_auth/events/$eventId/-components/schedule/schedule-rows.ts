@@ -1,5 +1,5 @@
 import { isInAll, MemberStatus } from "@bmc/models/event-member";
-import { GuestStatus } from "@bmc/models/guest";
+import { VisibleGuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
 
 import { GUEST_STATUS_LABELS } from "../guest-status-labels";
@@ -16,7 +16,7 @@ export interface ScheduleRow {
 
 export const RowFilter = {
   All: "all",
-  ...GuestStatus,
+  ...VisibleGuestStatus,
 } as const;
 export type RowFilter = (typeof RowFilter)[keyof typeof RowFilter];
 

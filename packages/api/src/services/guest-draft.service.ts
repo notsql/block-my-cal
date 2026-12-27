@@ -1,12 +1,14 @@
 import type { Database } from "@bmc/db";
-import { guestDraft } from "@bmc/db/schema/guest-draft";
+import { guest } from "@bmc/db/schema/guest";
 import type { GuestDraft } from "@bmc/models/guest";
-import { and, eq, sql } from "drizzle-orm";
+import { GuestStatus } from "@bmc/models/guest";
+import { eq, sql } from "drizzle-orm";
 
 import { guestDraftSavedEmail } from "../emails/guest-draft-saved";
+import { newToken } from "../lib/token";
 import { eventNotFound, findEvent, lockEvent } from "./event.service";
-import { listForm } from "./form.service";
-import { hasGuestWithEmail } from "./guest.service";
+import { replaceTeamsAndTimes } from "./guest.service";
+import { saveDraftAnswers } from "./guest-answer.service";
 import {
   alreadyBooked,
   assertAllowed,
@@ -19,36 +21,59 @@ import { enqueueEmail } from "./job.service";
 import { listTeams } from "./team.service";
 
 // What somebody filled in on an event's open link and saved for later, reached again by
-// proving their address with an emailed code.
+// proving their address with an emailed code. It is a guest with the status draft.
 
-// Without the teams and questions that have gone since. Its times are left as saved, for the
-// guest's page to match against those on offer.
+// Its times are left as saved, for the guest's page to match against those on offer.
 const findDraft = async (
   db: Database,
   eventId: string,
   email: string
 ): Promise<GuestDraft | null> => {
-  const [found, form, teams] = await Promise.all([
-    db.query.guestDraft.findFirst({
-      where: { eventId, email },
-      columns: { name: true, answers: true, teamIds: true, slotStarts: true },
-    }),
-    listForm(db, eventId),
-    listTeams(db, eventId),
-  ]);
+  const found = await db.query.guest.findFirst({
+    where: { eventId, email, status: GuestStatus.Draft },
+    columns: { name: true },
+    with: {
+      answers: { columns: { itemId: true, value: true } },
+      guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
+      slotChoices: {
+        columns: { startsAt: true },
+        orderBy: { startsAt: "asc" },
+      },
+    },
+  });
 
   if (!found) {
     return null;
   }
 
-  const itemIds = new Set(form.map(({ id }) => id));
-  const teamIds = new Set(teams.map(({ id }) => id));
-
   return {
-    ...found,
-    answers: found.answers.filter(({ itemId }) => itemIds.has(itemId)),
-    teamIds: found.teamIds.filter((id) => teamIds.has(id)),
+    name: found.name,
+    answers: found.answers,
+    teamIds: found.guestTeams.map(({ teamId }) => teamId),
+    slotStarts: found.slotChoices.map(({ startsAt }) => startsAt),
   };
+};
+
+// Creates the address's draft or renames the one there. Undefined when the address is a real
+// guest's: the write itself checks, so one invited in the meantime is never overwritten.
+const upsertDraft = async (
+  db: Database,
+  draft: { email: string; eventId: string; name: string }
+): Promise<{ id: string; isNew: boolean } | undefined> => {
+  // The token is thrown away, so no link opens a draft.
+  const { hash } = await newToken();
+  const [saved] = await db
+    .insert(guest)
+    .values({ ...draft, tokenHash: hash, status: GuestStatus.Draft })
+    .onConflictDoUpdate({
+      target: [guest.eventId, guest.email],
+      set: { name: draft.name },
+      setWhere: eq(guest.status, GuestStatus.Draft),
+    })
+    // Postgres sets xmax on a row it updated, and leaves it 0 on one it inserted.
+    .returning({ id: guest.id, isNew: sql<boolean>`xmax = 0` });
+
+  return saved;
 };
 
 // Entering the code proves the address, which is what gives its draft back.
@@ -93,22 +118,25 @@ export const saveDraft = async (
     await assertProven(tx, eventId, request);
 
     // After the proof, so that only an address's owner learns that it has already booked.
-    if (await hasGuestWithEmail(tx, eventId, email)) {
+    const saved = await upsertDraft(tx, { email, eventId, name });
+
+    if (!saved) {
       throw alreadyBooked();
     }
 
-    const draft = { answers, name, slotStarts, teamIds };
-    const [saved] = await tx
-      .insert(guestDraft)
-      .values({ ...draft, eventId, email })
-      .onConflictDoUpdate({
-        target: [guestDraft.eventId, guestDraft.email],
-        set: draft,
-      })
-      // Postgres sets xmax on a row it updated, and leaves it 0 on one it inserted.
-      .returning({ isNew: sql<boolean>`xmax = 0` });
+    const teams = await listTeams(tx, eventId);
+    const wanted = new Set(teamIds);
 
-    if (!saved?.isNew) {
+    await saveDraftAnswers(tx, { answers, eventId, guestId: saved.id });
+    // A stale page may name teams that have gone since, which are dropped.
+    await replaceTeamsAndTimes(tx, saved.id, {
+      teamIds: teams.map(({ id }) => id).filter((id) => wanted.has(id)),
+      slotStarts: [...new Set(slotStarts.map((start) => start.getTime()))].map(
+        (start) => new Date(start)
+      ),
+    });
+
+    if (!saved.isNew) {
       return;
     }
 
@@ -121,14 +149,4 @@ export const saveDraft = async (
       to: email,
     });
   });
-};
-
-export const deleteDraft = async (
-  db: Database,
-  eventId: string,
-  email: string
-): Promise<void> => {
-  await db
-    .delete(guestDraft)
-    .where(and(eq(guestDraft.eventId, eventId), eq(guestDraft.email, email)));
 };

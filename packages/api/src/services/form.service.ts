@@ -1,8 +1,10 @@
 import type { Database } from "@bmc/db";
 import { formItem } from "@bmc/db/schema/form-item";
+import { guest } from "@bmc/db/schema/guest";
 import { guestAnswer } from "@bmc/db/schema/guest-answer";
 import type { FormItemSettings, FormItemView } from "@bmc/models/form-item";
 import { FormItemKind } from "@bmc/models/form-item";
+import { GuestStatus } from "@bmc/models/guest";
 import type { AnyColumn } from "drizzle-orm";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 
@@ -40,7 +42,7 @@ const findItems = async (
     },
     extras: {
       answerCount: (t: { id: AnyColumn }) =>
-        sql<number>`(select count(*)::int from ${guestAnswer} where ${guestAnswer.itemId} = ${t.id})`,
+        sql<number>`(select count(*)::int from ${guestAnswer} inner join ${guest} on ${guest.id} = ${guestAnswer.guestId} where ${guestAnswer.itemId} = ${t.id} and ${guest.status} <> ${GuestStatus.Draft})`,
     },
     orderBy: { position: "asc", id: "asc" },
   });

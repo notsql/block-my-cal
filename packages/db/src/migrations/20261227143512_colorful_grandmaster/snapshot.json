@@ -1,0 +1,213 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f35a3bb2-c03a-4279-af79-fb4b585c0e3c",
+  "prevIds": [
+    "ab277819-7408-4084-ac5f-4caa52899112"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "guest_status"
+      ],
+      "writes": [
+        "s|enum|public.guest_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "start_time"
+      ],
+      "writes": [
+        "s|col|public.event.start_time",
+        "n|col|public.event.start_time",
+        "e|col|public.event.start_time"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "end_time"
+      ],
+      "writes": [
+        "s|col|public.event.end_time",
+        "n|col|public.event.end_time",
+        "e|col|public.event.end_time"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "allow_changes"
+      ],
+      "writes": [
+        "s|col|public.event.allow_changes",
+        "n|col|public.event.allow_changes",
+        "e|col|public.event.allow_changes"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "thank_you_message"
+      ],
+      "writes": [
+        "s|col|public.event.thank_you_message",
+        "n|col|public.event.thank_you_message",
+        "e|col|public.event.thank_you_message"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "form_item",
+        "allow_other"
+      ],
+      "writes": [
+        "s|col|public.form_item.allow_other",
+        "n|col|public.form_item.allow_other",
+        "e|col|public.form_item.allow_other"
+      ],
+      "reads": [
+        "n|tbl|public.form_item",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "start_time",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "end_time",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "allow_changes",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "thank_you_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_item",
+        "name": "allow_other",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"guest_status\"]",
+      "set": {
+        "values": [
+          "draft",
+          "invited",
+          "submitted",
+          "drafted",
+          "sent",
+          "accepted",
+          "unassigned",
+          "cancelled"
+        ]
+      }
+    }
+  ]
+}

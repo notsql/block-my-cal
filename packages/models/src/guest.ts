@@ -21,7 +21,8 @@ export const emailSchema = z
   .toLowerCase()
   .pipe(z.email("Enter an email address like name@example.com"));
 
-export const GuestStatus = {
+// What organisers, hosts and guests themselves can see of a guest.
+export const VisibleGuestStatus = {
   Invited: "invited",
   Submitted: "submitted",
   Drafted: "drafted",
@@ -29,6 +30,15 @@ export const GuestStatus = {
   Accepted: "accepted",
   Unassigned: "unassigned",
   Cancelled: "cancelled",
+} as const;
+export type VisibleGuestStatus =
+  (typeof VisibleGuestStatus)[keyof typeof VisibleGuestStatus];
+
+export const GuestStatus = {
+  // Filled in on the open link but not booked, so not yet a guest to anybody else. Not to be
+  // confused with Drafted, whose meeting is drafted.
+  Draft: "draft",
+  ...VisibleGuestStatus,
 } as const;
 export type GuestStatus = (typeof GuestStatus)[keyof typeof GuestStatus];
 
@@ -41,7 +51,7 @@ export interface GuestView {
   meetingId: string | null;
   name: string;
   slotStarts: Date[];
-  status: GuestStatus;
+  status: VisibleGuestStatus;
   submittedAt: Date | null;
   teamIds: string[];
 }
@@ -64,7 +74,7 @@ export interface Booking {
   name: string;
   publicSlug: string;
   slotStarts: Date[];
-  status: GuestStatus;
+  status: VisibleGuestStatus;
   teamIds: string[];
 }
 

@@ -3,10 +3,15 @@ import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
 import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import { guestTeam } from "@bmc/db/schema/guest-team";
-import type { Booking, BookingWithEvent, GuestView } from "@bmc/models/guest";
+import type {
+  Booking,
+  BookingWithEvent,
+  GuestView,
+  VisibleGuestStatus,
+} from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
-import { count, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
+import { and, count, EmptyFilter, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { guestInvitationEmail } from "../emails/guest-invitation";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
@@ -40,6 +45,19 @@ export const invalidGuestLink = () =>
 export const guestLink = (webUrl: string, token: string): string =>
   `${webUrl}/g/${token}`;
 
+// For a relational query's `where` on guests. A saved draft is a row here too, but nobody else
+// sees it as a guest, so every read of guests leaves drafts out.
+export const notDraft = { status: { ne: GuestStatus.Draft } } as const;
+
+// Narrows the type of a status read with drafts left out.
+const visibleStatus = (status: GuestStatus): VisibleGuestStatus => {
+  if (status === GuestStatus.Draft) {
+    throw new Error(`[${MODULE}] A draft was read as a guest`);
+  }
+
+  return status;
+};
+
 const viewColumns = {
   id: guest.id,
   eventId: guest.eventId,
@@ -53,14 +71,14 @@ const findGuestByTokenHash = async (
   db: Database,
   tokenHash: string
 ): Promise<Guest | undefined> =>
-  await db.query.guest.findFirst({ where: { tokenHash } });
+  await db.query.guest.findFirst({ where: { tokenHash, ...notDraft } });
 
 export const findGuest = async (
   db: Database,
   guestId: string
 ): Promise<Pick<Guest, "eventId" | "id" | "status"> | undefined> =>
   await db.query.guest.findFirst({
-    where: { id: guestId },
+    where: { id: guestId, ...notDraft },
     columns: { id: true, eventId: true, status: true },
   });
 
@@ -74,7 +92,7 @@ export const listGuestEmails = async (
   }
 
   const guests = await db.query.guest.findMany({
-    where: { id: { in: guestIds } },
+    where: { id: { in: guestIds }, ...notDraft },
     columns: { id: true, email: true },
   });
 
@@ -86,7 +104,9 @@ export const findEventGuest = async (
   eventId: string,
   guestId: string
 ): Promise<Guest | undefined> =>
-  await db.query.guest.findFirst({ where: { id: guestId, eventId } });
+  await db.query.guest.findFirst({
+    where: { id: guestId, eventId, ...notDraft },
+  });
 
 export const hasGuestWithEmail = async (
   db: Database,
@@ -94,7 +114,7 @@ export const hasGuestWithEmail = async (
   email: string
 ): Promise<boolean> => {
   const found = await db.query.guest.findFirst({
-    where: { eventId, email },
+    where: { eventId, email, ...notDraft },
     columns: { id: true },
   });
 
@@ -108,7 +128,7 @@ export const findGuestWithEvent = async (
   { event: BookableEvent; name: string; status: GuestStatus } | undefined
 > =>
   await db.query.guest.findFirst({
-    where: { id: guestId },
+    where: { id: guestId, ...notDraft },
     columns: { name: true, status: true },
     with: { event: { columns: bookableColumns } },
   });
@@ -118,7 +138,7 @@ export const listGuests = async (
   eventId: string
 ): Promise<GuestView[]> => {
   const guests = await db.query.guest.findMany({
-    where: { eventId },
+    where: { eventId, ...notDraft },
     columns: {
       id: true,
       eventId: true,
@@ -142,8 +162,9 @@ export const listGuests = async (
   });
 
   return guests.map(
-    ({ guestTeams, slotChoices, meetingGuests, ...listed }) => ({
+    ({ guestTeams, slotChoices, meetingGuests, status, ...listed }) => ({
       ...listed,
+      status: visibleStatus(status),
       teamIds: guestTeams.map(({ teamId }) => teamId),
       slotStarts: slotChoices.map(({ startsAt }) => startsAt),
       meetingId: meetingGuests[0]?.meetingId ?? null,
@@ -156,7 +177,7 @@ const readBooking = async (
   where: { id: string } | { tokenHash: string }
 ) =>
   await db.query.guest.findFirst({
-    where,
+    where: { ...where, ...notDraft },
     columns: { name: true, email: true, status: true },
     with: {
       event: publicEventQuery,
@@ -216,7 +237,7 @@ const toBooking = (found: FoundBooking): Booking => {
   return {
     name: found.name,
     email: found.email,
-    status: found.status,
+    status: visibleStatus(found.status),
     eventName: found.event.name,
     publicSlug: found.event.publicSlug,
     teamIds: found.guestTeams.map(({ teamId }) => teamId),
@@ -262,20 +283,36 @@ export const findBookingByToken = async (
   };
 };
 
-// Undefined when the event already has a guest with that email.
+// Undefined when the event already has a guest with that email. A draft saved by that address
+// gives way to the new guest, with everything in it. Call it under the event's lock, so that
+// no draft is saved between the two statements.
 export const insertGuest = async (
   db: Database,
-  values: Pick<NewGuest, "eventId" | "name" | "email" | "tokenHash" | "status">
+  values: Pick<NewGuest, "eventId" | "name" | "email" | "tokenHash"> & {
+    status: VisibleGuestStatus;
+  }
 ): Promise<
   Omit<GuestView, "teamIds" | "slotStarts" | "meetingId"> | undefined
 > => {
-  const [created] = await db
-    .insert(guest)
-    .values(values)
-    .onConflictDoNothing({ target: [guest.eventId, guest.email] })
-    .returning(viewColumns);
+  // Sent together, in this order.
+  const [, [created]] = await Promise.all([
+    db
+      .delete(guest)
+      .where(
+        and(
+          eq(guest.eventId, values.eventId),
+          eq(guest.email, values.email),
+          eq(guest.status, GuestStatus.Draft)
+        )
+      ),
+    db
+      .insert(guest)
+      .values(values)
+      .onConflictDoNothing({ target: [guest.eventId, guest.email] })
+      .returning(viewColumns),
+  ]);
 
-  return created;
+  return created && { ...created, status: values.status };
 };
 
 export const setGuestStatus = async (
@@ -294,6 +331,34 @@ export const setGuestName = async (
   await db.update(guest).set({ name }).where(eq(guest.id, guestId));
 };
 
+// Replaces the guest's teams and times. Neither may name one twice.
+export const replaceTeamsAndTimes = async (
+  db: Database,
+  guestId: string,
+  { slotStarts, teamIds }: { slotStarts: Date[]; teamIds: string[] }
+): Promise<void> => {
+  // Sent together: they run in this order on the one connection, the deletes first.
+  // No teams is the All team, which has no rows.
+  await Promise.all([
+    db.delete(guestTeam).where(eq(guestTeam.guestId, guestId)),
+    db.delete(guestSlotChoice).where(eq(guestSlotChoice.guestId, guestId)),
+    ...(teamIds.length === 0
+      ? []
+      : [
+          db
+            .insert(guestTeam)
+            .values(teamIds.map((teamId) => ({ guestId, teamId }))),
+        ]),
+    ...(slotStarts.length === 0
+      ? []
+      : [
+          db
+            .insert(guestSlotChoice)
+            .values(slotStarts.map((startsAt) => ({ guestId, startsAt }))),
+        ]),
+  ]);
+};
+
 // Replaces the guest's teams and times, and records when they made them.
 export const replaceGuestChoices = async (
   db: Database,
@@ -305,21 +370,8 @@ export const replaceGuestChoices = async (
     teamIds: string[];
   }
 ): Promise<void> => {
-  // Sent together: they run in this order on the one connection, the deletes first.
-  // No teams is the All team, which has no rows.
   await Promise.all([
-    db.delete(guestTeam).where(eq(guestTeam.guestId, guestId)),
-    db.delete(guestSlotChoice).where(eq(guestSlotChoice.guestId, guestId)),
-    ...(choices.teamIds.length === 0
-      ? []
-      : [
-          db
-            .insert(guestTeam)
-            .values(choices.teamIds.map((teamId) => ({ guestId, teamId }))),
-        ]),
-    db
-      .insert(guestSlotChoice)
-      .values(choices.slotStarts.map((startsAt) => ({ guestId, startsAt }))),
+    replaceTeamsAndTimes(db, guestId, choices),
     db
       .update(guest)
       .set({ status: choices.status, submittedAt: choices.submittedAt })
@@ -362,7 +414,7 @@ export const teamChosenByGuests = async (
   teamId: string
 ): Promise<boolean> => {
   const chosen = await db.query.guestTeam.findFirst({
-    where: { teamId },
+    where: { teamId, guest: notDraft },
     columns: { guestId: true },
   });
 
@@ -373,13 +425,13 @@ export const teamChosenByGuests = async (
 export const countGuestsByStatus = async (
   db: Database,
   eventId: string
-): Promise<Record<GuestStatus, number>> => {
+): Promise<Record<VisibleGuestStatus, number>> => {
   const rows = await db
     .select({ status: guest.status, total: count() })
     .from(guest)
-    .where(eq(guest.eventId, eventId))
+    .where(and(eq(guest.eventId, eventId), ne(guest.status, GuestStatus.Draft)))
     .groupBy(guest.status);
-  const counts: Record<GuestStatus, number> = {
+  const counts: Record<VisibleGuestStatus, number> = {
     [GuestStatus.Invited]: 0,
     [GuestStatus.Submitted]: 0,
     [GuestStatus.Drafted]: 0,
@@ -390,7 +442,7 @@ export const countGuestsByStatus = async (
   };
 
   for (const { status, total } of rows) {
-    counts[status] = total;
+    counts[visibleStatus(status)] = total;
   }
 
   return counts;
@@ -523,7 +575,7 @@ export const findGuestStatusByToken = async (
   token: string
 ): Promise<GuestStatus | undefined> => {
   const found = await db.query.guest.findFirst({
-    where: { eventId, tokenHash: await hashToken(token) },
+    where: { eventId, tokenHash: await hashToken(token), ...notDraft },
     columns: { status: true },
   });
 
@@ -536,7 +588,7 @@ export const findGuestIdentityByToken = async (
   token: string
 ): Promise<Pick<Guest, "eventId" | "id"> | undefined> =>
   await db.query.guest.findFirst({
-    where: { tokenHash: await hashToken(token) },
+    where: { tokenHash: await hashToken(token), ...notDraft },
     columns: { id: true, eventId: true },
   });
 
@@ -558,13 +610,17 @@ export const inviteGuest = async (
 
   return await db.transaction(async (tx) => {
     const { token, hash } = await newToken();
-    const created = await insertGuest(tx, {
-      eventId: invite.eventId,
-      name: invite.name,
-      email: invite.email,
-      tokenHash: hash,
-      status: GuestStatus.Invited,
-    });
+    // The insert is sent behind the lock on the same connection, so it runs once it is held.
+    const [, created] = await Promise.all([
+      lockEvent(tx, invite.eventId),
+      insertGuest(tx, {
+        eventId: invite.eventId,
+        name: invite.name,
+        email: invite.email,
+        tokenHash: hash,
+        status: GuestStatus.Invited,
+      }),
+    ]);
 
     if (!created) {
       throw moduleError(

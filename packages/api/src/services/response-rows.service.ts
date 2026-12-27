@@ -3,7 +3,7 @@ import type { Event } from "@bmc/db/schema/event";
 import type { AnswerValue, FormItem } from "@bmc/models/form-item";
 import { FormItemKind } from "@bmc/models/form-item";
 import type { GuestView } from "@bmc/models/guest";
-import { GuestStatus } from "@bmc/models/guest";
+import { VisibleGuestStatus } from "@bmc/models/guest";
 
 import type { SheetColumn, SheetTable } from "../lib/sheet-table";
 import { clockFor, cutText, serialDateOf } from "../lib/sheet-table";
@@ -18,14 +18,14 @@ import { listTeams } from "./team.service";
 const MS_PER_MINUTE = 60_000;
 
 // As the web app names them.
-const STATUS_LABELS: Record<GuestStatus, string> = {
-  [GuestStatus.Invited]: "Invited",
-  [GuestStatus.Submitted]: "Waiting for a meeting",
-  [GuestStatus.Drafted]: "Scheduled",
-  [GuestStatus.Sent]: "Contacted",
-  [GuestStatus.Accepted]: "Confirmed",
-  [GuestStatus.Unassigned]: "No slot found",
-  [GuestStatus.Cancelled]: "Cancelled",
+const STATUS_LABELS: Record<VisibleGuestStatus, string> = {
+  [VisibleGuestStatus.Invited]: "Invited",
+  [VisibleGuestStatus.Submitted]: "Waiting for a meeting",
+  [VisibleGuestStatus.Drafted]: "Scheduled",
+  [VisibleGuestStatus.Sent]: "Contacted",
+  [VisibleGuestStatus.Accepted]: "Confirmed",
+  [VisibleGuestStatus.Unassigned]: "No slot found",
+  [VisibleGuestStatus.Cancelled]: "Cancelled",
 };
 
 const FIXED_COLUMNS: SheetColumn[] = [

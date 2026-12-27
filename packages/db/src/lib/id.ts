@@ -15,7 +15,6 @@ export type IdPrefix =
   | "job"
   | "con"
   | "itm"
-  | "gec"
-  | "gdr";
+  | "gec";
 
 export const newId = (prefix: IdPrefix): string => typeid(prefix).toString();

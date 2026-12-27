@@ -33,7 +33,6 @@ import {
   setGuestStatus,
 } from "./guest.service";
 import { saveAnswers } from "./guest-answer.service";
-import { deleteDraft } from "./guest-draft.service";
 import {
   alreadyBooked,
   assertMayBook,
@@ -175,7 +174,7 @@ export const submitBooking = async (
     await placeChoices(tx, found.id, created.id, request);
 
     // The booking read does not touch the email queue, so it is sent alongside.
-    const [, , , booking] = await Promise.all([
+    const [, , booking] = await Promise.all([
       sendChoicesEmail(
         tx,
         current,
@@ -183,7 +182,6 @@ export const submitBooking = async (
         guestLink(request.webUrl, token)
       ),
       deleteEmailCode(tx, found.id, request.email),
-      deleteDraft(tx, found.id, request.email),
       getBooking(tx, created.id),
     ]);
     // Not a guest procedure, which would queue it: a new guest has no link yet.

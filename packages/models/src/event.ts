@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { FormItem } from "./form-item";
-import type { GuestStatus } from "./guest";
+import type { VisibleGuestStatus } from "./guest";
 
 export const EventMode = {
   Immediate: "immediate",
@@ -197,7 +197,7 @@ export interface PublicEvent {
 
 // What an organiser sees first: where guests stand, how busy each host is, and what to fix.
 export interface EventDashboard {
-  guestCounts: Record<GuestStatus, number>;
+  guestCounts: Record<VisibleGuestStatus, number>;
   hostLoads: { email: string; meetingCount: number; memberId: string }[];
   meetingsNeedingAttention: string[];
 }

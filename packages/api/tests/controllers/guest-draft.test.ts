@@ -1,7 +1,10 @@
 import type { Database } from "@bmc/db";
+import { newId } from "@bmc/db/lib/id";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import { team } from "@bmc/db/schema/team";
+import type { FormAnswer } from "@bmc/models/form-item";
+import type { GuestDraft } from "@bmc/models/guest";
 import type { PGlite } from "@electric-sql/pglite";
 import { call } from "@orpc/server";
 import { eq } from "drizzle-orm";
@@ -19,7 +22,8 @@ import {
   refusing,
   WEB_URL,
 } from "../helpers/db";
-import { addItem } from "../helpers/form";
+import { runBeforeGuestWrite } from "../helpers/event-lock";
+import { addItem, getForm } from "../helpers/form";
 import {
   DEADLINE_PASSED,
   emailsSent,
@@ -32,7 +36,7 @@ const DAY = "2099-01-11";
 const GINA = "gina@example.com";
 const HAL = "hal@example.com";
 const PAST = new Date("2020-01-01T00:00:00Z");
-const DRAFT_ID = /^gdr_/u;
+const GUEST_ID = /^gst_/u;
 const MENTIONS_CODE = /\bcode\b/iu;
 const UNVERIFIED = {
   code: "FORBIDDEN",
@@ -99,7 +103,12 @@ describe("a guest's draft", () => {
     );
 
   const submit = async (
-    change: { email?: string; proof?: string; slotStarts?: Date[] } = {}
+    change: {
+      answers?: FormAnswer[];
+      email?: string;
+      proof?: string;
+      slotStarts?: Date[];
+    } = {}
   ) =>
     await call(
       appRouter.guestBooking.submit,
@@ -117,9 +126,29 @@ describe("a guest's draft", () => {
   const storedDrafts = async () =>
     (
       await client.query<{ email: string; id: string }>(
-        "select id, email from guest_draft"
+        "select id, email from guest where status::text = 'draft' order by email"
       )
     ).rows;
+
+  const draftId = async () => {
+    const [found] = await storedDrafts();
+
+    if (!found) {
+      throw new Error("No guest has the status draft");
+    }
+
+    return found.id;
+  };
+
+  const asAlice = () => ({ context: contextFor(db, alice) });
+
+  const listGuests = async () =>
+    await call(appRouter.guest.list, { eventId }, asAlice());
+
+  const answersOf = async (guestId: string) =>
+    (await call(appRouter.guest.answers, { eventId, guestId }, asAlice())).map(
+      ({ value }) => value
+    );
 
   const setEvent = async (values: Partial<NewEvent>) => {
     await db.update(event).set(values).where(eq(event.id, eventId));
@@ -186,7 +215,7 @@ describe("a guest's draft", () => {
     await save(resumed.proof, second);
     expect((await verify()).draft).toEqual(second);
     expect(await storedDrafts()).toEqual([
-      { id: expect.stringMatching(DRAFT_ID), email: GINA },
+      { id: expect.stringMatching(GUEST_ID), email: GINA },
     ]);
   });
 
@@ -202,6 +231,26 @@ describe("a guest's draft", () => {
       teamIds: [],
       slotStarts: [],
     });
+  });
+
+  it("keeps unfinished answers just as they were given", async () => {
+    const year = await addItem(db, alice, eventId, {
+      kind: "single_choice",
+      options: ["One", "Two"],
+    });
+    const tooLong = await addItem(db, alice, eventId);
+    const answers = [
+      { itemId: year.id, value: "Not an option" },
+      { itemId: tooLong.id, value: ` ${"a".repeat(600)} ` },
+    ];
+    const { proof } = await verify();
+
+    await save(proof, { answers });
+    const { draft } = await verify();
+
+    expect(draft?.answers).toHaveLength(answers.length);
+    expect(draft?.answers).toEqual(expect.arrayContaining(answers));
+    expect(await storedDrafts()).toHaveLength(1);
   });
 
   it("is given only to the address it belongs to, for that event", async () => {
@@ -298,6 +347,84 @@ describe("a guest's draft", () => {
       expect(await storedDrafts()).toEqual([]);
     });
 
+    it("drops questions and teams that are not this event's", async () => {
+      const other = await insertEvent(db);
+      const otherTeam = await insertTeam(db, other.id, "Elsewhere");
+      const otherItem = newId("itm");
+      await client.query(
+        "insert into form_item (id, event_id, kind, label, position) values ($1, $2, 'short_text', 'Elsewhere', 0)",
+        [otherItem, other.id]
+      );
+      const { id: itemId } = await addItem(db, alice, eventId);
+      const { proof } = await verify();
+
+      await save(proof, {
+        answers: [
+          { itemId: newId("itm"), value: "Never existed" },
+          { itemId: otherItem, value: "Another event's" },
+          { itemId, value: "Kept" },
+        ],
+        teamIds: [newId("team"), otherTeam.id, techId],
+      });
+
+      expect((await verify()).draft).toMatchObject({
+        answers: [{ itemId, value: "Kept" }],
+        teamIds: [techId],
+      });
+      expect(await storedDrafts()).toHaveLength(1);
+    });
+
+    it("takes a question, team or time sent twice", async () => {
+      const { id: itemId } = await addItem(db, alice, eventId);
+      const answer = { itemId, value: "Two" };
+      const { proof } = await verify();
+
+      await save(proof, {
+        answers: [answer, answer],
+        teamIds: [techId, techId],
+        slotStarts: [slot("01:00", DAY), slot("01:00", DAY)],
+      });
+
+      expect((await verify()).draft).toEqual({
+        name: "",
+        answers: [answer],
+        teamIds: [techId],
+        slotStarts: [slot("01:00", DAY)],
+      });
+    });
+
+    it.each([
+      ["for the first time", false],
+      ["over an earlier draft", true],
+    ])(
+      "never overwrites a guest invited while it is saved %s",
+      async (_case, hasDraft) => {
+        const { proof } = await verify();
+
+        if (hasDraft) {
+          await save(proof, { name: "Gina" });
+          runBeforeGuestWrite(
+            client,
+            "update guest set status = 'invited' where event_id = $1 and email = $2",
+            [eventId, GINA]
+          );
+        } else {
+          runBeforeGuestWrite(
+            client,
+            "insert into guest (id, event_id, name, email, token_hash, status) values ($1, $2, 'Gina', $3, 'hash', 'invited')",
+            [newId("gst"), eventId, GINA]
+          );
+        }
+
+        await expect(
+          save(proof, { name: "Overwritten" })
+        ).rejects.toMatchObject({
+          code: "CONFLICT",
+          message: expect.stringContaining("This email has already booked"),
+        });
+      }
+    );
+
     it("is refused to an address that has already booked", async () => {
       const { proof } = await verify();
       await insertGuest(db, { eventId, email: GINA });
@@ -377,40 +504,148 @@ describe("a guest's draft", () => {
     );
   });
 
-  it("goes when its address books, and stays when the booking fails", async () => {
-    const hals = await verify(HAL);
-    await save(hals.proof, { email: HAL });
-    const ginas = await verify();
-    await save(ginas.proof);
+  describe("once there is one", () => {
+    let itemId: string;
+    let designId: string;
+    let saved: GuestDraft;
 
-    // 05:00Z is outside the only host's hours.
-    await expect(
-      submit({ slotStarts: [slot("05:00", DAY)] })
-    ).rejects.toMatchObject({ code: "CONFLICT" });
-    expect(await storedDrafts()).toHaveLength(2);
-
-    await submit();
-    expect(await storedDrafts()).toMatchObject([{ email: HAL }]);
-  });
-
-  it("holds no time, and is not in the list of guests", async () => {
-    const { proof } = await verify();
-    await save(proof, {
-      name: "Gina",
-      teamIds: [techId],
-      slotStarts: [slot("01:00", DAY)],
+    beforeEach(async () => {
+      ({ id: itemId } = await addItem(db, alice, eventId));
+      designId = (await insertTeam(db, eventId, "Design")).id;
+      saved = {
+        name: "Unfinished",
+        answers: [{ itemId, value: "Unfinished" }],
+        teamIds: [designId],
+        slotStarts: [slot("01:30", DAY), slot("02:00", DAY)],
+      };
+      const { proof } = await verify();
+      await save(proof, saved);
     });
 
-    const guests = await call(
-      appRouter.guest.list,
-      { eventId },
-      { context: contextFor(db, alice) }
-    );
+    it("gives way to its address's booking, which keeps nothing of it", async () => {
+      const hals = await verify(HAL);
+      await save(hals.proof, { email: HAL });
+      expect(await storedDrafts()).toHaveLength(2);
 
-    expect(guests).toEqual([]);
-    expect(await submit({ email: HAL })).toMatchObject({
-      slotStarts: [slot("01:00", DAY)],
-      status: "drafted",
+      expect(await submit()).toMatchObject({ status: "drafted" });
+
+      const guests = await listGuests();
+      expect(guests).toMatchObject([
+        {
+          name: "Gina",
+          email: GINA,
+          teamIds: [techId],
+          slotStarts: [slot("01:00", DAY)],
+        },
+      ]);
+      expect(await answersOf(guests[0]?.id ?? "")).toEqual([null]);
+      expect(await storedDrafts()).toMatchObject([{ email: HAL }]);
+    });
+
+    it("stays as it was when the booking fails", async () => {
+      const id = await draftId();
+
+      // 05:00Z is outside the only host's hours.
+      await expect(
+        submit({
+          answers: [{ itemId, value: "Final" }],
+          slotStarts: [slot("05:00", DAY)],
+        })
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+
+      expect(await storedDrafts()).toEqual([{ id, email: GINA }]);
+      expect((await verify()).draft).toEqual(saved);
+    });
+
+    it("gives way to an invitation, which shows nothing of it", async () => {
+      const id = await draftId();
+
+      const invited = await call(
+        appRouter.guest.invite,
+        { eventId, email: GINA },
+        asAlice()
+      );
+
+      const blank = {
+        name: "",
+        email: GINA,
+        status: "invited",
+        submittedAt: null,
+        teamIds: [],
+        slotStarts: [],
+      };
+      expect(invited).toMatchObject(blank);
+      expect(await listGuests()).toMatchObject([blank]);
+      expect(await answersOf(invited.id)).toEqual([null]);
+      expect(await storedDrafts()).not.toContainEqual({ id, email: GINA });
+    });
+
+    it("is not in the list of guests, nor in the counts of them", async () => {
+      await draftId();
+
+      expect(await listGuests()).toEqual([]);
+
+      const { guestCounts } = await call(
+        appRouter.event.dashboard,
+        { eventId },
+        asAlice()
+      );
+      expect(guestCounts).toEqual({
+        invited: 0,
+        submitted: 0,
+        drafted: 0,
+        sent: 0,
+        accepted: 0,
+        unassigned: 0,
+        cancelled: 0,
+      });
+    });
+
+    it("is not found by its ID, to read its answers or to remove it", async () => {
+      const guestId = await draftId();
+      const notFound = { code: "NOT_FOUND" };
+
+      await expect(answersOf(guestId)).rejects.toMatchObject(notFound);
+      await expect(
+        call(appRouter.guest.remove, { eventId, guestId }, asAlice())
+      ).rejects.toMatchObject(notFound);
+      expect(await storedDrafts()).toHaveLength(1);
+    });
+
+    it("does not count as an answer to a question", async () => {
+      await draftId();
+
+      expect(await getForm(db, alice, eventId)).toMatchObject([
+        { id: itemId, answerCount: 0 },
+      ]);
+    });
+
+    it("does not stop its team being deleted, and loses it", async () => {
+      await draftId();
+
+      await call(
+        appRouter.team.delete,
+        { eventId, teamId: designId },
+        asAlice()
+      );
+
+      expect((await verify()).draft).toEqual({ ...saved, teamIds: [] });
+    });
+
+    it("is never scheduled, and holds no time", async () => {
+      const id = await draftId();
+
+      expect(
+        await call(
+          appRouter.meeting.scheduleGuests,
+          { eventId, guestIds: [id] },
+          asAlice()
+        )
+      ).toEqual({ scheduled: 0, unplaced: 0 });
+      expect(await storedDrafts()).toEqual([{ id, email: GINA }]);
+      expect(
+        await submit({ email: HAL, slotStarts: [slot("01:30", DAY)] })
+      ).toMatchObject({ status: "drafted" });
     });
   });
 });
