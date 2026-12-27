@@ -1,0 +1,83 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@bmc/ui/components/dialog";
+import { useIsMutating } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useCallback } from "react";
+
+import { DrivePicker } from "@/components/drive-picker/drive-picker";
+import { orpc } from "@/utils/orpc";
+
+import { ImportQuestions } from "./google/import-questions";
+import { useGoogleImport } from "./google/use-google-import";
+import { ImportLink } from "./import-link";
+import { ImportSource } from "./import-source";
+
+const GOOGLE_FORM_TYPE = "application/vnd.google-apps.form";
+
+// Another form's questions on their way in, over the event's form. It is open for as long as
+// the address says so.
+export const ImportDialog = ({
+  eventId,
+  source,
+}: {
+  eventId: string;
+  source: ImportSource;
+}) => {
+  const navigate = useNavigate();
+  const google = useGoogleImport(source === ImportSource.Google);
+  const { pickerToken, read } = google;
+  const isAdding =
+    useIsMutating({ mutationKey: orpc.form.import.mutationKey() }) > 0;
+
+  const close = useCallback(() => {
+    navigate({
+      to: "/events/$eventId/form",
+      params: { eventId },
+      replace: true,
+      resetScroll: false,
+    });
+  }, [eventId, navigate]);
+
+  const closeUnlessAdding = () => {
+    if (!isAdding) {
+      close();
+    }
+  };
+
+  // Google's picker is a modal itself, which this dialog would keep clicks and focus from.
+  if (pickerToken !== null) {
+    const pick = (formId: string) => {
+      read.mutate({ formId, token: pickerToken });
+    };
+
+    return (
+      <DrivePicker
+        mimeType={GOOGLE_FORM_TYPE}
+        onCancel={close}
+        onPicked={pick}
+        title="Choose a form to import"
+        token={pickerToken}
+      />
+    );
+  }
+
+  return (
+    <Dialog onOpenChange={closeUnlessAdding} open>
+      {/* A long form's preview needs scrolling. */}
+      <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Import questions</DialogTitle>
+        </DialogHeader>
+        {source === ImportSource.Link ? (
+          <ImportLink eventId={eventId} onClose={close} />
+        ) : (
+          <ImportQuestions eventId={eventId} google={google} onClose={close} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

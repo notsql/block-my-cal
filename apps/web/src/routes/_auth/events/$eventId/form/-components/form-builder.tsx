@@ -9,7 +9,9 @@ import { ADD_SECTION_ID } from "./element-ids";
 import { FirstStepCard } from "./first-step-card";
 import { FormBlockCard } from "./form-block-card";
 import { FormCard } from "./form-card";
+import { ImportSource } from "./import/import-source";
 import { ItemForm } from "./item-form";
+import { PhoneBackdrop } from "./phone-backdrop";
 import { TimesCard } from "./times-card";
 import { useFormBuilder } from "./use-form-builder";
 
@@ -29,6 +31,7 @@ export const FormBuilder = ({
 
   return (
     <div className="flex flex-col gap-6">
+      <PhoneBackdrop />
       {/* The tab already names the page for those who can see it. */}
       <h2 className="sr-only">Form</h2>
 
@@ -59,7 +62,8 @@ export const FormBuilder = ({
           </div>
         </FormCard>
       ) : (
-        <div className="flex flex-col gap-4 py-4">
+        // A block like the others on a phone, and bare on a wider screen.
+        <div className="max-md:bg-card flex flex-col gap-4 py-4 max-md:-mx-5 max-md:border-y max-md:px-5 sm:max-md:-mx-8 sm:max-md:px-8">
           <div className="grid gap-4 sm:grid-cols-2">
             <Button
               className="h-12 w-full rounded-xl"
@@ -77,7 +81,9 @@ export const FormBuilder = ({
                 "h-12 w-full rounded-xl"
               )}
               params={{ eventId: event.id }}
-              to="/events/$eventId/form/import"
+              resetScroll={false}
+              search={{ import: ImportSource.Link }}
+              to="/events/$eventId/form"
             >
               <FileInputIcon aria-hidden="true" />
               Import questions

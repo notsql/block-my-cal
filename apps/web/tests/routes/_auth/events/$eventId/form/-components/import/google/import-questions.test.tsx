@@ -1,31 +1,43 @@
 import type { FormItemView } from "@bmc/models/form-item";
-import { QueryObserver } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
 import { scopedToken } from "@/lib/scoped-token";
-import { Route } from "@/routes/_auth/events/$eventId/form/import/google/index";
 import { orpc } from "@/utils/orpc";
 
-import { api, refusal, resetApi } from "../../../../../../../api-fake";
-import { click } from "../../../../../../../click";
-import { getMessage } from "../../../../../../../components/booking/message-queries";
-import { descriptions } from "../../../../../../../components/booking/question-queries";
-import { openRoute } from "../../../../../../../open-routes";
+import { api, refusal, resetApi } from "../../../../../../../../api-fake";
+import { click } from "../../../../../../../../click";
 import {
-  isDisabled,
-  queryClientWithoutRetries,
-} from "../../../../../../../settings-fixtures";
-import { visibleText } from "../../../../../../../visible-text";
-import { eventFixture } from "../../../-components/event-fixture";
-import { settle } from "../../-components/form-page";
+  getMessage,
+  queryMessage,
+} from "../../../../../../../../components/booking/message-queries";
+import { descriptions } from "../../../../../../../../components/booking/question-queries";
+import { isDisabled } from "../../../../../../../../settings-fixtures";
+import { visibleText } from "../../../../../../../../visible-text";
+import { eventFixture } from "../../../../-components/event-fixture";
+import { DETAILS, EVENT_ID, settle } from "../../form-page";
+import {
+  box,
+  button,
+  dialog,
+  expectClosed,
+  findDialog,
+  IMPORT,
+  IMPORT_GOOGLE,
+  IMPORT_LINK,
+  isTicked,
+  openAddress,
+  pressEscape,
+  serveImports,
+  waitForNoDialog,
+} from "../import-page";
 import {
   googleChoice,
   googleForm,
   googleQuestion,
   values,
-} from "./-components/google-fixture";
+} from "./google-fixture";
 
 const { toast } = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
@@ -35,7 +47,7 @@ vi.mock("sonner", () => ({ toast }));
 
 vi.mock(
   "@/utils/orpc",
-  async () => (await import("../../../../../../../api-fake")).apiFake
+  async () => (await import("../../../../../../../../api-fake")).apiFake
 );
 
 vi.mock("@/lib/auth-client", () => ({ authClient: { linkSocial: vi.fn() } }));
@@ -45,9 +57,6 @@ vi.mock("@/lib/scoped-token", () => ({ scopedToken: vi.fn() }));
 // The real element loads Google's scripts and draws Google's own dialog.
 vi.mock("@googleworkspace/drive-picker-element", () => ({}));
 
-const EVENT_ID = "evt_01jh0000000000000000000000";
-const FORM_TAB = `/events/${EVENT_ID}/form`;
-const ADDRESS = `${FORM_TAB}/import/google`;
 const DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
 const READ_FAILED = "We couldn't read that form.";
 const EMPTY = "This form has no questions we can import.";
@@ -63,6 +72,7 @@ const LET_US_READ = /Google didn['’]t let us read/iu;
 const ALWAYS_ASKED = /always asked/iu;
 const BOOKINGS_OPEN = /bookings are open/iu;
 const ONLY_PICKED = /only the form/iu;
+const GOOGLE_WINDOW = /Google window/iu;
 
 const number = googleQuestion("Student number", { textQuestion: {} });
 const about = { itemId: "2", title: "About you", pageBreakItem: {} };
@@ -109,17 +119,7 @@ const refuseGoogle = (status: number) => {
   );
 };
 
-const openPage = async () =>
-  await openRoute({
-    address: ADDRESS,
-    blank: ["/events/$eventId", "/events/$eventId/form"],
-    id: "/_auth/events/$eventId/form/import/google/",
-    path: "/events/$eventId/form/import/google/",
-    queryClient: queryClientWithoutRetries(),
-    route: Route,
-  });
-
-type Page = Awaited<ReturnType<typeof openPage>>;
+const openPage = async () => await openAddress(IMPORT_GOOGLE);
 
 const findPicker = () => document.querySelector("drive-picker");
 
@@ -144,8 +144,6 @@ const pick = async (id = "form-1") => {
   await send("picker-picked", { action: "picked", docs: [{ id }] });
 };
 
-const button = (name: string) => screen.getByRole("button", { name });
-
 const press = async (name: string) => {
   click(await screen.findByRole("button", { name }));
 };
@@ -169,26 +167,12 @@ const openDescribed = async (description: string, ...items: object[]) => {
   return page;
 };
 
-const isTicked = (control: HTMLElement) =>
-  control.getAttribute("aria-checked") === "true" ||
-  (control instanceof HTMLInputElement && control.checked);
-
-const box = (name: string) => screen.getByRole("checkbox", { name });
-
-const pageText = () => visibleText(document.body);
+const dialogText = () => visibleText(dialog());
 
 const lastRead = (): string => {
   const [target] = fetchMock.mock.lastCall ?? [];
 
   return new Request(target ?? "").url;
-};
-
-// Back on the Form tab, with this page gone from the history.
-const expectBackOnForm = async ({ router }: Page) => {
-  await waitFor(() => {
-    expect(router.state.location.pathname).toBe(FORM_TAB);
-  });
-  expect(router.history.length).toBe(1);
 };
 
 describe("importing from Google Drive", () => {
@@ -202,7 +186,7 @@ describe("importing from Google Drive", () => {
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     // The router keeps its own history here, so the browser's is put at the same address.
-    window.history.replaceState(null, "", ADDRESS);
+    window.history.replaceState(null, "", IMPORT_GOOGLE);
   });
 
   afterEach(() => {
@@ -210,8 +194,81 @@ describe("importing from Google Drive", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("is only rendered in the browser", () => {
-    expect(Route.options.ssr).toBe(false);
+  describe("the dialog", () => {
+    it("says that Google Drive is opening, and can be closed meanwhile", async () => {
+      const token = Promise.withResolvers<string>();
+      vi.mocked(scopedToken).mockReturnValue(token.promise);
+      const page = await openPage();
+
+      await findDialog();
+      within(dialog()).getByText("Opening Google Drive…");
+      click(button("Close"));
+      await expectClosed(page);
+
+      token.resolve("token-1");
+
+      await expectClosed(page);
+      expect(findPicker()).toBeNull();
+    });
+
+    it("is reached from the link's, which it takes the place of", async () => {
+      vi.mocked(scopedToken).mockResolvedValue(null);
+      const { router } = await openAddress(IMPORT_LINK);
+      await findDialog();
+
+      click(screen.getByRole("link", { name: "Choose from Google Drive" }));
+
+      await screen.findByRole("button", { name: CONNECT });
+      expect(screen.getAllByRole("dialog")).toEqual([dialog()]);
+      expect(screen.queryByRole("textbox", { name: "Form link" })).toBeNull();
+      expect(router.state.location.href).toBe(IMPORT_GOOGLE);
+    });
+
+    it("stays closed when a form is read after closing it", async () => {
+      const answer = Promise.withResolvers<Response>();
+      fetchMock.mockReturnValue(answer.promise);
+      const page = await openPage();
+      await pick();
+      await screen.findByText("Reading the form…");
+      click(button("Close"));
+      await expectClosed(page);
+
+      answer.resolve(Response.json(googleForm([number])));
+
+      await expectClosed(page);
+    });
+
+    it.each<[string, () => void]>([
+      ["Cancel", () => click(button("Cancel"))],
+      ["Close", () => click(button("Close"))],
+      ["Escape", pressEscape],
+    ])(
+      "is closed by %s on the preview, but not while adding",
+      async (_way, close) => {
+        const save = Promise.withResolvers<FormItemView[]>();
+        api("form.import").mockReturnValue(save.promise);
+        const page = await openPreview(number);
+        await press(ADD);
+        await waitFor(() => {
+          expect(api("form.import")).toHaveBeenCalledOnce();
+        });
+
+        close();
+        await settle();
+        expect(page.router.state.location.href).toBe(IMPORT_GOOGLE);
+        expect(isTicked(box("Student number"))).toBe(true);
+
+        save.reject(refusal("NOT_FOUND", "[form] Event not found"));
+        await screen.findByRole("alert");
+        await waitFor(() => {
+          expect(isDisabled(button(ADD))).toBe(false);
+        });
+
+        close();
+
+        await expectClosed(page);
+      }
+    );
   });
 
   describe("access to Google", () => {
@@ -223,8 +280,8 @@ describe("importing from Google Drive", () => {
         {
           provider: "google",
           scopes: [DRIVE_FILE],
-          callbackURL: `${window.location.origin}${ADDRESS}`,
-          errorCallbackURL: `${window.location.origin}${ADDRESS}`,
+          callbackURL: `${window.location.origin}${IMPORT_GOOGLE}`,
+          errorCallbackURL: `${window.location.origin}${IMPORT_GOOGLE}`,
         }
       );
     };
@@ -234,8 +291,8 @@ describe("importing from Google Drive", () => {
       await openPage();
 
       await screen.findByRole("button", { name: CONNECT });
-      screen.getByRole("heading", { level: 2, name: "Import questions" });
-      expect(pageText()).toMatch(ONLY_PICKED);
+      within(dialog()).getByRole("heading", { level: 2, name: IMPORT });
+      expect(dialogText()).toMatch(ONLY_PICKED);
       expect(screen.queryByRole("alert")).toBeNull();
       expect(findPicker()).toBeNull();
       expect(scopedToken).toHaveBeenCalledWith({
@@ -273,7 +330,6 @@ describe("importing from Google Drive", () => {
 
       const open = await picker();
 
-      screen.getByRole("heading", { level: 2, name: "Import questions" });
       expect(open.getAttribute("oauth-token")).toBe("token-1");
       expect(
         open.querySelector("drive-picker-docs-view")?.getAttribute("mime-types")
@@ -282,14 +338,40 @@ describe("importing from Google Drive", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it("has the page to itself, and gives way to the dialog once a form is picked", async () => {
+      serveGoogle(number);
+      await openPage();
+
+      const open = await picker();
+
+      await waitForNoDialog();
+      await settle();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(open.isConnected).toBe(true);
+      expect(open.closest("[aria-hidden=true], [inert]")).toBeNull();
+      screen.getByRole("region", { name: DETAILS });
+      expect(screen.queryByText(GOOGLE_WINDOW)).toBeNull();
+
+      await pick();
+
+      await findDialog();
+      await screen.findByRole("checkbox", { name: "Student number" });
+      expect(findPicker()).toBeNull();
+
+      await press(ANOTHER);
+
+      await picker();
+      await waitForNoDialog();
+    });
+
     it.each(["picker-canceled", "picker-error"])(
-      "goes back to the Form tab on %s",
+      "closes the import on %s",
       async (type) => {
         const page = await openPage();
 
         await send(type);
 
-        await expectBackOnForm(page);
+        await expectClosed(page);
         expect(fetchMock).not.toHaveBeenCalled();
       }
     );
@@ -303,7 +385,7 @@ describe("importing from Google Drive", () => {
       await pick("picked-1");
 
       await screen.findByText("Reading the form…");
-      expect(document.querySelector("[data-slot=spinner]")).not.toBeNull();
+      expect(dialog().querySelector("[data-slot=spinner]")).not.toBeNull();
       expect(lastRead()).toBe("https://forms.googleapis.com/v1/forms/picked-1");
 
       answer.resolve(Response.json(googleForm([number])));
@@ -363,9 +445,7 @@ describe("importing from Google Drive", () => {
       ]);
       expect(boxes.every(isTicked)).toBe(true);
       expect(isDisabled(button(ADD))).toBe(false);
-      expect(
-        screen.getByRole("link", { name: "Cancel" }).getAttribute("href")
-      ).toBe(FORM_TAB);
+      button("Cancel");
       expect(screen.queryByRole("list", { name: "Left out" })).toBeNull();
       expect(findPicker()).toBeNull();
     });
@@ -391,9 +471,9 @@ describe("importing from Google Drive", () => {
       await openPreview(item);
 
       for (const text of shown) {
-        expect(pageText()).toContain(text);
+        expect(dialogText()).toContain(text);
       }
-      expect(pageText()).not.toMatch(REQUIRED);
+      expect(dialogText()).not.toMatch(REQUIRED);
     });
 
     it("shows that an answer is required", async () => {
@@ -401,14 +481,14 @@ describe("importing from Google Drive", () => {
         googleQuestion("Year", { required: true, textQuestion: {} })
       );
 
-      expect(pageText()).toMatch(REQUIRED);
+      expect(dialogText()).toMatch(REQUIRED);
     });
 
     it("says what is always asked, and when guests see new questions", async () => {
       await openPreview(number);
 
-      expect(pageText()).toMatch(ALWAYS_ASKED);
-      expect(pageText()).toMatch(BOOKINGS_OPEN);
+      expect(dialogText()).toMatch(ALWAYS_ASKED);
+      expect(dialogText()).toMatch(BOOKINGS_OPEN);
     });
 
     it("lists what was left out, with the reasons", async () => {
@@ -513,40 +593,16 @@ describe("importing from Google Drive", () => {
       await expectSent(ABOUT, COLOUR);
     });
 
-    it("refreshes the form, says so and goes back to the Form tab", async () => {
-      let stored: FormItemView[] = [];
-      api("form.get").mockImplementation(() => Promise.resolve(stored));
-      api("form.import").mockImplementation(({ items }) => {
-        stored = items.map((item: object, index: number) => ({
-          ...item,
-          answerCount: 0,
-          id: `itm_01jh000000000000000000000${index}`,
-        }));
-
-        return Promise.resolve(stored);
-      });
+    it("refreshes the form, says so and closes, with the questions on it", async () => {
+      serveImports();
       const page = await openPreview(number, colour);
-      const options = orpc.form.get.queryOptions({
-        input: { eventId: EVENT_ID },
-      });
-      // Stands in for a screen that shows the form.
-      const stopWatching = new QueryObserver(
-        page.queryClient,
-        options
-      ).subscribe(() => undefined);
-      await waitFor(() => {
-        expect(page.queryClient.getQueryData(options.queryKey)).toEqual([]);
-      });
 
       await press(ADD);
 
-      await expectBackOnForm(page);
+      await expectClosed(page);
       expect(toast.success).toHaveBeenCalledExactlyOnceWith("Questions added");
-      await waitFor(() => {
-        expect(page.queryClient.getQueryData(options.queryKey)).toEqual(stored);
-      });
-      expect(stored).toHaveLength(2);
-      stopWatching();
+      await screen.findByRole("button", { name: "Edit Student number" });
+      screen.getByRole("button", { name: "Edit Colour" });
     });
 
     it("cannot be pressed twice while saving", async () => {
@@ -559,9 +615,10 @@ describe("importing from Google Drive", () => {
         expect(api("form.import")).toHaveBeenCalledOnce();
       });
       // Its text may say that it is saving.
-      const pressed = screen
+      const others = [ANOTHER, "Cancel", "Close"];
+      const pressed = within(dialog())
         .getAllByRole("button")
-        .filter((control) => control.textContent !== ANOTHER)
+        .filter(({ textContent }) => !others.includes(textContent))
         .filter(isDisabled);
       expect(pressed).toHaveLength(1);
       for (const control of pressed) {
@@ -570,7 +627,7 @@ describe("importing from Google Drive", () => {
       expect(api("form.import")).toHaveBeenCalledOnce();
 
       save.resolve([]);
-      await expectBackOnForm(page);
+      await expectClosed(page);
     });
 
     it("stays with the ticks kept when it fails, and can be tried again", async () => {
@@ -585,7 +642,7 @@ describe("importing from Google Drive", () => {
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain("Event not found");
       expect(alert.textContent).not.toContain("[form]");
-      expect(page.router.state.location.pathname).toBe(ADDRESS);
+      expect(page.router.state.location.href).toBe(IMPORT_GOOGLE);
       expect(isTicked(box("Student number"))).toBe(true);
       expect(isTicked(box("Colour"))).toBe(false);
       expect(toast.success).not.toHaveBeenCalled();
@@ -595,7 +652,7 @@ describe("importing from Google Drive", () => {
       });
       await press(ADD);
 
-      await expectBackOnForm(page);
+      await expectClosed(page);
       expect(api("form.import")).toHaveBeenCalledTimes(2);
     });
   });
@@ -626,7 +683,7 @@ describe("importing from Google Drive", () => {
         box("Student number"),
         box("Colour"),
       ]);
-      getMessage(WELCOME);
+      getMessage(WELCOME, dialog());
       expect(
         descriptions(box(FORM_MESSAGE))
           .map(({ textContent }) => textContent)
@@ -641,7 +698,7 @@ describe("importing from Google Drive", () => {
         number
       );
 
-      const shown = getMessage("Bring your card");
+      const shown = getMessage("Bring your card", dialog());
       expect(shown.querySelector("strong")?.textContent).toBe("Bring");
       expect(
         [...document.querySelectorAll('a[href^="https://example.com"]')].filter(
@@ -661,7 +718,7 @@ describe("importing from Google Drive", () => {
         await openDescribed(WELCOME, number);
 
         expect(isTicked(box(FORM_MESSAGE))).toBe(true);
-        expect(pageText()).not.toContain(REPLACES);
+        expect(dialogText()).not.toContain(REPLACES);
       }
     );
 
@@ -672,40 +729,17 @@ describe("importing from Google Drive", () => {
 
       expect(isTicked(box(FORM_MESSAGE))).toBe(false);
       expect(isTicked(box("Student number"))).toBe(true);
-      expect(pageText()).toContain(REPLACES);
+      expect(dialogText()).toContain(REPLACES);
     });
 
-    it("starts unticked, with the warning, when the event cannot be loaded", async () => {
-      api("event.get").mockRejectedValue(new TypeError("Failed to fetch"));
-
-      await openDescribed(WELCOME, number);
-
-      expect(isTicked(box(FORM_MESSAGE))).toBe(false);
-      expect(pageText()).toContain(REPLACES);
-    });
-
-    it("waits for the event, which a form without one does not", async () => {
-      const event = Promise.withResolvers<ReturnType<typeof eventFixture>>();
-      api("event.get").mockReturnValue(event.promise);
+    it("is offered when only the next form chosen has one", async () => {
+      serveEvent("Old message");
       await openPreview(number);
-      expect(isDisabled(button(ADD))).toBe(false);
       expect(screen.queryByRole("checkbox", { name: FORM_MESSAGE })).toBeNull();
       serveDescribed(WELCOME, colour);
 
       await press(ANOTHER);
       await pick("picked-2");
-      await waitFor(() => {
-        expect(lastRead()).toBe(
-          "https://forms.googleapis.com/v1/forms/picked-2"
-        );
-      });
-      await settle();
-
-      expect(document.querySelector("[data-slot=spinner]")).not.toBeNull();
-      expect(screen.queryByRole("checkbox")).toBeNull();
-      expect(screen.queryByRole("button", { name: ADD })).toBeNull();
-
-      event.resolve(eventFixture({ formMessage: "Old message" }));
 
       await screen.findByRole("checkbox", { name: FORM_MESSAGE });
       expect(isTicked(box(FORM_MESSAGE))).toBe(false);
@@ -715,13 +749,6 @@ describe("importing from Google Drive", () => {
     it.each<[string, () => void, string, boolean]>([
       ["gains a message", () => serveEvent(""), "Newer", true],
       ["loses its message", () => serveEvent("Old message"), "", false],
-      [
-        "loads after failing",
-        () =>
-          api("event.get").mockRejectedValue(new TypeError("Failed to fetch")),
-        "",
-        false,
-      ],
     ])(
       "keeps its tick when the event later %s",
       async (_case, serveFirst, later, ticked) => {
@@ -744,7 +771,7 @@ describe("importing from Google Drive", () => {
       await press(ADD);
 
       await expectSent({ items: [COLOUR], message: WELCOME });
-      await expectBackOnForm(page);
+      await expectClosed(page);
       expect(toast.success).toHaveBeenCalledExactlyOnceWith("Questions added");
     });
 
@@ -755,7 +782,7 @@ describe("importing from Google Drive", () => {
       await press(ADD);
 
       await expectSent({ items: [NUMBER] });
-      await expectBackOnForm(page);
+      await expectClosed(page);
       expect(toast.success).toHaveBeenCalledExactlyOnceWith("Questions added");
     });
 
@@ -770,7 +797,7 @@ describe("importing from Google Drive", () => {
       await press(ADD);
 
       await expectSent({ items: [], message: WELCOME });
-      await expectBackOnForm(page);
+      await expectClosed(page);
       expect(toast.success).toHaveBeenCalledExactlyOnceWith("Message added");
     });
 
@@ -784,7 +811,7 @@ describe("importing from Google Drive", () => {
       await press(ADD);
 
       await expectSent({ items: [], message: WELCOME });
-      await expectBackOnForm(page);
+      await expectClosed(page);
       expect(toast.success).toHaveBeenCalledExactlyOnceWith("Message added");
     });
 
@@ -796,36 +823,17 @@ describe("importing from Google Drive", () => {
         return Promise.resolve([]);
       });
       const page = await openDescribed(WELCOME, number);
-      const formOptions = orpc.form.get.queryOptions({
-        input: { eventId: EVENT_ID },
-      });
-      // These stand in for a screen that shows both.
-      const stopWatching = [
-        new QueryObserver(page.queryClient, eventOptions()).subscribe(
-          () => undefined
-        ),
-        new QueryObserver(page.queryClient, formOptions).subscribe(
-          () => undefined
-        ),
-      ];
-      await waitFor(() => {
-        expect(page.queryClient.getQueryData(formOptions.queryKey)).toEqual([]);
-      });
       const formReads = api("form.get").mock.calls.length;
       click(box(FORM_MESSAGE));
 
       await press(ADD);
 
-      await expectBackOnForm(page);
+      await expectClosed(page);
       await waitFor(() => {
-        expect(
-          page.queryClient.getQueryData(eventOptions().queryKey)
-        ).toMatchObject({ formMessage: WELCOME });
+        expect(queryMessage(WELCOME)).not.toBeNull();
       });
+      expect(queryMessage("Old message")).toBeNull();
       expect(api("form.get").mock.calls.length).toBeGreaterThan(formReads);
-      for (const stop of stopWatching) {
-        stop();
-      }
     });
   });
 });

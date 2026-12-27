@@ -2,20 +2,29 @@ import type { FormItemView } from "@bmc/models/form-item";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Route } from "@/routes/_auth/events/$eventId/form/import/index";
-
-import { api, refusal, resetApi } from "../../../../../../api-fake";
-import { click } from "../../../../../../click";
-import { descriptions } from "../../../../../../components/booking/question-queries";
-import { openRoute } from "../../../../../../open-routes";
-import { pressEnter } from "../../../../../../press-enter";
+import { api, refusal, resetApi } from "../../../../../../../api-fake";
+import { click } from "../../../../../../../click";
+import { descriptions } from "../../../../../../../components/booking/question-queries";
+import { pressEnter } from "../../../../../../../press-enter";
+import { isDisabled } from "../../../../../../../settings-fixtures";
+import { visibleText } from "../../../../../../../visible-text";
+import { eventFixture } from "../../../-components/event-fixture";
+import { EVENT_ID, settle, view } from "../form-page";
 import {
-  isDisabled,
-  queryClientWithoutRetries,
-} from "../../../../../../settings-fixtures";
-import { visibleText } from "../../../../../../visible-text";
-import { eventFixture } from "../../-components/event-fixture";
-import { settle } from "../-components/form-page";
+  box,
+  button,
+  dialog,
+  expectClosed,
+  FORM_TAB,
+  findDialog,
+  IMPORT,
+  IMPORT_GOOGLE,
+  IMPORT_LINK,
+  isTicked,
+  openAddress,
+  pressEscape,
+  serveImports,
+} from "./import-page";
 
 const { toast } = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
@@ -25,12 +34,9 @@ vi.mock("sonner", () => ({ toast }));
 
 vi.mock(
   "@/utils/orpc",
-  async () => (await import("../../../../../../api-fake")).apiFake
+  async () => (await import("../../../../../../../api-fake")).apiFake
 );
 
-const EVENT_ID = "evt_01jh0000000000000000000000";
-const FORM_TAB = `/events/${EVENT_ID}/form`;
-const ADDRESS = `${FORM_TAB}/import`;
 const LINK = "https://forms.office.com/r/AbC123xyZ9";
 const FIELD = "Form link";
 const READ = "Read form";
@@ -76,14 +82,8 @@ const importedForm = (form: object = {}) => ({
 });
 
 const openPage = async () => {
-  const page = await openRoute({
-    address: ADDRESS,
-    blank: ["/events/$eventId", "/events/$eventId/form"],
-    id: "/_auth/events/$eventId/form/import/",
-    path: "/events/$eventId/form/import/",
-    queryClient: queryClientWithoutRetries(),
-    route: Route,
-  });
+  const page = await openAddress(IMPORT_LINK);
+  await findDialog();
   await screen.findByRole("textbox", { name: FIELD });
 
   return page;
@@ -91,13 +91,6 @@ const openPage = async () => {
 
 const field = () =>
   screen.getByRole<HTMLInputElement>("textbox", { name: FIELD });
-
-const button = (name: string) => screen.getByRole("button", { name });
-
-const box = (name: string) => screen.getByRole("checkbox", { name });
-
-const isTicked = (control: HTMLElement) =>
-  control.getAttribute("aria-checked") === "true";
 
 const paste = (link: string) => {
   fireEvent.change(field(), { target: { value: link } });
@@ -132,15 +125,146 @@ describe("importing from a link", () => {
     toast.success.mockReset();
   });
 
-  it("is only rendered in the browser", () => {
-    expect(Route.options.ssr).toBe(false);
+  describe("the dialog", () => {
+    it("waits for the form to load", async () => {
+      const form = Promise.withResolvers<FormItemView[]>();
+      api("form.get").mockReturnValue(form.promise);
+      await openAddress(IMPORT_LINK);
+      await settle();
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      form.resolve([view({ ...NUMBER, id: "itm_1", kind: "short_text" })]);
+
+      await findDialog();
+      screen.getByRole("button", {
+        hidden: true,
+        name: "Edit Student number",
+      });
+    });
+
+    it.each(["excel", "", "1", "true", "%5B%22link%22%5D"])(
+      "is not opened by ?import=%s, but still can be from there",
+      async (value) => {
+        await openAddress(`${FORM_TAB}?import=${value}`);
+
+        const link = await screen.findByRole("link", { name: IMPORT });
+        await settle();
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+
+        click(link);
+
+        await findDialog();
+      }
+    );
+
+    const WAYS_OUT: [string, () => void][] = [
+      ["Cancel", () => click(button("Cancel"))],
+      ["Close", () => click(button("Close"))],
+      ["Escape", pressEscape],
+    ];
+
+    it.each(WAYS_OUT)(
+      "is closed by %s on the link, which is empty the next time",
+      async (_way, close) => {
+        const page = await openPage();
+        paste(LINK);
+
+        close();
+
+        await expectClosed(page);
+        click(screen.getByRole("link", { name: IMPORT }));
+        await findDialog();
+        expect(field().value).toBe("");
+
+        close();
+
+        // The entry that opened it is replaced, not added to.
+        await expectClosed(page, 2);
+      }
+    );
+
+    it.each(WAYS_OUT)(
+      "is closed by %s on the preview, adding nothing",
+      async (_way, close) => {
+        const page = await openPreview();
+
+        close();
+
+        await expectClosed(page);
+        expect(api("form.import")).not.toHaveBeenCalled();
+        click(screen.getByRole("link", { name: IMPORT }));
+        await findDialog();
+        expect(field().value).toBe("");
+        expect(screen.queryByRole("checkbox")).toBeNull();
+      }
+    );
+
+    it("stays closed when a form is read after closing it", async () => {
+      const answer = Promise.withResolvers<object>();
+      api("form.readLink").mockReturnValue(answer.promise);
+      const page = await openPage();
+      readLink();
+      await screen.findByText(READING);
+      click(button("Close"));
+      await expectClosed(page);
+
+      answer.resolve(importedForm());
+
+      await expectClosed(page);
+    });
+
+    it.each(WAYS_OUT)(
+      "cannot be closed by %s while questions are being added",
+      async (_way, close) => {
+        const save = Promise.withResolvers<FormItemView[]>();
+        api("form.import").mockReturnValue(save.promise);
+        const page = await openPreview();
+        click(button(ADD));
+        await waitFor(() => {
+          expect(api("form.import")).toHaveBeenCalledOnce();
+        });
+
+        close();
+        await settle();
+
+        expect(page.router.state.location.href).toBe(IMPORT_LINK);
+        expect(isTicked(box("Colour"))).toBe(true);
+
+        save.resolve([]);
+        await expectClosed(page);
+        expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+          "Questions added"
+        );
+      }
+    );
+
+    it.each(WAYS_OUT)(
+      "can be closed by %s again once adding has failed",
+      async (_way, close) => {
+        api("form.import").mockRejectedValue(
+          refusal("NOT_FOUND", "[event] Event not found")
+        );
+        const page = await openPreview();
+        click(button(ADD));
+        await screen.findByRole("alert");
+        await waitFor(() => {
+          expect(isDisabled(button(ADD))).toBe(false);
+        });
+
+        close();
+
+        await expectClosed(page);
+      }
+    );
   });
 
   describe("the link", () => {
     it("is asked for first, saying which one and how the form must be", async () => {
       await openPage();
 
-      screen.getByRole("heading", { level: 2, name: "Import questions" });
+      within(dialog()).getByRole("heading", { level: 2, name: IMPORT });
+      button("Close");
       expect(field().value).toBe("");
       const help = descriptions(field())
         .map(({ textContent }) => textContent)
@@ -156,9 +280,7 @@ describe("importing from a link", () => {
         expect(help).toMatch(said);
       }
       expect(isDisabled(button(READ))).toBe(false);
-      expect(
-        screen.getByRole("link", { name: "Cancel" }).getAttribute("href")
-      ).toBe(FORM_TAB);
+      button("Cancel");
       expect(screen.queryByRole("checkbox")).toBeNull();
       expect(api("form.readLink")).not.toHaveBeenCalled();
     });
@@ -207,8 +329,8 @@ describe("importing from a link", () => {
     it("is a link beside the field, saying which forms it also reads", async () => {
       await openPage();
 
-      expect(fromDrive()?.getAttribute("href")).toBe(`${ADDRESS}/google`);
-      expect(visibleText(document.body)).toMatch(CLOSED_OR_PRIVATE);
+      expect(fromDrive()?.getAttribute("href")).toBe(IMPORT_GOOGLE);
+      expect(visibleText(dialog())).toMatch(CLOSED_OR_PRIVATE);
     });
 
     it("is still there when a form could not be read", async () => {
@@ -226,7 +348,7 @@ describe("importing from a link", () => {
     it("is not with the preview, and is back with the field", async () => {
       await openPreview();
       expect(fromDrive()).toBeNull();
-      expect(visibleText(document.body)).not.toMatch(CLOSED_OR_PRIVATE);
+      expect(visibleText(dialog())).not.toMatch(CLOSED_OR_PRIVATE);
 
       click(button(ANOTHER));
 
@@ -245,7 +367,9 @@ describe("importing from a link", () => {
 
       await screen.findByText(READING);
       // Its text may be what says that it is reading.
-      const pressed = screen.getAllByRole("button").filter(isDisabled);
+      const pressed = within(dialog())
+        .getAllByRole("button")
+        .filter(isDisabled);
       expect(pressed).toHaveLength(1);
       for (const control of pressed) {
         click(control);
@@ -326,16 +450,14 @@ describe("importing from a link", () => {
         box("Colour"),
       ]);
       expect(boxes.every(isTicked)).toBe(true);
-      expect(visibleText(document.body)).toContain("Red, Blue");
+      expect(visibleText(dialog())).toContain("Red, Blue");
       const rows = within(
         screen.getByRole("list", { name: "Left out" })
       ).getAllByRole("listitem");
       expect(rows).toHaveLength(1);
       expect(rows[0]?.textContent).toContain(CV.label);
       expect(rows[0]?.textContent).toContain(CV.reason);
-      expect(
-        screen.getByRole("link", { name: "Cancel" }).getAttribute("href")
-      ).toBe(FORM_TAB);
+      button("Cancel");
     });
 
     it("says when nothing can be imported", async () => {
@@ -346,16 +468,18 @@ describe("importing from a link", () => {
       expect(screen.queryByRole("button", { name: ADD })).toBeNull();
     });
 
-    it("adds what is ticked, says so and goes back to the Form tab", async () => {
-      const { router } = await openPreview({ message: WELCOME });
+    it("adds what is ticked, says so and closes, with the questions on the form", async () => {
+      serveImports();
+      const page = await openPreview({ message: WELCOME });
       click(box("Student number"));
 
       click(button(ADD));
 
-      await waitFor(() => {
-        expect(router.state.location.pathname).toBe(FORM_TAB);
-      });
-      expect(router.history.length).toBe(1);
+      await expectClosed(page);
+      await screen.findByRole("button", { name: "Edit Colour" });
+      expect(
+        screen.queryByRole("button", { name: "Edit Student number" })
+      ).toBeNull();
       expect(api("form.import")).toHaveBeenCalledExactlyOnceWith({
         eventId: EVENT_ID,
         items: [COLOUR],
@@ -376,7 +500,7 @@ describe("importing from a link", () => {
 
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toBe("Event not found");
-      expect(router.state.location.pathname).toBe(ADDRESS);
+      expect(router.state.location.href).toBe(IMPORT_LINK);
       expect(isTicked(box("Student number"))).toBe(true);
       expect(isTicked(box("Colour"))).toBe(false);
     });

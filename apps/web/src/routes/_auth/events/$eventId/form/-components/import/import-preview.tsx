@@ -1,7 +1,6 @@
 import type { ImportedForm } from "@bmc/models/imported-form";
-import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { Button } from "@bmc/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +8,7 @@ import { FormAlert } from "@/components/form/form-alert";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
-import { useRefreshForm } from "../../-components/use-refresh-form";
+import { useRefreshForm } from "../use-refresh-form";
 import { LeftOut } from "./left-out";
 import { PreviewItem } from "./preview-item";
 import { PreviewMessage } from "./preview-message";
@@ -23,11 +22,13 @@ export const ImportPreview = ({
   eventId,
   form,
   onAdded,
+  onCancel,
   onChooseAnother,
 }: {
   eventId: string;
   form: ImportedForm;
-  onAdded: () => Promise<void>;
+  onAdded: () => void;
+  onCancel: () => void;
   onChooseAnother: () => void;
 }) => {
   const id = useId();
@@ -44,6 +45,8 @@ export const ImportPreview = ({
   const isEmpty = rows.length === 0 && form.message === "";
   const save = useMutation(
     orpc.form.import.mutationOptions({
+      // Fails when offline, rather than waiting where the dialog cannot be closed.
+      networkMode: "always",
       onSuccess: async (_added, sent) => {
         await Promise.all([
           refresh(),
@@ -56,7 +59,6 @@ export const ImportPreview = ({
         toast.success(
           sent.items.length === 0 ? "Message added" : "Questions added"
         );
-        await onAdded();
       },
     })
   );
@@ -68,12 +70,16 @@ export const ImportPreview = ({
   };
 
   const add = () => {
-    save.mutate({
-      eventId,
-      title: form.title,
-      items: ticked.map(({ item }) => item),
-      ...(message.checked ? { message: form.message } : {}),
-    });
+    save.mutate(
+      {
+        eventId,
+        title: form.title,
+        items: ticked.map(({ item }) => item),
+        ...(message.checked ? { message: form.message } : {}),
+      },
+      // Not called once this has gone, so a late answer cannot take anyone off another page.
+      { onSuccess: onAdded }
+    );
   };
 
   if (message.isWaiting) {
@@ -139,14 +145,14 @@ export const ImportPreview = ({
         >
           Choose another form
         </Button>
-        <Link
-          activeOptions={{ exact: true }}
-          className={buttonVariants({ variant: "ghost" })}
-          params={{ eventId }}
-          to="/events/$eventId/form"
+        <Button
+          disabled={save.isPending}
+          onClick={onCancel}
+          type="button"
+          variant="ghost"
         >
           Cancel
-        </Link>
+        </Button>
       </div>
     </div>
   );

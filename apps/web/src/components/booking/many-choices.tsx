@@ -25,7 +25,7 @@ export const ManyChoices = ({
   };
 
   return (
-    <div className="text-foreground grid gap-2">
+    <div className="text-foreground grid gap-3">
       {options.map((option, index) => {
         const optionId = `${id}-${index}`;
 

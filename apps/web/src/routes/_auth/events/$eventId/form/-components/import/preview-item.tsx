@@ -8,7 +8,7 @@ import {
   FieldLabel,
 } from "@bmc/ui/components/field";
 
-import { kindLabel } from "../../-components/kind-labels";
+import { kindLabel } from "../kind-labels";
 
 export const PreviewItem = ({
   checked,

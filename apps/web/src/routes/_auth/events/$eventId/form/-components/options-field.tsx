@@ -40,7 +40,7 @@ export const OptionsField = ({
   };
 
   return (
-    <FieldSet className="gap-2">
+    <FieldSet className="gap-3">
       <FieldLegend className="sr-only">Options</FieldLegend>
       {options.map((option, index) => {
         const number = index + 1;
@@ -63,7 +63,7 @@ export const OptionsField = ({
       <FieldError errors={messages} id={errorId} />
       {/* Its icon sits under the markers, and its words under the options. */}
       <Button
-        className="text-muted-foreground gap-3 self-start px-3"
+        className="text-muted-foreground gap-3 self-start px-4"
         onClick={addLast}
         type="button"
         variant="ghost"

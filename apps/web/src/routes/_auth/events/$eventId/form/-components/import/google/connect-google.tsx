@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { FormAlert } from "@/components/form/form-alert";
 import { authClient } from "@/lib/auth-client";
 
+import { ImportSource } from "../import-source";
+
 export const ConnectGoogle = ({
   eventId,
   refused = false,
@@ -17,7 +19,7 @@ export const ConnectGoogle = ({
   const [opening, setOpening] = useState(false);
 
   const connect = async () => {
-    const page = `${window.location.origin}/events/${eventId}/form/import/google`;
+    const page = `${window.location.origin}/events/${eventId}/form?import=${ImportSource.Google}`;
 
     setOpening(true);
     await authClient.linkSocial(

@@ -118,6 +118,14 @@ describe("pageShellFor", () => {
     expect(routesNeedingShell).not.toContain("/privacy/");
   });
 
+  // Importing questions is a dialog on the Form tab, not pages of its own.
+  it("finds no page for importing questions", () => {
+    expect(routesNeedingShell).toContain("/events/abc123/form/");
+    expect(
+      routesNeedingShell.filter((path) => path.includes("/form/import"))
+    ).toEqual([]);
+  });
+
   it.each(routesNeedingShell)(
     "has a prebuilt shell for the route %s",
     (path) => {

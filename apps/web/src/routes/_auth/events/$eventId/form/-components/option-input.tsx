@@ -48,15 +48,14 @@ export const OptionInput = ({
 
   return (
     // Drawn like the option guests pick.
-    <InputGroup className="bg-card hover:not-focus-within:bg-muted h-11 transition duration-200">
-      <InputGroupAddon className="pr-1.5 pl-3">
+    <InputGroup className="bg-card hover:not-focus-within:bg-muted/50 h-12 transition duration-200">
+      <InputGroupAddon className="pr-1.5 pl-4">
         <Marker aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput
         aria-describedby={describedBy}
         aria-invalid={invalid}
         aria-label={`Option ${number}`}
-        className="font-medium"
         id={id}
         onChange={handleChange}
         onKeyDown={handleKeyDown}

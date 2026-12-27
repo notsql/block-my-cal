@@ -6,7 +6,7 @@ import {
   FormAccessError,
   readGoogleForm,
   toImportedForm,
-} from "@/routes/_auth/events/$eventId/form/import/google/-components/google-form";
+} from "@/routes/_auth/events/$eventId/form/-components/import/google/google-form";
 
 import {
   googleChoice,

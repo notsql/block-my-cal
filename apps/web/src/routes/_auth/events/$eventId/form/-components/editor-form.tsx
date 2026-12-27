@@ -143,6 +143,11 @@ export const EditorForm = ({
   const cancel = () => {
     close(openerId);
   };
+  // Closes the editor too, as it may be for this same page, with a dialog over it.
+  const leave = () => {
+    blocker.proceed?.();
+    close();
+  };
   // The builder submits the form too, without a button, to open another editor.
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     const { submitter } = event.nativeEvent;
@@ -219,7 +224,7 @@ export const EditorForm = ({
       <UnsavedChangesDialog
         description="What you've changed here will be lost."
         finalFocus={fieldToReturnTo}
-        onLeave={blocker.proceed ?? doNothing}
+        onLeave={leave}
         onStay={blocker.reset ?? doNothing}
         open={blocker.status === "blocked"}
       />

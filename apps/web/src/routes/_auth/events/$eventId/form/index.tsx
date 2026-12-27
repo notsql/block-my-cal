@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 
 import { ListFailed } from "@/components/list-failed";
 import { errorMessage } from "@/lib/error-message";
@@ -7,10 +8,13 @@ import { orpc } from "@/utils/orpc";
 
 import { FormBuilder } from "./-components/form-builder";
 import { FormLoading } from "./-components/form-loading";
+import { ImportDialog } from "./-components/import/import-dialog";
+import { ImportSource } from "./-components/import/import-source";
 
 // Everyone running the event can edit its form, hosts included.
 const FormPage = () => {
   const { eventId } = Route.useParams();
+  const { import: source } = Route.useSearch();
   const event = useQuery(orpc.event.get.queryOptions({ input: { eventId } }));
   const form = useQuery({
     ...orpc.form.get.queryOptions({ input: { eventId } }),
@@ -35,9 +39,20 @@ const FormPage = () => {
     return <FormLoading />;
   }
 
-  return <FormBuilder event={event.data} items={form.data} />;
+  return (
+    <>
+      <FormBuilder event={event.data} items={form.data} />
+      {source === undefined ? null : (
+        <ImportDialog eventId={eventId} source={source} />
+      )}
+    </>
+  );
 };
 
 export const Route = createFileRoute("/_auth/events/$eventId/form/")({
+  // Where questions are being imported from, in a dialog over the form.
+  validateSearch: z.object({
+    import: z.enum(ImportSource).optional().catch(undefined),
+  }),
   component: FormPage,
 });

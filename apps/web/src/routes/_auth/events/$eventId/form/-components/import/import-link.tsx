@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
@@ -10,22 +9,19 @@ import { LinkForm } from "./link-form";
 const COULD_NOT_READ = "We couldn't read that form.";
 
 // One form's way in: its link pasted, read by the server, then previewed.
-export const ImportLink = ({ eventId }: { eventId: string }) => {
-  const navigate = useNavigate();
+export const ImportLink = ({
+  eventId,
+  onClose,
+}: {
+  eventId: string;
+  onClose: () => void;
+}) => {
   const read = useMutation(
     orpc.form.readLink.mutationOptions({
       // Being offline is a failure to show, not a reason to wait.
       networkMode: "always",
     })
   );
-
-  const back = async () => {
-    await navigate({
-      to: "/events/$eventId/form",
-      params: { eventId },
-      replace: true,
-    });
-  };
 
   const readLink = async (url: string) => {
     // The form shows the failure itself.
@@ -37,7 +33,8 @@ export const ImportLink = ({ eventId }: { eventId: string }) => {
       <ImportPreview
         eventId={eventId}
         form={read.data}
-        onAdded={back}
+        onAdded={onClose}
+        onCancel={onClose}
         onChooseAnother={read.reset}
       />
     );
@@ -47,6 +44,7 @@ export const ImportLink = ({ eventId }: { eventId: string }) => {
     <LinkForm
       error={read.error ? errorMessage(read.error, COULD_NOT_READ) : null}
       eventId={eventId}
+      onCancel={onClose}
       onRead={readLink}
     />
   );
