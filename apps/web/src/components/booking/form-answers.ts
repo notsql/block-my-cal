@@ -6,7 +6,6 @@ import {
   MAX_SHORT_TEXT_LENGTH,
 } from "@bmc/models/form-item";
 
-import { itemPattern, itemPatternMessage } from "./item-pattern";
 import { ownAnswer } from "./own-answer";
 
 const BLANK = "Answer this question";
@@ -71,7 +70,7 @@ const answerError = (
   item: FormItem,
   value: AnswerValue | undefined
 ): string | null => {
-  const { kind, required } = item;
+  const { kind, pattern, required } = item;
   const own = ownAnswer(item, value);
 
   // Choosing Other promises an answer, even to an optional question.
@@ -89,8 +88,6 @@ const answerError = (
 
   // Checked without the spaces around it, as the server does.
   const text = value.trim();
-  const pattern = itemPattern(item);
-
   const tooLong = lengthError(kind, text);
 
   if (tooLong !== null) {
@@ -99,7 +96,7 @@ const answerError = (
 
   return matchesPattern(pattern, text)
     ? null
-    : patternMessage(pattern, itemPatternMessage(item));
+    : patternMessage(pattern, item.patternMessage);
 };
 
 export const answerErrors = (

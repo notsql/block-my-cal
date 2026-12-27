@@ -8,7 +8,6 @@ import {
   motivation,
   STUDENT_PATTERN,
   studentNumber,
-  withoutPattern,
   year,
 } from "../../../../../../components/booking/form-fixture";
 import { follows } from "../../../../../../components/booking/question-queries";
@@ -315,27 +314,5 @@ describe("a short answer's format", () => {
       patternMessage: "Enter a course code",
     });
     expect(items()[1]?.pattern).toBe(COURSE);
-  });
-
-  it("is any text when an older API sends none", async () => {
-    await openForm([withoutPattern(view(studentNumber()))]);
-    screen.getByRole("button", {
-      description: "Short answer, optional",
-      name: "Edit Student number",
-    });
-
-    press("Edit Student number");
-    expect(queryFormat()).toBeNull();
-    press(ADD);
-    expect(await selectedOption(FORMAT)).toBe("Any text");
-    clickAway();
-    await waitForClosedEditor();
-    expectNothingSent();
-
-    press("Edit Student number");
-    type("Question", "Matric number");
-    clickAway();
-    await waitForLabels(["Matric number"]);
-    expect(sentPattern()).toBe("");
   });
 });

@@ -20,32 +20,27 @@ export const FirstStepCard = ({
   block: FormBlock;
   builder: Builder;
   event: EventDetail;
-}) => {
-  // An older server does not send a message.
-  const message = event.formMessage ?? "";
-
-  return (
-    <div className="relative">
-      <FormCard>
-        <EventName builder={builder} event={event} />
-        <EventDeadline builder={builder} event={event} />
-        <MessageBlock
-          addLabel="Add a message"
-          builder={builder}
-          className="border-y"
-          editorId={MESSAGE_ID}
-          label="Message"
-          message={message}
-          name="message"
-        >
-          <MessageForm builder={builder} message={message} />
-        </MessageBlock>
-        <DetailsBlock block={block} builder={builder} />
-      </FormCard>
-      {/* Outside the card, which clips. */}
-      {builder.drag.landsAfterBlock(block) ? (
-        <LandingLine className="-bottom-3" />
-      ) : null}
-    </div>
-  );
-};
+}) => (
+  <div className="relative">
+    <FormCard>
+      <EventName builder={builder} event={event} />
+      <EventDeadline builder={builder} event={event} />
+      <MessageBlock
+        addLabel="Add a message"
+        builder={builder}
+        className="border-y"
+        editorId={MESSAGE_ID}
+        label="Message"
+        message={event.formMessage}
+        name="message"
+      >
+        <MessageForm builder={builder} message={event.formMessage} />
+      </MessageBlock>
+      <DetailsBlock block={block} builder={builder} />
+    </FormCard>
+    {/* Outside the card, which clips. */}
+    {builder.drag.landsAfterBlock(block) ? (
+      <LandingLine className="-bottom-3" />
+    ) : null}
+  </div>
+);

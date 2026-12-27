@@ -30,13 +30,13 @@ export const BookedPanel = ({
 
   return (
     <div className="flex flex-col gap-8">
-      <FormMessage message={event.thankYouMessage ?? ""} />
+      <FormMessage message={event.thankYouMessage} />
       <StatusPanel
         actions={
           <>
             {onChange === undefined ? null : (
               <Button onClick={onChange} variant="outline">
-                {hasQuestions(event.form ?? [])
+                {hasQuestions(event.form)
                   ? "Change times or answers"
                   : "Change times"}
               </Button>

@@ -113,60 +113,21 @@ const toView = (
   };
 };
 
-// Each row with the address it runs through, read in one query plus one per row.
-const listWithEmails = async (
-  db: Database,
-  eventId: string
-): Promise<{ accountEmail: string | null; found: EventConnection }[]> => {
-  const rows = await db.query.eventConnection.findMany({
-    where: { eventId },
-    orderBy: { kind: "asc" },
-  });
-  const emails = await Promise.all(
-    rows.map(({ accountId }) => findAccountEmail(db, accountId))
-  );
-
-  return rows.map((found, index) => ({
-    accountEmail: emails[index] ?? null,
-    found,
-  }));
-};
-
+// Each link with the address it runs through, read in one query plus one per link.
 export const listConnections = async (
   db: Database,
   eventId: string
 ): Promise<ConnectionView[]> => {
-  const linked = await listWithEmails(db, eventId);
+  const rows = await db.query.eventConnection.findMany({
+    where: { eventId },
+    orderBy: { kind: "asc" },
+  });
 
-  return linked.map(({ accountEmail, found }) => toView(found, accountEmail));
-};
-
-// The event's links as flat fields, the shape event.get had before connections, kept until
-// the web app reads connection.list instead.
-export const legacyConnectorFields = async (db: Database, eventId: string) => {
-  const linked = await listWithEmails(db, eventId);
-  const calendar = linked.find(
-    ({ found }) => found.kind === ConnectorKind.GoogleCalendar
+  return await Promise.all(
+    rows.map(async (found) =>
+      toView(found, await findAccountEmail(db, found.accountId))
+    )
   );
-  const sheets = linked.find(
-    ({ found }) => found.kind === ConnectorKind.GoogleSheets
-  );
-  const sheetSettings = sheets
-    ? connectors[ConnectorKind.GoogleSheets].settings.parse(
-        sheets.found.settings
-      )
-    : undefined;
-
-  return {
-    calendarAccountId: calendar?.found.accountId ?? null,
-    calendarBrokenAt: calendar?.found.brokenAt ?? null,
-    calendarEmail: calendar?.accountEmail ?? null,
-    sheetAccountId: sheets?.found.accountId ?? null,
-    sheetBrokenAt: sheets?.found.brokenAt ?? null,
-    spreadsheetId: sheetSettings?.spreadsheetId ?? null,
-    sheetTabId: sheetSettings?.tabId ?? null,
-    sheetEmail: sheets?.accountEmail ?? null,
-  };
 };
 
 // Runs through the caller's own login, which must have granted the connector's scope.

@@ -1,7 +1,5 @@
 import type { FormItemView } from "@bmc/models/form-item";
 
-import { itemPattern } from "@/components/booking/item-pattern";
-
 import { formatName } from "./answer-format";
 import { kindLabel } from "./kind-labels";
 import { shownOptions } from "./shown-options";
@@ -10,7 +8,7 @@ const SENTENCE_END = /[.!?…]$/u;
 
 // The type of answer, for a question's empty field.
 export const answerPlaceholder = (item: FormItemView): string | undefined => {
-  const format = formatName(itemPattern(item));
+  const format = formatName(item.pattern);
 
   return format === ""
     ? kindLabel(item.kind)
@@ -23,7 +21,7 @@ export const describeQuestion = (item: FormItemView): string => {
   const options = shownOptions(item);
   const basics = [
     kindLabel(kind),
-    formatName(itemPattern(item)),
+    formatName(item.pattern),
     required ? "required" : "optional",
   ];
   const parts = [

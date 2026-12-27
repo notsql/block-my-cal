@@ -100,6 +100,7 @@ describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visit
     renderWithRouter(
       <GuestBookingView
         booking={{
+          answers: [],
           email: "grace@example.com",
           event,
           eventName: event.name,

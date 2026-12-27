@@ -1,3 +1,4 @@
+import { ConnectorKind } from "@bmc/models/connector";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -32,7 +33,10 @@ export const Route = createFileRoute(
     }
 
     try {
-      await client.event.linkSheet({ eventId });
+      await client.connection.link({
+        eventId,
+        kind: ConnectorKind.GoogleSheets,
+      });
       toast.success("Google Sheets connected");
     } catch (error) {
       toast.error(errorMessage(error, COULD_NOT_CONNECT));

@@ -34,9 +34,9 @@ const lengthText = (minutes: number): string => {
     .join(" ");
 };
 
-// "between 12/01/2027, 09:00 and 20/01/2027, 17:00": an older server sends no times.
+// "between 12/01/2027, 09:00 and 20/01/2027, 17:00".
 const whenText = (
-  { endsOn, endTime = null, startsOn, startTime = null }: PublicEvent,
+  { endsOn, endTime, startsOn, startTime }: PublicEvent,
   { formatDate, formatTime }: Format
 ): string => {
   const start = startTime === null ? null : formatTime(minutesOfDay(startTime));
@@ -73,7 +73,7 @@ export const interviewText = (
   format: Format
 ): string => {
   const endTime = event.endsOn === null ? null : event.endTime;
-  const hasTime = Boolean(event.startTime ?? endTime);
+  const hasTime = event.startTime !== null || endTime !== null;
   const zone =
     hasTime && guestTimeZone !== event.timeZone
       ? ` (${zoneName(event.timeZone)})`

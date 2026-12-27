@@ -58,6 +58,7 @@ const OPEN = /\bopen\b/iu;
 const ANYONE = /anyone/iu;
 
 const NUMBER = {
+  allowOther: false,
   description: "",
   kind: "short_text",
   label: "Student number",

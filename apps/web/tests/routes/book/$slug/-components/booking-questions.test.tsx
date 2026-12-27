@@ -10,7 +10,6 @@ import {
   motivation,
   STUDENT_PATTERN,
   studentNumber,
-  withoutPattern,
   year,
 } from "../../../../components/booking/form-fixture";
 import {
@@ -47,6 +46,7 @@ import {
   type,
   WHEN,
   WHO,
+  waitForSent,
 } from "./booking-flow";
 
 vi.mock(
@@ -313,14 +313,6 @@ describe("booking an event with a form", () => {
     await nextTo(WHEN);
   });
 
-  it("takes any text when an older API sends no format", async () => {
-    await renderBooking(noTeams([withoutPattern(studentNumber()), aboutYou()]));
-    fillDetails();
-    type(question("textbox", "Student number"), "Anything");
-
-    await nextTo("About you");
-  });
-
   it("refuses text that is too long", async () => {
     await renderBooking(noTeams([studentNumber()]));
     fillDetails();
@@ -387,7 +379,7 @@ describe("booking an event with a form", () => {
     await pickTen();
     await book();
 
-    await atStep("Check your email");
+    await waitForSent();
     expect(calls.submit.mock.calls[0]?.[0]).toEqual({
       slug: SLUG,
       name: "Grace Hopper",
@@ -512,7 +504,7 @@ describe("booking an event with a form", () => {
     await pickTen();
     await book();
 
-    await atStep("Check your email");
+    await waitForSent();
     expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
       answers: [{ itemId: diet().id, value: ["Halal"] }],
     });
@@ -593,7 +585,7 @@ describe("booking an event with a form", () => {
     await nextTo(WHEN);
     await book();
 
-    await atStep("Check your email");
+    await waitForSent(2);
     expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({
       slotStarts: [TEN],
       answers: [

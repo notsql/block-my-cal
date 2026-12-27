@@ -6,7 +6,7 @@ import { OtherText } from "./other-text";
 import { ownAnswer } from "./own-answer";
 
 export const ManyChoices = ({
-  allowOther = false,
+  allowOther,
   describedBy,
   id,
   invalid,
@@ -15,7 +15,7 @@ export const ManyChoices = ({
   picks,
   question,
 }: {
-  allowOther?: boolean;
+  allowOther: boolean;
   describedBy: string | undefined;
   id: string;
   invalid: boolean;

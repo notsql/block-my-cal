@@ -52,7 +52,9 @@ const PROMISES_CHANGES = /change it later|change your times/u;
 
 // Everything given, the second question left blank, as far as the review.
 const reviewAll = async (overrides: Partial<PublicEvent> = {}) => {
-  await renderBooking(publicEventFixture({ form: FORM, ...overrides }));
+  const page = await renderBooking(
+    publicEventFixture({ form: FORM, ...overrides })
+  );
   fillDetails();
   type(question("textbox", "Student number"), "A0123456X");
   await nextTo(ABOUT);
@@ -61,6 +63,8 @@ const reviewAll = async (overrides: Partial<PublicEvent> = {}) => {
   await nextTo(WHEN);
   await pickTen();
   await toReview();
+
+  return page;
 };
 
 describe("the review before booking", () => {
@@ -126,7 +130,7 @@ describe("the review before booking", () => {
   });
 
   it("says why a booking was refused, and can try again", async () => {
-    await reviewAll();
+    const { waitForOwnPage } = await reviewAll();
     calls.submit.mockRejectedValueOnce(
       refusal("TOO_MANY_REQUESTS", "Too many tries; wait a minute")
     );
@@ -135,7 +139,7 @@ describe("the review before booking", () => {
 
     await screen.findByText("Too many tries; wait a minute");
     press("Book");
-    await atStep("Check your email");
+    await waitForOwnPage();
   });
 
   it("takes a guest whose email is refused back to it", async () => {
@@ -157,20 +161,13 @@ describe("the promise that a booking can be changed", () => {
   });
 
   it.each([
-    ["is not made when changes are off", false, false],
-    ["is made by an older server's event", undefined, true],
-  ])("%s", async (_case, allowChanges, promised) => {
-    const isPromised = () =>
-      PROMISES_CHANGES.test(document.body.textContent ?? "");
+    ["is not made when changes are off", false],
+    ["is made when changes are on", true],
+  ])("%s", async (_case, allowChanges) => {
     await renderBooking(publicEventFixture({ allowChanges, teams: [] }));
-    expect(isPromised()).toBe(promised);
-    fillDetails();
-    await nextTo(WHEN);
-    await pickTen();
-    await toReview();
-    press("Book");
 
-    await atStep("Check your email");
-    expect(isPromised()).toBe(promised);
+    expect(PROMISES_CHANGES.test(document.body.textContent ?? "")).toBe(
+      allowChanges
+    );
   });
 });

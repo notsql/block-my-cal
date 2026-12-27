@@ -239,6 +239,13 @@ export const eventSettings = {
   endsOn: "2027-01-15",
   bulkDeadline: null,
   autoReassign: false,
+  allowedEmails: [] as string[],
+  verifyEmail: false,
+  allowLateChanges: false,
+  startTime: null,
+  endTime: null,
+  thankYouMessage: "",
+  allowChanges: true,
 } as const;
 
 export const insertEvent = async (

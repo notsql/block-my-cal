@@ -16,7 +16,6 @@ import {
   motivation,
   STUDENT_PATTERN,
   studentNumber,
-  withoutPattern,
   year,
 } from "./form-fixture";
 
@@ -127,14 +126,6 @@ describe("answerErrors", () => {
       expect(answerErrors([number], { [number.id]: "a".repeat(501) })).toEqual({
         [number.id]: "Keep it under 500 characters",
       });
-    });
-
-    it("takes anything when an older API sends no format", () => {
-      expect(
-        answerErrors([withoutPattern(studentNumber())], {
-          [studentNumber().id]: "Anything",
-        })
-      ).toEqual({});
     });
   });
 

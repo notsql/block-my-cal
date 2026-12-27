@@ -8,7 +8,6 @@ import {
 } from "../../../../components/booking/guest-orpc-mock";
 import { publicEventFixture } from "../../../../components/booking/public-event-fixture";
 import {
-  atStep,
   backTo,
   book,
   fillDetails,
@@ -18,6 +17,7 @@ import {
   renderBooking,
   type,
   WHEN,
+  waitForSent,
 } from "./booking-flow";
 
 vi.mock(
@@ -53,7 +53,7 @@ const sentAnswers = async () => {
   await nextTo(WHEN);
   await pickTen();
   await book();
-  await atStep("Check your email");
+  await waitForSent();
 
   return calls.submit.mock.calls[0]?.[0].answers;
 };

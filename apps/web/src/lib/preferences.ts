@@ -13,7 +13,7 @@ const knownOr = <Value extends string>(
 ): Value =>
   Object.values(options).find((option) => option === value) ?? fallback;
 
-// A session from before there were preferences, or from an older server, lacks them.
+// A session from before there were preferences lacks them.
 export const preferencesOf = (user: Partial<Preferences>): Preferences => ({
   dateFormat: knownOr(
     DateFormat,

@@ -677,7 +677,7 @@ describe("importing from Google Drive", () => {
     const eventOptions = () =>
       orpc.event.get.queryOptions({ input: { eventId: EVENT_ID } });
 
-    const serveEvent = (formMessage: string | undefined) => {
+    const serveEvent = (formMessage: string) => {
       api("event.get").mockResolvedValue(eventFixture({ formMessage }));
     };
 
@@ -723,20 +723,14 @@ describe("importing from Google Drive", () => {
       ).toEqual([]);
     });
 
-    it.each([
-      ["there is none", ""],
-      ["an older API does not send it", undefined],
-    ])(
-      "starts ticked when the event's own message is empty: %s",
-      async (_case, current) => {
-        serveEvent(current);
+    it("starts ticked when the event's own message is empty", async () => {
+      serveEvent("");
 
-        await openDescribed(WELCOME, number);
+      await openDescribed(WELCOME, number);
 
-        expect(isTicked(box(FORM_MESSAGE))).toBe(true);
-        expect(dialogText()).not.toContain(REPLACES);
-      }
-    );
+      expect(isTicked(box(FORM_MESSAGE))).toBe(true);
+      expect(dialogText()).not.toContain(REPLACES);
+    });
 
     it("starts unticked, with a warning, when the event has a message", async () => {
       serveEvent("Old message");

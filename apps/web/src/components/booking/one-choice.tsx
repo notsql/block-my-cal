@@ -10,7 +10,7 @@ import { OtherText } from "./other-text";
 const OTHER = -1;
 
 export const OneChoice = ({
-  allowOther = false,
+  allowOther,
   choices,
   describedBy,
   id,
@@ -21,7 +21,7 @@ export const OneChoice = ({
   required,
   value,
 }: {
-  allowOther?: boolean;
+  allowOther: boolean;
   choices: { label: string; value: string | boolean }[];
   describedBy: string | undefined;
   id: string;

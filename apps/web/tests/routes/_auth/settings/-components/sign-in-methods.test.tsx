@@ -279,14 +279,8 @@ describe("unlinking a login", () => {
     });
     const queryClient = queryClientWithoutRetries();
     const input = { eventId: "evt_1" };
-    // Google Calendar and Sheets are shown from the event itself, the others from the list.
-    const cached = [
-      orpc.connection.list.queryKey({ input }),
-      orpc.event.get.queryKey({ input }),
-    ];
-    for (const key of cached) {
-      queryClient.setQueryData(key, [] as never);
-    }
+    const connections = orpc.connection.list.queryKey({ input });
+    queryClient.setQueryData(connections, []);
     renderMethods(true, queryClient);
 
     confirm(
@@ -309,10 +303,7 @@ describe("unlinking a login", () => {
       (await row("Microsoft")).getByText("Not linked");
     });
     await waitFor(() => {
-      expect(cached.map((key) => isStale(queryClient, key))).toEqual([
-        true,
-        true,
-      ]);
+      expect(isStale(queryClient, connections)).toBe(true);
     });
   });
 

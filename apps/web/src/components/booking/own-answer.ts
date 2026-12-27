@@ -4,7 +4,7 @@ import type { AnswerValue, FormItem } from "@bmc/models/form-item";
 // and nothing is typed yet. Nothing marks it, so it is whatever is not an option; of several,
 // it is the last.
 export const ownAnswer = (
-  { allowOther = false, options }: Pick<FormItem, "allowOther" | "options">,
+  { allowOther, options }: Pick<FormItem, "allowOther" | "options">,
   value: AnswerValue | undefined
 ): string | undefined => {
   if (!allowOther) {

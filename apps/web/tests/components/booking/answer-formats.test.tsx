@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { answerErrors } from "@/components/booking/form-answers";
 import { QuestionFields } from "@/components/booking/question-fields";
 
-import { STUDENT_PATTERN, studentNumber, withoutPattern } from "./form-fixture";
+import { STUDENT_PATTERN, studentNumber } from "./form-fixture";
 import { question } from "./question-queries";
 
 const renderField = (item: FormItem): HTMLElement => {
@@ -42,7 +42,6 @@ describe("a short answer with a ready-made format", () => {
   it.each([
     ["any text", studentNumber()],
     ["a custom format", studentNumber({ pattern: STUDENT_PATTERN })],
-    ["no format from an older API", withoutPattern(studentNumber())],
   ])("keeps the usual keyboard for %s", (_case, item) => {
     const field = renderField(item);
 

@@ -1,3 +1,4 @@
+import { ConnectorKind } from "@bmc/models/connector";
 import { Button } from "@bmc/ui/components/button";
 import { Spinner } from "@bmc/ui/components/spinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,10 +35,10 @@ export const PickSheet = ({ eventId }: { eventId: string }) => {
   }, [eventId, navigate]);
 
   const link = useMutation(
-    orpc.event.linkSheet.mutationOptions({
+    orpc.connection.link.mutationOptions({
       onSuccess: async () => {
         await queryClient.invalidateQueries({
-          queryKey: orpc.event.get.key(),
+          queryKey: orpc.connection.list.key(),
         });
         toast.success("Google Sheets connected");
         await back();
@@ -51,7 +52,11 @@ export const PickSheet = ({ eventId }: { eventId: string }) => {
 
   const picked = useCallback(
     (spreadsheetId: string) => {
-      link.mutate({ eventId, spreadsheetId });
+      link.mutate({
+        eventId,
+        kind: ConnectorKind.GoogleSheets,
+        spreadsheetId,
+      });
     },
     [eventId, link.mutate]
   );

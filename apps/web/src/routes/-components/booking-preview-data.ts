@@ -10,21 +10,29 @@ import type { PublicEvent } from "@/components/booking/booking-types";
 // A made-up event for the landing page's picture of the booking page; not real data.
 export const SAMPLE_EVENT: PublicEvent = {
   access: EventAccess.Open,
+  allowChanges: true,
+  allowLateChanges: false,
   bulkDeadline: null,
   endsOn: "2027-01-15",
+  endTime: null,
+  form: [],
   format: EventFormat.Online,
+  formMessage: "",
   maxTeams: null,
   mode: EventMode.Immediate,
   name: "Robotics Society Recruitment",
   publicSlug: "robotics-2027",
   slotMinutes: 30,
   startsOn: "2027-01-11",
+  startTime: null,
   status: EventStatus.Open,
   teams: [
     { id: "sample-design", name: "Design" },
     { id: "sample-engineering", name: "Engineering" },
   ],
+  thankYouMessage: "",
   timeZone: "Asia/Singapore",
+  verifyEmail: false,
 };
 
 // Half-hour starts, in UTC, when both sample teams can staff a panel.

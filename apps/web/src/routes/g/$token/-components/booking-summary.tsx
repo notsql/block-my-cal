@@ -55,7 +55,7 @@ export const BookingSummary = ({
           ))}
         </dl>
       </div>
-      <AnswersSummary answers={booking.answers ?? []} form={event.form ?? []} />
+      <AnswersSummary answers={booking.answers} form={event.form} />
     </div>
   );
 };

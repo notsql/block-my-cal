@@ -2,6 +2,9 @@ import { ORPCError } from "@orpc/client";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { vi } from "vitest";
 
+// The link of a guest who has just booked.
+export const NEW_TOKEN = "tok_new";
+
 // One spy per procedure the guest pages call.
 export const calls = {
   accept: vi.fn(),
@@ -47,6 +50,8 @@ export const resetCalls = () => {
   for (const spy of Object.values(calls)) {
     spy.mockReset().mockResolvedValue({});
   }
+
+  calls.submit.mockResolvedValue({ token: NEW_TOKEN });
 };
 
 export const refusal = (code: string, message: string) =>

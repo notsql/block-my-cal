@@ -79,8 +79,6 @@ describe.each(["immediate", "bulk"] as const)("in %s mode", (mode) => {
 
         expect(can({ allowLateChanges: true })).toBe(expected);
         expect(can({ allowLateChanges: false })).toBe(false);
-        // An older API does not send it.
-        expect(can({})).toBe(false);
         expect(can({ allowLateChanges: true, status: "closed" })).toBe(false);
       }
     );

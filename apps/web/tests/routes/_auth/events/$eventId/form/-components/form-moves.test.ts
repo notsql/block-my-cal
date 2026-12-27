@@ -10,6 +10,7 @@ import {
 // "A" is a section, "a1" a question; the id is the letter given.
 const form = (...letters: string[]): FormItemView[] =>
   letters.map((id) => ({
+    allowOther: false,
     answerCount: 0,
     description: "",
     id,

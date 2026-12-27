@@ -17,6 +17,7 @@ import {
 } from "../../../../components/booking/fact-queries";
 import {
   calls,
+  NEW_TOKEN,
   resetCalls,
 } from "../../../../components/booking/guest-orpc-mock";
 import {
@@ -57,9 +58,6 @@ const HOW_TO_PICK =
 const DATE_RANGE = /^\d{2}\/\d{2} – \d{2}\/\d{2}$/u;
 const ALREADY_BOOKED = /already booked/u;
 const NOT_TAKING = /not taking bookings/u;
-const ORGANISER_CONFIRMS =
-  /The organiser confirms your time, and we email you when they do\./u;
-const MATCHED = /matched/iu;
 const INVITATION = /link in your invitation/u;
 const TEN = "Sat 09/01, 10:00 to 10:30";
 const HALF_TEN = "Sat 09/01, 10:30 to 11:00";
@@ -120,7 +118,6 @@ const NO_TEAMS = publicEventFixture({ teams: [] });
 
 describe("BookingContent", () => {
   beforeEach(() => {
-    document.title = "";
     resetCalls();
     calls.slots.mockResolvedValue(SLOTS);
     toast.mockReset();
@@ -297,31 +294,10 @@ describe("BookingContent", () => {
         answers: [],
       });
     });
-    await screen.findByText("You picked 1 time.");
   });
 
   describe.each(["immediate", "bulk"] as const)("in %s mode", (mode) => {
-    it.each([
-      ["a deadline", new Date("2099-01-20T10:00:00Z")],
-      ["no deadline", null],
-    ])(
-      "says the organiser confirms once booked, with %s",
-      async (_case, bulkDeadline) => {
-        renderContent(publicEventFixture({ bulkDeadline, mode, teams: [] }));
-
-        await screen.findByLabelText("Name");
-        fillDetails();
-        next();
-        fireEvent.click(await slot(TEN));
-        await book();
-
-        await screen.findByRole("heading", { name: "Check your email" });
-        screen.getByText(ORGANISER_CONFIRMS);
-        expect(screen.queryByText(MATCHED)).toBeNull();
-      }
-    );
-
-    it.each([undefined, false, true])(
+    it.each([false, true])(
       "takes no bookings after the deadline, whatever booked guests can change (%s)",
       async (allowLateChanges) => {
         renderContent(
@@ -363,7 +339,9 @@ describe("BookingContent", () => {
     await screen.findByRole("heading", { name: "When are you free?" });
     await book();
 
-    await screen.findByRole("heading", { name: "Check your email" });
+    await waitFor(() => {
+      expect(calls.submit).toHaveBeenCalledTimes(2);
+    });
     expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({
       email: "ada@example.com",
       slotStarts: [SLOTS[0]],
@@ -670,19 +648,16 @@ describe("BookingContent", () => {
         answers: [],
       });
     });
-    await screen.findByRole("heading", { name: "Check your email" });
-    screen.getByText("grace@example.com");
   });
 
   it("goes to the guest's own page once booked, which takes this one's place", async () => {
-    calls.submit.mockResolvedValue({ token: "tok_new" });
     const { router } = renderContent();
 
     await pickSoftwareAt10();
     await book();
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/g/tok_new");
+      expect(router.state.location.pathname).toBe(`/g/${NEW_TOKEN}`);
     });
     expect(router.history.length).toBe(1);
     expect(toast).toHaveBeenCalledOnce();
@@ -758,23 +733,6 @@ describe("BookingContent", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "When are you free?" })
     );
-  });
-
-  // As an API from before it sent the token answers.
-  it("recaps the booking and moves focus to it when there is no page to go to", async () => {
-    renderContent();
-
-    await pickSoftwareAt10();
-    await book();
-
-    const heading = await screen.findByRole("heading", {
-      name: "Check your email",
-    });
-    screen.getByText("You picked 1 time to meet Software.");
-    await waitFor(() => {
-      expect(document.activeElement).toBe(heading);
-    });
-    expect(document.title).toBe("Booked · notcal");
   });
 
   it("says when no times are free", async () => {

@@ -11,7 +11,7 @@ const COPY = {
 };
 
 const OPEN_LINK = {
-  href: "https://outlook.office.com/calendar/",
+  hrefFor: () => "https://outlook.office.com/calendar/",
   label: "Open calendar",
 };
 

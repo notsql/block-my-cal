@@ -5,7 +5,7 @@ import { Route } from "@/routes/_auth/events/$eventId/settings/connectors/sheet/
 import { client } from "@/utils/orpc";
 
 vi.mock("@/utils/orpc", () => ({
-  client: { event: { linkSheet: vi.fn() } },
+  client: { connection: { link: vi.fn() } },
 }));
 
 vi.mock("@/env", () => ({ ENV: {} }));
@@ -32,15 +32,18 @@ const landOnCallback = async (pick?: boolean): Promise<unknown> => {
 
 describe("sheet callback", () => {
   beforeEach(() => {
-    vi.mocked(client.event.linkSheet).mockReset();
+    vi.mocked(client.connection.link).mockReset();
   });
 
   it("links a new sheet, then returns to the event's connectors", async () => {
-    vi.mocked(client.event.linkSheet).mockResolvedValue({} as never);
+    vi.mocked(client.connection.link).mockResolvedValue(undefined);
 
     const thrown = await landOnCallback();
 
-    expect(client.event.linkSheet).toHaveBeenCalledWith({ eventId: EVENT_ID });
+    expect(client.connection.link).toHaveBeenCalledWith({
+      eventId: EVENT_ID,
+      kind: "google-sheets",
+    });
     expect(isRedirect(thrown)).toBe(true);
     expect(thrown).toMatchObject({
       options: { to: "/events/$eventId/settings/connectors" },
@@ -48,8 +51,8 @@ describe("sheet callback", () => {
   });
 
   it("still returns to the connectors when linking fails", async () => {
-    vi.mocked(client.event.linkSheet).mockRejectedValue(
-      new Error("[event] Connect Google Sheets first")
+    vi.mocked(client.connection.link).mockRejectedValue(
+      new Error("[connection] Connect Google Sheets first")
     );
 
     expect(isRedirect(await landOnCallback())).toBe(true);
@@ -57,6 +60,6 @@ describe("sheet callback", () => {
 
   it("stays to let the organiser pick a sheet", async () => {
     expect(await landOnCallback(true)).toBeUndefined();
-    expect(client.event.linkSheet).not.toHaveBeenCalled();
+    expect(client.connection.link).not.toHaveBeenCalled();
   });
 });

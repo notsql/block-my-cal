@@ -13,7 +13,10 @@ const CREATING = /Creating the sheet in alex\.work@gmail\.com's Drive/u;
 const STOPPED_ACCEPTING = /Google stopped accepting alex\.work@gmail\.com/u;
 const CONNECT = /connect/iu;
 
-const { unlink } = vi.hoisted(() => ({ unlink: vi.fn() }));
+const { list, unlink } = vi.hoisted(() => ({
+  list: vi.fn(),
+  unlink: vi.fn(),
+}));
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { linkSocial: vi.fn() },
@@ -21,24 +24,42 @@ vi.mock("@/lib/auth-client", () => ({
 
 vi.mock("@/utils/orpc", () => ({
   orpc: {
-    event: {
-      unlinkSheet: {
+    connection: {
+      list: {
+        key: () => ["connection", "list"],
+        queryOptions: () => ({
+          queryKey: ["connection", "list"],
+          queryFn: list,
+        }),
+      },
+      unlink: {
         mutationOptions: (options: object) => ({
           ...options,
           mutationFn: unlink,
         }),
       },
-      get: { key: () => ["event", "get"] },
     },
   },
 }));
 
-const linked = {
-  sheetAccountId: "acc_01",
-  sheetEmail: "alex.work@gmail.com",
-  spreadsheetId: "picked-1",
-  sheetTabId: 5,
-};
+const BROKEN_AT = new Date("2027-01-10T00:00:00Z");
+const PICKED = { responsesTabId: 6, spreadsheetId: "picked-1", tabId: 5 };
+const NOT_CREATED = { responsesTabId: null, spreadsheetId: null, tabId: null };
+
+const linked = ({
+  brokenAt = null,
+  settings = PICKED,
+}: {
+  brokenAt?: Date | null;
+  settings?: typeof NOT_CREATED | typeof PICKED;
+} = {}) => [
+  {
+    kind: "google-sheets",
+    accountEmail: "alex.work@gmail.com",
+    brokenAt,
+    settings,
+  },
+];
 
 const openOptions = async (): Promise<HTMLElement> => {
   fireEvent.click(
@@ -65,6 +86,7 @@ const linkRequest = () => vi.mocked(authClient.linkSocial).mock.calls[0]?.[0];
 
 describe("GoogleSheets", () => {
   beforeEach(() => {
+    list.mockReset().mockResolvedValue([]);
     unlink.mockReset().mockResolvedValue(undefined);
     vi.mocked(authClient.linkSocial).mockReset();
   });
@@ -118,7 +140,8 @@ describe("GoogleSheets", () => {
   });
 
   it("opens the linked sheet at its tab, in a new tab", async () => {
-    renderWithRouter(<GoogleSheets event={eventFixture(linked)} />);
+    list.mockResolvedValue(linked());
+    renderWithRouter(<GoogleSheets event={eventFixture()} />);
 
     await screen.findByText(IN_DRIVE);
     screen.getByText("Connected");
@@ -132,7 +155,8 @@ describe("GoogleSheets", () => {
   });
 
   it("lets the organiser pick a different sheet while one is linked", async () => {
-    const event = eventFixture(linked);
+    list.mockResolvedValue(linked());
+    const event = eventFixture();
     renderWithRouter(<GoogleSheets event={event} />);
 
     const menu = await openOptions();
@@ -149,15 +173,8 @@ describe("GoogleSheets", () => {
   });
 
   it("says the sheet is on its way before the first sync makes it", async () => {
-    renderWithRouter(
-      <GoogleSheets
-        event={eventFixture({
-          ...linked,
-          spreadsheetId: null,
-          sheetTabId: null,
-        })}
-      />
-    );
+    list.mockResolvedValue(linked({ settings: NOT_CREATED }));
+    renderWithRouter(<GoogleSheets event={eventFixture()} />);
 
     await screen.findByText(CREATING);
     screen.getByText("Creating sheet");
@@ -166,14 +183,8 @@ describe("GoogleSheets", () => {
   });
 
   it("offers to connect again once Google stops accepting the sheet", async () => {
-    renderWithRouter(
-      <GoogleSheets
-        event={eventFixture({
-          ...linked,
-          sheetBrokenAt: new Date("2027-01-10T00:00:00Z"),
-        })}
-      />
-    );
+    list.mockResolvedValue(linked({ brokenAt: BROKEN_AT }));
+    renderWithRouter(<GoogleSheets event={eventFixture()} />);
 
     await screen.findByText(STOPPED_ACCEPTING);
     screen.getByText("Needs reconnecting");
@@ -182,10 +193,12 @@ describe("GoogleSheets", () => {
   });
 
   it("unlinks a linked sheet", async () => {
-    const event = eventFixture(linked);
+    list.mockResolvedValue(linked());
+    const event = eventFixture();
     renderWithRouter(<GoogleSheets event={event} />);
 
     const menu = await openOptions();
+    list.mockResolvedValue([]);
     fireEvent.click(
       within(menu).getByRole("menuitem", { name: "Unlink sheet" })
     );
@@ -193,14 +206,16 @@ describe("GoogleSheets", () => {
     await waitFor(() => {
       expect(unlink).toHaveBeenCalled();
     });
-    expect(unlink.mock.calls[0]?.[0]).toEqual({ eventId: event.id });
+    expect(unlink.mock.calls[0]?.[0]).toEqual({
+      eventId: event.id,
+      kind: "google-sheets",
+    });
+    await screen.findByRole("button", { name: "Connect Google Sheets" });
   });
 
   it("offers the same choice when reconnecting", async () => {
-    const event = eventFixture({
-      ...linked,
-      sheetBrokenAt: new Date("2027-01-10T00:00:00Z"),
-    });
+    list.mockResolvedValue(linked({ brokenAt: BROKEN_AT }));
+    const event = eventFixture();
     renderWithRouter(<GoogleSheets event={event} />);
 
     const menu = await openConnectMenu("Reconnect");

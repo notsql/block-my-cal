@@ -9,11 +9,8 @@ import type { TestUser } from "../helpers/db";
 import {
   contextFor,
   createTestDb,
-  createUser,
-  idTokenWith,
   insertAccount,
   insertGuest,
-  insertMember,
 } from "../helpers/db";
 import { addItem } from "../helpers/form";
 import type { BookableEvent } from "../helpers/guest";
@@ -23,7 +20,7 @@ const SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
 
-describe("Google Sheets procedures", () => {
+describe("an event's linked Google Sheet", () => {
   let db: Database;
   let setUp: BookableEvent;
   let alice: TestUser;
@@ -57,62 +54,8 @@ describe("Google Sheets procedures", () => {
         providerId: "google",
         scope: SHEETS_SCOPE,
         user: alice,
-        idToken: idTokenWith({ email: "alice.work@gmail.com" }),
       })
     ).id;
-  });
-
-  describe("linkSheet and unlinkSheet", () => {
-    it("links a sheet the organiser picked, then unlinks it", async () => {
-      const linked = await call(
-        appRouter.event.linkSheet,
-        { eventId, spreadsheetId: "picked-1" },
-        asAlice()
-      );
-      const unlinked = await call(
-        appRouter.event.unlinkSheet,
-        { eventId },
-        asAlice()
-      );
-
-      expect(linked).toMatchObject({
-        sheetAccountId: accountId,
-        spreadsheetId: "picked-1",
-      });
-      expect(unlinked).toMatchObject({
-        sheetAccountId: null,
-        spreadsheetId: null,
-      });
-    });
-
-    it.each(["linkSheet", "unlinkSheet"] as const)(
-      "%s is forbidden to a host",
-      async (procedure) => {
-        const bob = await createUser(db, "bob");
-        await insertMember(db, {
-          eventId,
-          user: bob,
-          role: "host",
-          status: "active",
-        });
-
-        await expect(
-          call(
-            appRouter.event[procedure],
-            { eventId },
-            { context: contextFor(db, bob) }
-          )
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
-      }
-    );
-
-    it("names the Google account the sheet belongs to", async () => {
-      await linkDirectly();
-
-      const found = await call(appRouter.event.get, { eventId }, asAlice());
-
-      expect(found.sheetEmail).toBe("alice.work@gmail.com");
-    });
   });
 
   describe("keeping the sheet in step", () => {

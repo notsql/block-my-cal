@@ -22,15 +22,13 @@ const HOLDING_CHOICES: GuestStatus[] = [
   GuestStatus.Drafted,
 ];
 
-// An older server does not say, and lets everyone change theirs.
 const isFixed = (status: GuestStatus, event: PublicEvent): boolean =>
-  event.allowChanges === false && HOLDING_CHOICES.includes(status);
+  !event.allowChanges && HOLDING_CHOICES.includes(status);
 
-// After the deadline only those who have booked can change them, if the event lets them. An
-// older server does not say, which counts as no.
+// After the deadline only those who have booked can change them, if the event lets them.
 const allowsLateChange = (status: GuestStatus, event: PublicEvent): boolean =>
   event.status === EventStatus.Open &&
-  event.allowLateChanges === true &&
+  event.allowLateChanges &&
   status !== GuestStatus.Invited;
 
 export const canChangeTimes = (status: GuestStatus, event: PublicEvent) =>

@@ -7,6 +7,7 @@ import { createQueryClient } from "@/utils/query-client";
 
 import {
   calls,
+  NEW_TOKEN,
   orpcMock,
 } from "../../../../components/booking/guest-orpc-mock";
 import { SLUG } from "../../../../components/booking/public-event-fixture";
@@ -25,7 +26,11 @@ export const renderBooking = async (
   calls.getPublic.mockResolvedValue(event);
   calls.slots.mockResolvedValue(freeTimes);
   const queryClient = createQueryClient();
-  renderWithRouter(<BookingLoader slug={SLUG} />, "/", queryClient);
+  const { router } = renderWithRouter(
+    <BookingLoader slug={SLUG} />,
+    "/",
+    queryClient
+  );
   await screen.findByRole("heading", { name: "Your details" });
 
   const refetch = async () => {
@@ -46,7 +51,14 @@ export const renderBooking = async (
     await refetch();
   };
 
-  return { changeEvent, failRefetch };
+  // Booking takes the guest to their own page.
+  const waitForOwnPage = async () => {
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/g/${NEW_TOKEN}`);
+    });
+  };
+
+  return { changeEvent, failRefetch, waitForOwnPage };
 };
 
 export const type = (control: HTMLElement, value: string) => {
@@ -90,6 +102,13 @@ export const toReview = async () => {
 export const book = async () => {
   await toReview();
   press("Book");
+};
+
+// The booking has been sent this many times, counting those refused.
+export const waitForSent = async (times = 1) => {
+  await waitFor(() => {
+    expect(calls.submit).toHaveBeenCalledTimes(times);
+  });
 };
 
 export const codeField = async () =>

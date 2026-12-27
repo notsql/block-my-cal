@@ -1,7 +1,6 @@
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { FormMessage } from "@/components/booking/form-message";
 
-import { BookedMessage } from "./booked-message";
 import { BookingLayout } from "./booking-layout";
 import { BookingSteps } from "./booking-steps";
 import { DetailsStep } from "./details-step";
@@ -21,22 +20,6 @@ export const BookingForm = ({
 }) => {
   const booking = useBooking(event);
   const { form, part, stepId, stepIndex, steps } = booking;
-  const { booked } = booking.submission;
-
-  if (booked !== null) {
-    return (
-      <BookingLayout event={event}>
-        <BookedMessage
-          canChange={event.allowChanges !== false}
-          email={booked.email}
-          teamNames={event.teams
-            .filter(({ id }) => booked.teamIds.includes(id))
-            .map(({ name }) => name)}
-          timeCount={booked.slotStarts.length}
-        />
-      </BookingLayout>
-    );
-  }
 
   return (
     <BookingLayout event={event}>
@@ -47,7 +30,7 @@ export const BookingForm = ({
       >
         <form.AppForm>
           {stepId === StepId.Details ? (
-            <FormMessage message={event.formMessage ?? ""} />
+            <FormMessage message={event.formMessage} />
           ) : null}
           <BookingSteps
             current={stepIndex}

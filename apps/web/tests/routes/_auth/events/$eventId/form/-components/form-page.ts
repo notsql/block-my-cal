@@ -246,13 +246,9 @@ export const boxesOf = (text: string): HTMLElement[] => {
   return boxes;
 };
 
-// What each save of the event's settings sent, in which leaving out late changes leaves them as
-// they are: off, unless a test's event has them on.
+// What each save of the event's settings sent.
 export const sentSettings = () =>
-  api("event.update").mock.calls.map(([input]) => ({
-    allowLateChanges: false,
-    ...input,
-  }));
+  api("event.update").mock.calls.map(([input]) => input);
 
 // Lets a save through only when told to.
 export const holdSave = (

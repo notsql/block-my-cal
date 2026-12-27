@@ -1,3 +1,4 @@
+import { ConnectorKind } from "@bmc/models/connector";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { toast } from "sonner";
 
@@ -15,7 +16,10 @@ export const Route = createFileRoute(
   ssr: false,
   beforeLoad: async ({ params: { eventId } }) => {
     try {
-      await client.event.linkCalendar({ eventId });
+      await client.connection.link({
+        eventId,
+        kind: ConnectorKind.GoogleCalendar,
+      });
       toast.success("Google Calendar connected");
     } catch (error) {
       toast.error(errorMessage(error, COULD_NOT_CONNECT));

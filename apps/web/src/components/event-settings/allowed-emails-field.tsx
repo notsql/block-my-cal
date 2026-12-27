@@ -17,9 +17,9 @@ const oneEach = (entries: string[]): string => entries.join("\n");
 
 // Who can book through the open link. The form holds the entries; the text stays as typed.
 export const AllowedEmailsField = () => {
-  const field = useFieldContext<string[] | undefined>();
+  const field = useFieldContext<string[]>();
   const id = useId();
-  const saved = oneEach(field.state.value ?? []);
+  const saved = oneEach(field.state.value);
   const [typed, setTyped] = useState(saved);
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;

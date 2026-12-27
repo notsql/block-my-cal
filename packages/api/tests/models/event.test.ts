@@ -13,6 +13,21 @@ const parse = (rules: object) =>
 const addresses = (count: number): string[] =>
   Array.from({ length: count }, (_, index) => `guest${index}@example.com`);
 
+it.each([
+  "allowChanges",
+  "allowLateChanges",
+  "allowedEmails",
+  "endTime",
+  "startTime",
+  "thankYouMessage",
+  "verifyEmail",
+])("eventSettingsSchema needs %s", (setting) => {
+  expect(parse({}).success).toBe(true);
+  expect(
+    parse({ [setting]: undefined }).error?.issues.map(({ path }) => path)
+  ).toEqual([[setting]]);
+});
+
 describe("eventSettingsSchema booking deadline", () => {
   it.each([
     ["immediate", "2027-01-08T18:00"],
@@ -26,12 +41,11 @@ describe("eventSettingsSchema booking deadline", () => {
     expect(parsed.data).toMatchObject({ bulkDeadline, mode });
   });
 
-  it("takes whether guests can change their times after it, or neither", () => {
+  it("takes whether guests can change their times after it", () => {
     expect(parse({ allowLateChanges: true }).data).toMatchObject({
       allowLateChanges: true,
     });
     expect(parse({ allowLateChanges: "yes" }).success).toBe(false);
-    expect(parse({}).success).toBe(true);
   });
 });
 
@@ -43,12 +57,11 @@ describe("eventSettingsSchema start and end times", () => {
     }));
   const oneDay = { startsOn: "2027-01-11", endsOn: "2027-01-11" };
 
-  it("takes a time, none, or nothing said", () => {
+  it("takes a time or none", () => {
     expect(parse({ startTime: "09:30", endTime: null }).data).toMatchObject({
       startTime: "09:30",
       endTime: null,
     });
-    expect(parse({}).success).toBe(true);
   });
 
   it.each(["9:30", "25:00", "09:60", "09:30:00", ""])(

@@ -1,5 +1,4 @@
 import type { FormAnswer } from "@bmc/models/form-item";
-import type { SubmittedBooking } from "@bmc/models/guest";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -32,8 +31,6 @@ export const useSubmitBooking = ({
   refuseEmail: (message: string) => void;
 }) => {
   const [error, setError] = useState<string | null>(null);
-  // What was booked, when there is no page of the guest's own to go to.
-  const [booked, setBooked] = useState<BookingRequest | null>(null);
   const navigate = useNavigate();
   const submit = useMutation(orpc.guestBooking.submit.mutationOptions());
 
@@ -41,14 +38,7 @@ export const useSubmitBooking = ({
     setError(null);
 
     try {
-      // An older API does not send the token.
-      const { token }: Partial<SubmittedBooking> =
-        await submit.mutateAsync(request);
-
-      if (token === undefined) {
-        setBooked(request);
-        return;
-      }
+      const { token } = await submit.mutateAsync(request);
 
       toast.success("Booked. We've emailed you a link to this page.");
       await navigate({ to: "/g/$token", params: { token }, replace: true });
@@ -76,5 +66,5 @@ export const useSubmitBooking = ({
     }
   };
 
-  return { book, booked, clearError: () => setError(null), error };
+  return { book, clearError: () => setError(null), error };
 };

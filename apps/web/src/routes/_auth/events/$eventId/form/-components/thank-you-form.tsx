@@ -28,8 +28,7 @@ export const ThankYouForm = ({
   });
 
   const form = useAppForm({
-    // An older server does not send a message.
-    defaultValues: { thankYouMessage: event.thankYouMessage ?? "" },
+    defaultValues: { thankYouMessage: event.thankYouMessage },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: thankYouSchema },
     onSubmit: async ({ value }) => {

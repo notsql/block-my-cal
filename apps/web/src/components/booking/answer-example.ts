@@ -2,8 +2,6 @@ import { ANSWER_FORMATS, exampleFromPattern } from "@bmc/models/answer-pattern";
 import type { FormItem } from "@bmc/models/form-item";
 import { FormItemKind } from "@bmc/models/form-item";
 
-import { itemPattern } from "./item-pattern";
-
 type FormatLabel = (typeof ANSWER_FORMATS)[number]["label"];
 
 // The other ready-made formats need no example.
@@ -18,7 +16,7 @@ export const answerExample = (item: FormItem): string | undefined => {
     return undefined;
   }
 
-  const pattern = itemPattern(item);
+  const { pattern } = item;
   const format = ANSWER_FORMATS.find((preset) => preset.pattern === pattern);
 
   if (format !== undefined) {

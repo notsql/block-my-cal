@@ -10,7 +10,6 @@ import {
   motivation,
   STUDENT_PATTERN,
   studentNumber,
-  withoutPattern,
   year,
 } from "./form-fixture";
 
@@ -30,7 +29,6 @@ describe("answerExample", () => {
     ["a number", studentNumber({ pattern: patternOf("Number") })],
     ["a phone number", studentNumber({ pattern: patternOf("Phone number") })],
     ["any short text", studentNumber()],
-    ["a short text from an older API", withoutPattern(studentNumber())],
     ["a format no example gives", studentNumber({ pattern: "^(?:a|b)$" })],
     ["a paragraph", motivation()],
     ["a single choice", year()],

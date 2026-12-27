@@ -15,8 +15,8 @@ export type FormItemKind = (typeof FormItemKind)[keyof typeof FormItemKind];
 
 export interface FormItem {
   // Whether guests can give an answer of their own beside the options. Only for the choice
-  // kinds. Optional, as an older server does not send it.
-  allowOther?: boolean;
+  // kinds.
+  allowOther: boolean;
   // Empty when unset.
   description: string;
   id: string;
@@ -157,9 +157,4 @@ export const formItemSchema = z
     patternMessage: item.pattern === "" ? "" : item.patternMessage,
   }));
 
-// `allowOther` is optional as on FormItem; left out, it is off.
-export type FormItemSettings = Omit<
-  z.infer<typeof formItemSchema>,
-  "allowOther"
-> &
-  Pick<FormItem, "allowOther">;
+export type FormItemSettings = z.infer<typeof formItemSchema>;

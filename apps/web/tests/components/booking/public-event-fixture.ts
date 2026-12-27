@@ -9,20 +9,28 @@ export const publicEventFixture = (
   overrides: Partial<PublicEvent> = {}
 ): PublicEvent => ({
   access: "open",
+  allowChanges: true,
+  allowLateChanges: false,
   bulkDeadline: null,
   endsOn: "2027-01-23",
+  endTime: null,
+  form: [],
   format: "online",
+  formMessage: "",
   maxTeams: null,
   mode: "immediate",
   name: "Robotics Society Recruitment",
   publicSlug: SLUG,
   slotMinutes: 30,
   startsOn: "2027-01-09",
+  startTime: null,
   status: "open",
   teams: [
     { id: MECHANICAL, name: "Mechanical" },
     { id: SOFTWARE, name: "Software" },
   ],
+  thankYouMessage: "",
   timeZone: "Asia/Singapore",
+  verifyEmail: false,
   ...overrides,
 });

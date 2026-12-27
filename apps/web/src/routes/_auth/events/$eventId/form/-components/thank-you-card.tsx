@@ -20,8 +20,7 @@ export const ThankYouCard = ({
       buttonClassName="md:rounded-xl"
       editorId={THANK_YOU_ID}
       label="Thank-you message"
-      // An older server does not send a message.
-      message={event.thankYouMessage ?? ""}
+      message={event.thankYouMessage}
       name="thank-you message"
     >
       <ThankYouForm builder={builder} event={event} />

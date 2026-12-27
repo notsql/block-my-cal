@@ -84,7 +84,7 @@ export interface SubmittedBooking extends Booking {
 // A guest's own page: their booking with its event, in one call. The event is null
 // when it is no longer public.
 export interface BookingWithEvent extends Booking {
-  // The guest's own answers. Optional because an older server does not send them.
-  answers?: FormAnswer[];
+  // The guest's own answers.
+  answers: FormAnswer[];
   event: PublicEvent | null;
 }

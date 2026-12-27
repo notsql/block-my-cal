@@ -1,4 +1,6 @@
 import type { Database } from "@bmc/db";
+import { eventConnection } from "@bmc/db/schema/event-connection";
+import { job } from "@bmc/db/schema/job";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -100,6 +102,29 @@ describe("connection procedures", () => {
       asAlice()
     );
 
+    expect(await jobKinds()).toEqual(["sheet.sync"]);
+  });
+
+  it("links another sheet in place of the first, clearing a refusal", async () => {
+    const link = async (spreadsheetId: string) => {
+      await call(
+        appRouter.connection.link,
+        { eventId, kind: "google-sheets", spreadsheetId },
+        asAlice()
+      );
+    };
+    await link("picked-1");
+    await db.update(eventConnection).set({ brokenAt: new Date() });
+    // As if the first sync had run.
+    await db.delete(job);
+
+    await link("picked-2");
+
+    expect(
+      await call(appRouter.connection.list, { eventId }, asAlice())
+    ).toMatchObject([
+      { brokenAt: null, settings: { spreadsheetId: "picked-2" } },
+    ]);
     expect(await jobKinds()).toEqual(["sheet.sync"]);
   });
 

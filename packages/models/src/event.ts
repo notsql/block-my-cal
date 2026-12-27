@@ -113,32 +113,29 @@ export const eventSettingsShape = {
     .datetime({ local: true, precision: -1, message: "Choose a date and time" })
     .nullable(),
   autoReassign: z.boolean(),
-  // Optional because an older web app does not send them; an update then leaves them as they are.
-  allowedEmails: allowedEmailsSchema.optional(),
-  verifyEmail: z.boolean().optional(),
+  allowedEmails: allowedEmailsSchema,
+  verifyEmail: z.boolean(),
   // Whether guests who have booked can change their times after the deadline.
-  allowLateChanges: z.boolean().optional(),
+  allowLateChanges: z.boolean(),
   // When the event opens on its first day and ends on its last; null for the whole day. They
   // bound the whole event, not each of its days.
-  startTime: clockTimeSchema.nullable().optional(),
-  endTime: clockTimeSchema.nullable().optional(),
+  startTime: clockTimeSchema.nullable(),
+  endTime: clockTimeSchema.nullable(),
   // What guests read once they have booked. Empty for no message.
-  thankYouMessage: formMessageSchema.optional(),
+  thankYouMessage: formMessageSchema,
   // Whether guests can change a booking, where their address is proven.
-  allowChanges: z.boolean().optional(),
+  allowChanges: z.boolean(),
 };
 
 interface EventSpan {
   endsOn: string | null;
-  endTime?: string | null;
+  endTime: string | null;
   startsOn: string;
-  startTime?: string | null;
+  startTime: string | null;
 }
 
-export const END_TIME_RULE = "End after the start time";
-
 // Only a one-day event can have its times the wrong way round.
-export const endsAfterItStarts = ({
+const endsAfterItStarts = ({
   endsOn,
   endTime,
   startsOn,
@@ -156,7 +153,10 @@ export const withEventRules = <Schema extends z.ZodType<EventSpan>>(
         settings.endsOn === null || settings.endsOn >= settings.startsOn,
       { message: "End on or after the start date", path: ["endsOn"] }
     )
-    .refine(endsAfterItStarts, { message: END_TIME_RULE, path: ["endTime"] });
+    .refine(endsAfterItStarts, {
+      message: "End after the start time",
+      path: ["endTime"],
+    });
 
 export const eventSettingsSchema = withEventRules(z.object(eventSettingsShape));
 
@@ -166,35 +166,33 @@ export type EventSettings = z.infer<typeof eventSettingsSchema>;
 export interface PublicEvent {
   access: EventAccess;
   // Whether guests really can change a booking: the organiser allows it and their address is
-  // proven. Optional, as an older server does not send it.
-  allowChanges?: boolean;
-  // Optional, as an older server does not send it.
-  allowLateChanges?: boolean;
+  // proven.
+  allowChanges: boolean;
+  allowLateChanges: boolean;
   bulkDeadline: Date | null;
   endsOn: string | null;
-  // "HH:mm" on the last day; null for the whole day. Optional, as an older server does not send it.
-  endTime?: string | null;
-  // In order. Optional, like `verifyEmail`, because an older server does not send it.
-  form?: FormItem[];
+  // "HH:mm" on the last day; null for the whole day.
+  endTime: string | null;
+  // In order.
+  form: FormItem[];
   format: EventFormat;
-  // Empty for none. Optional, as an older server does not send it.
-  formMessage?: string;
+  // Empty for none.
+  formMessage: string;
   maxTeams: number | null;
   mode: EventMode;
   name: string;
   publicSlug: string;
   slotMinutes: number;
   startsOn: string;
-  // "HH:mm" on the first day; null for the whole day. Optional, as an older server does not send it.
-  startTime?: string | null;
+  // "HH:mm" on the first day; null for the whole day.
+  startTime: string | null;
   status: EventStatus;
   teams: { id: string; name: string }[];
-  // What guests read once they have booked, empty for none. Optional, as an older server does
-  // not send it.
-  thankYouMessage?: string;
+  // What guests read once they have booked, empty for none.
+  thankYouMessage: string;
   timeZone: string;
   // Whether an address must be verified before it books through the open link.
-  verifyEmail?: boolean;
+  verifyEmail: boolean;
 }
 
 // What an organiser sees first: where guests stand, how busy each host is, and what to fix.

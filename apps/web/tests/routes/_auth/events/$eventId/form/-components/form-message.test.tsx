@@ -67,7 +67,7 @@ const FORM_PATH = `/events/${EVENT_ID}/form`;
 const SETTINGS_PATH = `/events/${EVENT_ID}/settings`;
 const FORM = [view(studentNumber()), view(driver()), view(aboutYou())];
 
-const openWith = async (formMessage: string | undefined = MESSAGE) =>
+const openWith = async (formMessage = MESSAGE) =>
   await openForm(FORM, { formMessage });
 
 const openChanged = async (text = CHANGED) => {
@@ -105,11 +105,8 @@ describe("the message at the top of the form", () => {
   });
 
   describe("before it is opened", () => {
-    it.each([
-      ["there is none", ""],
-      ["an older API does not send it", undefined],
-    ])("can be added, above the details, when %s", async (_case, message) => {
-      await openForm(FORM, { formMessage: message });
+    it("can be added, above the details, when there is none", async () => {
+      await openForm(FORM, { formMessage: "" });
 
       expect(follows(button(ADD), block(DETAILS))).toBe(true);
       expect(screen.queryByRole("region", { name: "Message" })).toBeNull();

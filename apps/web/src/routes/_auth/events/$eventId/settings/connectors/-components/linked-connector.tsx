@@ -38,7 +38,11 @@ export const LinkedConnector = ({
   copy: ConnectorCopy;
   event: EventDetail;
   kind: ConnectorKind;
-  openLink: { href: string; label: string };
+  openLink: {
+    // Given the linked account's address, which may be unknown.
+    hrefFor: (accountEmail: string | null) => string;
+    label: string;
+  };
   // The route beside this page that links the event once the provider sends them back.
   returnPath: string;
 }) => {
@@ -74,7 +78,7 @@ export const LinkedConnector = ({
         ) : (
           <a
             className={cn(buttonVariants({ variant: "outline" }))}
-            href={openLink.href}
+            href={openLink.hrefFor(linked.accountEmail)}
             rel="noopener noreferrer"
             target="_blank"
           >

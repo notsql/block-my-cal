@@ -5,10 +5,7 @@ import {
   aboutYou,
   motivation,
 } from "../../../../components/booking/form-fixture";
-import {
-  calls,
-  resetCalls,
-} from "../../../../components/booking/guest-orpc-mock";
+import { resetCalls } from "../../../../components/booking/guest-orpc-mock";
 import {
   getMessage,
   queryMessage,
@@ -16,12 +13,9 @@ import {
 import { publicEventFixture } from "../../../../components/booking/public-event-fixture";
 import { follows } from "../../../../components/booking/question-queries";
 import {
-  atStep,
   backTo,
-  book,
   fillDetails,
   nextTo,
-  pickTen,
   renderBooking,
   WHEN,
 } from "./booking-flow";
@@ -37,7 +31,6 @@ vi.mock("@/lib/local-time-zone", () => ({
 }));
 
 const DETAILS = "Your details";
-const CHECK_EMAIL = "Check your email";
 const MESSAGE = "Welcome!\nRead https://example.com/faq first.";
 const MARKDOWN = "**Welcome!**\nRead [our FAQ](https://example.com/faq) first.";
 
@@ -94,20 +87,6 @@ describe("the organiser's message on the booking page", () => {
     getMessage(MESSAGE);
   });
 
-  it("is gone once booked", async () => {
-    await renderBooking(withMessage());
-    getMessage(MESSAGE);
-    fillDetails();
-    await nextTo(WHEN);
-    await pickTen();
-
-    await book();
-
-    await atStep(CHECK_EMAIL);
-    expect(calls.submit).toHaveBeenCalledOnce();
-    expect(queryMessage(MESSAGE)).toBeNull();
-  });
-
   it.each([
     ["is by invitation", { access: "invite_only" }],
     ["is not taking bookings", { status: "closed" }],
@@ -121,14 +100,11 @@ describe("the organiser's message on the booking page", () => {
     expect(queryMessage(MESSAGE)).toBeNull();
   });
 
-  it.each([
-    ["is empty", ""],
-    ["is not sent by an older API", undefined],
-  ])("leaves the form alone when it %s", async (_case, formMessage) => {
+  it("leaves the form alone when it is empty", async () => {
     const { changeEvent } = await renderBooking(withMessage());
     getMessage(MESSAGE);
 
-    await changeEvent(withMessage({ formMessage }));
+    await changeEvent(withMessage({ formMessage: "" }));
 
     await waitFor(() => {
       expect(queryMessage(MESSAGE)).toBeNull();

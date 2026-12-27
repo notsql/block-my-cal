@@ -29,7 +29,7 @@ export const ChooseTimes = ({
 
   return (
     <div className="flex flex-col gap-8">
-      {isInvited ? <FormMessage message={event.formMessage ?? ""} /> : null}
+      {isInvited ? <FormMessage message={event.formMessage} /> : null}
       <StatusPanel
         actions={<CancelBookingButton hasMeeting={false} token={token} />}
         description={

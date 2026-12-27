@@ -18,7 +18,10 @@ const openOptions = async (): Promise<HTMLElement> => {
   return await screen.findByRole("menu");
 };
 
-const { unlink } = vi.hoisted(() => ({ unlink: vi.fn() }));
+const { list, unlink } = vi.hoisted(() => ({
+  list: vi.fn(),
+  unlink: vi.fn(),
+}));
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { linkSocial: vi.fn() },
@@ -26,21 +29,36 @@ vi.mock("@/lib/auth-client", () => ({
 
 vi.mock("@/utils/orpc", () => ({
   orpc: {
-    connection: { list: { key: () => ["connection", "list"] } },
-    event: {
-      unlinkCalendar: {
+    connection: {
+      list: {
+        key: () => ["connection", "list"],
+        queryOptions: () => ({
+          queryKey: ["connection", "list"],
+          queryFn: list,
+        }),
+      },
+      unlink: {
         mutationOptions: (options: object) => ({
           ...options,
           mutationFn: unlink,
         }),
       },
-      get: { key: () => ["event", "get"] },
     },
   },
 }));
 
+const linked = (brokenAt: Date | null = null) => [
+  {
+    kind: "google-calendar",
+    accountEmail: "alex.work@gmail.com",
+    brokenAt,
+    settings: {},
+  },
+];
+
 describe("GoogleCalendar", () => {
   beforeEach(() => {
+    list.mockReset().mockResolvedValue([]);
     unlink.mockReset().mockResolvedValue(undefined);
     vi.mocked(authClient.linkSocial).mockReset();
   });
@@ -67,16 +85,22 @@ describe("GoogleCalendar", () => {
   });
 
   it("disconnects a linked calendar", async () => {
-    const event = eventFixture({ calendarAccountId: "acc_01" });
+    list.mockResolvedValue(linked());
+    const event = eventFixture();
     renderWithRouter(<GoogleCalendar event={event} />);
 
     const menu = await openOptions();
+    list.mockResolvedValue([]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Disconnect" }));
 
     await waitFor(() => {
       expect(unlink).toHaveBeenCalled();
     });
-    expect(unlink.mock.calls[0]?.[0]).toEqual({ eventId: event.id });
+    expect(unlink.mock.calls[0]?.[0]).toEqual({
+      eventId: event.id,
+      kind: "google-calendar",
+    });
+    await screen.findByRole("button", { name: "Connect Google Calendar" });
   });
 
   it("offers no options before a calendar is linked", async () => {
@@ -89,28 +113,16 @@ describe("GoogleCalendar", () => {
   });
 
   it("names the Google account a linked calendar belongs to", async () => {
-    renderWithRouter(
-      <GoogleCalendar
-        event={eventFixture({
-          calendarAccountId: "acc_01",
-          calendarEmail: "alex.work@gmail.com",
-        })}
-      />
-    );
+    list.mockResolvedValue(linked());
+    renderWithRouter(<GoogleCalendar event={eventFixture()} />);
 
     await screen.findByText(CONNECTED_TO);
     screen.getByText("Connected");
   });
 
   it("opens the linked account's Google Calendar in a new tab", async () => {
-    renderWithRouter(
-      <GoogleCalendar
-        event={eventFixture({
-          calendarAccountId: "acc_01",
-          calendarEmail: "alex.work@gmail.com",
-        })}
-      />
-    );
+    list.mockResolvedValue(linked());
+    renderWithRouter(<GoogleCalendar event={eventFixture()} />);
 
     const open = await screen.findByRole("link", { name: "Open calendar" });
     expect(open.getAttribute("href")).toBe(
@@ -121,12 +133,8 @@ describe("GoogleCalendar", () => {
   });
 
   it("asks to reconnect once Google stops accepting the link", async () => {
-    const event = eventFixture({
-      calendarAccountId: "acc_01",
-      calendarBrokenAt: new Date("2027-01-10T00:00:00Z"),
-      calendarEmail: "alex.work@gmail.com",
-    });
-    renderWithRouter(<GoogleCalendar event={event} />);
+    list.mockResolvedValue(linked(new Date("2027-01-10T00:00:00Z")));
+    renderWithRouter(<GoogleCalendar event={eventFixture()} />);
 
     await screen.findByText(STOPPED_ACCEPTING);
     screen.getByText("Needs reconnecting");

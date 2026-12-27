@@ -5,7 +5,7 @@ import { Route } from "@/routes/_auth/events/$eventId/settings/connectors/calend
 import { client } from "@/utils/orpc";
 
 vi.mock("@/utils/orpc", () => ({
-  client: { event: { linkCalendar: vi.fn() } },
+  client: { connection: { link: vi.fn() } },
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -29,16 +29,17 @@ const landOnCallback = async (): Promise<unknown> => {
 
 describe("calendar callback", () => {
   beforeEach(() => {
-    vi.mocked(client.event.linkCalendar).mockReset();
+    vi.mocked(client.connection.link).mockReset();
   });
 
   it("links the calendar, then returns to the event's connectors", async () => {
-    vi.mocked(client.event.linkCalendar).mockResolvedValue({} as never);
+    vi.mocked(client.connection.link).mockResolvedValue(undefined);
 
     const thrown = await landOnCallback();
 
-    expect(client.event.linkCalendar).toHaveBeenCalledWith({
+    expect(client.connection.link).toHaveBeenCalledWith({
       eventId: EVENT_ID,
+      kind: "google-calendar",
     });
     expect(isRedirect(thrown)).toBe(true);
     expect(thrown).toMatchObject({
@@ -47,8 +48,8 @@ describe("calendar callback", () => {
   });
 
   it("still returns to the connectors when linking fails", async () => {
-    vi.mocked(client.event.linkCalendar).mockRejectedValue(
-      new Error("[event] Connect Google Calendar first")
+    vi.mocked(client.connection.link).mockRejectedValue(
+      new Error("[connection] Connect Google Calendar first")
     );
 
     expect(isRedirect(await landOnCallback())).toBe(true);

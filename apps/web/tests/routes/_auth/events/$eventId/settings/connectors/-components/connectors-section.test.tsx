@@ -17,19 +17,7 @@ vi.mock("@/lib/auth-client", () => ({
 vi.mock("@/utils/orpc", () => ({
   orpc: {
     event: {
-      unlinkCalendar: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: vi.fn(),
-        }),
-      },
       updateVideo: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: vi.fn(),
-        }),
-      },
-      unlinkSheet: {
         mutationOptions: (options: object) => ({
           ...options,
           mutationFn: vi.fn(),
@@ -78,22 +66,24 @@ const services = [
   },
 ];
 
-const brokenEvent = eventFixture({
-  calendarAccountId: "acc_01",
-  calendarBrokenAt: BROKEN_AT,
-  sheetAccountId: "acc_01",
-  sheetBrokenAt: BROKEN_AT,
-  spreadsheetId: "picked-1",
-});
+const sheet = { responsesTabId: 6, spreadsheetId: "picked-1", tabId: 5 };
+const workbook = {
+  responsesWorksheetId: "{2}",
+  webUrl: null,
+  workbookId: "book-1",
+  worksheetId: "{1}",
+};
 
-const brokenConnections = ["outlook-calendar", "microsoft-excel"].map(
-  (kind) => ({
-    kind,
-    accountEmail: "alex@contoso.com",
-    brokenAt: BROKEN_AT,
-    settings: { workbookId: "book-1", worksheetId: "{1}", webUrl: null },
-  })
-);
+const brokenConnections = [
+  { kind: "google-calendar", settings: {} },
+  { kind: "google-sheets", settings: sheet },
+  { kind: "microsoft-excel", settings: workbook },
+  { kind: "outlook-calendar", settings: {} },
+].map((connection) => ({
+  ...connection,
+  accountEmail: "alex@example.com",
+  brokenAt: BROKEN_AT,
+}));
 
 const findRow = async (title: string): Promise<HTMLElement> => {
   await screen.findByRole("heading", { name: title });
@@ -136,7 +126,7 @@ describe("ConnectorsSection", () => {
     "offers to reconnect $title once its connection is broken",
     async ({ title }) => {
       list.mockResolvedValue(brokenConnections);
-      renderWithRouter(<ConnectorsSection event={brokenEvent} />);
+      renderWithRouter(<ConnectorsSection event={eventFixture()} />);
 
       const row = await findRow(title);
       const button = await within(row).findByRole("button", {

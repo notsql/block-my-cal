@@ -6,12 +6,7 @@ import { eventMember } from "@bmc/db/schema/event-member";
 import type { NamedEvent } from "@bmc/models/account";
 import type { ConnectorKind } from "@bmc/models/connector";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
-import {
-  END_TIME_RULE,
-  EventAccess,
-  EventStatus,
-  endsAfterItStarts,
-} from "@bmc/models/event";
+import { EventAccess, EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
 import type { AnyColumn } from "drizzle-orm";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -170,7 +165,7 @@ export const lockEvent = async (
 };
 
 // Settings arrive as typed; the deadline becomes an exact moment in the event's zone, and an
-// end time means nothing without an end date. Those left out are undefined, which writes nothing.
+// end time means nothing without an end date.
 const toColumns = (settings: EventSettings) => ({
   ...settings,
   endTime: settings.endsOn === null ? null : settings.endTime,
@@ -345,30 +340,15 @@ export const updateEvent = async (
   settings: EventSettings
 ): Promise<Event> =>
   await db.transaction(async (tx) => {
-    // The read is sent behind the lock on the same connection, so it runs once it is held.
-    const [, current] = await Promise.all([
+    // The update is sent behind the lock on the same connection, so it runs once it is held.
+    const [, [updated]] = await Promise.all([
       lockEvent(tx, eventId),
-      findEvent(tx, eventId),
+      tx
+        .update(event)
+        .set(toColumns(settings))
+        .where(eq(event.id, eventId))
+        .returning(),
     ]);
-
-    if (!current) {
-      throw eventNotFound();
-    }
-
-    const columns = toColumns(settings);
-    const { startTime = current.startTime, endTime = current.endTime } =
-      columns;
-
-    // Times that were left out stay as stored, which the settings' own rules cannot see.
-    if (!endsAfterItStarts({ ...columns, startTime, endTime })) {
-      throw moduleError("event", "BAD_REQUEST", END_TIME_RULE);
-    }
-
-    const [updated] = await tx
-      .update(event)
-      .set(columns)
-      .where(eq(event.id, eventId))
-      .returning();
 
     if (!updated) {
       throw eventNotFound();

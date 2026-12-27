@@ -224,14 +224,11 @@ describe("the organiser's message on an invited guest's page", () => {
     expect(queryMessage(MESSAGE)).toBeNull();
   });
 
-  it.each([
-    ["is empty", ""],
-    ["is not sent by an older API", undefined],
-  ])("leaves the form alone when it %s", async (_case, formMessage) => {
+  it("leaves the form alone when it is empty", async () => {
     const change = await renderInvited();
     getMessage(MESSAGE);
 
-    await change({ event: eventWith({ formMessage }) });
+    await change({ event: eventWith({ formMessage: "" }) });
 
     await waitFor(() => {
       expect(queryMessage(MESSAGE)).toBeNull();

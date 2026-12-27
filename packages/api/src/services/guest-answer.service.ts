@@ -42,9 +42,7 @@ const isOption = (item: FormItem, pick: string): boolean =>
 
 // The guest's own answer to a question that takes one. Nothing marks it as such.
 const isOther = (item: FormItem, pick: string): boolean =>
-  item.allowOther === true &&
-  pick !== "" &&
-  pick.length <= MAX_SHORT_TEXT_LENGTH;
+  item.allowOther && pick !== "" && pick.length <= MAX_SHORT_TEXT_LENGTH;
 
 const areValidPicks = (item: FormItem, picks: string[]): boolean => {
   const others = picks.filter((pick) => !isOption(item, pick));

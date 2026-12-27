@@ -26,7 +26,7 @@ export const settingsToSave = (settings: EventSettings): EventSettings =>
   settings.access === EventAccess.InviteOnly
     ? {
         ...settings,
-        allowedEmails: settings.allowedEmails?.filter(isAllowedEmail),
+        allowedEmails: settings.allowedEmails.filter(isAllowedEmail),
       }
     : settings;
 
@@ -57,7 +57,7 @@ export const settingsFormSchema = z.preprocess(
   withEventRules(
     z.object({
       ...eventSettingsShape,
-      allowedEmails: allowedEmailsRule.optional(),
+      allowedEmails: allowedEmailsRule,
     })
   )
 );

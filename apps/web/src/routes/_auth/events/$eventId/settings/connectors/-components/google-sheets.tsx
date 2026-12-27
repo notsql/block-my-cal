@@ -4,7 +4,7 @@ import { MemberRole } from "@bmc/models/event-member";
 import { buttonVariants } from "@bmc/ui/components/button";
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
 import { cn } from "@bmc/ui/lib/utils";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -15,37 +15,26 @@ import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../../-components/event-detail";
 import { ConnectMenu } from "./connect-menu";
-import { ConnectorRow, ConnectorState } from "./connector-row";
-import { describeSheet, sheetUrl } from "./google-sheets-status";
+import { ConnectorRow } from "./connector-row";
+import { describeSheet, sheetUrl, stateOfSheet } from "./google-sheets-status";
 
 const COULD_NOT_UNLINK =
   "We couldn't unlink the sheet. Check your connection and try again.";
-
-const stateOf = (event: EventDetail): ConnectorState => {
-  if (event.sheetAccountId === null) {
-    return ConnectorState.NotConnected;
-  }
-
-  if (event.sheetBrokenAt !== null) {
-    return ConnectorState.Broken;
-  }
-
-  if (event.spreadsheetId === null) {
-    return ConnectorState.Pending;
-  }
-
-  return ConnectorState.Connected;
-};
 
 // Organisers only: the API refuses hosts, so they never see it.
 export const GoogleSheets = ({ event }: { event: EventDetail }) => {
   const queryClient = useQueryClient();
   const [opening, setOpening] = useState(false);
+  const organiser = event.role === MemberRole.Organiser;
+  const { data: connections } = useQuery({
+    ...orpc.connection.list.queryOptions({ input: { eventId: event.id } }),
+    enabled: organiser,
+  });
   const unlink = useMutation(
-    orpc.event.unlinkSheet.mutationOptions({
+    orpc.connection.unlink.mutationOptions({
       onSuccess: async () => {
         await queryClient.invalidateQueries({
-          queryKey: orpc.event.get.key(),
+          queryKey: orpc.connection.list.key(),
         });
         toast.success("Sheet unlinked");
       },
@@ -55,14 +44,16 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
     })
   );
 
-  if (event.role !== MemberRole.Organiser) {
+  if (!organiser) {
     return null;
   }
 
-  const linked = event.sheetAccountId !== null;
-  const broken = linked && event.sheetBrokenAt !== null;
-  const needsConnecting = !linked || broken;
-  const openable = linked && !needsConnecting && event.spreadsheetId !== null;
+  const linked = connections?.find(
+    (connection) => connection.kind === ConnectorKind.GoogleSheets
+  );
+  const broken = linked !== undefined && linked.brokenAt !== null;
+  const needsConnecting = linked === undefined || broken;
+  const url = needsConnecting ? null : sheetUrl(linked.settings);
 
   // Google sends the organiser back to the sheet route, which links a new sheet or opens
   // Google's picker on theirs.
@@ -88,7 +79,7 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
   const createSheet = () => connect(false);
   const chooseSheet = () => connect(true);
   const unlinkSheet = () => {
-    unlink.mutate({ eventId: event.id });
+    unlink.mutate({ eventId: event.id, kind: ConnectorKind.GoogleSheets });
   };
 
   return (
@@ -109,23 +100,23 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
               </DropdownMenuItem>
             </ConnectMenu>
           ) : null}
-          {openable && event.spreadsheetId !== null ? (
+          {url === null ? null : (
             <a
               className={cn(buttonVariants({ variant: "outline" }))}
-              href={sheetUrl(event.spreadsheetId, event.sheetTabId)}
+              href={url}
               rel="noopener noreferrer"
               target="_blank"
             >
               Open sheet
               <ExternalLinkIcon aria-hidden="true" data-icon="inline-end" />
             </a>
-          ) : null}
+          )}
         </>
       }
-      description={describeSheet(event)}
+      description={describeSheet(linked)}
       kind={ConnectorKind.GoogleSheets}
       menu={
-        linked ? (
+        linked === undefined ? undefined : (
           <>
             {needsConnecting ? null : (
               <DropdownMenuItem disabled={opening} onClick={chooseSheet}>
@@ -140,10 +131,10 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
               {unlink.isPending ? "Unlinking…" : "Unlink sheet"}
             </DropdownMenuItem>
           </>
-        ) : undefined
+        )
       }
       pendingLabel="Creating sheet"
-      state={stateOf(event)}
+      state={stateOfSheet(linked)}
     />
   );
 };

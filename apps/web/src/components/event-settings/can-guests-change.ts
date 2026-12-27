@@ -8,15 +8,15 @@ type Rules = Pick<
 
 // A list of who can book is only as good as the address given, so it is always verified.
 export const hasAllowedList = ({
-  allowedEmails = [],
+  allowedEmails,
 }: Pick<Rules, "allowedEmails">): boolean => allowedEmails.length > 0;
 
 // Whether only the guest can be the one changing a booking: they came by their own link, or
 // have shown that the address is theirs.
 export const provesGuests = (settings: Rules): boolean =>
   settings.access === EventAccess.InviteOnly ||
-  settings.verifyEmail === true ||
+  settings.verifyEmail ||
   hasAllowedList(settings);
 
 export const canGuestsChange = (settings: Rules): boolean =>
-  settings.allowChanges === true && provesGuests(settings);
+  settings.allowChanges && provesGuests(settings);

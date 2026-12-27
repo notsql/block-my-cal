@@ -28,7 +28,7 @@ export const DateAndTime = ({
   date: Pick<FormField<string | null>, "name" | "state">;
   dateLabel: string;
   disabled?: boolean;
-  time: FormField<string | null | undefined>;
+  time: FormField<string | null>;
   timeLabel: string;
 }) => {
   const dateMessages = fieldMessages(date.state.meta.errors);

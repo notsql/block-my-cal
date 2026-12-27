@@ -1,6 +1,5 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
-import { eventConnection } from "@bmc/db/schema/event-connection";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -11,11 +10,14 @@ import {
   createTestDb,
   createUser,
   eventSettings,
-  idTokenWith,
   insertAccount,
+  insertConnection,
   insertEvent,
   insertMember,
 } from "../helpers/db";
+
+const LINK_FIELD = /^(?:calendar|sheet|spreadsheet)/u;
+const LINK_PROCEDURE = /link/iu;
 
 describe("event controller", () => {
   let db: Database;
@@ -166,6 +168,52 @@ describe("event controller", () => {
     });
   });
 
+  it("refuses an update that leaves out a setting, saving nothing", async () => {
+    const context = { context: contextFor(db, alice) };
+    const { id } = await call(
+      appRouter.event.create,
+      {
+        ...eventSettings,
+        allowChanges: false,
+        allowedEmails: ["@example.com"],
+        allowLateChanges: true,
+        endTime: "17:00",
+        startTime: "09:30",
+        thankYouMessage: "Thanks!",
+        verifyEmail: true,
+      },
+      context
+    );
+    const before = await db.query.event.findFirst({ where: { id } });
+
+    for (const setting of [
+      "allowChanges",
+      "allowLateChanges",
+      "allowedEmails",
+      "endTime",
+      "startTime",
+      "thankYouMessage",
+      "verifyEmail",
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: one update at a time.
+      await expect(
+        call(
+          appRouter.event.update,
+          {
+            ...eventSettings,
+            eventId: id,
+            name: "Renamed",
+            [setting]: undefined,
+          },
+          context
+        ),
+        setting
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+
+    expect(await db.query.event.findFirst({ where: { id } })).toEqual(before);
+  });
+
   describe("times, thank-you message and booking changes", () => {
     const SETTINGS = {
       startTime: "09:30",
@@ -195,25 +243,12 @@ describe("event controller", () => {
         { context: contextFor(db, alice) }
       );
 
-    it("start as whole days, no message and changes switched on", async () => {
-      const { id } = await create();
-
-      // The organiser's own choice, even though this event's guests cannot change theirs.
-      expect(await get(id)).toMatchObject({
-        startTime: null,
-        endTime: null,
-        thankYouMessage: "",
-        allowChanges: true,
-        verifyEmail: false,
-      });
-    });
-
-    it("are stored, and stay as they are when an update leaves them out", async () => {
+    it("are stored as given, even while guests cannot change a booking", async () => {
       const { id } = await create(SETTINGS);
       expect(await get(id)).toMatchObject(SETTINGS);
 
-      await update(id, { name: "Renamed" });
-      expect(await get(id)).toMatchObject({ ...SETTINGS, name: "Renamed" });
+      const changes = await create({ allowChanges: true, verifyEmail: false });
+      expect(await get(changes.id)).toMatchObject({ allowChanges: true });
     });
 
     it("can be changed and cleared", async () => {
@@ -290,12 +325,6 @@ describe("event controller", () => {
         { context: contextFor(db, alice) }
       );
 
-    it("are not allowed when nothing is said", async () => {
-      const { id } = await create();
-
-      expect(await get(id)).toMatchObject({ allowLateChanges: false });
-    });
-
     it("are allowed or not as the organiser says", async () => {
       const { id } = await create({ allowLateChanges: true });
       expect(await get(id)).toMatchObject({ allowLateChanges: true });
@@ -305,17 +334,6 @@ describe("event controller", () => {
 
       await update(id, { allowLateChanges: true });
       expect(await get(id)).toMatchObject({ allowLateChanges: true });
-    });
-
-    it("stay as they are when an update leaves them out", async () => {
-      const { id } = await create({ allowLateChanges: true });
-
-      await update(id, { name: "Renamed" });
-
-      expect(await get(id)).toMatchObject({
-        allowLateChanges: true,
-        name: "Renamed",
-      });
     });
   });
 
@@ -340,15 +358,6 @@ describe("event controller", () => {
         { eventId },
         { context: contextFor(db, alice) }
       );
-
-    it("lets anyone book unverified when none are given", async () => {
-      const { id } = await create();
-
-      expect(await get(id)).toMatchObject({
-        allowedEmails: [],
-        verifyEmail: false,
-      });
-    });
 
     it("stores them on create, tidied", async () => {
       const { id } = await create({
@@ -381,21 +390,6 @@ describe("event controller", () => {
       });
     });
 
-    it("keeps them when an update leaves them out", async () => {
-      const { id } = await create({
-        allowedEmails: ["@u.nus.edu"],
-        verifyEmail: true,
-      });
-
-      await update(id, { name: "Renamed" });
-
-      expect(await get(id)).toMatchObject({
-        name: "Renamed",
-        allowedEmails: ["@u.nus.edu"],
-        verifyEmail: true,
-      });
-    });
-
     it("refuses an entry that is neither an address nor a domain", async () => {
       await expect(
         create({ allowedEmails: ["u.nus.edu"] })
@@ -422,18 +416,10 @@ describe("event controller", () => {
       expect(found).toMatchObject({ id: created.id, role: "host" });
     });
 
-    it("names the Google account a linked calendar belongs to", async () => {
-      const google = await insertAccount(db, {
-        providerId: "google",
-        scope: "https://www.googleapis.com/auth/calendar.events",
-        user: alice,
-        idToken: idTokenWith({ email: "alice.work@gmail.com" }),
-      });
-      const created = await insertEvent(db);
-      await db.insert(eventConnection).values({
-        eventId: created.id,
-        kind: "google-calendar",
-        accountId: google.id,
+    it("says emails are verified while only certain ones are allowed", async () => {
+      const created = await insertEvent(db, {
+        allowedEmails: ["@example.com"],
+        verifyEmail: false,
       });
       await insertMember(db, {
         eventId: created.id,
@@ -442,13 +428,46 @@ describe("event controller", () => {
         user: alice,
       });
 
+      expect(
+        await call(
+          appRouter.event.get,
+          { eventId: created.id },
+          { context: contextFor(db, alice) }
+        )
+      ).toMatchObject({ verifyEmail: true });
+    });
+
+    it("leaves what the event is linked to, and linking it, to connection.*", async () => {
+      const google = await insertAccount(db, {
+        providerId: "google",
+        scope: "https://www.googleapis.com/auth/calendar.events",
+        user: alice,
+      });
+      const { id: eventId } = await insertEvent(db);
+      await insertConnection(db, {
+        accountId: google.id,
+        eventId,
+        kind: "google-calendar",
+      });
+      await insertMember(db, {
+        eventId,
+        role: "organiser",
+        status: "active",
+        user: alice,
+      });
+
       const found = await call(
         appRouter.event.get,
-        { eventId: created.id },
+        { eventId },
         { context: contextFor(db, alice) }
       );
 
-      expect(found.calendarEmail).toBe("alice.work@gmail.com");
+      expect(Object.keys(found).filter((key) => LINK_FIELD.test(key))).toEqual(
+        []
+      );
+      expect(
+        Object.keys(appRouter.event).filter((key) => LINK_PROCEDURE.test(key))
+      ).toEqual([]);
     });
 
     it("rejects an ID of another kind", async () => {
@@ -480,59 +499,6 @@ describe("event controller", () => {
         )
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
-  });
-
-  describe("linkCalendar and unlinkCalendar", () => {
-    it("links the organiser's calendar, then unlinks it", async () => {
-      const { id } = await insertEvent(db);
-      await insertMember(db, {
-        eventId: id,
-        user: alice,
-        role: "organiser",
-        status: "active",
-      });
-      const google = await insertAccount(db, {
-        providerId: "google",
-        scope: "https://www.googleapis.com/auth/calendar.events",
-        user: alice,
-      });
-      const context = { context: contextFor(db, alice) };
-
-      const linked = await call(
-        appRouter.event.linkCalendar,
-        { eventId: id },
-        context
-      );
-      const unlinked = await call(
-        appRouter.event.unlinkCalendar,
-        { eventId: id },
-        context
-      );
-
-      expect(linked.calendarAccountId).toBe(google.id);
-      expect(unlinked.calendarAccountId).toBeNull();
-    });
-
-    it.each(["linkCalendar", "unlinkCalendar"] as const)(
-      "%s is forbidden to a host",
-      async (procedure) => {
-        const { id } = await insertEvent(db);
-        await insertMember(db, {
-          eventId: id,
-          user: alice,
-          role: "host",
-          status: "active",
-        });
-
-        await expect(
-          call(
-            appRouter.event[procedure],
-            { eventId: id },
-            { context: contextFor(db, alice) }
-          )
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
-      }
-    );
   });
 
   describe("getPublic", () => {

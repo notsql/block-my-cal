@@ -60,8 +60,7 @@ export const useEmailCode = (
   };
 
   const verify = async (asked: CodeRequest, code: string): Promise<void> => {
-    // An older server does not send the draft.
-    const { draft = null, proof } = await client.guestBooking.verifyCode({
+    const { draft, proof } = await client.guestBooking.verifyCode({
       slug,
       email: asked.email,
       code,

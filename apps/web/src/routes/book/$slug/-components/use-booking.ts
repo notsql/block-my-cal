@@ -40,8 +40,8 @@ const CODE_INPUT = 'input[name="code"]';
 export const useBooking = (event: PublicEvent) => {
   // Started straight away, so the times load while the guest types their details.
   const choices = useChoices(event);
-  const formItems = event.form ?? [];
-  const verifiesEmail = event.verifyEmail === true;
+  const formItems = event.form;
+  const verifiesEmail = event.verifyEmail;
   const { details, sections } = formSections(formItems);
   const answers = useAnswers(formItems);
   const steps = stepsOf(event, sections);

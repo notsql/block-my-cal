@@ -56,6 +56,7 @@ const LEAVE_MEETING = /leave the meeting/u;
 const bookingFixture = (
   overrides: Partial<GuestBooking> = {}
 ): GuestBooking => ({
+  answers: [],
   email: "grace@example.com",
   eventName: "Robotics Society Recruitment",
   meeting: null,
@@ -436,7 +437,7 @@ describe("GuestBookingView", () => {
   describe.each(["immediate", "bulk"] as const)(
     "after the deadline in %s mode",
     (mode) => {
-      const closed = (allowLateChanges?: boolean) =>
+      const closed = (allowLateChanges: boolean) =>
         publicEventFixture({
           allowLateChanges,
           bulkDeadline: new Date("2020-01-20T10:00:00Z"),
@@ -445,21 +446,18 @@ describe("GuestBookingView", () => {
       const CHOICES_CLOSED =
         "This event has stopped taking choices, so we can't take your times now.";
 
-      it.each([false, undefined])(
-        "offers no way to change times unless that is allowed (%s)",
-        async (allowLateChanges) => {
-          renderView(bookingFixture(), closed(allowLateChanges));
+      it("offers no way to change times unless that is allowed", async () => {
+        renderView(bookingFixture(), closed(false));
 
-          await screen.findByRole("heading", { name: "We have your times" });
-          screen.getByText(
-            "The organiser confirms your meeting, and we email you when they do."
-          );
-          expect(
-            screen.queryByRole("button", { name: "Change times" })
-          ).toBeNull();
-          screen.getByRole("button", { name: "Cancel booking" });
-        }
-      );
+        await screen.findByRole("heading", { name: "We have your times" });
+        screen.getByText(
+          "The organiser confirms your meeting, and we email you when they do."
+        );
+        expect(
+          screen.queryByRole("button", { name: "Change times" })
+        ).toBeNull();
+        screen.getByRole("button", { name: "Cancel booking" });
+      });
 
       it("changes a booked guest's times when allowed, asking for slots with their token", async () => {
         renderView(bookingFixture(), closed(true));

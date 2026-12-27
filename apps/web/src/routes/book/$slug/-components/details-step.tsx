@@ -32,9 +32,9 @@ export const DetailsStep = ({
           Your details
         </StepHeading>
         <p className="text-muted-foreground text-sm">
-          {event.allowChanges === false
-            ? "We email you a link to your booking."
-            : "We email you a link to your booking, so you can change it later."}
+          {event.allowChanges
+            ? "We email you a link to your booking, so you can change it later."
+            : "We email you a link to your booking."}
         </p>
       </div>
       <ContinueDraft
@@ -89,7 +89,7 @@ export const DetailsStep = ({
       />
       <FormAlert message={booking.detailsError} />
       <StepActions>
-        {event.verifyEmail === true ? (
+        {event.verifyEmail ? (
           <form.SubmitButton label="Next" pendingLabel="Sending code…" />
         ) : (
           <Button type="submit">Next</Button>

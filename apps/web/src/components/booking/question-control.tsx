@@ -5,7 +5,6 @@ import { Input } from "@bmc/ui/components/input";
 import { Textarea } from "@bmc/ui/components/textarea";
 import type { ChangeEvent } from "react";
 
-import { itemPattern } from "./item-pattern";
 import { ManyChoices } from "./many-choices";
 import { OneChoice } from "./one-choice";
 
@@ -23,9 +22,7 @@ const INPUT_MODES = {
 
 // The keyboard a phone brings up; the usual one for any other pattern.
 const inputModeFor = (item: FormItem) => {
-  const format = ANSWER_FORMATS.find(
-    ({ pattern }) => pattern === itemPattern(item)
-  );
+  const format = ANSWER_FORMATS.find(({ pattern }) => pattern === item.pattern);
 
   return format && INPUT_MODES[format.label];
 };

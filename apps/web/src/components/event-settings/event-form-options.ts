@@ -58,6 +58,8 @@ export const eventDefaults = (timeZone: string): EventSettings => ({
   maxTeams: null,
   requireRoom: false,
   autoReassign: false,
+  allowedEmails: [],
+  verifyEmail: false,
   allowChanges: true,
   allowLateChanges: false,
   thankYouMessage: "",

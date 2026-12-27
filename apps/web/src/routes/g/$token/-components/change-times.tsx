@@ -19,7 +19,7 @@ export const ChangeTimes = ({
   onKeep: () => void;
   token: string;
 }) => {
-  const asksQuestions = hasQuestions(event.form ?? []);
+  const asksQuestions = hasQuestions(event.form);
 
   return (
     <div className="flex flex-col gap-8">

@@ -102,20 +102,13 @@ const fillRequired = async () => {
   await pickStartOnly(20);
 };
 
-// What was sent, in which a setting left out has the value a new event gets.
+// What was sent.
 const created = async (): Promise<object> => {
   await waitFor(() => {
     expect(create).toHaveBeenCalled();
   });
 
-  return {
-    allowChanges: true,
-    allowLateChanges: false,
-    endTime: null,
-    startTime: null,
-    thankYouMessage: "",
-    ...create.mock.calls[0]?.[0],
-  };
+  return create.mock.calls[0]?.[0];
 };
 
 describe("CreateEventForm", () => {
@@ -586,7 +579,7 @@ describe("CreateEventForm", () => {
     await screen.findByRole("switch", { name: "Every meeting needs a room" });
   });
 
-  it("creates the event with what was entered", async () => {
+  it("creates the event with what was entered, and a default for every other setting", async () => {
     renderWithRouter(<CreateEventForm />);
 
     fireEvent.change(await screen.findByLabelText("Event name"), {
@@ -613,9 +606,11 @@ describe("CreateEventForm", () => {
       autoReassign: false,
       allowChanges: true,
       allowLateChanges: false,
+      allowedEmails: [],
       endTime: null,
       startTime: null,
       thankYouMessage: "",
+      verifyEmail: false,
     });
   });
 

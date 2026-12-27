@@ -3,11 +3,6 @@ import type { FormItemSettings } from "@bmc/models/form-item";
 import { FormItemKind, formItemSchema } from "@bmc/models/form-item";
 import { z } from "zod";
 
-import {
-  itemPattern,
-  itemPatternMessage,
-} from "@/components/booking/item-pattern";
-
 import type { FormatDraft } from "./answer-format";
 import { CUSTOM, draftPattern, formatDraft } from "./answer-format";
 import { isChoiceKind } from "./kind-labels";
@@ -21,10 +16,10 @@ export const toDraft = (item: FormItemSettings): ItemDraft => ({
   label: item.label,
   description: item.description,
   options: item.options.length === 0 ? [""] : item.options,
-  allowOther: item.allowOther ?? false,
-  patternMessage: itemPatternMessage(item),
+  allowOther: item.allowOther,
+  patternMessage: item.patternMessage,
   required: item.required,
-  ...formatDraft(itemPattern(item)),
+  ...formatDraft(item.pattern),
 });
 
 export const emptyDraft = (isSection: boolean): ItemDraft =>
@@ -33,6 +28,7 @@ export const emptyDraft = (isSection: boolean): ItemDraft =>
     label: "",
     description: "",
     options: [],
+    allowOther: false,
     pattern: "",
     patternMessage: "",
     required: false,

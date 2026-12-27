@@ -116,7 +116,7 @@ describe("isTakingChoices", () => {
       (_case, deadline, expected) => {
         const bulkDeadline = deadline === null ? null : new Date(deadline);
 
-        for (const allowLateChanges of [undefined, false, true]) {
+        for (const allowLateChanges of [false, true]) {
           const event = publicEventFixture({
             allowLateChanges,
             bulkDeadline,

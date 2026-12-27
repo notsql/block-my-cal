@@ -36,11 +36,9 @@ export const UnlinkLogin = ({
         setOpen(false);
         toast.success(`${providerName} unlinked`);
         await Promise.all(
-          [
-            orpc.account.logins.key(),
-            orpc.connection.list.key(),
-            orpc.event.get.key(),
-          ].map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+          [orpc.account.logins.key(), orpc.connection.list.key()].map(
+            (queryKey) => queryClient.invalidateQueries({ queryKey })
+          )
         );
       },
       onError: (error) => {

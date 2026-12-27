@@ -161,11 +161,8 @@ describe("a guest's answers", () => {
       screen.getByText("Yes");
     });
 
-    it.each([
-      ["none were given", []],
-      ["an older server leaves them out", undefined],
-    ])("are left out when %s", async (_case, answers) => {
-      renderBooking({ answers });
+    it("are left out when none were given", async () => {
+      renderBooking({ answers: [] });
 
       await viewSent();
       expect(
