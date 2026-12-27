@@ -1,5 +1,5 @@
 import { formMessageSchema } from "@bmc/models/event";
-import { formItemSchema } from "@bmc/models/form-item";
+import { formItemSchema, MAX_LABEL_LENGTH } from "@bmc/models/form-item";
 import { z } from "zod";
 
 import { eventProcedure } from "../index";
@@ -7,11 +7,14 @@ import { idSchema } from "../lib/id";
 import { setFormMessage } from "../services/event.service";
 import {
   createFormItem,
+  importFormItems,
   listForm,
   moveFormItem,
   removeFormItem,
   updateFormItem,
 } from "../services/form.service";
+
+const MAX_IMPORTED_ITEMS = 500;
 
 const eventIdInput = z.object({ eventId: idSchema("evt") });
 
@@ -36,6 +39,29 @@ export const formController = {
           eventId: context.member.eventId,
           afterId,
           settings,
+        })
+    ),
+  import: eventProcedure
+    .input(
+      eventIdInput
+        .extend({
+          // It can become a section's title, so it follows the same limit.
+          title: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
+          items: z.array(formItemSchema).max(MAX_IMPORTED_ITEMS),
+          message: formMessageSchema.min(1).optional(),
+        })
+        .refine(
+          ({ items, message }) => items.length > 0 || message !== undefined,
+          "Choose something to import"
+        )
+    )
+    .handler(
+      async ({ context, input }) =>
+        await importFormItems(context.db, {
+          eventId: context.member.eventId,
+          items: input.items,
+          message: input.message,
+          title: input.title,
         })
     ),
   update: eventProcedure.input(itemInput.and(formItemSchema)).handler(

@@ -53,10 +53,10 @@ export interface GuestAnswer {
 export const MAX_SHORT_TEXT_LENGTH = 500;
 export const MAX_LONG_TEXT_LENGTH = 5000;
 
-const MAX_LABEL_LENGTH = 500;
-const MAX_DESCRIPTION_LENGTH = 2000;
-const MAX_OPTION_LENGTH = 200;
-const MAX_OPTIONS = 100;
+export const MAX_LABEL_LENGTH = 500;
+export const MAX_DESCRIPTION_LENGTH = 2000;
+export const MAX_OPTION_LENGTH = 200;
+export const MAX_OPTIONS = 100;
 
 const CHOICE_KINDS: FormItemKind[] = [
   FormItemKind.SingleChoice,

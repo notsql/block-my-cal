@@ -1,6 +1,8 @@
 import type { FormItemView } from "@bmc/models/form-item";
-import { Button } from "@bmc/ui/components/button";
-import { PlusIcon } from "lucide-react";
+import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { cn } from "@bmc/ui/lib/utils";
+import { Link } from "@tanstack/react-router";
+import { ImportIcon, PlusIcon } from "lucide-react";
 
 import type { EventDetail } from "../../-components/event-detail";
 import { ADD_SECTION_ID } from "./element-ids";
@@ -58,16 +60,29 @@ export const FormBuilder = ({
         </FormCard>
       ) : (
         <div className="flex flex-col gap-2">
-          <Button
-            className="h-12 w-full rounded-xl"
-            id={ADD_SECTION_ID}
-            onClick={addSection}
-            type="button"
-            variant="outline"
-          >
-            <PlusIcon aria-hidden="true" />
-            Add section
-          </Button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              className="h-12 w-full rounded-xl"
+              id={ADD_SECTION_ID}
+              onClick={addSection}
+              type="button"
+              variant="outline"
+            >
+              <PlusIcon aria-hidden="true" />
+              Add section
+            </Button>
+            <Link
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "h-12 w-full rounded-xl"
+              )}
+              params={{ eventId: event.id }}
+              to="/events/$eventId/form/import"
+            >
+              <ImportIcon aria-hidden="true" />
+              Import from Google Forms
+            </Link>
+          </div>
           <p className="text-muted-foreground text-center text-sm">
             Guests see each section as a new step.
           </p>

@@ -1,0 +1,153 @@
+import { Button, buttonVariants } from "@bmc/ui/components/button";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useId, useState } from "react";
+import { toast } from "sonner";
+
+import { FormAlert } from "@/components/form/form-alert";
+import { errorMessage } from "@/lib/error-message";
+import { orpc } from "@/utils/orpc";
+
+import { useRefreshForm } from "../../-components/use-refresh-form";
+import type { ImportedForm } from "./google-form";
+import { LeftOut } from "./left-out";
+import { PreviewItem } from "./preview-item";
+import { PreviewMessage } from "./preview-message";
+import { useMessageChoice } from "./use-message-choice";
+import { Working } from "./working";
+
+const COULD_NOT_ADD =
+  "We couldn't add the questions. Check your connection and try again.";
+
+export const ImportPreview = ({
+  eventId,
+  form,
+  onAdded,
+  onChooseAnother,
+}: {
+  eventId: string;
+  form: ImportedForm;
+  onAdded: () => Promise<void>;
+  onChooseAnother: () => void;
+}) => {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const refresh = useRefreshForm();
+  const message = useMessageChoice(eventId, form.message);
+  const [unticked, setUnticked] = useState<string[]>([]);
+  // Two items can be the same in every way, so each goes by its place.
+  const rows = form.items.map((item, index) => ({
+    id: `${id}-${index}`,
+    item,
+  }));
+  const ticked = rows.filter((row) => !unticked.includes(row.id));
+  const isEmpty = rows.length === 0 && form.message === "";
+  const save = useMutation(
+    orpc.form.import.mutationOptions({
+      onSuccess: async (_added, sent) => {
+        await Promise.all([
+          refresh(),
+          sent.message === undefined
+            ? undefined
+            : queryClient.invalidateQueries({
+                queryKey: orpc.event.get.key({ input: { eventId } }),
+              }),
+        ]);
+        toast.success(
+          sent.items.length === 0 ? "Message added" : "Questions added"
+        );
+        await onAdded();
+      },
+    })
+  );
+
+  const tick = (rowId: string, checked: boolean) => {
+    setUnticked((current) =>
+      checked ? current.filter((other) => other !== rowId) : [...current, rowId]
+    );
+  };
+
+  const add = () => {
+    save.mutate({
+      eventId,
+      title: form.title,
+      items: ticked.map(({ item }) => item),
+      ...(message.checked ? { message: form.message } : {}),
+    });
+  };
+
+  if (message.isWaiting) {
+    return <Working message="Reading the form…" />;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h3 className="font-semibold wrap-anywhere">{form.title}</h3>
+        <p className="text-muted-foreground text-sm">
+          {rows.length === 0
+            ? "This form has no questions we can import."
+            : "Name, email and times are always asked, so untick any questions for those. If bookings are open, guests see new questions as soon as you add them."}
+        </p>
+      </div>
+
+      {isEmpty ? null : (
+        <ul className="divide-y rounded-xl border">
+          {form.message === "" ? null : (
+            <PreviewMessage
+              checked={message.checked}
+              message={form.message}
+              onCheckedChange={message.setChecked}
+              replaces={message.replaces}
+            />
+          )}
+          {rows.map((row) => (
+            <PreviewItem
+              checked={!unticked.includes(row.id)}
+              id={row.id}
+              item={row.item}
+              key={row.id}
+              onCheckedChange={tick}
+            />
+          ))}
+        </ul>
+      )}
+
+      {form.skipped.length === 0 ? null : <LeftOut skipped={form.skipped} />}
+
+      <FormAlert
+        message={save.error ? errorMessage(save.error, COULD_NOT_ADD) : null}
+      />
+
+      <div className="flex flex-wrap gap-2">
+        {isEmpty ? null : (
+          <Button
+            disabled={
+              (ticked.length === 0 && !message.checked) || save.isPending
+            }
+            onClick={add}
+            type="button"
+          >
+            Add to form
+          </Button>
+        )}
+        <Button
+          disabled={save.isPending}
+          onClick={onChooseAnother}
+          type="button"
+          variant="outline"
+        >
+          Choose another form
+        </Button>
+        <Link
+          activeOptions={{ exact: true }}
+          className={buttonVariants({ variant: "ghost" })}
+          params={{ eventId }}
+          to="/events/$eventId/form"
+        >
+          Cancel
+        </Link>
+      </div>
+    </div>
+  );
+};

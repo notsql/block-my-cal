@@ -66,8 +66,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Google connections:</strong> if you connect Google Calendar or
-          Google Sheets, the access tokens Google issues and the permissions you
-          granted. See “Google user data” below.
+          Google Sheets, or import a Google Form, the access tokens Google
+          issues and the permissions you granted. See “Google user data” below.
         </li>
         <li>
           <strong>Microsoft connections:</strong> if you connect Outlook
@@ -157,6 +157,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             <strong>Google Sheets</strong> (drive.file): to write an event’s
             guests and meetings to the one spreadsheet you pick or create
             through notcal. We cannot see any other file in your Drive.
+          </li>
+          <li>
+            <strong>Google Forms</strong> (drive.file): to read the title,
+            description and questions of a form you pick, so you can copy them
+            into your event. Your browser reads the form straight from Google,
+            and only its title and what you choose to add reach our servers. We
+            do not read its responses.
           </li>
         </LegalList>
         <p>

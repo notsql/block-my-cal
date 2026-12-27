@@ -7,7 +7,7 @@ import type { AnyColumn } from "drizzle-orm";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
-import { lockEvent } from "./event.service";
+import { lockEvent, setFormMessage } from "./event.service";
 
 // An event's form: one ordered list of questions and the sections that head them.
 const MODULE = "form";
@@ -139,6 +139,55 @@ export const createFormItem = async (
     }
 
     return { ...created.settings, id: row.id, answerCount: 0 };
+  });
+
+const sectionTitled = (label: string): FormItemSettings => ({
+  kind: FormItemKind.Section,
+  label,
+  description: "",
+  options: [],
+  pattern: "",
+  required: false,
+});
+
+// Adds the items at the end. Where the form has sections, they get one of their own unless
+// they bring it, so they don't fall into the last one there. A message replaces the event's.
+export const importFormItems = async (
+  db: Database,
+  imported: {
+    eventId: string;
+    items: FormItemSettings[];
+    message?: string;
+    title: string;
+  }
+): Promise<FormItemView[]> =>
+  await db.transaction(async (tx) => {
+    const { eventId, items, message, title } = imported;
+    const current = await lockForm(tx, eventId);
+
+    if (message !== undefined) {
+      await setFormMessage(tx, { eventId, message });
+    }
+
+    if (items.length === 0) {
+      return [];
+    }
+
+    const start = positionAfter(current, undefined);
+    const needsSection =
+      items[0]?.kind !== FormItemKind.Section &&
+      current.some(({ kind }) => kind === FormItemKind.Section);
+    const added = needsSection ? [sectionTitled(title), ...items] : items;
+
+    await tx.insert(formItem).values(
+      added.map((settings, index) => ({
+        ...settings,
+        eventId,
+        position: start + index,
+      }))
+    );
+
+    return (await findItems(tx, eventId)).slice(-added.length).map(toView);
   });
 
 export const updateFormItem = async (
