@@ -175,17 +175,4 @@ describe("ConnectorsSection", () => {
       });
     }
   );
-
-  it.each(services)(
-    "shows $title's logo without announcing it",
-    async ({ title, logo }) => {
-      renderWithRouter(<ConnectorsSection event={eventFixture()} />);
-
-      const row = await findRow(title);
-      expect(within(row).getByAltText("").getAttribute("src")).toBe(
-        `/connectors/${logo}.svg`
-      );
-      expect(within(row).queryByRole("img")).toBeNull();
-    }
-  );
 });

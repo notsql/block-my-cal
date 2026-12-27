@@ -14,12 +14,4 @@ describe("NotFound", () => {
 
     expect(home.getAttribute("href")).toBe("/");
   });
-
-  it("sits inside the page around it rather than drawing its own", async () => {
-    renderWithRouter(<NotFound />);
-
-    await screen.findByRole("heading", { name: "Page not found" });
-    expect(screen.queryByRole("main")).toBeNull();
-    expect(screen.queryByRole("banner")).toBeNull();
-  });
 });

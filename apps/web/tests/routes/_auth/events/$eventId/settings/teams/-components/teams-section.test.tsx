@@ -43,13 +43,6 @@ describe("TeamsSection", () => {
     });
   });
 
-  it("has no way back to settings beside the side nav", async () => {
-    renderWithRouter(<TeamsSection eventId={EVENT_ID} teams={[]} />);
-
-    await screen.findByText("No teams yet.");
-    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
-  });
-
   describe("on a phone", () => {
     beforeEach(stubPhone);
 

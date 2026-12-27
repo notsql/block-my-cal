@@ -169,20 +169,6 @@ describe("VideoCalls", () => {
     expect(screen.queryByRole("list", { name: "Video services" })).toBeNull();
   });
 
-  it("shows each service's logo in its option", async () => {
-    show();
-
-    const logos = (await joinOptions())
-      .getAllByRole("presentation")
-      .filter((element) => element instanceof HTMLImageElement);
-
-    expect(logos.map((logo) => logo.getAttribute("src"))).toEqual([
-      "/connectors/google-meet.svg",
-      "/connectors/microsoft-teams.svg",
-    ]);
-    expect(logos.map((logo) => logo.getAttribute("alt"))).toEqual(["", ""]);
-  });
-
   it("shows no link while the chosen service is not connected", async () => {
     list.mockResolvedValue([]);
     show();

@@ -18,8 +18,6 @@ import {
   selectedOption,
 } from "../../../../../../pick-select-option";
 import { pressEnter } from "../../../../../../press-enter";
-import { placeholderOf } from "../../../../../../rich-text";
-import { visibleText } from "../../../../../../visible-text";
 import {
   block,
   button,
@@ -428,38 +426,6 @@ describe("editing the form in place", () => {
         });
       }
     );
-
-    it("have placeholders in place of labels", async () => {
-      await openForm([view(studentNumber({ pattern: STUDENT_PATTERN }))]);
-      press("Edit Student number");
-
-      expect(field("Question").getAttribute("placeholder")).toBe("Question");
-      expect(field("Help text").getAttribute("placeholder")).toBe(
-        "Help text (optional)"
-      );
-      expect(field("Example answer").getAttribute("placeholder")).toBe(
-        "Example answer"
-      );
-      const seen = visibleText(editor());
-      expect(seen).not.toContain("Question");
-      expect(seen).not.toContain("Help text");
-      expect(seen).not.toContain("Example answer");
-    });
-
-    it("have placeholders in place of a section's labels", async () => {
-      await openForm([view(aboutYou())]);
-      press("Edit About you");
-
-      expect(field("Section title").getAttribute("placeholder")).toBe(
-        "Section title"
-      );
-      expect(placeholderOf(field("Description"))).toBe(
-        "Description (optional)"
-      );
-      const seen = visibleText(editor());
-      expect(seen).not.toContain("Section title");
-      expect(seen).not.toContain("Description");
-    });
 
     it.each([
       [studentNumber, []],

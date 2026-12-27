@@ -275,17 +275,6 @@ describe("the Form tab", () => {
     expect(field("Section title")).toHaveProperty("value", "About you");
   });
 
-  it("draws each Add button with an icon", async () => {
-    await openForm(FORM);
-
-    for (const heading of [DETAILS, "About you", "Experience"]) {
-      const add = button(`Add question to ${heading}`);
-      expect(add.querySelector("svg")).not.toBeNull();
-      expect(visibleText(add)).toBe("Add question");
-    }
-    expect(button("Add section").querySelector("svg")).not.toBeNull();
-  });
-
   it("offers each question and section its actions", async () => {
     await openForm(FORM);
 

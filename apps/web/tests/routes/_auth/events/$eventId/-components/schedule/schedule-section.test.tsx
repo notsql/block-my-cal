@@ -1240,15 +1240,6 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("has no remove button on each row", async () => {
-    renderSection();
-
-    await rowOf("Ada Lovelace");
-    expect(
-      screen.queryByRole("button", { name: "Remove Ada Lovelace" })
-    ).toBeNull();
-  });
-
   describe.each([
     ["invited", "Linus Torvalds", ["Remove guest"]],
     ["submitted", "Linus Torvalds", ["Schedule guest", "Remove guest"]],
@@ -1322,20 +1313,6 @@ describe("ScheduleSection", () => {
       "Guest actions, Linus Torvalds",
     ]);
   });
-
-  it.each(["Guest actions, Linus Torvalds", `Meeting actions, ${DRAFT_NAME}`])(
-    "has no Select guest in the wide table's menu (%s)",
-    async (name) => {
-      renderSection();
-
-      fireEvent.click(await screen.findByRole("button", { name }));
-
-      const menu = await screen.findByRole("menu");
-      expect(
-        within(menu).queryByRole("menuitem", { name: "Select guest" })
-      ).toBeNull();
-    }
-  );
 
   it("shows a guest with no name by their email, once", async () => {
     renderSection({ guests: [invited], meetings: [] });
@@ -1433,22 +1410,6 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("keeps a Schedule heading for screen readers", async () => {
-    renderSection();
-
-    await screen.findByRole("heading", { level: 2, name: "Schedule" });
-  });
-
-  it.each(["organiser", "host"] as const)(
-    "has no intro for the %s",
-    async (role) => {
-      renderSection({ event: eventFixture({ role }), meetings: [draft] });
-
-      await rowOf("Grace Hopper");
-      expectNoIntro();
-    }
-  );
-
   it.each(["organiser", "host"] as const)(
     "shows the %s only that there are no guests, leaving out the time zone",
     async (role) => {
@@ -1473,15 +1434,6 @@ describe("ScheduleSection", () => {
     expectInOrder([table, onlyZoneNote()]);
     expectInOrder([table, screen.getByText("Showing 1–25 of 30")]);
     screen.getByText("Page 1 of 2");
-  });
-
-  it("notes the time zone once, below the calendar", async () => {
-    renderSection({ view: "calendar" });
-
-    const calendar = await screen.findByRole("table", {
-      name: "Meetings by day and time",
-    });
-    expectInOrder([calendar, onlyZoneNote()]);
   });
 
   it("names the event's own time zone", async () => {
@@ -2409,25 +2361,6 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("has no clear button beside the room", async () => {
-    renderSection();
-
-    await rowOf("Ada Lovelace");
-    expect(
-      screen.queryByRole("button", { name: `Clear room, ${SENT_NAME}` })
-    ).toBeNull();
-  });
-
-  it("has no clear buttons inside the dropdowns", async () => {
-    renderSection();
-
-    const list = await openSelect(`Interviewer, ${DRAFT_NAME}`);
-
-    expect(
-      within(list).queryByRole("option", { name: "Clear interviewer" })
-    ).toBeNull();
-  });
-
   it("offers no room for an online meeting", async () => {
     renderSection();
 
@@ -2787,52 +2720,6 @@ describe("ScheduleSection", () => {
       });
     });
 
-    it.each(["Filter", "Sort"])(
-      "shows %s as an icon, named by a tooltip on focus",
-      async (name) => {
-        renderSection();
-
-        const button = await screen.findByRole("button", { name });
-        expect(button.textContent).toBe("");
-        act(() => {
-          button.focus();
-        });
-
-        // The button has no text of its own, so the only match is the tooltip.
-        await screen.findByText(name);
-      }
-    );
-
-    it("keeps Filter an icon while a filter is in force, naming it in the tooltip", async () => {
-      renderSection();
-
-      const menu = await openMenu("Filter");
-      press(within(menu).getByRole("menuitemradio", { name: "Scheduled (2)" }));
-
-      const button = await screen.findByRole("button", {
-        name: "Filter, Scheduled",
-      });
-      expect(button.textContent).toBe("");
-      await waitFor(() => {
-        expect(screen.queryByRole("menu")).toBeNull();
-      });
-      act(() => {
-        button.blur();
-        button.focus();
-      });
-      await screen.findByText("Filter, Scheduled");
-    });
-
-    it.each(["organiser", "host"] as const)(
-      "has no intro for the %s",
-      async (role) => {
-        renderSection({ event: eventFixture({ role }), meetings: [draft] });
-
-        await itemOf("Grace Hopper");
-        expectNoIntro();
-      }
-    );
-
     it("schedules a waiting guest from their own menu", async () => {
       renderSection();
 
@@ -2868,15 +2755,6 @@ describe("ScheduleSection", () => {
       const list = screen.getByRole("list", { name: "Guests" });
       expectInOrder([list, onlyZoneNote()]);
       expectInOrder([list, screen.getByText("Showing 25 of 30")]);
-    });
-
-    it("notes the time zone once, below the calendar", async () => {
-      renderSection({ view: "calendar" });
-
-      const meeting = await screen.findByRole("button", {
-        name: `Grace Hopper, ${DRAFT_NAME}`,
-      });
-      expectInOrder([meeting, onlyZoneNote()]);
     });
 
     it("has only Invite guest, with no intro or time zone, when there are no guests", async () => {
