@@ -23,9 +23,11 @@ import {
 } from "../helpers/db";
 import type { BookableEvent } from "../helpers/guest";
 import {
+  DEADLINE_PASSED,
   emailsSent,
   lastEmailedToken,
   NOW,
+  setLateChanges,
   setUpBookableEvent,
   slot,
 } from "../helpers/guest";
@@ -197,10 +199,6 @@ describe("guest email codes", () => {
     it.each<[string, Partial<NewEvent>]>([
       ["is by invitation only", { access: "invite_only" }],
       ["is closed", { status: "closed" }],
-      [
-        "is past its deadline",
-        { mode: "bulk", bulkDeadline: new Date("2027-01-09T00:00:00Z") },
-      ],
       ["needs no verification", { verifyEmail: false }],
     ])("refuses an event that %s", async (_case, values) => {
       await setUp(values);
@@ -209,6 +207,37 @@ describe("guest email codes", () => {
       expect(await emailsSent(db)).toEqual([]);
       expect(await storedEmails()).toEqual([]);
     });
+
+    describe.each(["immediate", "bulk"] as const)(
+      "around the deadline in %s mode",
+      (mode) => {
+        it("sends until the deadline is reached, then refuses", async () => {
+          await setUp({ mode, bulkDeadline: later(MINUTE) });
+
+          await send(GINA, later(MINUTE - 1));
+          expect(await storedEmails()).toEqual([GINA]);
+
+          await expect(send(HAL, later(MINUTE))).rejects.toMatchObject(
+            DEADLINE_PASSED
+          );
+          expect(await emailsSent(db)).toHaveLength(1);
+          expect(await storedEmails()).toEqual([GINA]);
+        });
+
+        it("refuses after it even when guests can still change their times", async () => {
+          await setUp({ mode, bulkDeadline: NOW });
+          await insertGuest(db, { eventId: booked.eventId, email: GINA });
+          await setLateChanges(db, true);
+
+          for (const email of [GINA, HAL]) {
+            // biome-ignore lint/performance/noAwaitInLoops: one address after another.
+            await expect(send(email)).rejects.toMatchObject(DEADLINE_PASSED);
+          }
+          expect(await emailsSent(db)).toEqual([]);
+          expect(await storedEmails()).toEqual([]);
+        });
+      }
+    );
 
     it("sends when only the allowed list asks for verification", async () => {
       await setUp({ verifyEmail: false, allowedEmails: [GINA] });

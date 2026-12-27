@@ -101,23 +101,30 @@ describe("isTakingChoices", () => {
   it.each([
     ["an open event", publicEventFixture(), true],
     ["a closed event", publicEventFixture({ status: "closed" }), false],
-    [
-      "a bulk event before its deadline",
-      publicEventFixture({
-        mode: "bulk",
-        bulkDeadline: new Date("2027-01-06T00:00:00Z"),
-      }),
-      true,
-    ],
-    [
-      "a bulk event past its deadline",
-      publicEventFixture({
-        mode: "bulk",
-        bulkDeadline: new Date("2027-01-04T00:00:00Z"),
-      }),
-      false,
-    ],
   ])("is %s: %s", (_case, event, expected) => {
     expect(isTakingChoices(event, NOW)).toBe(expected);
+  });
+
+  describe.each(["immediate", "bulk"] as const)("in %s mode", (mode) => {
+    it.each([
+      ["with no deadline", null, true],
+      ["before its deadline", "2027-01-05T00:00:01Z", true],
+      ["at its deadline", "2027-01-05T00:00:00Z", false],
+      ["past its deadline", "2027-01-04T00:00:00Z", false],
+    ])(
+      "says whether new bookings are taken %s, whatever booked guests can change",
+      (_case, deadline, expected) => {
+        const bulkDeadline = deadline === null ? null : new Date(deadline);
+
+        for (const allowLateChanges of [undefined, false, true]) {
+          const event = publicEventFixture({
+            allowLateChanges,
+            bulkDeadline,
+            mode,
+          });
+          expect(isTakingChoices(event, NOW)).toBe(expected);
+        }
+      }
+    );
   });
 });

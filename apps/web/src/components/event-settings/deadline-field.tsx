@@ -1,3 +1,4 @@
+import { Button } from "@bmc/ui/components/button";
 import {
   Field,
   FieldDescription,
@@ -11,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@bmc/ui/components/select";
+import { XIcon } from "lucide-react";
 
 import { DatePicker } from "@/components/form/date-picker";
 import { fieldMessages } from "@/components/form/field-messages";
@@ -30,7 +32,7 @@ const TIMES = Array.from(
   (_, step) => toClock(step * STEP_MINUTES)
 );
 
-// When bulk bookings close: "YYYY-MM-DDTHH:mm" in the event's time zone.
+// When bookings close: "YYYY-MM-DDTHH:mm" in the event's time zone, or null for never.
 export const DeadlineField = () => {
   const field = useFieldContext<string | null>();
   const { formatTime } = useFormat();
@@ -50,22 +52,46 @@ export const DeadlineField = () => {
 
     field.handleChange(`${date}T${picked}`);
   };
+  const handleClear = () => {
+    // Moved first, as the button that has focus goes with the date.
+    document.querySelector<HTMLElement>(`#${field.name}`)?.focus();
+    field.handleChange(null);
+  };
 
   return (
     <Field data-invalid={invalid}>
       <div className="grid grid-cols-3 gap-3">
         <Field className="col-span-2">
           <FieldLabel htmlFor={field.name}>Bookings close on</FieldLabel>
-          <DatePicker
-            id={field.name}
-            invalid={invalid}
-            onChange={handleDate}
-            value={date}
-          />
+          <div className="flex gap-1">
+            <div className="min-w-0 flex-1">
+              <DatePicker
+                id={field.name}
+                invalid={invalid}
+                onChange={handleDate}
+                value={date}
+              />
+            </div>
+            {date === "" ? null : (
+              <Button
+                aria-label="Clear closing date"
+                onClick={handleClear}
+                size="icon"
+                type="button"
+                variant="ghost"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            )}
+          </div>
         </Field>
         <Field>
           <FieldLabel htmlFor={TIME_ID}>Time</FieldLabel>
-          <Select onValueChange={handleTime} value={time}>
+          <Select
+            disabled={date === ""}
+            onValueChange={handleTime}
+            value={time}
+          >
             <SelectTrigger className="w-full tabular-nums" id={TIME_ID}>
               <SelectValue>{timeLabel}</SelectValue>
             </SelectTrigger>
@@ -83,7 +109,7 @@ export const DeadlineField = () => {
           </Select>
         </Field>
       </div>
-      <FieldDescription>In the event's time zone.</FieldDescription>
+      <FieldDescription>Optional. In the event's time zone.</FieldDescription>
       <FieldError errors={messages} />
     </Field>
   );

@@ -1,0 +1,1 @@
+ALTER TABLE "event" ADD COLUMN "allow_late_changes" boolean DEFAULT false NOT NULL;

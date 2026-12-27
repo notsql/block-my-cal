@@ -390,4 +390,93 @@ describe("GuestBookingView", () => {
     expect(screen.queryByRole("button", { name: "Change times" })).toBeNull();
     screen.getByRole("button", { name: "Cancel booking" });
   });
+
+  describe.each(["immediate", "bulk"] as const)(
+    "after the deadline in %s mode",
+    (mode) => {
+      const closed = (allowLateChanges?: boolean) =>
+        publicEventFixture({
+          allowLateChanges,
+          bulkDeadline: new Date("2020-01-20T10:00:00Z"),
+          mode,
+        });
+      const CHOICES_CLOSED =
+        "This event has stopped taking choices, so we can't take your times now.";
+
+      it.each([false, undefined])(
+        "offers no way to change times unless that is allowed (%s)",
+        async (allowLateChanges) => {
+          renderView(bookingFixture(), closed(allowLateChanges));
+
+          await screen.findByRole("heading", { name: "We have your times" });
+          screen.getByText("Choices close 20/01/2020 18:00");
+          screen.getByText(
+            "The organiser confirms your meeting, and we email you when they do."
+          );
+          expect(
+            screen.queryByRole("button", { name: "Change times" })
+          ).toBeNull();
+          screen.getByRole("button", { name: "Cancel booking" });
+        }
+      );
+
+      it("changes a booked guest's times when allowed, asking for slots with their token", async () => {
+        renderView(bookingFixture(), closed(true));
+
+        fireEvent.click(
+          await screen.findByRole("button", { name: "Change times" })
+        );
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Sat 09/01, 10:30 to 11:00",
+          })
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Save times" }));
+
+        await waitFor(() => {
+          expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
+            token: TOKEN,
+            teamIds: [SOFTWARE],
+            slotStarts: [TEN],
+          });
+        });
+        expect(calls.slots).toHaveBeenCalledWith({
+          slug: SLUG,
+          teamIds: [SOFTWARE],
+          token: TOKEN,
+        });
+      });
+
+      it("asks for new times when no meeting fitted, if allowed", async () => {
+        renderView(bookingFixture({ status: "unassigned" }), closed(true));
+
+        await screen.findByRole("heading", { name: "Choose new times" });
+        await waitFor(() => {
+          expect(calls.slots).toHaveBeenCalledWith({
+            slug: SLUG,
+            teamIds: [SOFTWARE],
+            token: TOKEN,
+          });
+        });
+      });
+
+      it.each([true, false])(
+        "tells an invited guest choices are closed, whatever others can change (%s)",
+        async (allowLateChanges) => {
+          renderView(
+            bookingFixture({ slotStarts: [], status: "invited", teamIds: [] }),
+            closed(allowLateChanges)
+          );
+
+          await screen.findByRole("heading", { name: "Choices are closed" });
+          screen.getByText(CHOICES_CLOSED);
+          screen.getByRole("button", { name: "Cancel booking" });
+          expect(
+            screen.queryByRole("button", { name: "Save times" })
+          ).toBeNull();
+          expect(calls.slots).not.toHaveBeenCalled();
+        }
+      );
+    }
+  );
 });

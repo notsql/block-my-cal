@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { event } from "@bmc/db/schema/event";
 import { eventMember } from "@bmc/db/schema/event-member";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -7,8 +8,10 @@ import { appRouter } from "../../src/router";
 import type { TestUser } from "../helpers/db";
 import { contextFor, createTestDb, refusing } from "../helpers/db";
 import {
+  DEADLINE_PASSED,
   lastEmailedToken,
   meetingsOf,
+  setLateChanges,
   setUpBookableEvent,
   slot,
 } from "../helpers/guest";
@@ -177,6 +180,57 @@ describe("guest booking controller", () => {
       );
 
       expect(accepted.status).toBe("accepted");
+    });
+
+    describe("after the deadline, when booked guests can change their times", () => {
+      const close = async () => {
+        await db
+          .update(event)
+          .set({ bulkDeadline: new Date("2020-01-01T00:00:00Z") });
+        await setLateChanges(db, true);
+      };
+
+      const changeSlots = async (token: string) =>
+        await call(
+          appRouter.guestBooking.changeSlots,
+          { token, teamIds: [techId], slotStarts: [slot("02:00", DAY)] },
+          { context: contextFor(db, null) }
+        );
+
+      it("changes a booked guest's, and takes no new booking", async () => {
+        await submitAnonymously();
+        const token = await emailedToken();
+        await close();
+
+        expect(await changeSlots(token)).toMatchObject({
+          slotStarts: [slot("02:00", DAY)],
+          status: "drafted",
+        });
+        await expect(
+          call(
+            appRouter.guestBooking.submit,
+            { ...booking(), email: "hal@example.com" },
+            { context: contextFor(db, null) }
+          )
+        ).rejects.toMatchObject(DEADLINE_PASSED);
+        expect(await db.query.guest.findMany()).toHaveLength(1);
+      });
+
+      it("refuses an invited guest's first choices", async () => {
+        await call(
+          appRouter.guest.invite,
+          { eventId, name: "Gina", email: "gina@example.com" },
+          { context: contextFor(db, alice) }
+        );
+        const token = await emailedToken();
+        await close();
+
+        await expect(changeSlots(token)).rejects.toMatchObject(DEADLINE_PASSED);
+        expect(await db.query.guest.findMany()).toMatchObject([
+          { status: "invited", submittedAt: null },
+        ]);
+        expect(await meetingsOf(db, eventId)).toEqual([]);
+      });
     });
 
     describe("changing times when invited by email only", () => {

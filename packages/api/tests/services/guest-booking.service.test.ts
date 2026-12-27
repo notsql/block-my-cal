@@ -5,6 +5,7 @@ import type { EventMember } from "@bmc/db/schema/event-member";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hashToken } from "../../src/lib/token";
+import { updateEvent } from "../../src/services/event.service";
 import { inviteGuest } from "../../src/services/guest.service";
 import {
   cancelBooking,
@@ -13,10 +14,14 @@ import {
   getBookingByToken,
   submitBooking,
 } from "../../src/services/guest-booking.service";
-import { sendMeetings } from "../../src/services/meeting-status.service";
+import {
+  acceptMeeting,
+  sendMeetings,
+} from "../../src/services/meeting-status.service";
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
+  eventSettings,
   insertCalendarEvent,
   insertEvent,
   insertGuest,
@@ -25,12 +30,14 @@ import {
   WEB_URL,
 } from "../helpers/db";
 import {
+  DEADLINE_PASSED,
   emailRecipients,
   emailsSent,
   lastEmailedGuest,
   lastEmailedToken,
   meetingsOf,
   NOW,
+  setLateChanges,
   setUpBookableEvent,
   slot,
   submitAs,
@@ -236,21 +243,231 @@ describe("guest booking service", () => {
         submit("gina@example.com", [slot("05:00")])
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
+  });
 
-    it("refuses choices after the deadline", async () => {
-      await expect(
-        submitBooking(db, {
+  describe.each(["immediate", "bulk"] as const)(
+    "around the deadline in %s mode",
+    (mode) => {
+      const DEADLINE = new Date("2027-01-10T12:00:00Z");
+      const BEFORE = new Date("2027-01-10T11:59:59Z");
+      const AFTER = new Date("2027-01-10T13:00:00Z");
+      const PLACED = mode === "bulk" ? "submitted" : "drafted";
+
+      const submitAt = async (now: Date, email = "gina@example.com") =>
+        await submitBooking(db, {
           slug,
           name: "Gina",
-          email: "gina@example.com",
+          email,
           teamIds: [techId],
           slotStarts: [slot("02:00")],
-          now: new Date("2027-01-10T13:00:00Z"),
+          now,
           webUrl: WEB_URL,
-        })
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    });
-  });
+        });
+
+      const changeAt = async (now: Date, guestId: string) =>
+        await changeChoices(db, {
+          eventId,
+          guestId,
+          token: "tok_from_the_email",
+          teamIds: [techId],
+          slotStarts: [slot("02:30")],
+          now,
+          webUrl: WEB_URL,
+        });
+
+      const expectNoGuests = async () => {
+        expect(await db.query.guest.findMany()).toEqual([]);
+        expect(await liveMeetings()).toEqual([]);
+        expect(await emails()).toEqual([]);
+      };
+
+      beforeEach(async () => {
+        await setUp({ mode, bulkDeadline: DEADLINE });
+      });
+
+      it("books until the deadline is reached, then refuses, leaving no guest", async () => {
+        await expect(submitAt(DEADLINE)).rejects.toMatchObject(DEADLINE_PASSED);
+        await expect(submitAt(AFTER)).rejects.toMatchObject(DEADLINE_PASSED);
+        await expectNoGuests();
+
+        expect(await submitAt(BEFORE)).toMatchObject({ status: PLACED });
+      });
+
+      it("refuses new bookings after it even when guests can still change their times", async () => {
+        await setLateChanges(db, true);
+
+        await expect(submitAt(DEADLINE)).rejects.toMatchObject(DEADLINE_PASSED);
+        await expect(submitAt(AFTER)).rejects.toMatchObject(DEADLINE_PASSED);
+        await expectNoGuests();
+      });
+
+      it("books again once it is moved later or cleared, never changing the status", async () => {
+        await expect(submitAt(AFTER)).rejects.toMatchObject(DEADLINE_PASSED);
+
+        const moved = await updateEvent(db, eventId, {
+          ...eventSettings,
+          mode,
+          bulkDeadline: "2027-01-11T06:00",
+        });
+        expect(moved.status).toBe("open");
+        expect(await submitAt(AFTER)).toMatchObject({ status: PLACED });
+
+        const cleared = await updateEvent(db, eventId, {
+          ...eventSettings,
+          mode,
+          bulkDeadline: null,
+          groupCap: 2,
+        });
+        expect(cleared.status).toBe("open");
+        expect(await submitAt(AFTER, "hal@example.com")).toMatchObject({
+          status: PLACED,
+        });
+      });
+
+      it("refuses a guest's changes after it, keeping what they had, but lets them cancel", async () => {
+        await submitAt(BEFORE);
+        const guest = await guestByToken();
+        const before = [await getBooking(db, guest.id), await liveMeetings()];
+
+        await expect(changeAt(DEADLINE, guest.id)).rejects.toMatchObject(
+          DEADLINE_PASSED
+        );
+        expect([await getBooking(db, guest.id), await liveMeetings()]).toEqual(
+          before
+        );
+
+        expect((await cancelBooking(db, guest.id)).status).toBe("cancelled");
+      });
+
+      it("lets a guest accept after it, while taking nobody new", async () => {
+        const guest = await insertGuest(db, { eventId });
+        const drafted = await insertMeeting(db, {
+          eventId,
+          startsAt: "2027-01-11T01:00:00Z",
+          endsAt: "2027-01-11T01:30:00Z",
+          hosts: [host],
+          guestIds: [guest.id],
+          teamIds: [techId],
+        });
+        await sendMeetings(db, {
+          eventId,
+          meetingIds: [drafted.id],
+          sender: { userId: alice.id, memberId: host.id },
+          now: NOW,
+          webUrl: WEB_URL,
+        });
+
+        await expect(submitAt(AFTER, "hal@example.com")).rejects.toMatchObject(
+          DEADLINE_PASSED
+        );
+        expect(
+          await acceptMeeting(db, { guestId: guest.id, now: AFTER })
+        ).toMatchObject({ status: "accepted" });
+      });
+
+      it.each([
+        ["cannot", false],
+        ["can", true],
+      ])(
+        "refuses an invited guest's first choices after it when booked guests %s change theirs",
+        async (_case, allowed) => {
+          await setLateChanges(db, allowed);
+          const invited = await insertGuest(db, { eventId, status: "invited" });
+
+          await expect(changeAt(DEADLINE, invited.id)).rejects.toMatchObject(
+            DEADLINE_PASSED
+          );
+          expect(await getBooking(db, invited.id)).toMatchObject({
+            slotStarts: [],
+            status: "invited",
+            teamIds: [],
+          });
+          expect(await liveMeetings()).toEqual([]);
+          expect(await emails()).toEqual([]);
+        }
+      );
+
+      it("gives the deadline as the reason to an invited guest who sends no name", async () => {
+        await setLateChanges(db, true);
+        const nameless = await insertGuest(db, {
+          eventId,
+          name: "",
+          status: "invited",
+        });
+
+        await expect(changeAt(DEADLINE, nameless.id)).rejects.toMatchObject(
+          DEADLINE_PASSED
+        );
+        expect(await getBooking(db, nameless.id)).toMatchObject({
+          name: "",
+          slotStarts: [],
+          status: "invited",
+          teamIds: [],
+        });
+        expect(await liveMeetings()).toEqual([]);
+        expect(await emails()).toEqual([]);
+      });
+
+      it("gives the deadline as the reason to a new guest with an unverified email", async () => {
+        await db.update(event).set({ verifyEmail: true });
+        await setLateChanges(db, true);
+
+        await expect(submitAt(DEADLINE)).rejects.toMatchObject(DEADLINE_PASSED);
+        await expectNoGuests();
+      });
+
+      it("refuses an invited guest's first choices once it is reached, not before", async () => {
+        const invited = await insertGuest(db, { eventId, status: "invited" });
+
+        await expect(changeAt(DEADLINE, invited.id)).rejects.toMatchObject(
+          DEADLINE_PASSED
+        );
+        expect(await changeAt(BEFORE, invited.id)).toMatchObject({
+          status: PLACED,
+        });
+      });
+
+      it.each(["submitted", "drafted", "unassigned"] as const)(
+        "lets a guest who is %s change their times after it when that is allowed",
+        async (status) => {
+          await setLateChanges(db, true);
+          const guest = await insertGuest(db, { eventId, status });
+
+          expect(await changeAt(AFTER, guest.id)).toMatchObject({
+            slotStarts: [slot("02:30")],
+            status: PLACED,
+            teamIds: [techId],
+          });
+        }
+      );
+
+      it.each(["sent", "accepted", "cancelled"] as const)(
+        "still refuses changes from a guest who is %s when they are allowed after it",
+        async (status) => {
+          await setLateChanges(db, true);
+          const guest = await insertGuest(db, { eventId, status });
+
+          await expect(changeAt(AFTER, guest.id)).rejects.toMatchObject({
+            code: "CONFLICT",
+          });
+        }
+      );
+
+      it.each(["draft", "closed"] as const)(
+        "refuses a booked guest's changes as before when the event is %s",
+        async (status) => {
+          await setLateChanges(db, true);
+          const guest = await insertGuest(db, { eventId });
+          await db.update(event).set({ status });
+
+          await expect(changeAt(AFTER, guest.id)).rejects.toMatchObject({
+            code: "BAD_REQUEST",
+            message: "[guestSlot] This event is not taking bookings",
+          });
+        }
+      );
+    }
+  );
 
   describe("changeChoices", () => {
     it("moves a drafted guest, deleting the meeting they leave", async () => {
@@ -500,6 +717,19 @@ describe("guest booking service", () => {
       expect(readGuest).toHaveBeenCalledTimes(1);
       expect(readEvent).not.toHaveBeenCalled();
     });
+
+    it.each([true, false])(
+      "says whether times can change after the deadline (%s)",
+      async (allowed) => {
+        await setUp();
+        await setLateChanges(db, allowed);
+        await insertGuest(db, { eventId, tokenHash: await hashToken(TOKEN) });
+
+        expect((await getBookingByToken(db, TOKEN)).event).toMatchObject({
+          allowLateChanges: allowed,
+        });
+      }
+    );
 
     it("refuses a token that matches no guest", async () => {
       await setUp();

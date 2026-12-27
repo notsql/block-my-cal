@@ -29,7 +29,9 @@ export const useChoices = (
   current: { slotStarts: Date[]; teamIds: string[] } = {
     slotStarts: [],
     teamIds: [],
-  }
+  },
+  // From the guest's own link, which may still see the times after the deadline.
+  token?: string
 ) => {
   const [teamIds, setTeamIds] = useState<string[]>(() =>
     startingTeams(event, current.teamIds)
@@ -45,7 +47,7 @@ export const useChoices = (
 
   const slots = useQuery({
     ...orpc.guestSlot.list.queryOptions({
-      input: { slug: event.publicSlug, teamIds },
+      input: { slug: event.publicSlug, teamIds, token },
     }),
     enabled: ready,
   });

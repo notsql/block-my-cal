@@ -31,6 +31,7 @@ import {
   holdSave,
   openForm,
   press,
+  sentSettings,
   settle,
   tabTo,
   textIn,
@@ -62,6 +63,7 @@ const FORM = [view(studentNumber()), view(driver()), view(aboutYou())];
 // What the event's settings are, as `event.update` takes them.
 const SETTINGS: Omit<EventSettings, "bulkDeadline" | "name"> = {
   access: "invite_only",
+  allowLateChanges: false,
   allowedEmails: ["@example.com"],
   autoReassign: true,
   endsOn: "2027-01-23",
@@ -137,16 +139,14 @@ describe("the event's name on the Form tab", () => {
       clickAway();
 
       await findTitle(CHANGED);
-      expect(api("event.update").mock.calls).toEqual([
-        [
-          {
-            ...SETTINGS,
-            // In the event's own time zone.
-            bulkDeadline: "2027-01-20T18:00",
-            eventId: EVENT_ID,
-            name: CHANGED,
-          },
-        ],
+      expect(sentSettings()).toEqual([
+        {
+          ...SETTINGS,
+          // In the event's own time zone.
+          bulkDeadline: "2027-01-20T18:00",
+          eventId: EVENT_ID,
+          name: CHANGED,
+        },
       ]);
     });
 

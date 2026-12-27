@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "384225ff-804f-44d2-ae7f-1d1cebea5347",
+  "prevIds": [
+    "f5820b39-ea01-49b6-9682-f716ceacd0d5"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "allow_late_changes"
+      ],
+      "writes": [
+        "s|col|public.event.allow_late_changes",
+        "n|col|public.event.allow_late_changes",
+        "e|col|public.event.allow_late_changes"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "allow_late_changes",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,5 +1,3 @@
-import { EventMode } from "@bmc/models/event";
-
 import { FORMAT_LABEL } from "@/components/event/event-labels";
 import type { Format } from "@/lib/format";
 import { zoneName } from "@/lib/zone-name";
@@ -18,20 +16,13 @@ export type EventFact = (typeof EventFact)[keyof typeof EventFact];
 
 export type EventWithFacts = Pick<
   PublicEvent,
-  | "bulkDeadline"
-  | "endsOn"
-  | "format"
-  | "mode"
-  | "slotMinutes"
-  | "startsOn"
-  | "timeZone"
+  "bulkDeadline" | "endsOn" | "format" | "slotMinutes" | "startsOn" | "timeZone"
 >;
 
 // In the order they are listed.
 export const eventFacts = ({
   bulkDeadline,
-  mode,
-}: Pick<EventWithFacts, "bulkDeadline" | "mode">): EventFact[] => {
+}: Pick<EventWithFacts, "bulkDeadline">): EventFact[] => {
   const facts: EventFact[] = [
     EventFact.Dates,
     EventFact.Length,
@@ -39,9 +30,7 @@ export const eventFacts = ({
     EventFact.TimeZone,
   ];
 
-  return mode === EventMode.Bulk && bulkDeadline !== null
-    ? [...facts, EventFact.Deadline]
-    : facts;
+  return bulkDeadline === null ? facts : [...facts, EventFact.Deadline];
 };
 
 export const factText = (

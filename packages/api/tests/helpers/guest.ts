@@ -3,6 +3,8 @@ import type { NewEvent } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import type { Booking } from "@bmc/models/guest";
+import { sql } from "drizzle-orm";
+import { expect } from "vitest";
 import { findGuestByToken } from "../../src/services/guest.service";
 import { submitBooking } from "../../src/services/guest-booking.service";
 import type { TestUser } from "./db";
@@ -24,6 +26,20 @@ export const TOKEN_IN_LINK = /\/g\/(?<token>[\w-]+)/u;
 
 export const slot = (time: string, day = DAY): Date =>
   new Date(`${day}T${time}:00Z`);
+
+export const DEADLINE_PASSED = {
+  code: "BAD_REQUEST",
+  message: expect.stringContaining("The deadline for choices has passed"),
+};
+
+// Sets whether guests who have booked can change their times after the deadline, on every
+// event. In SQL, so that a missing column fails the test rather than being left out.
+export const setLateChanges = async (
+  db: Database,
+  allowed: boolean
+): Promise<void> => {
+  await db.execute(sql`update event set allow_late_changes = ${allowed}`);
+};
 
 export interface BookableEvent {
   alice: TestUser;

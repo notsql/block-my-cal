@@ -4,6 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsForm } from "@/routes/_auth/events/$eventId/settings/-components/settings-form";
 
 import { follows } from "../../../../../../components/booking/question-queries";
+import {
+  clearClosingDate,
+  closingDate,
+  isTimeDisabled,
+  LATE_CHANGES,
+  LATE_CHANGES_HELP,
+  lateChanges,
+  MANUALLY,
+  queryClear,
+  queryLateChanges,
+} from "../../../../../../components/event-settings/deadline-queries";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { eventFixture } from "../../-components/event-fixture";
 
@@ -30,7 +41,7 @@ vi.mock("@/utils/orpc", () => ({
   },
 }));
 
-const ALL_AT_ONCE = /All at once after a deadline/u;
+const EACH_BOOKING = /As each guest books/u;
 
 const saveButton = () => screen.findByRole("button", { name: "Save changes" });
 
@@ -60,6 +71,17 @@ const CONTROLS: Record<string, () => HTMLElement | null> = {
     screen.queryByRole("group", { name: "When meetings are drafted" }),
   "Bookings close on": () =>
     screen.queryByRole("button", { name: "Bookings close on" }),
+  [LATE_CHANGES]: queryLateChanges,
+};
+
+// What the last save sent, in which leaving out late changes leaves them as they are: off,
+// unless a test's event has them on.
+const saved = async (): Promise<object> => {
+  await waitFor(() => {
+    expect(update).toHaveBeenCalled();
+  });
+
+  return { allowLateChanges: false, ...update.mock.lastCall?.[0] };
 };
 
 // The labels of the settings on the page, from top to bottom.
@@ -107,6 +129,7 @@ const SAVED = {
   maxTeams: 4,
   requireRoom: true,
   autoReassign: true,
+  allowLateChanges: false,
   allowedEmails: ["@nus.edu.sg"],
   verifyEmail: true,
 };
@@ -157,10 +180,13 @@ const PAGES = [
       "Teams a guest can pick",
       "When meetings are drafted",
       "Bookings close on",
+      LATE_CHANGES,
     ],
     helps: [
       "Leave empty to let guests pick any number.",
-      "In the event's time zone.",
+      "Guests pick slots, and you draft the meetings when you're ready.",
+      "Optional. In the event's time zone.",
+      LATE_CHANGES_HELP,
     ],
     edit: () => {
       fireEvent.change(screen.getByLabelText("Teams a guest can pick"), {
@@ -192,10 +218,7 @@ describe("SettingsForm", () => {
     fireEvent.change(name, { target: { value: "Robotics 2027" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-    await waitFor(() => {
-      expect(update).toHaveBeenCalled();
-    });
-    expect(update.mock.calls[0]?.[0]).toEqual({
+    expect(await saved()).toEqual({
       eventId: event.id,
       name: "Robotics 2027",
       startsOn: "2027-01-09",
@@ -211,6 +234,7 @@ describe("SettingsForm", () => {
       maxTeams: null,
       requireRoom: false,
       autoReassign: false,
+      allowLateChanges: false,
       allowedEmails: [],
       verifyEmail: false,
     });
@@ -355,37 +379,114 @@ describe("SettingsForm", () => {
     });
     fireEvent.click(await saveButton());
 
-    await waitFor(() => {
-      expect(update).toHaveBeenCalled();
-    });
-    expect(update.mock.calls[0]?.[0]).toEqual({
+    expect(await saved()).toEqual({
       ...SAVED,
       format: "online",
       requireRoom: false,
     });
   });
 
-  it("asks for a deadline on the booking page only when drafting all at once", async () => {
-    renderWithRouter(<SettingsForm event={eventFixture()} page="booking" />);
-    await saveButton();
-    const before = [
-      "Who can book",
-      "Allowed emails",
-      "Verify emails",
-      "Teams a guest can pick",
-      "When meetings are drafted",
-    ];
-    expect(shownSettings()).toEqual(before);
+  describe.each([
+    { mode: "immediate", other: "bulk", pickOther: MANUALLY },
+    { mode: "bulk", other: "immediate", pickOther: EACH_BOOKING },
+  ] as const)(
+    "when bookings close, in $mode mode",
+    ({ mode, other, pickOther }) => {
+      const DEADLINE = new Date("2027-01-08T10:00:00Z");
 
-    fireEvent.click(screen.getByRole("radio", { name: ALL_AT_ONCE }));
-    await waitFor(() => {
-      expect(shownSettings()).toEqual([...before, "Bookings close on"]);
-    });
-    fireEvent.click(await saveButton());
+      const openBooking = async (
+        overrides: Parameters<typeof eventFixture>[0] = {}
+      ) => {
+        renderWithRouter(
+          <SettingsForm
+            event={eventFixture({ mode, ...overrides })}
+            page="booking"
+          />
+        );
 
-    await screen.findByText("Choose a date and time");
-    expect(update).not.toHaveBeenCalled();
-  });
+        return await saveButton();
+      };
+
+      it("is optional", async () => {
+        const save = await openBooking();
+        expect(closingDate().textContent).toBe("Pick a date");
+        expect(isTimeDisabled()).toBe(true);
+        expect(queryClear()).toBeNull();
+        expect(queryLateChanges()).toBeNull();
+
+        fireEvent.change(screen.getByLabelText("Teams a guest can pick"), {
+          target: { value: "2" },
+        });
+        fireEvent.click(save);
+
+        expect(await saved()).toMatchObject({
+          bulkDeadline: null,
+          maxTeams: 2,
+          mode,
+        });
+      });
+
+      it("stays as it was when the drafting changes", async () => {
+        const save = await openBooking({ bulkDeadline: DEADLINE });
+        expect(closingDate().textContent).toBe("08/01/2027");
+        expect(isTimeDisabled()).toBe(false);
+
+        fireEvent.click(screen.getByRole("radio", { name: pickOther }));
+        fireEvent.click(save);
+
+        expect(await saved()).toMatchObject({
+          bulkDeadline: "2027-01-08T18:00",
+          mode: other,
+        });
+      });
+
+      it("stays empty when the drafting changes", async () => {
+        const save = await openBooking();
+        closingDate();
+
+        fireEvent.click(screen.getByRole("radio", { name: pickOther }));
+        fireEvent.click(save);
+
+        expect(await saved()).toMatchObject({
+          bulkDeadline: null,
+          mode: other,
+        });
+      });
+
+      it("can be cleared, taking late changes off the page", async () => {
+        const save = await openBooking({ bulkDeadline: DEADLINE });
+        lateChanges();
+
+        await clearClosingDate();
+        expect(queryLateChanges()).toBeNull();
+        fireEvent.click(save);
+
+        expect(await saved()).toMatchObject({ bulkDeadline: null, mode });
+      });
+
+      it.each([true, false])(
+        "lets late changes be switched from %s",
+        async (allowLateChanges) => {
+          const save = await openBooking({
+            allowLateChanges,
+            bulkDeadline: DEADLINE,
+          });
+          expect(lateChanges().getAttribute("aria-checked")).toBe(
+            String(allowLateChanges)
+          );
+
+          fireEvent.click(lateChanges());
+          fireEvent.click(save);
+
+          expect(await saved()).toMatchObject({
+            allowLateChanges: !allowLateChanges,
+            bulkDeadline: "2027-01-08T18:00",
+            mode,
+          });
+        }
+      );
+    }
+  );
 
   it("leaves the email settings out when only invited people can book", async () => {
     renderWithRouter(
@@ -400,6 +501,7 @@ describe("SettingsForm", () => {
       "Who can book",
       "Teams a guest can pick",
       "When meetings are drafted",
+      "Bookings close on",
     ]);
   });
 
@@ -462,10 +564,26 @@ describe("SettingsForm", () => {
         edit();
         fireEvent.click(save);
 
-        await waitFor(() => {
-          expect(update).toHaveBeenCalled();
+        expect(await saved()).toEqual({ ...SAVED, ...edited });
+      });
+
+      it("keeps late changes on when they are, whatever else is edited", async () => {
+        renderWithRouter(
+          <SettingsForm
+            event={{ ...meetsInPerson(), allowLateChanges: true }}
+            page={page}
+          />
+        );
+        const save = await saveButton();
+
+        edit();
+        fireEvent.click(save);
+
+        expect(await saved()).toEqual({
+          ...SAVED,
+          ...edited,
+          allowLateChanges: true,
         });
-        expect(update.mock.calls[0]?.[0]).toEqual({ ...SAVED, ...edited });
       });
 
       it("only offers Save once something has changed, until it is discarded", async () => {

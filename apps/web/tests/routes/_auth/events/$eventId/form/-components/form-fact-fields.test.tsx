@@ -1,10 +1,15 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, resetApi } from "../../../../../../api-fake";
+import { resetApi } from "../../../../../../api-fake";
 import { click } from "../../../../../../click";
 import { openClock } from "../../../../../../clock-combobox";
 import { studentNumber } from "../../../../../../components/booking/form-fixture";
+import {
+  CLEAR,
+  clearClosingDate,
+  queryLateChanges,
+} from "../../../../../../components/event-settings/deadline-queries";
 import {
   EVENT,
   facts,
@@ -24,6 +29,7 @@ import {
   expectNothingSent,
   openForm,
   press,
+  sentSettings,
   settle,
   view,
   waitForClosedEditor,
@@ -58,8 +64,8 @@ const pressEscape = (target: Element) =>
 const expectSaved = async (changed: object) => {
   clickAway();
   await waitForClosedEditor();
-  expect(api("event.update").mock.calls).toEqual([
-    [{ ...SETTINGS, ...changed, eventId: EVENT_ID }],
+  expect(sentSettings()).toEqual([
+    { ...SETTINGS, ...changed, eventId: EVENT_ID },
   ]);
 };
 
@@ -143,15 +149,50 @@ describe("the fields of the event's facts on the Form tab", () => {
     await expectSaved({ endsOn: "2027-01-15" });
   });
 
-  it("changes the time of the deadline", async () => {
-    await openFact("Edit deadline");
+  describe.each(["immediate", "bulk"] as const)(
+    "the deadline in %s mode",
+    (mode) => {
+      it("changes its time", async () => {
+        await openFact("Edit deadline", { mode });
 
-    await pickTime("09:30");
-    expectNothingSent();
+        await pickTime("09:30");
+        expectNothingSent();
 
-    await expectSaved({ bulkDeadline: "2027-01-20T09:30" });
-    await waitForFacts(SHOWN.with(4, "Choices close 20/01/2027 09:30"));
-  });
+        await expectSaved({ bulkDeadline: "2027-01-20T09:30", mode });
+        await waitForFacts(SHOWN.with(4, "Choices close 20/01/2027 09:30"));
+      });
+
+      it("can be cleared, and is then gone", async () => {
+        await openFact("Edit deadline", { mode });
+        button(CLEAR);
+
+        await clearClosingDate();
+        await settle();
+        editor();
+        expectNothingSent();
+
+        await expectSaved({ bulkDeadline: null, mode });
+        await waitForFacts(SHOWN.slice(0, 4));
+        expect(
+          screen.queryByRole("button", { name: "Edit deadline" })
+        ).toBeNull();
+      });
+
+      it("is all that changes, with nothing offered about late changes", async () => {
+        await openFact("Edit deadline", { allowLateChanges: true, mode });
+        button(CLEAR);
+        expect(queryLateChanges()).toBeNull();
+
+        await pickTime("09:30");
+
+        await expectSaved({
+          allowLateChanges: true,
+          bulkDeadline: "2027-01-20T09:30",
+          mode,
+        });
+      });
+    }
+  );
 
   it.each([
     ["50", 50],

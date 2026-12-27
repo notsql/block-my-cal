@@ -11,6 +11,7 @@ import type { DraftMeeting, Snapshot } from "../scheduling/types";
 import type { BookableEvent } from "./event.service";
 import { eventNotFound, findBookableEvent, findEvent } from "./event.service";
 import {
+  findGuestStatusByToken,
   guestLink,
   issueGuestTokens,
   listWaitingGuests,
@@ -50,13 +51,26 @@ export const findPublicEvent = async (
   return found;
 };
 
-const isPastDeadline = (found: BookableEvent, now: Date): boolean =>
-  found.mode === EventMode.Bulk &&
-  found.bulkDeadline !== null &&
-  now >= found.bulkDeadline;
+// Those who have booked, and whose meeting is not sent.
+const BOOKED: GuestStatus[] = [
+  GuestStatus.Submitted,
+  GuestStatus.Drafted,
+  GuestStatus.Unassigned,
+];
 
-const isTakingChoices = (found: BookableEvent, now: Date): boolean =>
-  found.status === EventStatus.Open && !isPastDeadline(found, now);
+const isPastDeadline = (found: BookableEvent, now: Date): boolean =>
+  found.bulkDeadline !== null && now >= found.bulkDeadline;
+
+// Whether an open event lets a guest who already has this status choose again after its
+// deadline. Without a status they are new, and nobody new gets in then.
+const allowsLateChange = (
+  found: BookableEvent,
+  status: GuestStatus | undefined
+): boolean =>
+  found.status === EventStatus.Open &&
+  found.allowLateChanges &&
+  status !== undefined &&
+  BOOKED.includes(status);
 
 export const assertTakingChoices = (found: BookableEvent, now: Date): void => {
   if (found.status !== EventStatus.Open) {
@@ -74,6 +88,19 @@ export const assertTakingChoices = (found: BookableEvent, now: Date): void => {
       "The deadline for choices has passed"
     );
   }
+};
+
+// `status` is what the guest had before this request; none for somebody new.
+export const assertMayChoose = (
+  found: BookableEvent,
+  now: Date,
+  status: GuestStatus | undefined
+): void => {
+  if (allowsLateChange(found, status)) {
+    return;
+  }
+
+  assertTakingChoices(found, now);
 };
 
 // `counted` is how many of the wanted teams belong to the event.
@@ -148,11 +175,13 @@ const writeDraft = async (
 // Stores a guest's choices and, in immediate mode, drafts their meeting. Takes the
 // assignment locks itself, then checks the event and the teams under them, so an organiser
 // closing the event or changing its settings cannot slip in between check and write.
+// `previousStatus` is an existing guest's, read behind the event lock before this request
+// changed anything; a new guest has none, though their row already says submitted.
 export const placeChoices = async (
   db: Database,
   eventId: string,
   guestId: string,
-  choices: Choices & { now: Date }
+  choices: Choices & { now: Date; previousStatus?: GuestStatus }
 ): Promise<void> => {
   const from = choices.now.getTime();
   const starts = [
@@ -176,7 +205,7 @@ export const placeChoices = async (
     throw eventNotFound();
   }
 
-  assertTakingChoices(found, choices.now);
+  assertMayChoose(found, choices.now, choices.previousStatus);
   assertTeamCount(found, wanted, counted);
 
   const snapshot = await loadSnapshot(db, found.id, found);
@@ -222,8 +251,8 @@ export const placeChoices = async (
 
 // Drafts a meeting for every guest still waiting for one, hardest to place first (step 5).
 // Nothing is sent: the organiser reviews the drafts first. Guests none of whose times fit
-// become unassigned, and those newly so are emailed; while the event still takes choices,
-// with a new link to choose again. Given `guestIds`, it touches only those of them who are
+// become unassigned, and those newly so are emailed; while they can still choose again, with a
+// new link to do so. Given `guestIds`, it touches only those of them who are
 // waiting.
 export const scheduleWaitingGuests = async (
   db: Database,
@@ -265,7 +294,10 @@ export const scheduleWaitingGuests = async (
         unplacedIds.has(guest.id) && guest.status === GuestStatus.Submitted
     );
     // Hashed before the writes, so the new links are stored in the same round trip.
-    const issued = isTakingChoices(found, request.now)
+    const canChooseAgain =
+      found.status === EventStatus.Open &&
+      (found.allowLateChanges || !isPastDeadline(found, request.now));
+    const issued = canChooseAgain
       ? await issueGuestTokens(newlyUnplaced.map(({ id }) => id))
       : [];
     const tokens = new Map(
@@ -323,11 +355,18 @@ export const scheduleWaitingGuests = async (
 
 export const listSlots = async (
   db: Database,
-  request: { now: Date; slug: string; teamIds: string[] }
+  // `token` is from a guest's own link.
+  request: { now: Date; slug: string; teamIds: string[]; token?: string }
 ): Promise<Date[]> => {
   const found = await findPublicEvent(db, request.slug);
 
-  assertTakingChoices(found, request.now);
+  // Before the deadline it makes no difference whose link it is, so it is not looked up.
+  const status =
+    request.token && isPastDeadline(found, request.now)
+      ? await findGuestStatusByToken(db, found.id, request.token)
+      : undefined;
+
+  assertMayChoose(found, request.now, status);
 
   // The snapshot holds the event's teams, so checking the choice costs no extra round trip.
   const snapshot = await loadSnapshot(db, found.id);

@@ -25,4 +25,5 @@ export const eventToSettings = (event: EventDetail): EventSettings => ({
   autoReassign: event.autoReassign,
   allowedEmails: event.allowedEmails,
   verifyEmail: event.verifyEmail,
+  allowLateChanges: event.allowLateChanges,
 });

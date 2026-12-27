@@ -1,10 +1,17 @@
 import type { Database } from "@bmc/db";
+import { event } from "@bmc/db/schema/event";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { appRouter } from "../../src/router";
 import { contextFor, createTestDb, refusing } from "../helpers/db";
-import { setUpBookableEvent, slot } from "../helpers/guest";
+import {
+  DEADLINE_PASSED,
+  lastEmailedToken,
+  setLateChanges,
+  setUpBookableEvent,
+  slot,
+} from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
@@ -70,6 +77,35 @@ describe("guest slot controller", () => {
       );
 
       expect(slots).toHaveLength(4);
+    });
+
+    it("opens after the deadline only to the link of a guest who has booked", async () => {
+      const list = async (guestToken?: string) =>
+        await call(
+          appRouter.guestSlot.list,
+          { slug, teamIds: [techId], token: guestToken },
+          { context: contextFor(db, null) }
+        );
+      await call(
+        appRouter.guestBooking.submit,
+        {
+          slug,
+          name: "Gina",
+          email: "gina@example.com",
+          teamIds: [techId],
+          slotStarts: [slot("01:00", DAY)],
+        },
+        { context: contextFor(db, null) }
+      );
+      const token = await lastEmailedToken(db);
+      await db
+        .update(event)
+        .set({ bulkDeadline: new Date("2020-01-01T00:00:00Z") });
+      await setLateChanges(db, true);
+
+      expect(await list(token)).toContainEqual(slot("02:00", DAY));
+      await expect(list()).rejects.toMatchObject(DEADLINE_PASSED);
+      await expect(list("tok_unknown")).rejects.toMatchObject(DEADLINE_PASSED);
     });
 
     // No teams is the All team, and the only host here is on Tech alone.

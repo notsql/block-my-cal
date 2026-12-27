@@ -42,6 +42,7 @@ import {
   holdSave,
   openForm,
   press,
+  sentSettings as sent,
   settle,
   tabTo,
   type,
@@ -83,8 +84,6 @@ const openChanged = async (
   return page;
 };
 
-const sent = () => api("event.update").mock.calls.map(([input]) => input);
-
 const waitForSaved = async (fact: Fact) => {
   await waitForClosedEditor();
   await waitForFacts(shownAfter(fact));
@@ -110,14 +109,21 @@ describe("the event's facts on the Form tab", () => {
   );
 
   it.each([
-    ["meetings are drafted at once", { bulkDeadline: null, mode: "immediate" }],
-    ["there is no deadline yet", { bulkDeadline: null }],
+    ["there is none in immediate mode", { mode: "immediate" }],
+    ["there is none in bulk mode", { mode: "bulk" }],
   ] as const)("leaves the deadline out when %s", async (_case, event) => {
-    await openForm(FORM, { ...EVENT, ...event });
+    await openForm(FORM, { ...EVENT, ...event, bulkDeadline: null });
 
     expect(facts()).toEqual(SHOWN.slice(0, 4));
     button("Edit time zone");
     expect(screen.queryByRole("button", { name: "Edit deadline" })).toBeNull();
+  });
+
+  it("lists the deadline whichever way meetings are drafted", async () => {
+    await openForm(FORM, { ...EVENT, mode: "immediate" });
+
+    expect(facts()).toEqual(SHOWN);
+    button("Edit deadline");
   });
 
   it("words them as guests see them, whatever the person's own format", async () => {

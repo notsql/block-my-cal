@@ -46,11 +46,14 @@ describe("event controller", () => {
       ["a team limit under 1", { maxTeams: 0 }],
       ["an unknown time zone", { timeZone: "Mars/Olympus_Mons" }],
       ["an end before the start", { endsOn: "2027-01-10" }],
-      ["bulk mode without a deadline", { mode: "bulk" } as const],
-      ["a deadline in immediate mode", { bulkDeadline: "2027-01-08T18:00" }],
       [
         "a deadline that is not a date and time",
         { mode: "bulk", bulkDeadline: "next Friday" } as const,
+      ],
+      ["an empty deadline", { bulkDeadline: "" }],
+      [
+        "a malformed deadline in immediate mode",
+        { bulkDeadline: "2027-01-08" },
       ],
       [
         "a deadline that is already an exact moment",
@@ -66,15 +69,30 @@ describe("event controller", () => {
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
-    it("stores a bulk deadline typed in the event's time zone", async () => {
-      const created = await call(
-        appRouter.event.create,
-        { ...eventSettings, mode: "bulk", bulkDeadline: "2027-01-08T18:00" },
-        { context: contextFor(db, alice) }
-      );
+    it.each(["immediate", "bulk"] as const)(
+      "stores a deadline typed in the event's time zone, or none, in %s mode",
+      async (mode) => {
+        const context = contextFor(db, alice);
+        const [closing, open] = [
+          await call(
+            appRouter.event.create,
+            { ...eventSettings, mode, bulkDeadline: "2027-01-08T18:00" },
+            { context }
+          ),
+          await call(
+            appRouter.event.create,
+            { ...eventSettings, mode, bulkDeadline: null },
+            { context }
+          ),
+        ];
 
-      expect(created.bulkDeadline).toEqual(new Date("2027-01-08T10:00:00Z"));
-    });
+        expect(closing).toMatchObject({
+          bulkDeadline: new Date("2027-01-08T10:00:00Z"),
+          mode,
+        });
+        expect(open).toMatchObject({ bulkDeadline: null, mode });
+      }
+    );
 
     it("stores hosts per team and the team limit", async () => {
       const created = await call(
@@ -94,6 +112,108 @@ describe("event controller", () => {
       );
 
       expect(created.endsOn).toBeNull();
+    });
+  });
+
+  describe("update", () => {
+    it.each(["immediate", "bulk"] as const)(
+      "sets and clears the deadline in %s mode, leaving the status alone",
+      async (mode) => {
+        const { id } = await insertEvent(db, { mode, status: "open" });
+        await insertMember(db, {
+          eventId: id,
+          role: "organiser",
+          status: "active",
+          user: alice,
+        });
+        const update = async (bulkDeadline: string | null) =>
+          await call(
+            appRouter.event.update,
+            { ...eventSettings, eventId: id, mode, bulkDeadline },
+            { context: contextFor(db, alice) }
+          );
+        const stored = async () =>
+          await db.query.event.findFirst({ where: { id } });
+
+        await update("2020-01-08T18:00");
+        expect(await stored()).toMatchObject({
+          bulkDeadline: new Date("2020-01-08T10:00:00Z"),
+          mode,
+          status: "open",
+        });
+
+        await update(null);
+        expect(await stored()).toMatchObject({
+          bulkDeadline: null,
+          mode,
+          status: "open",
+        });
+      }
+    );
+
+    it("refuses a malformed deadline", async () => {
+      const { id } = await call(appRouter.event.create, eventSettings, {
+        context: contextFor(db, alice),
+      });
+
+      await expect(
+        call(
+          appRouter.event.update,
+          { ...eventSettings, eventId: id, bulkDeadline: "next Friday" },
+          { context: contextFor(db, alice) }
+        )
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("time changes after the deadline", () => {
+    const create = async (rules = {}) =>
+      await call(
+        appRouter.event.create,
+        { ...eventSettings, ...rules },
+        { context: contextFor(db, alice) }
+      );
+
+    const update = async (eventId: string, rules = {}) =>
+      await call(
+        appRouter.event.update,
+        { eventId, ...eventSettings, ...rules },
+        { context: contextFor(db, alice) }
+      );
+
+    const get = async (eventId: string) =>
+      await call(
+        appRouter.event.get,
+        { eventId },
+        { context: contextFor(db, alice) }
+      );
+
+    it("are not allowed when nothing is said", async () => {
+      const { id } = await create();
+
+      expect(await get(id)).toMatchObject({ allowLateChanges: false });
+    });
+
+    it("are allowed or not as the organiser says", async () => {
+      const { id } = await create({ allowLateChanges: true });
+      expect(await get(id)).toMatchObject({ allowLateChanges: true });
+
+      await update(id, { allowLateChanges: false });
+      expect(await get(id)).toMatchObject({ allowLateChanges: false });
+
+      await update(id, { allowLateChanges: true });
+      expect(await get(id)).toMatchObject({ allowLateChanges: true });
+    });
+
+    it("stay as they are when an update leaves them out", async () => {
+      const { id } = await create({ allowLateChanges: true });
+
+      await update(id, { name: "Renamed" });
+
+      expect(await get(id)).toMatchObject({
+        allowLateChanges: true,
+        name: "Renamed",
+      });
     });
   });
 

@@ -43,7 +43,10 @@ export const event = pgTable(
     timeZone: text("time_zone").notNull(),
     startsOn: date("starts_on").notNull(),
     endsOn: date("ends_on"),
+    // When bookings close, in either mode; null for never.
     bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
+    // Whether guests who have booked can change their times after the deadline.
+    allowLateChanges: boolean("allow_late_changes").default(false).notNull(),
     video: videoProvider("video").default(VideoProvider.None).notNull(),
     // The organiser's own link, for custom video only.
     videoUrl: text("video_url"),

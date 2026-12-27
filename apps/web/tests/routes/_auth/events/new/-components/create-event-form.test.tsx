@@ -10,6 +10,18 @@ import {
 } from "../../../../../calendar-lists";
 import { follows } from "../../../../../components/booking/question-queries";
 import {
+  CLEAR,
+  CLOSES,
+  clearClosingDate,
+  closingDate,
+  isTimeDisabled,
+  LATE_CHANGES,
+  LATE_CHANGES_HELP,
+  MANUALLY,
+  queryClear,
+  queryLateChanges,
+} from "../../../../../components/event-settings/deadline-queries";
+import {
   pickSelectOption,
   selectedOption,
 } from "../../../../../pick-select-option";
@@ -35,7 +47,6 @@ vi.mock("@/utils/orpc", () => ({
 const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
 const ANYONE = /Anyone with the link/u;
 const EACH_BOOKING = /As each guest books/u;
-const AFTER_DEADLINE = /All at once after a deadline/u;
 
 const pickDay = async (field: string, day: number) => {
   if (screen.queryByRole("grid") === null) {
@@ -51,6 +62,26 @@ const pickDay = async (field: string, day: number) => {
   }
 
   fireEvent.click(button);
+};
+
+const fillRequired = async () => {
+  fireEvent.change(screen.getByLabelText("Event name"), {
+    target: { value: "Robotics" },
+  });
+  await pickDay("Dates", 20);
+  fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+};
+
+// What was sent, in which leaving out late changes means they are not allowed.
+const created = async (): Promise<object> => {
+  await waitFor(() => {
+    expect(create).toHaveBeenCalled();
+  });
+
+  return { allowLateChanges: false, ...create.mock.calls[0]?.[0] };
 };
 
 describe("CreateEventForm", () => {
@@ -138,14 +169,32 @@ describe("CreateEventForm", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("asks when bookings close in bulk mode", async () => {
+  it("offers to draft meetings manually, with when bookings close in either mode", async () => {
     renderWithRouter(<CreateEventForm />);
+    const manually = await screen.findByRole("radio", { name: MANUALLY });
+    screen.getByText(
+      "Guests pick slots, and you draft the meetings when you're ready."
+    );
+    const expectEmptyDeadline = async () => {
+      expect(closingDate().textContent).toBe("Pick a date");
+      expect(await selectedOption("Time")).toBe("18:00");
+      expect(isTimeDisabled()).toBe(true);
+      expect(queryClear()).toBeNull();
+      expect(queryLateChanges()).toBeNull();
+      screen.getByText("Optional. In the event's time zone.");
+    };
+    await expectEmptyDeadline();
+    expect(
+      follows(
+        screen.getByRole("group", { name: "When meetings are drafted" }),
+        closingDate()
+      )
+    ).toBe(true);
 
-    fireEvent.click(await screen.findByRole("radio", { name: AFTER_DEADLINE }));
-    screen.getByRole("button", { name: "Bookings close on" });
-    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+    fireEvent.click(manually);
 
-    await screen.findByText("Choose a date and time");
+    await screen.findByRole("radio", { name: MANUALLY, checked: true });
+    await expectEmptyDeadline();
   });
 
   it("picks the start and end as one range", async () => {
@@ -210,38 +259,108 @@ describe("CreateEventForm", () => {
     expect(create.mock.calls[0]?.[0]).toMatchObject({ slotMinutes: 50 });
   });
 
-  it("still asks for the deadline when bulk mode is picked after a failed try", async () => {
+  it.each([
+    ["immediate", EACH_BOOKING],
+    ["bulk", MANUALLY],
+  ])(
+    "needs no deadline in %s mode, even after a failed try",
+    async (mode, choice) => {
+      renderWithRouter(<CreateEventForm />);
+      const submit = await screen.findByRole("button", {
+        name: "Create event",
+      });
+      fireEvent.click(submit);
+      await screen.findByText("Give your event a name");
+      fireEvent.click(screen.getByRole("radio", { name: choice }));
+      closingDate();
+
+      await fillRequired();
+      fireEvent.click(submit);
+
+      expect(await created()).toMatchObject({ bulkDeadline: null, mode });
+    }
+  );
+
+  it.each([
+    ["immediate", EACH_BOOKING],
+    ["bulk", MANUALLY],
+  ])(
+    "sends the deadline as the day and 24-hour time picked in %s mode",
+    async (mode, choice) => {
+      renderWithRouter(<CreateEventForm />);
+      await screen.findByRole("button", { name: CLOSES });
+      await fillRequired();
+      fireEvent.click(screen.getByRole("radio", { name: choice }));
+      await pickDay(CLOSES, 15);
+      await waitFor(() => {
+        expect(isTimeDisabled()).toBe(false);
+      });
+      await pickSelectOption("Time", "17:30");
+      fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+
+      expect(await created()).toMatchObject({
+        mode,
+        bulkDeadline: "2027-01-15T17:30",
+      });
+    }
+  );
+
+  it("closes at 18:00 unless told otherwise, whichever way the drafting is changed", async () => {
     renderWithRouter(<CreateEventForm />);
+    await screen.findByRole("button", { name: CLOSES });
+    await fillRequired();
+    await pickDay(CLOSES, 15);
 
-    const submit = await screen.findByRole("button", { name: "Create event" });
-    fireEvent.click(submit);
-    await screen.findByText("Give your event a name");
-    fireEvent.click(screen.getByRole("radio", { name: AFTER_DEADLINE }));
-    await screen.findByRole("button", { name: "Bookings close on" });
-    fireEvent.click(submit);
-
-    await screen.findByText("Choose a date and time");
-  });
-
-  it("sends the deadline as the day and 24-hour time picked", async () => {
-    renderWithRouter(<CreateEventForm />);
-
-    fireEvent.change(await screen.findByLabelText("Event name"), {
-      target: { value: "Robotics" },
-    });
-    await pickDay("Dates", 20);
-    fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
-    fireEvent.click(screen.getByRole("radio", { name: AFTER_DEADLINE }));
-    await pickDay("Bookings close on", 15);
-    await pickSelectOption("Time", "17:30");
+    for (const choice of [MANUALLY, EACH_BOOKING]) {
+      fireEvent.click(screen.getByRole("radio", { name: choice }));
+      // biome-ignore lint/performance/noAwaitInLoops: one change after another.
+      await screen.findByRole("radio", { name: choice, checked: true });
+      expect(closingDate().textContent).toBe("15/01/2027");
+    }
     fireEvent.click(screen.getByRole("button", { name: "Create event" }));
 
-    await waitFor(() => {
-      expect(create).toHaveBeenCalled();
+    expect(await created()).toMatchObject({
+      mode: "immediate",
+      bulkDeadline: "2027-01-15T18:00",
     });
-    expect(create.mock.calls[0]?.[0]).toMatchObject({
-      mode: "bulk",
-      bulkDeadline: "2027-01-15T17:30",
+  });
+
+  it.each([
+    ["immediate", EACH_BOOKING],
+    ["bulk", MANUALLY],
+  ])("can clear the deadline picked in %s mode", async (mode, choice) => {
+    renderWithRouter(<CreateEventForm />);
+    await screen.findByRole("button", { name: CLOSES });
+    await fillRequired();
+    fireEvent.click(screen.getByRole("radio", { name: choice }));
+    await pickDay(CLOSES, 15);
+    await screen.findByRole("button", { name: CLEAR });
+
+    await clearClosingDate();
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(await created()).toMatchObject({ bulkDeadline: null, mode });
+  });
+
+  it("lets booked guests change times after the deadline only when switched on", async () => {
+    renderWithRouter(<CreateEventForm />);
+    await screen.findByRole("button", { name: CLOSES });
+    expect(queryLateChanges()).toBeNull();
+    await fillRequired();
+    await pickDay(CLOSES, 15);
+
+    const late = await screen.findByRole("switch", {
+      name: LATE_CHANGES,
+      checked: false,
+    });
+    screen.getByText(LATE_CHANGES_HELP);
+    fireEvent.click(late);
+    await screen.findByRole("switch", { name: LATE_CHANGES, checked: true });
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(await created()).toMatchObject({
+      allowLateChanges: true,
+      bulkDeadline: "2027-01-15T18:00",
     });
   });
 
@@ -271,10 +390,7 @@ describe("CreateEventForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "45 min" }));
     fireEvent.click(screen.getByRole("button", { name: "Create event" }));
 
-    await waitFor(() => {
-      expect(create).toHaveBeenCalled();
-    });
-    expect(create.mock.calls[0]?.[0]).toEqual({
+    expect(await created()).toEqual({
       name: "Robotics Society Recruitment",
       startsOn: "2027-01-20",
       endsOn: null,
@@ -289,6 +405,7 @@ describe("CreateEventForm", () => {
       maxTeams: null,
       requireRoom: false,
       autoReassign: false,
+      allowLateChanges: false,
     });
   });
 
@@ -331,7 +448,6 @@ describe("CreateEventForm", () => {
         expect(screen.queryByRole("grid")).toBeNull();
       });
 
-      fireEvent.click(screen.getByRole("radio", { name: AFTER_DEADLINE }));
       fireEvent.click(
         await screen.findByRole("button", { name: "Bookings close on" })
       );
@@ -367,7 +483,6 @@ describe("CreateEventForm", () => {
     });
     await pickDay("Dates", 20);
     fireEvent.click(screen.getByRole("checkbox", { name: "No end date" }));
-    fireEvent.click(screen.getByRole("radio", { name: AFTER_DEADLINE }));
     await pickDay("Bookings close on", 15);
     await pickSelectOption("Time", "5:30 pm");
 

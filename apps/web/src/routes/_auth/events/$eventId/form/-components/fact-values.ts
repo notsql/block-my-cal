@@ -1,7 +1,6 @@
 import type { EventSettings } from "@bmc/models/event";
 import {
   EventFormat,
-  EventMode,
   eventSettingsShape,
   withEventRules,
 } from "@bmc/models/event";
@@ -28,13 +27,7 @@ const { bulkDeadline, endsOn, format, slotMinutes, startsOn, timeZone } =
   eventSettingsShape;
 
 export const factSchema = withEventRules(
-  z
-    .object({ bulkDeadline, endsOn, format, slotMinutes, startsOn, timeZone })
-    // The rules want a mode. No fact changes it, so it never disagrees with the deadline.
-    .transform((values) => ({
-      ...values,
-      mode: values.bulkDeadline === null ? EventMode.Immediate : EventMode.Bulk,
-    }))
+  z.object({ bulkDeadline, endsOn, format, slotMinutes, startsOn, timeZone })
 );
 
 // What saving one fact changes. The others may be out of date by then, so they are left out.

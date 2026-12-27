@@ -40,7 +40,7 @@ export const ChangeTimesForm = ({
   onKeep?: () => void;
   token: string;
 }) => {
-  const choices = useChoices(event, booking);
+  const choices = useChoices(event, booking, token);
   const formItems = event.form ?? [];
   const asksQuestions = hasQuestions(formItems);
   const answers = useAnswers(formItems, booking.answers);

@@ -1,4 +1,4 @@
-import { EventMode, EventStatus } from "@bmc/models/event";
+import { EventStatus } from "@bmc/models/event";
 import type { DayStates } from "@/components/timetable/day-state";
 import { DayState } from "@/components/timetable/day-state";
 import type { Range } from "@/components/timetable/ranges";
@@ -98,20 +98,16 @@ export const slotSpan = (
   return { firstDay: days[0] ?? "", lastDay: days.at(-1) ?? "", rows };
 };
 
-// The same rule the server applies before it takes a booking.
+// The same rule the server applies before it takes a new booking.
 export const isTakingChoices = (
-  event: Pick<PublicEvent, "bulkDeadline" | "mode" | "status">,
+  event: Pick<PublicEvent, "bulkDeadline" | "status">,
   now: Date
 ): boolean => {
   if (event.status !== EventStatus.Open) {
     return false;
   }
 
-  if (event.mode !== EventMode.Bulk || event.bulkDeadline === null) {
-    return true;
-  }
-
-  return now < event.bulkDeadline;
+  return event.bulkDeadline === null || now < event.bulkDeadline;
 };
 
 // Joined-up picks by the day they start on: "Sat 09/01" → "10:00–11:00, 14:00–14:30".

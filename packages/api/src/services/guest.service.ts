@@ -515,6 +515,20 @@ export const findGuestByToken = async (
 ): Promise<Guest | undefined> =>
   await findGuestByTokenHash(db, await hashToken(token));
 
+// The status of the event's guest whose link this is, if it is one's.
+export const findGuestStatusByToken = async (
+  db: Database,
+  eventId: string,
+  token: string
+): Promise<GuestStatus | undefined> => {
+  const found = await db.query.guest.findFirst({
+    where: { eventId, tokenHash: await hashToken(token) },
+    columns: { status: true },
+  });
+
+  return found?.status;
+};
+
 // Only what a guest's procedures need to know who is calling.
 export const findGuestIdentityByToken = async (
   db: Database,

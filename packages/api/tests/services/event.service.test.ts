@@ -32,6 +32,7 @@ import {
   changeMemberAsLockIsTaken,
   takesEventLock,
 } from "../helpers/event-lock";
+import { setLateChanges } from "../helpers/guest";
 
 const PUBLIC_SLUG = /^[0-9a-hjkmnp-tv-z]{10}$/u;
 const HOURS = {
@@ -435,6 +436,7 @@ describe("event service", () => {
           startsOn: created.startsOn,
           endsOn: created.endsOn,
           bulkDeadline: null,
+          allowLateChanges: false,
           formMessage: "Welcome!\nBring ID.",
           status,
           teams: [
@@ -465,6 +467,15 @@ describe("event service", () => {
         expect(found.verifyEmail).toBe(required);
       }
     );
+
+    it("says whether guests can change their times after the deadline", async () => {
+      const created = await insertEvent(db, { status: "open" });
+      await setLateChanges(db, true);
+
+      expect(await getPublicEvent(db, created.publicSlug)).toMatchObject({
+        allowLateChanges: true,
+      });
+    });
 
     it("says a draft event is not published, without its details", async () => {
       const created = await insertEvent(db);

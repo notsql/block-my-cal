@@ -51,6 +51,9 @@ const HOW_TO_PICK =
 const DATE_RANGE = /^\d{2}\/\d{2} – \d{2}\/\d{2}$/u;
 const ALREADY_BOOKED = /already booked/u;
 const NOT_TAKING = /not taking bookings/u;
+const ORGANISER_CONFIRMS =
+  /The organiser confirms your time, and we email you when they do\./u;
+const MATCHED = /matched/iu;
 const INVITATION = /link in your invitation/u;
 const TEN = "Sat 09/01, 10:00 to 10:30";
 const HALF_TEN = "Sat 09/01, 10:30 to 11:00";
@@ -286,6 +289,47 @@ describe("BookingContent", () => {
       });
     });
     await screen.findByText("You picked 1 time.");
+  });
+
+  describe.each(["immediate", "bulk"] as const)("in %s mode", (mode) => {
+    it.each([
+      ["a deadline", new Date("2099-01-20T10:00:00Z")],
+      ["no deadline", null],
+    ])(
+      "says the organiser confirms once booked, with %s",
+      async (_case, bulkDeadline) => {
+        renderContent(publicEventFixture({ bulkDeadline, mode, teams: [] }));
+
+        await screen.findByLabelText("Name");
+        fillDetails();
+        next();
+        fireEvent.click(await slot(TEN));
+        book();
+
+        await screen.findByRole("heading", { name: "Check your email" });
+        screen.getByText(ORGANISER_CONFIRMS);
+        expect(screen.queryByText(MATCHED)).toBeNull();
+      }
+    );
+
+    it.each([undefined, false, true])(
+      "takes no bookings after the deadline, whatever booked guests can change (%s)",
+      async (allowLateChanges) => {
+        renderContent(
+          publicEventFixture({
+            allowLateChanges,
+            bulkDeadline: new Date("2020-01-20T10:00:00Z"),
+            mode,
+          })
+        );
+
+        await screen.findByText("This event is not taking bookings");
+        screen.getByText("The deadline for choices has passed.");
+        screen.getByText("Choices close 20/01/2020 18:00");
+        expect(screen.queryByLabelText("Name")).toBeNull();
+        expect(calls.slots).not.toHaveBeenCalled();
+      }
+    );
   });
 
   it("sends a guest whose email has booked back to their details", async () => {

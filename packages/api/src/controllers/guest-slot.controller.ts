@@ -12,7 +12,14 @@ export const teamIdsSchema = z.array(idSchema("team")).max(MAX_TEAMS);
 
 export const guestSlotController = {
   list: publicProcedure
-    .input(z.object({ slug: z.string().min(1), teamIds: teamIdsSchema }))
+    .input(
+      z.object({
+        slug: z.string().min(1),
+        teamIds: teamIdsSchema,
+        // From a guest's own link, which may still see the times after the deadline.
+        token: z.string().optional(),
+      })
+    )
     .handler(async ({ context, input }) => {
       if (context.clientIp !== null) {
         await enforceLimit(
@@ -25,6 +32,7 @@ export const guestSlotController = {
       return await listSlots(context.db, {
         slug: input.slug,
         teamIds: input.teamIds,
+        token: input.token,
         now: new Date(),
       });
     }),

@@ -34,9 +34,9 @@ export const MODE_CHOICES: Choice<EventMode>[] = [
   },
   {
     value: EventMode.Bulk,
-    label: "All at once after a deadline",
+    label: "Manually",
     description:
-      "Guests pick slots until bookings close, then every meeting is drafted together.",
+      "Guests pick slots, and you draft the meetings when you're ready.",
   },
 ];
 
@@ -56,4 +56,5 @@ export const eventDefaults = (timeZone: string): EventSettings => ({
   maxTeams: null,
   requireRoom: false,
   autoReassign: false,
+  allowLateChanges: false,
 });

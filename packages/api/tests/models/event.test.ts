@@ -13,6 +13,28 @@ const parse = (rules: object) =>
 const addresses = (count: number): string[] =>
   Array.from({ length: count }, (_, index) => `guest${index}@example.com`);
 
+describe("eventSettingsSchema booking deadline", () => {
+  it.each([
+    ["immediate", "2027-01-08T18:00"],
+    ["immediate", null],
+    ["bulk", "2027-01-08T18:00"],
+    ["bulk", null],
+  ])("takes %s mode with the deadline %j", (mode, bulkDeadline) => {
+    const parsed = parse({ bulkDeadline, mode });
+
+    expect(parsed.error?.issues ?? []).toEqual([]);
+    expect(parsed.data).toMatchObject({ bulkDeadline, mode });
+  });
+
+  it("takes whether guests can change their times after it, or neither", () => {
+    expect(parse({ allowLateChanges: true }).data).toMatchObject({
+      allowLateChanges: true,
+    });
+    expect(parse({ allowLateChanges: "yes" }).success).toBe(false);
+    expect(parse({}).success).toBe(true);
+  });
+});
+
 describe("eventSettingsSchema email rules", () => {
   it("trims, lowercases and drops duplicates from the allowed emails", () => {
     const parsed = parse({

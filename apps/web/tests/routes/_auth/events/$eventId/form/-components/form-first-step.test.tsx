@@ -74,6 +74,17 @@ describe("the guest's first step, at the top of the Form tab", () => {
       ],
     ],
     [
+      "one that books at once, with its deadline",
+      { ...BULK, mode: "immediate" as const },
+      [
+        "From 09/01/2027",
+        "45 minutes",
+        "In person",
+        "United Kingdom Time",
+        "Choices close 20/01/2027 10:00",
+      ],
+    ],
+    [
       "a bulk one, with its deadline",
       BULK,
       [

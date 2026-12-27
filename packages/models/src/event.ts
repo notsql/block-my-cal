@@ -64,7 +64,7 @@ const allowedEmailsSchema = z
   .transform((entries) => [...new Set(entries)]);
 
 // What an organiser sets when creating or updating an event. Dates and the
-// bulk deadline are clock times in the event's own time zone, as typed.
+// booking deadline are clock times in the event's own time zone, as typed.
 export const eventSettingsShape = {
   name: z
     .string()
@@ -91,7 +91,8 @@ export const eventSettingsShape = {
   timeZone: z.string().refine(isTimeZone, "Choose a time zone from the list"),
   startsOn: z.iso.date("Choose a start date"),
   endsOn: z.iso.date("Choose an end date").nullable(),
-  // "2027-01-20T18:00": minutes, no zone. The server turns it into an exact moment.
+  // When bookings close, whatever the mode; null for never. "2027-01-20T18:00": minutes, no
+  // zone. The server turns it into an exact moment.
   bulkDeadline: z.iso
     .datetime({ local: true, precision: -1, message: "Choose a date and time" })
     .nullable(),
@@ -99,6 +100,8 @@ export const eventSettingsShape = {
   // Optional because an older web app does not send them; an update then leaves them as they are.
   allowedEmails: allowedEmailsSchema.optional(),
   verifyEmail: z.boolean().optional(),
+  // Whether guests who have booked can change their times after the deadline.
+  allowLateChanges: z.boolean().optional(),
 };
 
 export const MAX_FORM_MESSAGE_LENGTH = 5000;
@@ -113,9 +116,7 @@ export const formMessageSchema = z
   );
 
 interface RuledSettings {
-  bulkDeadline: string | null;
   endsOn: string | null;
-  mode: EventMode;
   startsOn: string;
 }
 
@@ -123,22 +124,11 @@ interface RuledSettings {
 export const withEventRules = <Schema extends z.ZodType<RuledSettings>>(
   schema: Schema
 ) =>
-  schema
-    .refine(
-      (settings) =>
-        settings.endsOn === null || settings.endsOn >= settings.startsOn,
-      { message: "End on or after the start date", path: ["endsOn"] }
-    )
-    .refine(
-      (settings) =>
-        settings.mode !== EventMode.Bulk || settings.bulkDeadline !== null,
-      { message: "Choose when bookings close", path: ["bulkDeadline"] }
-    )
-    .refine(
-      (settings) =>
-        settings.mode === EventMode.Bulk || settings.bulkDeadline === null,
-      { message: "Only bulk mode has a deadline", path: ["bulkDeadline"] }
-    );
+  schema.refine(
+    (settings) =>
+      settings.endsOn === null || settings.endsOn >= settings.startsOn,
+    { message: "End on or after the start date", path: ["endsOn"] }
+  );
 
 export const eventSettingsSchema = withEventRules(z.object(eventSettingsShape));
 
@@ -147,6 +137,8 @@ export type EventSettings = z.infer<typeof eventSettingsSchema>;
 // What a guest sees on the booking page, with the teams to choose from.
 export interface PublicEvent {
   access: EventAccess;
+  // Optional, as an older server does not send it.
+  allowLateChanges?: boolean;
   bulkDeadline: Date | null;
   endsOn: string | null;
   // In order. Optional, like `verifyEmail`, because an older server does not send it.

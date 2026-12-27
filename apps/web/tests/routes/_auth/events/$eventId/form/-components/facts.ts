@@ -11,6 +11,7 @@ export const NAME = "Robotics Society Recruitment";
 // What the event's settings are, as `event.update` takes them.
 export const SETTINGS: EventSettings = {
   access: "invite_only",
+  allowLateChanges: false,
   allowedEmails: ["@example.com"],
   autoReassign: true,
   // In the event's own time zone.

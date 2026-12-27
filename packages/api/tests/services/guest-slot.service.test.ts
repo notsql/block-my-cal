@@ -3,10 +3,12 @@ import { newId } from "@bmc/db/lib/id";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
+import type { Guest } from "@bmc/db/schema/guest";
 import { guest as guestTable } from "@bmc/db/schema/guest";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { hashToken } from "../../src/lib/token";
 import {
   listSlots,
   placeChoices,
@@ -21,11 +23,13 @@ import {
   WEB_URL,
 } from "../helpers/db";
 import {
+  DEADLINE_PASSED,
   emailRecipients,
   emailsSent,
   lastEmailedGuest,
   meetingsOf,
   NOW,
+  setLateChanges,
   setUpBookableEvent,
   slot,
   submitAs,
@@ -101,6 +105,129 @@ describe("guest slot service", () => {
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
+
+  describe.each(["immediate", "bulk"] as const)(
+    "listSlots around the deadline in %s mode",
+    (mode) => {
+      const DEADLINE = new Date("2027-01-10T12:00:00Z");
+      const BEFORE = new Date("2027-01-10T11:59:59Z");
+      const TOKEN = "tok_from_the_email";
+      const SLOTS = [
+        slot("01:00"),
+        slot("01:30"),
+        slot("02:00"),
+        slot("02:30"),
+      ];
+
+      const list = async (now: Date, token?: string) =>
+        await listSlots(db, { slug, teamIds: [techId], now, token });
+
+      const insertWithToken = async (
+        status: Guest["status"],
+        guestEventId = eventId
+      ) =>
+        await insertGuest(db, {
+          eventId: guestEventId,
+          status,
+          tokenHash: await hashToken(TOKEN),
+        });
+
+      beforeEach(async () => {
+        await setUp({ mode, bulkDeadline: DEADLINE });
+      });
+
+      it("lists until the deadline is reached, then refuses", async () => {
+        expect(await list(BEFORE)).toEqual(SLOTS);
+        await expect(list(DEADLINE)).rejects.toMatchObject(DEADLINE_PASSED);
+
+        await db.update(event).set({ bulkDeadline: null });
+        expect(await list(DEADLINE)).toEqual(SLOTS);
+      });
+
+      it("refuses a booked guest's link after it when changes are not allowed", async () => {
+        await insertWithToken("submitted");
+
+        expect(await list(BEFORE, TOKEN)).toEqual(SLOTS);
+        await expect(list(DEADLINE, TOKEN)).rejects.toMatchObject(
+          DEADLINE_PASSED
+        );
+      });
+
+      describe("when booked guests can change their times after it", () => {
+        beforeEach(async () => {
+          await setLateChanges(db, true);
+        });
+
+        it.each(["submitted", "drafted", "unassigned"] as const)(
+          "lists for the link of a guest who is %s",
+          async (status) => {
+            await insertWithToken(status);
+
+            expect(await list(DEADLINE, TOKEN)).toEqual(SLOTS);
+          }
+        );
+
+        it.each(["invited", "sent", "accepted", "cancelled"] as const)(
+          "refuses the link of a guest who is %s",
+          async (status) => {
+            await insertWithToken(status);
+
+            await expect(list(DEADLINE, TOKEN)).rejects.toMatchObject(
+              DEADLINE_PASSED
+            );
+          }
+        );
+
+        it("refuses without a link, even if somebody has booked", async () => {
+          await insertWithToken("submitted");
+
+          await expect(list(DEADLINE)).rejects.toMatchObject(DEADLINE_PASSED);
+        });
+
+        it("refuses an unknown link, which makes no difference before it", async () => {
+          await insertWithToken("submitted");
+
+          expect(await list(BEFORE, "tok_unknown")).toEqual(SLOTS);
+          for (const token of ["tok_unknown", ""]) {
+            // biome-ignore lint/performance/noAwaitInLoops: one link after another.
+            await expect(list(DEADLINE, token)).rejects.toMatchObject(
+              DEADLINE_PASSED
+            );
+          }
+        });
+
+        it("refuses the link of a guest of another event", async () => {
+          const other = await insertEvent(db, { status: "open" });
+          await setLateChanges(db, true);
+          await insertWithToken("submitted", other.id);
+
+          expect(await list(BEFORE, TOKEN)).toEqual(SLOTS);
+          await expect(list(DEADLINE, TOKEN)).rejects.toMatchObject(
+            DEADLINE_PASSED
+          );
+        });
+
+        it.each([
+          ["draft", { code: "NOT_FOUND" }],
+          [
+            "closed",
+            {
+              code: "BAD_REQUEST",
+              message: "[guestSlot] This event is not taking bookings",
+            },
+          ],
+        ] as const)(
+          "refuses a booked guest's link as before when the event is %s",
+          async (status, refused) => {
+            await insertWithToken("submitted");
+            await db.update(event).set({ status });
+
+            await expect(list(DEADLINE, TOKEN)).rejects.toMatchObject(refused);
+          }
+        );
+      });
+    }
+  );
 
   describe("placeChoices", () => {
     beforeEach(async () => {
@@ -277,23 +404,47 @@ describe("guest slot service", () => {
       ]);
     });
 
-    it("sends no link once choices have closed", async () => {
-      const gina = await submit("gina@example.com", [slot("01:00")]);
-      const hal = await submit("hal@example.com", [slot("01:00")]);
-      await submittedFirst(gina.id);
-      const before = (await emailsSent(db)).length;
+    describe.each(["immediate", "bulk"] as const)(
+      "once the deadline is reached in %s mode",
+      (mode) => {
+        // Two waiting guests who want the same time, so only the first gets a meeting.
+        const scheduleLate = async () => {
+          const gina = await submit("gina@example.com", [slot("01:00")]);
+          const hal = await submit("hal@example.com", [slot("01:00")]);
+          await submittedFirst(gina.id);
+          await db.update(event).set({ mode });
+          const before = (await emailsSent(db)).length;
 
-      await schedule(new Date("2027-01-10T12:00:00Z"));
+          const result = await schedule(new Date("2027-01-10T12:00:00Z"));
 
-      const [email, ...rest] = (await emailsSent(db)).slice(before);
-      expect(rest).toEqual([]);
-      expect(email?.to).toBe("hal@example.com");
-      expect(email?.text).not.toMatch(TOKEN_IN_LINK);
-      expect((await emailRecipients(db)).slice(before)).toEqual([
-        { guestId: hal.id, replyToId: host.id },
-      ]);
-      expect(await statusOf(hal.id)).toBe("unassigned");
-    });
+          expect(result).toEqual({ scheduled: 1, unplaced: 1 });
+          expect(await statusOf(gina.id)).toBe("drafted");
+          expect(await statusOf(hal.id)).toBe("unassigned");
+          const sent = (await emailsSent(db)).slice(before);
+          expect(sent.map(({ to }) => to)).toEqual(["hal@example.com"]);
+          expect((await emailRecipients(db)).slice(before)).toEqual([
+            { guestId: hal.id, replyToId: host.id },
+          ]);
+
+          return { hal, text: sent[0]?.text };
+        };
+
+        it("still schedules, sending no link to a guest it cannot place", async () => {
+          const { text } = await scheduleLate();
+
+          expect(text).not.toMatch(TOKEN_IN_LINK);
+        });
+
+        it("sends them a new link when guests can still change their times", async () => {
+          await setLateChanges(db, true);
+
+          const { hal, text } = await scheduleLate();
+
+          expect(text).toMatch(TOKEN_IN_LINK);
+          expect((await lastEmailedGuest(db)).id).toBe(hal.id);
+        });
+      }
+    );
 
     it("does not email a guest who was already unassigned", async () => {
       const gina = await submit("gina@example.com", [slot("01:00")]);

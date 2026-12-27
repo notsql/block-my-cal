@@ -144,10 +144,11 @@ describe("the facts beside the times", () => {
     ],
     ["a bulk event without a deadline", { mode: "bulk" }, []],
     [
-      "an event that books at once",
+      "an event that books at once, with a deadline",
       { bulkDeadline: new Date("2099-01-20T10:00:00Z") },
-      [],
+      ["Choices close 20/01/2099 18:00"],
     ],
+    ["an event that books at once, without a deadline", {}, []],
   ] as const)(
     "end with when choices close, if they do (%s)",
     async (_case, overrides, deadline) => {

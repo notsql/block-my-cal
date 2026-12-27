@@ -33,6 +33,7 @@ export const eventNotFound = () =>
 export type BookableEvent = Pick<
   Event,
   | "access"
+  | "allowLateChanges"
   | "allowedEmails"
   | "bulkDeadline"
   | "id"
@@ -51,6 +52,7 @@ export const bookableColumns = {
   status: true,
   maxTeams: true,
   bulkDeadline: true,
+  allowLateChanges: true,
   allowedEmails: true,
   verifyEmail: true,
 } as const;
@@ -442,6 +444,7 @@ export const publicEventQuery = {
     startsOn: true,
     endsOn: true,
     bulkDeadline: true,
+    allowLateChanges: true,
     formMessage: true,
     status: true,
   },

@@ -31,7 +31,12 @@ import {
   deleteEmailCode,
 } from "./guest-email-code.service";
 import type { Choices } from "./guest-slot.service";
-import { findPublicEvent, placeChoices } from "./guest-slot.service";
+import {
+  assertMayChoose,
+  assertTakingChoices,
+  findPublicEvent,
+  placeChoices,
+} from "./guest-slot.service";
 import { enqueueEmail } from "./job.service";
 import { leaveMeeting } from "./meeting.service";
 
@@ -122,6 +127,9 @@ export const submitBooking = async (
       throw eventNotFound();
     }
 
+    // Ahead of the other checks, so that a closed event always says so.
+    assertTakingChoices(current, request.now);
+
     // Ahead of the guest, so that only an address's owner learns that it has already booked.
     await assertMayBook(tx, current, request);
 
@@ -193,6 +201,9 @@ export const changeChoices = async (
       );
     }
 
+    // Ahead of the name and the answers, so that a closed event always says so.
+    assertMayChoose(current.event, request.now, current.status);
+
     const newName = current.name === "" ? request.name : undefined;
 
     if (current.name === "" && !newName) {
@@ -211,7 +222,10 @@ export const changeChoices = async (
       });
     }
 
-    await placeChoices(tx, current.event.id, request.guestId, request);
+    await placeChoices(tx, current.event.id, request.guestId, {
+      ...request,
+      previousStatus: current.status,
+    });
 
     // The booking read does not touch the email queue, so it is sent alongside, behind the name.
     const [, , booking] = await Promise.all([

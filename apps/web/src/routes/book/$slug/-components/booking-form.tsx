@@ -278,7 +278,6 @@ export const BookingForm = ({
       <BookingLayout event={event}>
         <BookedMessage
           email={booked.email}
-          event={event}
           teamNames={booked.teamNames}
           timeCount={booked.timeCount}
         />

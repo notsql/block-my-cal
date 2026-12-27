@@ -24,6 +24,11 @@ it("names the event in the page's h1, or in a paragraph that looks the same", ()
 it.each([
   ["one that books at once", {}, []],
   [
+    "one that books at once, with a deadline",
+    { bulkDeadline: new Date("2027-01-20T10:00:00Z") },
+    ["Choices close 20/01/2027 18:00"],
+  ],
+  [
     "a bulk one with a deadline",
     { bulkDeadline: new Date("2027-01-20T10:00:00Z"), mode: "bulk" },
     ["Choices close 20/01/2027 18:00"],
