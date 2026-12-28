@@ -9,6 +9,7 @@ import {
   hasQuestions,
   toFormAnswers,
 } from "@/components/booking/form-answers";
+import { NO_TEAM } from "@/components/booking/no-team";
 import { useAnswers } from "@/components/booking/use-answers";
 import { useChoices } from "@/components/booking/use-choices";
 import {
@@ -19,7 +20,7 @@ import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
 import { isRefusal } from "@/lib/is-refusal";
 
-import { COULD_NOT_SEND, NO_TEAM } from "./booking-copy";
+import { COULD_NOT_SEND } from "./booking-copy";
 import { detailsSchema, emailRule, NO_DETAILS } from "./booking-details";
 import { DRAFT_OFFER_ID } from "./draft-offer";
 import { firstUnfinishedStep } from "./first-unfinished-step";

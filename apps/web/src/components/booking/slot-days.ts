@@ -2,7 +2,7 @@ import { EventStatus } from "@bmc/models/event";
 import type { DayStates } from "@/components/timetable/day-state";
 import { DayState } from "@/components/timetable/day-state";
 import type { Range } from "@/components/timetable/ranges";
-import { addRange } from "@/components/timetable/ranges";
+import { mergeRanges } from "@/components/timetable/ranges";
 import type { Format } from "@/lib/format";
 import { minutesOfDay, toZonedClockTime } from "@/lib/zoned-clock-time";
 
@@ -47,15 +47,8 @@ export const slotRange = (start: Date, slotMinutes: number): Range => ({
 });
 
 // The offered slots as joined-up ranges, the shape the timetable paints with.
-export const slotRanges = (starts: Date[], slotMinutes: number): Range[] => {
-  let ranges: Range[] = [];
-
-  for (const start of starts) {
-    ranges = addRange(ranges, slotRange(start, slotMinutes));
-  }
-
-  return ranges;
-};
+export const slotRanges = (starts: Date[], slotMinutes: number): Range[] =>
+  mergeRanges(starts.map((start) => slotRange(start, slotMinutes)));
 
 // Which days have times on offer, and which have some picked.
 export const statesByDay = (

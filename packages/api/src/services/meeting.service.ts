@@ -180,6 +180,19 @@ export const insertDraftMeetings = async (
   return rows.map(({ meetingId }) => meetingId);
 };
 
+// The draft meetings a guest is in.
+export const listDraftMeetingIds = async (
+  db: Database,
+  guestId: string
+): Promise<string[]> => {
+  const drafts = await db.query.meetingGuest.findMany({
+    where: { guestId, meeting: { status: MeetingStatus.Draft } },
+    columns: { meetingId: true },
+  });
+
+  return drafts.map(({ meetingId }) => meetingId);
+};
+
 // Takes the guest out of their draft meeting, deleting it if nobody else is in it, so its
 // hosts and room are free again.
 export const leaveDraftMeetings = async (

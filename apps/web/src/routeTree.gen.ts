@@ -26,6 +26,7 @@ import { Route as AuthConnectOnedriveIndexRouteImport } from './routes/_auth/con
 import { Route as AuthEventsEventIdIndexRouteImport } from './routes/_auth/events/$eventId/index'
 import { Route as AuthEventsEventIdSettingsRouteRouteImport } from './routes/_auth/events/$eventId/settings/route'
 import { Route as AuthEventsNewIndexRouteImport } from './routes/_auth/events/new/index'
+import { Route as GTokenAnswersIndexRouteImport } from './routes/g/$token/answers/index'
 import { Route as AuthEventsEventIdAvailabilityIndexRouteImport } from './routes/_auth/events/$eventId/availability/index'
 import { Route as AuthEventsEventIdFormIndexRouteImport } from './routes/_auth/events/$eventId/form/index'
 import { Route as AuthEventsEventIdResponsesIndexRouteImport } from './routes/_auth/events/$eventId/responses/index'
@@ -130,6 +131,11 @@ const AuthEventsNewIndexRoute = AuthEventsNewIndexRouteImport.update({
   id: '/events/new/',
   path: '/events/new/',
   getParentRoute: () => AuthRouteRoute,
+} as any)
+const GTokenAnswersIndexRoute = GTokenAnswersIndexRouteImport.update({
+  id: '/g/$token/answers/',
+  path: '/g/$token/answers/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthEventsEventIdAvailabilityIndexRoute =
   AuthEventsEventIdAvailabilityIndexRouteImport.update({
@@ -257,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/connect/onedrive/': typeof AuthConnectOnedriveIndexRoute
   '/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/events/new/': typeof AuthEventsNewIndexRoute
+  '/g/$token/answers/': typeof GTokenAnswersIndexRoute
   '/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/form/': typeof AuthEventsEventIdFormIndexRoute
   '/events/$eventId/responses/': typeof AuthEventsEventIdResponsesIndexRoute
@@ -291,6 +298,7 @@ export interface FileRoutesByTo {
   '/connect/onedrive': typeof AuthConnectOnedriveIndexRoute
   '/events/$eventId': typeof AuthEventsEventIdIndexRoute
   '/events/new': typeof AuthEventsNewIndexRoute
+  '/g/$token/answers': typeof GTokenAnswersIndexRoute
   '/events/$eventId/availability': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/events/$eventId/form': typeof AuthEventsEventIdFormIndexRoute
   '/events/$eventId/responses': typeof AuthEventsEventIdResponsesIndexRoute
@@ -329,6 +337,7 @@ export interface FileRoutesById {
   '/_auth/connect/onedrive/': typeof AuthConnectOnedriveIndexRoute
   '/_auth/events/$eventId/': typeof AuthEventsEventIdIndexRoute
   '/_auth/events/new/': typeof AuthEventsNewIndexRoute
+  '/g/$token/answers/': typeof GTokenAnswersIndexRoute
   '/_auth/events/$eventId/availability/': typeof AuthEventsEventIdAvailabilityIndexRoute
   '/_auth/events/$eventId/form/': typeof AuthEventsEventIdFormIndexRoute
   '/_auth/events/$eventId/responses/': typeof AuthEventsEventIdResponsesIndexRoute
@@ -367,6 +376,7 @@ export interface FileRouteTypes {
     | '/connect/onedrive/'
     | '/events/$eventId/'
     | '/events/new/'
+    | '/g/$token/answers/'
     | '/events/$eventId/availability/'
     | '/events/$eventId/form/'
     | '/events/$eventId/responses/'
@@ -401,6 +411,7 @@ export interface FileRouteTypes {
     | '/connect/onedrive'
     | '/events/$eventId'
     | '/events/new'
+    | '/g/$token/answers'
     | '/events/$eventId/availability'
     | '/events/$eventId/form'
     | '/events/$eventId/responses'
@@ -438,6 +449,7 @@ export interface FileRouteTypes {
     | '/_auth/connect/onedrive/'
     | '/_auth/events/$eventId/'
     | '/_auth/events/new/'
+    | '/g/$token/answers/'
     | '/_auth/events/$eventId/availability/'
     | '/_auth/events/$eventId/form/'
     | '/_auth/events/$eventId/responses/'
@@ -468,6 +480,7 @@ export interface RootRouteChildren {
   BookSlugIndexRoute: typeof BookSlugIndexRoute
   GTokenIndexRoute: typeof GTokenIndexRoute
   InviteTokenIndexRoute: typeof InviteTokenIndexRoute
+  GTokenAnswersIndexRoute: typeof GTokenAnswersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -590,6 +603,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/events/new/'
       preLoaderRoute: typeof AuthEventsNewIndexRouteImport
       parentRoute: typeof AuthRouteRoute
+    }
+    '/g/$token/answers/': {
+      id: '/g/$token/answers/'
+      path: '/g/$token/answers'
+      fullPath: '/g/$token/answers/'
+      preLoaderRoute: typeof GTokenAnswersIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_auth/events/$eventId/availability/': {
       id: '/_auth/events/$eventId/availability/'
@@ -832,6 +852,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookSlugIndexRoute: BookSlugIndexRoute,
   GTokenIndexRoute: GTokenIndexRoute,
   InviteTokenIndexRoute: InviteTokenIndexRoute,
+  GTokenAnswersIndexRoute: GTokenAnswersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

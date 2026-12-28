@@ -7,6 +7,7 @@ import { noSlotFoundEmail } from "../emails/no-slot-found";
 import { moduleError } from "../lib/errors";
 import { assignImmediate, feasibleStarts } from "../scheduling/assign";
 import { assignBulk } from "../scheduling/bulk";
+import { areOpenStarts, openStarts } from "../scheduling/open-times";
 import type { DraftMeeting, Snapshot } from "../scheduling/types";
 import type { BookableEvent } from "./event.service";
 import {
@@ -16,7 +17,7 @@ import {
   guestsMayChange,
 } from "./event.service";
 import {
-  findGuestStatusByToken,
+  findEventGuestByToken,
   guestLink,
   issueGuestTokens,
   listWaitingGuests,
@@ -30,6 +31,7 @@ import {
   addMeetingGuests,
   insertDraftMeetings,
   leaveDraftMeetings,
+  listDraftMeetingIds,
 } from "./meeting.service";
 import { loadSnapshot, lockForAssignment } from "./scheduling.service";
 import { countEventTeams } from "./team.service";
@@ -180,7 +182,8 @@ const writeDraft = async (
   ]);
 };
 
-// Stores a guest's choices and, in immediate mode, drafts their meeting. Takes the
+// Stores a guest's choices and, in immediate mode, drafts their meeting. While their teams
+// have no free time at all, any open time is taken and the guest waits. Takes the
 // assignment locks itself, then checks the event and the teams under them, so an organiser
 // closing the event or changing its settings cannot slip in between check and write.
 // `previousStatus` is an existing guest's, read behind the event lock before this request
@@ -227,8 +230,12 @@ export const placeChoices = async (
 
   if (found.mode === EventMode.Bulk) {
     const feasible = new Set(feasibleStarts(snapshot, choices.teamIds, from));
+    const allOffered =
+      feasible.size === 0
+        ? areOpenStarts(snapshot.event, starts, from)
+        : starts.every((start) => feasible.has(start));
 
-    if (!starts.every((start) => feasible.has(start))) {
+    if (!allOffered) {
       throw moduleError(
         MODULE,
         "CONFLICT",
@@ -241,13 +248,25 @@ export const placeChoices = async (
     return;
   }
 
+  const upcoming = starts.filter((start) => start >= from);
   const draft = assignImmediate(snapshot, {
     teamIds: choices.teamIds,
-    slotStarts: starts.filter((start) => start >= from),
+    slotStarts: upcoming,
   });
 
   if (!draft) {
-    throw moduleError(MODULE, "CONFLICT", "Those times are no longer free");
+    const canWait =
+      upcoming.length > 0 &&
+      areOpenStarts(snapshot.event, upcoming, from) &&
+      feasibleStarts(snapshot, choices.teamIds, from).length === 0;
+
+    if (!canWait) {
+      throw moduleError(MODULE, "CONFLICT", "Those times are no longer free");
+    }
+
+    await replaceChoices(GuestStatus.Submitted);
+
+    return;
   }
 
   // The draft and the choices are written in one round trip.
@@ -361,29 +380,83 @@ export const scheduleWaitingGuests = async (
     return { scheduled: placed.length, unplaced: unplaced.length };
   });
 
-export const listSlots = async (
+interface SlotRequest {
+  now: Date;
+  slug: string;
+  teamIds: string[];
+  // From a guest's own link.
+  token?: string;
+}
+
+// The snapshot as if a guest had left these meetings, as they do when they choose again.
+const withoutGuest = (snapshot: Snapshot, meetingIds: string[]): Snapshot => {
+  if (meetingIds.length === 0) {
+    return snapshot;
+  }
+
+  const meetings = snapshot.meetings
+    .map((found) =>
+      meetingIds.includes(found.id)
+        ? { ...found, guestCount: found.guestCount - 1 }
+        : found
+    )
+    .filter(({ guestCount, id }) => guestCount > 0 || !meetingIds.includes(id));
+
+  return { ...snapshot, meetings };
+};
+
+// Checks that these teams' times may be asked for, then finds the free ones.
+const findFreeStarts = async (
   db: Database,
-  // `token` is from a guest's own link.
-  request: { now: Date; slug: string; teamIds: string[]; token?: string }
-): Promise<Date[]> => {
+  request: SlotRequest
+): Promise<{ event: Snapshot["event"]; free: number[] }> => {
   const found = await findPublicEvent(db, request.slug);
+  const caller = request.token
+    ? await findEventGuestByToken(db, found.id, request.token)
+    : undefined;
 
-  // Before the deadline it makes no difference whose link it is, so it is not looked up.
-  const status =
-    request.token && isPastDeadline(found, request.now)
-      ? await findGuestStatusByToken(db, found.id, request.token)
-      : undefined;
-
-  assertMayChoose(found, request.now, status);
+  assertMayChoose(found, request.now, caller?.status);
 
   // The snapshot holds the event's teams, so checking the choice costs no extra round trip.
-  const snapshot = await loadSnapshot(db, found.id);
+  const [loaded, draftIds] = await Promise.all([
+    loadSnapshot(db, found.id),
+    caller ? listDraftMeetingIds(db, caller.id) : [],
+  ]);
   const wanted = [...new Set(request.teamIds)];
-  const known = new Set(snapshot.teams.map(({ id }) => id));
+  const known = new Set(loaded.teams.map(({ id }) => id));
 
   assertTeamCount(found, wanted, wanted.filter((id) => known.has(id)).length);
 
-  return feasibleStarts(snapshot, request.teamIds, request.now.getTime()).map(
-    (start) => new Date(start)
-  );
+  const snapshot = withoutGuest(loaded, draftIds);
+
+  return {
+    event: snapshot.event,
+    free: feasibleStarts(snapshot, request.teamIds, request.now.getTime()),
+  };
+};
+
+const toDates = (starts: number[]): Date[] =>
+  starts.map((start) => new Date(start));
+
+export const listSlots = async (
+  db: Database,
+  request: SlotRequest
+): Promise<Date[]> => {
+  const { free } = await findFreeStarts(db, request);
+
+  return toDates(free);
+};
+
+// Every time the event allows, for teams with no free time at all; none while they have any.
+export const listOpenSlots = async (
+  db: Database,
+  request: SlotRequest
+): Promise<Date[]> => {
+  const { event, free } = await findFreeStarts(db, request);
+
+  if (free.length > 0) {
+    return [];
+  }
+
+  return toDates(openStarts(event, request.now.getTime()));
 };

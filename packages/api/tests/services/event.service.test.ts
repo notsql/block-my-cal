@@ -418,6 +418,7 @@ describe("event service", () => {
         const created = await insertEvent(db, {
           status,
           maxTeams: 2,
+          changeScope: "times_only",
           allowedEmails: ["@u.nus.edu"],
           formMessage: "Welcome!\nBring ID.",
           startTime: "09:30",
@@ -440,11 +441,11 @@ describe("event service", () => {
           endsOn: created.endsOn,
           bulkDeadline: null,
           allowLateChanges: false,
+          changeScope: "times_only",
           formMessage: "Welcome!\nBring ID.",
           startTime: "09:30",
           endTime: "17:00",
           thankYouMessage: "Thanks!",
-          allowChanges: true,
           status,
           teams: [
             { id: design.id, name: "Design" },
@@ -485,27 +486,26 @@ describe("event service", () => {
     });
 
     it.each([
-      ["open to anyone, unverified", {}, false],
-      ["open with verified emails", { verifyEmail: true }, true],
+      ["open to anyone, unverified", {}, "nothing"],
+      ["open with verified emails", { verifyEmail: true }, "times_and_answers"],
       [
         "open to certain emails only",
         { allowedEmails: ["gina@example.com"] },
-        true,
-      ],
-      ["by invitation only", { access: "invite_only" }, true],
-      [
-        "by invitation only, with changes switched off",
-        { access: "invite_only", allowChanges: false },
-        false,
+        "times_and_answers",
       ],
       [
-        "open with verified emails, with changes switched off",
-        { allowChanges: false, verifyEmail: true },
-        false,
+        "by invitation only, for times only",
+        { access: "invite_only", changeScope: "times_only" },
+        "times_only",
+      ],
+      [
+        "by invitation only, for nothing",
+        { access: "invite_only", changeScope: "nothing" },
+        "nothing",
       ],
     ] as const)(
-      "says whether guests can change a booking when it is %s",
-      async (_case, rules, allowed) => {
+      "says what guests can really change when it is %s",
+      async (_case, rules, changeScope) => {
         const created = await insertEvent(db, {
           status: "open",
           ...rules,
@@ -513,9 +513,9 @@ describe("event service", () => {
             "allowedEmails" in rules ? [...rules.allowedEmails] : [],
         });
 
-        expect(
-          (await getPublicEvent(db, created.publicSlug)).allowChanges
-        ).toBe(allowed);
+        expect(await getPublicEvent(db, created.publicSlug)).toMatchObject({
+          changeScope,
+        });
       }
     );
 

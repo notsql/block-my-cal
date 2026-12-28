@@ -1,7 +1,7 @@
 import type { FormItem } from "@bmc/models/form-item";
 
-import type { Answers } from "@/components/booking/form-answers";
-import { answerText, toFormAnswers } from "@/components/booking/form-answers";
+import type { Answers } from "./form-answers";
+import { answerText, toFormAnswers } from "./form-answers";
 
 export const ReviewAnswers = ({
   answers,

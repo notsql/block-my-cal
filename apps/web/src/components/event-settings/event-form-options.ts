@@ -1,5 +1,10 @@
 import type { EventSettings } from "@bmc/models/event";
-import { EventAccess, EventFormat, EventMode } from "@bmc/models/event";
+import {
+  ChangeScope,
+  EventAccess,
+  EventFormat,
+  EventMode,
+} from "@bmc/models/event";
 
 import type { Choice } from "@/components/form/choice-field";
 
@@ -42,6 +47,24 @@ export const MODE_CHOICES: Choice<EventMode>[] = [
   },
 ];
 
+export const CHANGE_SCOPE_CHOICES: Choice<ChangeScope>[] = [
+  {
+    value: ChangeScope.Nothing,
+    label: "Nothing",
+    description: "A booking stays as sent. Guests can still cancel it.",
+  },
+  {
+    value: ChangeScope.TimesOnly,
+    label: "Times only",
+    description: "Who they meet and when. Their answers stay as sent.",
+  },
+  {
+    value: ChangeScope.TimesAndAnswers,
+    label: "Times and answers",
+    description: "Their answers to your form too.",
+  },
+];
+
 // Everything but the name and start date has a sensible default.
 export const eventDefaults = (timeZone: string): EventSettings => ({
   name: "",
@@ -62,7 +85,7 @@ export const eventDefaults = (timeZone: string): EventSettings => ({
   autoReassign: false,
   allowedEmails: [],
   verifyEmail: false,
-  allowChanges: true,
   allowLateChanges: false,
+  changeScope: ChangeScope.TimesAndAnswers,
   thankYouMessage: "",
 });

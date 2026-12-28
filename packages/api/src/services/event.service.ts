@@ -6,7 +6,7 @@ import { eventMember } from "@bmc/db/schema/event-member";
 import type { NamedEvent } from "@bmc/models/account";
 import type { ConnectorKind } from "@bmc/models/connector";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
-import { EventAccess, EventStatus } from "@bmc/models/event";
+import { ChangeScope, EventAccess, EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
 import type { AnyColumn } from "drizzle-orm";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -33,10 +33,10 @@ export const eventNotFound = () =>
 export type BookableEvent = Pick<
   Event,
   | "access"
-  | "allowChanges"
   | "allowLateChanges"
   | "allowedEmails"
   | "bulkDeadline"
+  | "changeScope"
   | "id"
   | "maxTeams"
   | "mode"
@@ -53,8 +53,8 @@ export const bookableColumns = {
   status: true,
   maxTeams: true,
   bulkDeadline: true,
-  allowChanges: true,
   allowLateChanges: true,
+  changeScope: true,
   allowedEmails: true,
   verifyEmail: true,
 } as const;
@@ -69,12 +69,9 @@ export const requiresVerification = ({
 // Whether guests really can change a booking: only when their address is proven, by an
 // invitation sent to it or by a code.
 export const guestsMayChange = (
-  found: Pick<
-    Event,
-    "access" | "allowChanges" | "allowedEmails" | "verifyEmail"
-  >
+  found: Pick<Event, "access" | "allowedEmails" | "changeScope" | "verifyEmail">
 ): boolean =>
-  found.allowChanges &&
+  found.changeScope !== ChangeScope.Nothing &&
   (found.access === EventAccess.InviteOnly || requiresVerification(found));
 
 export const findEvent = async (
@@ -448,6 +445,16 @@ export const deleteEvent = async (
   await db.delete(event).where(eq(event.id, eventId));
 };
 
+interface ProofColumns {
+  access: AnyColumn;
+  allowedEmails: AnyColumn;
+  verifyEmail: AnyColumn;
+}
+
+// Whether guests' addresses are proven, as in guestsMayChange.
+const provesGuests = (t: ProofColumns) =>
+  sql<boolean>`(${t.access} = ${EventAccess.InviteOnly} or ${t.verifyEmail} or cardinality(${t.allowedEmails}) > 0)`;
+
 // What a guest sees of an event, for a relational query's `with`; other services read it
 // alongside their own rows to save a round trip.
 export const publicEventQuery = {
@@ -474,14 +481,9 @@ export const publicEventQuery = {
     // As requiresVerification, in SQL so that the allowed list is never read here.
     verifyEmail: (t: { allowedEmails: AnyColumn; verifyEmail: AnyColumn }) =>
       sql<boolean>`(${t.verifyEmail} or cardinality(${t.allowedEmails}) > 0)`,
-    // As guestsMayChange.
-    allowChanges: (t: {
-      access: AnyColumn;
-      allowChanges: AnyColumn;
-      allowedEmails: AnyColumn;
-      verifyEmail: AnyColumn;
-    }) =>
-      sql<boolean>`(${t.allowChanges} and (${t.access} = ${EventAccess.InviteOnly} or ${t.verifyEmail} or cardinality(${t.allowedEmails}) > 0))`,
+    // What guests really can change.
+    changeScope: (t: ProofColumns & { changeScope: AnyColumn }) =>
+      sql<ChangeScope>`case when ${provesGuests(t)} then ${t.changeScope} else ${ChangeScope.Nothing} end`,
   },
   with: {
     form: {

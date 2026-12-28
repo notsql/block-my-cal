@@ -101,7 +101,7 @@ const eventWith = (overrides: Partial<PublicEvent> = {}) =>
   });
 
 const answerDraft = (draft: GuestDraft | null, proof = "proof-1") => {
-  calls.verifyCode.mockResolvedValue({ draft, proof });
+  calls.verifyCode.mockResolvedValue({ draft, hasBooking: false, proof });
 };
 
 const pass = async (ms: number) => {
@@ -547,6 +547,32 @@ describe("saving a draft by itself", () => {
       name: "Ada Lovelace",
       proof: "proof-2",
     });
+  });
+
+  it("goes to the booking an address already has, saving nothing under it", async () => {
+    const { router, waitForOwnPage } = await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+    await changeEmail();
+    type(emailField(), ADA);
+    press("Get code");
+    calls.verifyCode.mockResolvedValue({
+      draft: null,
+      hasBooking: true,
+      proof: "proof-2",
+    });
+
+    await verifyCode();
+
+    await waitForOwnPage("proof-2");
+    // The booking page is not left behind for the back button.
+    expect(router.history.length).toBe(1);
+    // The form would show what was typed, as this router keeps the page on screen.
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    await pass(LONG_AFTER);
+    setVisibility("hidden");
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    expect(calls.saveDraft).not.toHaveBeenCalled();
   });
 
   // One save has gone, and the time picked since is still to be saved.

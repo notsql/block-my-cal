@@ -8,7 +8,7 @@ import type { TestUser } from "../helpers/db";
 import { contextFor, createTestDb, createUser, refusing } from "../helpers/db";
 import {
   emailsSent,
-  setAllowChanges,
+  setChangeScope,
   setUpBookableEvent,
   slot,
   submitAs,
@@ -98,7 +98,7 @@ describe("guest controller", () => {
 
       expect(await offersIn("gina@example.com")).toHaveLength(1);
 
-      await setAllowChanges(db, false);
+      await setChangeScope(db, "nothing");
 
       expect(await offersIn("hugo@example.com")).toEqual([]);
     });

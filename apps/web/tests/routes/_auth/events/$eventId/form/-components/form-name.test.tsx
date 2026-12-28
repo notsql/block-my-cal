@@ -63,10 +63,10 @@ const FORM = [view(studentNumber()), view(driver()), view(aboutYou())];
 // What the event's settings are, as `event.update` takes them.
 const SETTINGS: Omit<EventSettings, "bulkDeadline" | "name"> = {
   access: "invite_only",
-  allowChanges: false,
   allowLateChanges: false,
   allowedEmails: ["@example.com"],
   autoReassign: true,
+  changeScope: "times_only",
   endTime: "17:00",
   endsOn: "2027-01-23",
   format: "hybrid",

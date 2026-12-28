@@ -10,8 +10,14 @@ const MS_PER_DAY = MINUTES_PER_DAY * MS_PER_MINUTE;
 const DISAMBIGUATIONS = ["earlier", "later"] as const;
 const ACTIVE = MemberStatus.Active;
 
+interface DayGrid {
+  // No clock change: the first start is midnight, and wall time and elapsed time agree.
+  isPlain: boolean;
+  starts: number[];
+}
+
 // Each day's slot starts, per event object, so every block on a day shares one grid.
-const dayGrids = new WeakMap<EngineEvent, Map<string, number[]>>();
+const dayGrids = new WeakMap<EngineEvent, Map<string, DayGrid>>();
 // Starts already checked, per event object: guests choose from the same few hundred.
 const gridStarts = new WeakMap<EngineEvent, Map<number, boolean>>();
 
@@ -26,7 +32,10 @@ export const covers = (blocks: Range[], slot: Range): boolean =>
     (block) => block.startsAt <= slot.startsAt && slot.endsAt <= block.endsAt
   );
 
-const localDate = (instant: number, timeZone: string): Temporal.PlainDate =>
+export const localDate = (
+  instant: number,
+  timeZone: string
+): Temporal.PlainDate =>
   Temporal.Instant.fromEpochMilliseconds(instant)
     .toZonedDateTimeISO(timeZone)
     .toPlainDate();
@@ -65,10 +74,10 @@ const changeDayStarts = (
 // Slot starts on one local day: every slotMinutes of wall-clock time from midnight, none
 // crossing the next midnight. On a day with no clock change (a 24-hour day starting at
 // 00:00) wall time and elapsed time agree, so the starts are simple steps from midnight.
-const computeDayStarts = (
+const computeDayGrid = (
   date: Temporal.PlainDate,
   event: EngineEvent
-): number[] => {
+): DayGrid => {
   const midnight = date.toZonedDateTime(event.timeZone);
   const next = date.add({ days: 1 }).toZonedDateTime(event.timeZone);
   const plainDay =
@@ -77,7 +86,7 @@ const computeDayStarts = (
     next.epochMilliseconds - midnight.epochMilliseconds === MS_PER_DAY;
 
   if (!plainDay) {
-    return changeDayStarts(date, event);
+    return { isPlain: false, starts: changeDayStarts(date, event) };
   }
 
   const starts: number[] = [];
@@ -90,10 +99,13 @@ const computeDayStarts = (
     starts.push(midnight.epochMilliseconds + minute * MS_PER_MINUTE);
   }
 
-  return starts;
+  return { isPlain: true, starts };
 };
 
-const dayStarts = (date: Temporal.PlainDate, event: EngineEvent): number[] => {
+export const dayGrid = (
+  date: Temporal.PlainDate,
+  event: EngineEvent
+): DayGrid => {
   let grids = dayGrids.get(event);
 
   if (!grids) {
@@ -108,10 +120,10 @@ const dayStarts = (date: Temporal.PlainDate, event: EngineEvent): number[] => {
     return cached;
   }
 
-  const starts = computeDayStarts(date, event);
-  grids.set(key, starts);
+  const grid = computeDayGrid(date, event);
+  grids.set(key, grid);
 
-  return starts;
+  return grid;
 };
 
 // The position of the first start at or after an instant, in starts sorted ascending.
@@ -143,7 +155,7 @@ export const gridSlots = (event: EngineEvent, within: Range): Range[] => {
     Temporal.PlainDate.compare(date, last) <= 0;
     date = date.add({ days: 1 })
   ) {
-    const starts = dayStarts(date, event);
+    const { starts } = dayGrid(date, event);
 
     // Starts are ascending, so the first one past the range ends the day.
     for (

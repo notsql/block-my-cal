@@ -1,16 +1,14 @@
 import { FieldError } from "@bmc/ui/components/field";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
-import { rangesByDay, slotRanges } from "@/components/booking/slot-days";
+import { ReviewAnswers } from "@/components/booking/review-answers";
+import { ReviewPart } from "@/components/booking/review-part";
+import { ReviewTeams } from "@/components/booking/review-teams";
+import { ReviewTimes } from "@/components/booking/review-times";
+import { StepActions } from "@/components/booking/step-actions";
 import { StepHeading } from "@/components/booking/step-heading";
-import { TeamSwatch } from "@/components/event/team-swatch";
-import { useFormat } from "@/components/use-format";
-import { zoneName } from "@/lib/zone-name";
 
 import { StepId } from "./form-steps";
-import { ReviewAnswers } from "./review-answers";
-import { ReviewPart } from "./review-part";
-import { StepActions } from "./step-actions";
 import type { Booking } from "./use-booking";
 
 const LIST_CLASS = "flex flex-col gap-3 text-sm";
@@ -27,13 +25,6 @@ export const ReviewStep = ({
 }) => {
   const { answers, choices, details, form, goTo, steps, submission, typed } =
     booking;
-  const format = useFormat();
-  const timeZone = choices.inEventZone ? event.timeZone : localTimeZone;
-  const days = rangesByDay(
-    slotRanges(choices.chosen, event.slotMinutes),
-    timeZone,
-    format
-  );
 
   return (
     <section aria-labelledby="review-heading" className="flex flex-col gap-6">
@@ -86,16 +77,7 @@ export const ReviewStep = ({
             onEdit={() => goTo(StepId.Teams)}
             title="Who you'd like to meet"
           >
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {event.teams.map(({ id, name }, index) =>
-                choices.teamIds.includes(id) ? (
-                  <li className="flex items-center gap-1.5" key={id}>
-                    <TeamSwatch index={index} />
-                    {name}
-                  </li>
-                ) : null
-              )}
-            </ul>
+            <ReviewTeams teamIds={choices.teamIds} teams={event.teams} />
           </ReviewPart>
         ) : null}
         <ReviewPart
@@ -103,17 +85,11 @@ export const ReviewStep = ({
           onEdit={() => goTo(StepId.Times)}
           title="Your times"
         >
-          <p className="text-muted-foreground text-sm">
-            Times in {zoneName(timeZone)}
-          </p>
-          <ul className="flex flex-col gap-1 text-sm">
-            {days.map(({ day, label, times }) => (
-              <li className="flex gap-3 tabular-nums" key={day}>
-                <span className="w-20 shrink-0 font-medium">{label}</span>
-                <span>{times}</span>
-              </li>
-            ))}
-          </ul>
+          <ReviewTimes
+            slotMinutes={event.slotMinutes}
+            slotStarts={choices.chosen}
+            timeZone={choices.inEventZone ? event.timeZone : localTimeZone}
+          />
         </ReviewPart>
       </div>
       {submission.error === null ? null : (

@@ -1,4 +1,4 @@
-import { EventStatus } from "@bmc/models/event";
+import { ChangeScope, EventStatus } from "@bmc/models/event";
 import { GuestStatus } from "@bmc/models/guest";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
@@ -23,7 +23,7 @@ const HOLDING_CHOICES: GuestStatus[] = [
 ];
 
 const isFixed = (status: GuestStatus, event: PublicEvent): boolean =>
-  !event.allowChanges && HOLDING_CHOICES.includes(status);
+  event.changeScope === ChangeScope.Nothing && HOLDING_CHOICES.includes(status);
 
 // After the deadline only those who have booked can change them, if the event lets them.
 const allowsLateChange = (status: GuestStatus, event: PublicEvent): boolean =>
@@ -35,6 +35,19 @@ export const canChangeTimes = (status: GuestStatus, event: PublicEvent) =>
   CHANGEABLE.includes(status) &&
   !isFixed(status, event) &&
   (isTakingChoices(event, new Date()) || allowsLateChange(status, event));
+
+// The released server leaves the scope out, and lets guests change both.
+const FIXED_ANSWERS: ChangeScope[] = [
+  ChangeScope.Nothing,
+  ChangeScope.TimesOnly,
+];
+
+// An invited guest's first answers are not a change. An unassigned guest can choose times again
+// whatever the scope, but their answers follow it.
+export const canChangeAnswers = (status: GuestStatus, event: PublicEvent) =>
+  canChangeTimes(status, event) &&
+  (status === GuestStatus.Invited ||
+    !FIXED_ANSWERS.includes(event.changeScope));
 
 // Nothing to match a meeting to: invited and yet to choose, or none of their times fitted.
 export const needsTimes = ({ meeting, status }: GuestBooking) =>

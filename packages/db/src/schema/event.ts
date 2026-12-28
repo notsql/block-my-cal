@@ -1,4 +1,5 @@
 import {
+  ChangeScope,
   EventAccess,
   EventFormat,
   EventMode,
@@ -22,6 +23,7 @@ export const eventMode = pgEnum("event_mode", EventMode);
 export const eventFormat = pgEnum("event_format", EventFormat);
 export const eventAccess = pgEnum("event_access", EventAccess);
 export const eventStatus = pgEnum("event_status", EventStatus);
+export const changeScope = pgEnum("change_scope", ChangeScope);
 export const videoProvider = pgEnum("video_provider", VideoProvider);
 
 export const event = pgTable(
@@ -51,8 +53,11 @@ export const event = pgTable(
     bulkDeadline: timestamp("bulk_deadline", { withTimezone: true }),
     // Whether guests who have booked can change their times after the deadline.
     allowLateChanges: boolean("allow_late_changes").default(false).notNull(),
-    // The organiser's choice; guests also need a proven address to change a booking.
-    allowChanges: boolean("allow_changes").default(true).notNull(),
+    // The organiser's choice; guests also need a proven address to change a booking. An invited
+    // guest's first answers are always taken.
+    changeScope: changeScope("change_scope")
+      .default(ChangeScope.TimesAndAnswers)
+      .notNull(),
     video: videoProvider("video").default(VideoProvider.None).notNull(),
     // The organiser's own link, for custom video only.
     videoUrl: text("video_url"),

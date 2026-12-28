@@ -26,17 +26,23 @@ interface ChoiceFieldProps<Value extends string> {
   choices: Choice<Value>[];
   // Short choices sit side by side; described ones stack.
   columns?: 1 | 3;
+  description?: string;
   label: string;
+  // Shown this way and out of reach, while the value keeps what was last chosen.
+  lockedTo?: Value;
 }
 
 export const ChoiceField = <Value extends string>({
   choices,
   columns = 1,
+  description,
   label,
+  lockedTo,
 }: ChoiceFieldProps<Value>) => {
   const field = useFieldContext<Value>();
   // Its own, so two forms on show at once never share one.
   const groupId = useId();
+  const isLocked = lockedTo !== undefined;
   const messages = fieldMessages(field.state.meta.errors);
   const handleChange = (value: unknown) => {
     const picked = choices.find((choice) => choice.value === value);
@@ -49,20 +55,24 @@ export const ChoiceField = <Value extends string>({
   return (
     <FieldSet>
       <FieldLegend variant="label">{label}</FieldLegend>
+      {description === undefined ? null : (
+        <FieldDescription>{description}</FieldDescription>
+      )}
       <RadioGroup
         className={cn("gap-2", columns === 3 && "sm:grid-cols-3")}
         name={field.name}
         onValueChange={handleChange}
-        value={field.state.value}
+        value={lockedTo ?? field.state.value}
       >
         {choices.map((choice) => {
           const id = `${groupId}-${choice.value}`;
+          const isDisabled = isLocked || choice.disabled;
 
           return (
             <FieldLabel htmlFor={id} key={choice.value}>
-              <Field data-disabled={choice.disabled} orientation="horizontal">
+              <Field data-disabled={isDisabled} orientation="horizontal">
                 <RadioGroupItem
-                  disabled={choice.disabled}
+                  disabled={isDisabled}
                   id={id}
                   value={choice.value}
                 />

@@ -1,3 +1,4 @@
+import { ChangeScope } from "@bmc/models/event";
 import { Button } from "@bmc/ui/components/button";
 import { FieldGroup } from "@bmc/ui/components/field";
 import { cn } from "@bmc/ui/lib/utils";
@@ -6,12 +7,12 @@ import type { PublicEvent } from "@/components/booking/booking-types";
 import { hasQuestions } from "@/components/booking/form-answers";
 import { PrivacyNote } from "@/components/booking/privacy-note";
 import { QuestionFields } from "@/components/booking/question-fields";
+import { StepActions } from "@/components/booking/step-actions";
 import { StepHeading } from "@/components/booking/step-heading";
 import { FormAlert } from "@/components/form/form-alert";
 
 import { CodeBox } from "./code-box";
 import { DraftOffer } from "./draft-offer";
-import { StepActions } from "./step-actions";
 import type { Booking } from "./use-booking";
 import { VerifiedEmail } from "./verified-email";
 
@@ -71,9 +72,9 @@ export const DetailsStep = ({
           Your details
         </StepHeading>
         <p className="text-muted-foreground text-sm">
-          {event.allowChanges
-            ? "We email you a link to your booking, so you can change it later."
-            : "We email you a link to your booking."}
+          {event.changeScope === ChangeScope.Nothing
+            ? "We email you a link to your booking."
+            : "We email you a link to your booking, so you can change it later."}
         </p>
       </div>
       <FieldGroup

@@ -14,14 +14,12 @@ import {
   icsFile,
   outlookCalendarUrl,
 } from "./calendar-links";
-import type { GuestBooking } from "./guest-booking-types";
-
-type Meeting = NonNullable<GuestBooking["meeting"]>;
+import type { GuestMeeting } from "./guest-booking-types";
 
 const NOT_A_WORD = /[^a-z0-9]+/gu;
 const EDGE_DASHES = /^-|-$/gu;
 
-const entryFor = (eventName: string, meeting: Meeting): CalendarEntry => {
+const entryFor = (eventName: string, meeting: GuestMeeting): CalendarEntry => {
   const online = meeting.format === MeetingFormat.Online;
 
   return {
@@ -44,7 +42,7 @@ export const AddToCalendar = ({
   publicSlug,
 }: {
   eventName: string;
-  meeting: Meeting;
+  meeting: GuestMeeting;
   publicSlug: string;
 }) => {
   const entry = entryFor(eventName, meeting);

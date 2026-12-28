@@ -9,9 +9,9 @@ export const publicEventFixture = (
   overrides: Partial<PublicEvent> = {}
 ): PublicEvent => ({
   access: "open",
-  allowChanges: true,
   allowLateChanges: false,
   bulkDeadline: null,
+  changeScope: "times_and_answers",
   endsOn: "2027-01-23",
   endTime: null,
   form: [],

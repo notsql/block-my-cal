@@ -10,12 +10,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { hashToken } from "../../src/lib/token";
 import {
+  listOpenSlots,
   listSlots,
   placeChoices,
   scheduleWaitingGuests,
 } from "../../src/services/guest-slot.service";
 import type { TestUser } from "../helpers/db";
 import {
+  addToTeams,
   createTestDb,
   insertBlock,
   insertEvent,
@@ -29,9 +31,11 @@ import {
   emailRecipients,
   emailsSent,
   lastEmailedGuest,
+  lastEmailedToken,
   meetingsOf,
   NOW,
-  setAllowChanges,
+  PAST_DAY,
+  setChangeScope,
   setLateChanges,
   setUpBookableEvent,
   slot,
@@ -47,10 +51,11 @@ describe("guest slot service", () => {
   let slug: string;
   let techId: string;
 
-  const setUp = async (values: Partial<NewEvent> = {}) => {
+  const setUp = async (values: Partial<NewEvent> = {}, freeDay?: string) => {
     ({ alice, eventId, slug, techId, host } = await setUpBookableEvent(
       db,
-      values
+      values,
+      freeDay
     ));
   };
 
@@ -210,6 +215,174 @@ describe("guest slot service", () => {
       });
 
       expect(await list()).toEqual([slot("02:00"), slot("02:30")]);
+    });
+  });
+
+  describe("listOpenSlots", () => {
+    const listOpen = async (now = NOW, teamIds = [techId]) =>
+      await listOpenSlots(db, { slug, teamIds, now });
+
+    it("lists nothing while the teams have any free time", async () => {
+      await setUp();
+      const design = await insertTeam(db, eventId, "Design");
+
+      expect(await listOpen()).toEqual([]);
+      // Nobody is on Design.
+      expect(await listOpen(NOW, [design.id])).not.toEqual([]);
+    });
+
+    it("lists the working hours of each day in the event's own zone, across a clock change", async () => {
+      const before = "2027-03-27";
+      const after = "2027-03-28";
+      await setUp(
+        {
+          timeZone: "Europe/London",
+          startsOn: before,
+          endsOn: after,
+          startTime: "09:00",
+          endTime: "10:15",
+        },
+        PAST_DAY
+      );
+
+      // London is on UTC until 28 March, then an hour ahead of it.
+      expect(await listOpen()).toEqual([
+        slot("09:00", before),
+        slot("09:30", before),
+        slot("08:00", after),
+        slot("08:30", after),
+      ]);
+    });
+
+    it("lists the whole of the event's days without working hours, from now until it is over", async () => {
+      await setUp({ startsOn: "2027-01-11", endsOn: "2027-01-11" }, PAST_DAY);
+
+      const all = await listOpen();
+
+      // 11 January in Singapore runs from 16:00Z the day before.
+      expect(all).toHaveLength(48);
+      expect(all[0]).toEqual(slot("16:00", "2027-01-10"));
+      expect(all.at(-1)).toEqual(slot("15:30"));
+      expect(await listOpen(slot("14:45"))).toEqual([
+        slot("15:00"),
+        slot("15:30"),
+      ]);
+      expect(await listOpen(slot("16:00"))).toEqual([]);
+    });
+
+    it.each([
+      {
+        from: "the first day of an event yet to start",
+        now: NOW,
+        first: "2027-01-11",
+        last: "2027-01-24",
+        days: 14,
+      },
+      {
+        // 01:00 on 20 January in Singapore.
+        from: "today in the event's zone once it has started",
+        now: slot("17:00", "2027-01-19"),
+        first: "2027-01-20",
+        last: "2027-02-02",
+        days: 14,
+      },
+      {
+        from: "today even when its times have passed",
+        now: slot("01:15", "2027-01-20"),
+        first: "2027-01-21",
+        last: "2027-02-02",
+        days: 13,
+      },
+    ])(
+      "stops after 14 days without an end date, counting from $from",
+      async ({ now, first, last, days }) => {
+        await setUp(
+          { endsOn: null, startTime: "09:00", endTime: "09:30" },
+          PAST_DAY
+        );
+
+        const open = await listOpen(now);
+
+        expect(open).toHaveLength(days);
+        expect(open[0]).toEqual(slot("01:00", first));
+        expect(open.at(-1)).toEqual(slot("01:00", last));
+      }
+    );
+
+    it("refuses what listSlots refuses", async () => {
+      const deadline = new Date("2027-01-10T12:00:00Z");
+      await setUp({ bulkDeadline: deadline, maxTeams: 1 }, PAST_DAY);
+      const design = await insertTeam(db, eventId, "Design");
+
+      await expect(listOpen(deadline)).rejects.toMatchObject(DEADLINE_PASSED);
+      await expect(listOpen(NOW, [techId, design.id])).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+      await expect(listOpen(NOW, [newId("team")])).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: "[guestSlot] Team not found",
+      });
+      await db.update(event).set({ status: "draft" });
+      await expect(listOpen()).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("the times for a guest who has a draft meeting", () => {
+    const list = async (token?: string, teamIds = [techId]) =>
+      await listSlots(db, { slug, teamIds, now: NOW, token });
+    const listOpen = async (token?: string, teamIds = [techId]) =>
+      await listOpenSlots(db, { slug, teamIds, now: NOW, token });
+
+    const book = async (email: string) => {
+      await submitAs(db, {
+        slug,
+        email,
+        teamIds: [techId],
+        slotStarts: [slot("01:00")],
+      });
+
+      return await lastEmailedToken(db);
+    };
+
+    // One slot in the whole event, 01:00Z, when the host is free.
+    const setUpOneSlot = async (values: Partial<NewEvent> = {}) => {
+      await setUp({
+        startsOn: "2027-01-11",
+        endsOn: "2027-01-11",
+        startTime: "09:00",
+        endTime: "09:30",
+        ...values,
+      });
+    };
+
+    it("count the time they hold as free, for their own link only", async () => {
+      await setUpOneSlot();
+      const token = await book("gina@example.com");
+
+      expect(await list(token)).toEqual([slot("01:00")]);
+      expect(await listOpen(token)).toEqual([]);
+      for (const other of [undefined, "tok_unknown"]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one link after another.
+        expect(await list(other)).toEqual([]);
+        expect(await listOpen(other)).toEqual([slot("01:00")]);
+      }
+      // Looking does not take them out of it.
+      expect(await meetingsOf(db, eventId)).toMatchObject([
+        { startsAt: slot("01:00"), meetingGuests: [{}] },
+      ]);
+    });
+
+    it("keep the host busy with a group meeting others are still in", async () => {
+      await setUpOneSlot({ groupCap: 2 });
+      const design = await insertTeam(db, eventId, "Design");
+      await addToTeams(db, host.id, [design.id]);
+      const token = await book("gina@example.com");
+      await book("hal@example.com");
+
+      // Their seat is free again, but the host cannot also meet them for Design.
+      expect(await list(token)).toEqual([slot("01:00")]);
+      expect(await list(token, [design.id])).toEqual([]);
+      expect(await listOpen(token, [design.id])).toEqual([slot("01:00")]);
     });
   });
 
@@ -557,7 +730,7 @@ describe("guest slot service", () => {
         it("sends no link when guests cannot change a booking at all", async () => {
           const { text } = await scheduleLate(async () => {
             await setLateChanges(db, true);
-            await setAllowChanges(db, false);
+            await setChangeScope(db, "nothing");
           });
 
           expect(text).not.toMatch(TOKEN_IN_LINK);

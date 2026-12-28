@@ -38,7 +38,7 @@ const SHELL_ROUTES: readonly { outputPath: string; pattern: RegExp }[] = [
   { pattern: /^\/login\/?$/u, outputPath: SHELL_PATHS.login },
   { pattern: /^\/welcome\/?$/u, outputPath: SHELL_PATHS.welcome },
   { pattern: /^\/book\/[^/]+\/?$/u, outputPath: SHELL_PATHS.book },
-  { pattern: /^\/g\/[^/]+\/?$/u, outputPath: SHELL_PATHS.guest },
+  { pattern: /^\/g\/[^/]+(?:\/answers)?\/?$/u, outputPath: SHELL_PATHS.guest },
   { pattern: /^\/invite\/[^/]+\/?$/u, outputPath: SHELL_PATHS.invite },
   { pattern: /^\/events(?:\/.*)?$/u, outputPath: SHELL_PATHS.app },
   { pattern: /^\/account\/?$/u, outputPath: SHELL_PATHS.app },

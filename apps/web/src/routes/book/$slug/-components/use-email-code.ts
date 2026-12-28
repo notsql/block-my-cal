@@ -11,6 +11,12 @@ interface Address {
   proof?: string;
 }
 
+// What a right code gave: the form to fill in, or the booking the address already has.
+interface Verified {
+  // Opens the booking.
+  bookingToken: string | null;
+}
+
 const NEW_ADDRESS: Address = { draft: null, isSettled: false };
 
 // The same for every way of typing one address.
@@ -45,20 +51,30 @@ export const useEmailCode = (slug: string) => {
     forgetProof(email);
   };
 
-  // Says whether the address is now verified. Any answer is ignored once the guest has gone back
-  // to the email.
-  const verify = async (email: string, code: string): Promise<boolean> => {
+  // Null once the guest has gone back to the email, as any answer is then ignored. An address
+  // with a booking is not kept as verified, so the form never opens for it.
+  const verify = async (
+    email: string,
+    code: string
+  ): Promise<Verified | null> => {
     const askedAt = unlocks.current;
 
     try {
-      const { draft, proof } = await client.guestBooking.verifyCode({
-        slug,
-        email,
-        code,
-      });
+      const { draft, hasBooking, proof } = await client.guestBooking.verifyCode(
+        {
+          slug,
+          email,
+          code,
+        }
+      );
 
       if (unlocks.current !== askedAt) {
-        return false;
+        return null;
+      }
+
+      // Left out by a server older than this page.
+      if (hasBooking) {
+        return { bookingToken: proof };
       }
 
       update(email, ({ isSettled }) => ({
@@ -67,10 +83,10 @@ export const useEmailCode = (slug: string) => {
         proof,
       }));
 
-      return true;
+      return { bookingToken: null };
     } catch (error) {
       if (unlocks.current !== askedAt) {
-        return false;
+        return null;
       }
 
       throw error;

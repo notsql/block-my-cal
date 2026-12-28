@@ -1,4 +1,5 @@
 import {
+  ChangeScope,
   EventAccess,
   EventFormat,
   EventMode,
@@ -10,9 +11,9 @@ import type { PublicEvent } from "@/components/booking/booking-types";
 // A made-up event for the landing page's picture of the booking page; not real data.
 export const SAMPLE_EVENT: PublicEvent = {
   access: EventAccess.Open,
-  allowChanges: true,
   allowLateChanges: false,
   bulkDeadline: null,
+  changeScope: ChangeScope.TimesAndAnswers,
   endsOn: "2027-01-15",
   endTime: null,
   form: [],

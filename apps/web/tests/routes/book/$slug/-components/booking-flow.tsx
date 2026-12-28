@@ -53,13 +53,13 @@ export const renderBooking = async (
   };
 
   // Booking takes the guest to their own page.
-  const waitForOwnPage = async () => {
+  const waitForOwnPage = async (token = NEW_TOKEN) => {
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/g/${NEW_TOKEN}`);
+      expect(router.state.location.pathname).toBe(`/g/${token}`);
     });
   };
 
-  return { changeEvent, failRefetch, waitForOwnPage };
+  return { changeEvent, failRefetch, router, waitForOwnPage };
 };
 
 export const type = (control: HTMLElement, value: string) => {

@@ -29,6 +29,14 @@ export const EventStatus = {
 } as const;
 export type EventStatus = (typeof EventStatus)[keyof typeof EventStatus];
 
+// What guests may change in a booking, where their address is proven. Teams count as times.
+export const ChangeScope = {
+  Nothing: "nothing",
+  TimesOnly: "times_only",
+  TimesAndAnswers: "times_and_answers",
+} as const;
+export type ChangeScope = (typeof ChangeScope)[keyof typeof ChangeScope];
+
 const MAX_NAME_LENGTH = 200;
 const MIN_SLOT_MINUTES = 5;
 const MAX_SLOT_MINUTES = 480;
@@ -123,8 +131,9 @@ export const eventSettingsShape = {
   endTime: clockTimeSchema.nullable(),
   // What guests read once they have booked. Empty for no message.
   thankYouMessage: formMessageSchema,
-  // Whether guests can change a booking, where their address is proven.
-  allowChanges: z.boolean(),
+  // What guests can change in a booking, where their address is proven. Left out by an older web
+  // app: what is stored then stays.
+  changeScope: z.enum(ChangeScope).optional(),
 };
 
 interface EventSpan {
@@ -159,11 +168,11 @@ export type EventSettings = z.infer<typeof eventSettingsSchema>;
 // What a guest sees on the booking page, with the teams to choose from.
 export interface PublicEvent {
   access: EventAccess;
-  // Whether guests really can change a booking: the organiser allows it and their address is
-  // proven.
-  allowChanges: boolean;
   allowLateChanges: boolean;
   bulkDeadline: Date | null;
+  // What guests really can change: nothing, whatever the organiser chose, unless their address
+  // is proven.
+  changeScope: ChangeScope;
   endsOn: string | null;
   // "HH:mm", when each day's working hours end; null for no limit.
   endTime: string | null;

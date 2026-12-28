@@ -12,7 +12,6 @@ import {
   findEventBySlug,
   requiresVerification,
 } from "./event.service";
-import { hasGuestWithEmail } from "./guest.service";
 import { assertTakingChoices } from "./guest-slot.service";
 import { enqueueEmail } from "./job.service";
 
@@ -196,10 +195,6 @@ export const verifyEmailCode = async (
 
   if (tried.proofHash === null) {
     throw moduleError(MODULE, "BAD_REQUEST", "That code is not right");
-  }
-
-  if (await hasGuestWithEmail(db, found.id, email)) {
-    throw alreadyBooked();
   }
 
   return { eventId: found.id, proof };

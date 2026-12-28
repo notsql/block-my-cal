@@ -1,4 +1,5 @@
 import { FieldError } from "@bmc/ui/components/field";
+import { useNavigate } from "@tanstack/react-router";
 
 import { StepHeading } from "@/components/booking/step-heading";
 import { useCodeEntry } from "@/components/form/use-code-entry";
@@ -27,6 +28,8 @@ export const CodeBox = ({
   onChangeEmail: () => void;
   onVerified: () => void;
 }) => {
+  const navigate = useNavigate();
+
   const sendAgain = async (): Promise<string | null> => {
     try {
       await emailCode.send(email);
@@ -39,9 +42,23 @@ export const CodeBox = ({
 
   const check = async (code: string): Promise<AuthFailure | null> => {
     try {
-      if (await emailCode.verify(email, code)) {
-        onVerified();
+      const verified = await emailCode.verify(email, code);
+
+      if (verified === null) {
+        return null;
       }
+
+      if (verified.bookingToken !== null) {
+        await navigate({
+          to: "/g/$token",
+          params: { token: verified.bookingToken },
+          replace: true,
+        });
+
+        return null;
+      }
+
+      onVerified();
 
       return null;
     } catch (failure) {

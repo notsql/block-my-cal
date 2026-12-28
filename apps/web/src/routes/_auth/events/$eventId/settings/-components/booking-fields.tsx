@@ -1,5 +1,5 @@
 import { AccessField } from "@/components/event-settings/access-field";
-import { AllowChangesField } from "@/components/event-settings/allow-changes-field";
+import { ChangeScopeField } from "@/components/event-settings/change-scope-field";
 import { DraftingFields } from "@/components/event-settings/drafting-fields";
 import { EmailRulesFields } from "@/components/event-settings/email-rules-fields";
 import { eventDefaults } from "@/components/event-settings/event-form-options";
@@ -17,7 +17,7 @@ export const BookingFields = withForm({
         <EmailRulesFields form={form} />
       </SettingsSection>
       <SettingsSection title="Guest choices">
-        <AllowChangesField form={form} />
+        <ChangeScopeField form={form} />
         <MaxTeamsField form={form} />
       </SettingsSection>
       <SettingsSection title="Drafts and deadline">

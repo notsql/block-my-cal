@@ -390,19 +390,6 @@ describe("guest email codes", () => {
       expect((await verify(second)).proof).not.toBe("");
       expect(await storedEmails()).toEqual([GINA]);
     });
-
-    it("says an address has already booked only once the code is right", async () => {
-      await insertGuest(db, { eventId: booked.eventId, email: GINA });
-      const code = await sendAndRead();
-
-      await expect(verify(notThis(code))).rejects.toMatchObject(WRONG_CODE);
-      await expect(verify(code)).rejects.toMatchObject({
-        code: "CONFLICT",
-        message: expect.stringContaining(
-          "This email has already booked; use the link we sent to it"
-        ),
-      });
-    });
   });
 
   describe("submitBooking", () => {

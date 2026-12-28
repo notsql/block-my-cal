@@ -3,12 +3,8 @@ import type { ReactNode } from "react";
 
 import { useFormat } from "@/components/use-format";
 
+import { counted } from "./counted";
 import { groupSlotsByDay } from "./slot-days";
-
-const plural = new Intl.PluralRules("en-GB");
-
-const counted = (count: number, word: string): string =>
-  `${count} ${word}${plural.select(count) === "one" ? "" : "s"}`;
 
 // "3 times on 2 days": short enough to share a phone-width row with the buttons.
 const pickedSummary = (times: number, days: number): string => {

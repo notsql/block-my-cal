@@ -1,9 +1,9 @@
 import { EventAccess, EventStatus } from "@bmc/models/event";
+import { BookingLayout } from "@/components/booking/booking-layout";
 import { BookingNotice } from "@/components/booking/booking-notice";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { isTakingChoices } from "@/components/booking/slot-days";
 import { BookingForm } from "./booking-form";
-import { BookingLayout } from "./booking-layout";
 
 export const BookingBody = ({
   event,

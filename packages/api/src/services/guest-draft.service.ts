@@ -2,12 +2,11 @@ import type { Database } from "@bmc/db";
 import { guest } from "@bmc/db/schema/guest";
 import type { GuestDraft } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { guestDraftSavedEmail } from "../emails/guest-draft-saved";
 import { newToken } from "../lib/token";
 import { eventNotFound, findEvent, lockEvent } from "./event.service";
-import { replaceTeamsAndTimes } from "./guest.service";
+import { hasGuestWithEmail, replaceTeamsAndTimes } from "./guest.service";
 import { saveDraftAnswers } from "./guest-answer.service";
 import {
   alreadyBooked,
@@ -17,7 +16,6 @@ import {
   verifyEmailCode,
 } from "./guest-email-code.service";
 import { assertTakingChoices, findPublicEvent } from "./guest-slot.service";
-import { enqueueEmail } from "./job.service";
 import { listTeams } from "./team.service";
 
 // What somebody filled in on an event's open link and saved for later, reached again by
@@ -59,7 +57,7 @@ const findDraft = async (
 const upsertDraft = async (
   db: Database,
   draft: { email: string; eventId: string; name: string }
-): Promise<{ id: string; isNew: boolean } | undefined> => {
+): Promise<{ id: string } | undefined> => {
   // The token is thrown away, so no link opens a draft.
   const { hash } = await newToken();
   const [saved] = await db
@@ -70,23 +68,33 @@ const upsertDraft = async (
       set: { name: draft.name },
       setWhere: eq(guest.status, GuestStatus.Draft),
     })
-    // Postgres sets xmax on a row it updated, and leaves it 0 on one it inserted.
-    .returning({ id: guest.id, isNew: sql<boolean>`xmax = 0` });
+    .returning({ id: guest.id });
 
   return saved;
 };
 
-// Entering the code proves the address, which is what gives its draft back.
+// Entering the code proves the address, which is what gives its draft back. An address that is
+// already a guest's has no draft: the proof opens its booking instead.
 export const verifyCodeForDraft = async (
   db: Database,
   request: { code: string; email: string; now: Date; slug: string }
-): Promise<{ draft: GuestDraft | null; proof: string }> => {
+): Promise<{
+  draft: GuestDraft | null;
+  hasBooking: boolean;
+  proof: string;
+}> => {
   const { eventId, proof } = await verifyEmailCode(db, request);
 
-  return { draft: await findDraft(db, eventId, request.email), proof };
+  if (await hasGuestWithEmail(db, eventId, request.email)) {
+    return { draft: null, hasBooking: true, proof };
+  }
+
+  const draft = await findDraft(db, eventId, request.email);
+
+  return { draft, hasBooking: false, proof };
 };
 
-// Replaces the address's draft. The first one emails them the way back to it.
+// Replaces the address's draft.
 export const saveDraft = async (
   db: Database,
   request: GuestDraft & {
@@ -94,7 +102,6 @@ export const saveDraft = async (
     now: Date;
     proof: string;
     slug: string;
-    webUrl: string;
   }
 ): Promise<void> => {
   const { answers, email, name, slotStarts, teamIds } = request;
@@ -134,19 +141,6 @@ export const saveDraft = async (
       slotStarts: [...new Set(slotStarts.map((start) => start.getTime()))].map(
         (start) => new Date(start)
       ),
-    });
-
-    if (!saved.isNew) {
-      return;
-    }
-
-    await enqueueEmail(tx, {
-      ...guestDraftSavedEmail({
-        eventName: current.name,
-        link: `${request.webUrl}/book/${request.slug}`,
-      }),
-      fromNotcal: true,
-      to: email,
     });
   });
 };

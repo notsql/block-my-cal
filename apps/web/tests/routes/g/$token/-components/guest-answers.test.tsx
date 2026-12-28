@@ -1,9 +1,9 @@
 import type { FormAnswer, FormItem } from "@bmc/models/form-item";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { PublicEvent } from "@/components/booking/booking-types";
 import type { GuestBooking } from "@/routes/g/$token/-components/guest-booking-types";
-import { GuestBookingView } from "@/routes/g/$token/-components/guest-booking-view";
 
 import {
   aboutYou,
@@ -18,27 +18,26 @@ import {
   calls,
   resetCalls,
 } from "../../../../components/booking/guest-orpc-mock";
-import { getMessage } from "../../../../components/booking/message-queries";
-import {
-  publicEventFixture,
-  SLUG,
-  SOFTWARE,
-} from "../../../../components/booking/public-event-fixture";
+import { publicEventFixture } from "../../../../components/booking/public-event-fixture";
 import {
   follows,
   hasFocus,
   isChecked,
   isInvalid,
-  keepsLineBreaks,
   question,
 } from "../../../../components/booking/question-queries";
-import { renderWithRouter } from "../../../../render-with-router";
+import {
+  guestBookingFixture,
+  openGuestPage,
+  press,
+  SENT_MEETING,
+  TEN,
+  TOKEN,
+} from "../guest-page";
 
-const { toast } = vi.hoisted(() => ({
+vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
-
-vi.mock("sonner", () => ({ toast }));
 
 vi.mock(
   "@/utils/orpc",
@@ -46,15 +45,19 @@ vi.mock(
     (await import("../../../../components/booking/guest-orpc-mock")).orpcMock
 );
 
-const TOKEN = "tok_abc";
-const TEN = new Date("2027-01-09T02:00:00Z");
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => "Asia/Singapore",
+}));
+
 const TEN_LABEL = "Sat 09/01, 10:00 to 10:30";
 const BLANK = "Answer this question";
-const YOUR_TIMES = /^Your times/u;
+const ANSWERS_LINK = /^Your answers/u;
+const ANY_HEADING = /^H[1-6]$/u;
+const ANSWERS_PATH = `/g/${TOKEN}/answers`;
 
 const FORM = [
   studentNumber(),
-  aboutYou({ description: "So we can place you." }),
+  aboutYou(),
   motivation(),
   year(),
   diet(),
@@ -68,171 +71,117 @@ const ANSWERS: FormAnswer[] = [
   { itemId: driver().id, value: false },
 ];
 
-const renderBooking = (
+const answered = (
   overrides: Partial<GuestBooking> = {},
-  form: FormItem[] = FORM
+  event: Partial<PublicEvent> = {}
+) =>
+  guestBookingFixture({
+    answers: ANSWERS,
+    event: publicEventFixture({ form: FORM, ...event }),
+    ...overrides,
+  });
+
+const openAnswers = async (booking = answered()) => {
+  calls.getMine.mockResolvedValue(booking);
+  const page = await openGuestPage("/answers");
+  await screen.findByRole("heading", { name: "Your answers" });
+
+  return page;
+};
+
+const startEditing = async (
+  form: FormItem[] = FORM,
+  answers: FormAnswer[] = ANSWERS
 ) => {
-  const event = publicEventFixture({ form });
+  const page = await openAnswers(answered({ answers }, { form }));
+  press("Edit answers");
+  await screen.findByRole("button", { name: "Save" });
 
-  renderWithRouter(
-    <GuestBookingView
-      booking={{
-        answers: ANSWERS,
-        email: "grace@example.com",
-        event,
-        eventName: event.name,
-        meeting: null,
-        name: "Grace Hopper",
-        publicSlug: SLUG,
-        slotStarts: [TEN],
-        status: "submitted",
-        teamIds: [SOFTWARE],
-        ...overrides,
-      }}
-      event={event}
-      localTimeZone="Asia/Singapore"
-      token={TOKEN}
-    />
+  return page;
+};
+
+const answerTo = (label: string) =>
+  screen.getAllByRole("term").find(({ textContent }) => textContent === label)
+    ?.nextElementSibling?.textContent;
+
+const queryEditAnswers = () =>
+  screen.queryByRole("button", { name: "Edit answers" });
+
+const invitedWith = (form: FormItem[]) =>
+  answered(
+    { answers: [], name: "", slotStarts: [], status: "invited" },
+    { form }
   );
-};
-
-const press = (name: string) => {
-  fireEvent.click(screen.getByRole("button", { name }));
-};
-
-const viewSent = async () => {
-  fireEvent.click(
-    await screen.findByRole("button", { name: "View what you sent" })
-  );
-  await screen.findByRole("heading", { name: YOUR_TIMES });
-};
-
-const startChanging = async () => {
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Change times or answers" })
-  );
-  // The picked time counts once the times on offer have loaded.
-  await screen.findByRole("button", { name: TEN_LABEL });
-};
 
 describe("a guest's answers", () => {
   beforeEach(() => {
     resetCalls();
     calls.slots.mockResolvedValue([TEN]);
-    toast.success.mockReset();
   });
 
-  describe("on the summary", () => {
-    it("are listed after the times", async () => {
-      renderBooking();
-      await viewSent();
+  it("have a page of their own, which the browser's Back leaves", async () => {
+    calls.getMine.mockResolvedValue(answered());
+    const { router } = await openGuestPage();
+    const link = await screen.findByRole("link", { name: ANSWERS_LINK });
+    expect(link.textContent).toContain("4 answers");
+    expect(screen.queryByText("A0123456X")).toBeNull();
 
-      const heading = await screen.findByRole("heading", {
-        name: "Your answers",
-      });
-      expect(
-        follows(screen.getByRole("heading", { name: YOUR_TIMES }), heading)
-      ).toBe(true);
+    fireEvent.click(link);
 
-      const answerTo = (label: string) => {
-        const term = screen
-          .getAllByRole("term")
-          .find(({ textContent }) => textContent === label);
-        const answer = term?.nextElementSibling;
+    const heading = await screen.findByRole("heading", {
+      name: "Your answers",
+    });
+    expect(router.state.location.pathname).toBe(ANSWERS_PATH);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(heading);
+    });
+    expect(screen.queryByText("Sat 09/01")).toBeNull();
 
-        expect(answer?.tagName).toBe("DD");
-
-        return answer as HTMLElement;
-      };
-
-      expect(answerTo("Student number").textContent).toBe("A0123456X");
-      expect(answerTo("Why robotics?").textContent).toBe("I like\nrobots");
-      expect(keepsLineBreaks(answerTo("Why robotics?"))).toBe(true);
-      expect(answerTo("Dietary needs").textContent).toBe("Vegan, Halal");
-      expect(answerTo("Can you drive?").textContent).toBe("No");
-      expect(screen.queryByText("Year of study")).toBeNull();
+    act(() => {
+      router.history.back();
     });
 
-    it("say Yes for a yes", async () => {
-      renderBooking({ answers: [{ itemId: driver().id, value: true }] });
-      await viewSent();
-
-      await screen.findByRole("heading", { name: "Your answers" });
-      screen.getByText("Yes");
-    });
-
-    it("are left out when none were given", async () => {
-      renderBooking({ answers: [] });
-
-      await viewSent();
-      expect(
-        screen.queryByRole("heading", { name: "Your answers" })
-      ).toBeNull();
-    });
+    await screen.findByRole("heading", { name: "We have your times" });
+    fireEvent.click(screen.getByRole("link", { name: ANSWERS_LINK }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Back to your booking" })
+    );
+    await screen.findByRole("heading", { name: "We have your times" });
   });
 
-  describe("while changing them", () => {
-    it("come before the teams and times", async () => {
-      renderBooking();
-      await startChanging();
+  it("are grouped by section, with every question", async () => {
+    await openAnswers();
 
-      screen.getByRole("heading", { name: "Change your times or answers" });
-      screen.getByText("What you save replaces what you gave before.");
-      screen.getByText("So we can place you.");
+    const number = screen.getByText("Student number");
+    const section = screen.getByRole("heading", { name: "About you" });
+    expect(follows(number, section)).toBe(true);
+    expect(follows(section, screen.getByText("Why robotics?"))).toBe(true);
+    expect(answerTo("Student number")).toBe("A0123456X");
+    expect(answerTo("Why robotics?")).toBe("I like\nrobots");
+    expect(answerTo("Year of study")).toBe("No answer");
+    expect(answerTo("Dietary needs")).toBe("Vegan, Halal");
+    expect(answerTo("Can you drive?")).toBe("No");
+  });
 
-      const who = screen.getByRole("heading", {
-        name: "Who would you like to meet?",
+  it("are not on the booking when the form asks nothing", async () => {
+    calls.getMine.mockResolvedValue(
+      answered({ answers: [] }, { form: [aboutYou()] })
+    );
+    await openGuestPage();
+
+    await screen.findByRole("region", { name: "Your times" });
+    expect(screen.queryByRole("link", { name: ANSWERS_LINK })).toBeNull();
+  });
+
+  describe("while editing them", () => {
+    it("are the only thing asked for, and saved by themselves", async () => {
+      const { router } = await startEditing();
+      await waitFor(() => {
+        expect(document.activeElement?.tagName).toMatch(ANY_HEADING);
       });
-      const when = screen.getByRole("heading", { name: "When are you free?" });
-      const inOrder = [
-        question("textbox", "Student number"),
-        screen.getByRole("heading", { name: "About you" }),
-        question("textbox", "Why robotics?"),
-        question("radiogroup", "Can you drive?"),
-        who,
-        when,
-      ];
-      expect(
-        inOrder.every((element, index) => {
-          const before = inOrder[index - 1];
-
-          return before === undefined || follows(before, element);
-        })
-      ).toBe(true);
-      expect(who.textContent).toBe("1Who would you like to meet?");
-      expect(when.textContent).toBe("2When are you free?");
-    });
-
-    it("show a section's description formatted, muted and small", async () => {
-      renderBooking({}, [
-        aboutYou({
-          description: "**Bring** your\n- [card](https://example.com/card)",
-        }),
-        motivation(),
-      ]);
-      await startChanging();
-
-      const shown = getMessage("Bring your\ncard");
-      expect(within(shown).getByRole("strong").textContent).toBe("Bring");
-      within(shown).getByRole("listitem");
-      const link = within(shown).getByRole("link", { name: "card" });
-      expect(link.getAttribute("href")).toBe("https://example.com/card");
-      expect(link.getAttribute("target")).toBe("_blank");
-      expect(link.closest("[inert]")).toBeNull();
-      expect(shown.closest(".text-muted-foreground")).not.toBeNull();
-      expect(shown.closest(".text-sm")).not.toBeNull();
-    });
-
-    it("start from the ones saved, and are saved with the times", async () => {
-      renderBooking();
-      await startChanging();
-
+      expect(screen.queryByRole("button", { name: TEN_LABEL })).toBeNull();
       const number = question("textbox", "Student number");
       expect(number).toHaveProperty("value", "A0123456X");
-      expect(question("textbox", "Why robotics?")).toHaveProperty(
-        "value",
-        "I like\nrobots"
-      );
       expect(isChecked(screen.getByRole("checkbox", { name: "Vegan" }))).toBe(
         true
       );
@@ -240,95 +189,151 @@ describe("a guest's answers", () => {
 
       fireEvent.change(number, { target: { value: "B7654321Y" } });
       fireEvent.click(screen.getByRole("radio", { name: "Second" }));
-      press("Save changes");
+      const saved: FormAnswer[] = [
+        { itemId: studentNumber().id, value: "B7654321Y" },
+        { itemId: motivation().id, value: "I like\nrobots" },
+        { itemId: year().id, value: "Second" },
+        { itemId: diet().id, value: ["Vegan", "Halal"] },
+        { itemId: driver().id, value: false },
+      ];
+      calls.getMine.mockResolvedValue(answered({ answers: saved }));
+      press("Save");
 
-      await waitFor(() => {
-        expect(toast.success).toHaveBeenCalledWith("Changes saved");
-      });
-      expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
-        token: TOKEN,
-        teamIds: [SOFTWARE],
-        slotStarts: [TEN],
-        answers: [
-          { itemId: studentNumber().id, value: "B7654321Y" },
-          { itemId: motivation().id, value: "I like\nrobots" },
-          { itemId: year().id, value: "Second" },
-          { itemId: diet().id, value: ["Vegan", "Halal"] },
-          { itemId: driver().id, value: false },
-        ],
-      });
-      await screen.findByRole("heading", { name: "We have your times" });
-    });
-
-    it("can be left as they were", async () => {
-      renderBooking();
-      await startChanging();
-
-      press("Keep what I have");
-
-      await screen.findByRole("heading", { name: "We have your times" });
-      expect(calls.changeSlots).not.toHaveBeenCalled();
-    });
-
-    it("must cover the required questions", async () => {
-      renderBooking({ answers: [] }, [
-        studentNumber(),
-        aboutYou(),
-        year({ required: true }),
+      const edit = await screen.findByRole("button", { name: "Edit answers" });
+      expect(calls.changeAnswers.mock.calls).toEqual([
+        [{ answers: saved, token: TOKEN }],
       ]);
-      await startChanging();
-
-      press("Save changes");
-
-      await screen.findByText(BLANK);
-      const choice = question("radiogroup", "Year of study");
-      expect(isInvalid(choice)).toBe(true);
-      await waitFor(() => {
-        expect(hasFocus(choice)).toBe(true);
-      });
       expect(calls.changeSlots).not.toHaveBeenCalled();
+      expect(answerTo("Student number")).toBe("B7654321Y");
+      expect(router.state.location.pathname).toBe(ANSWERS_PATH);
+      await waitFor(() => {
+        expect(document.activeElement).toBe(edit);
+      });
+    });
 
-      fireEvent.click(screen.getByRole("radio", { name: "Third" }));
-      expect(screen.queryByText(BLANK)).toBeNull();
-      press("Save changes");
+    it("are left as they were by Back", async () => {
+      await startEditing();
+      fireEvent.change(question("textbox", "Student number"), {
+        target: { value: "B7654321Y" },
+      });
+
+      press("Back");
+
+      const edit = await screen.findByRole("button", { name: "Edit answers" });
+      expect(answerTo("Student number")).toBe("A0123456X");
+      expect(calls.changeAnswers).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(document.activeElement).toBe(edit);
+      });
+
+      press("Edit answers");
+      await screen.findByRole("button", { name: "Save" });
+      expect(question("textbox", "Student number")).toHaveProperty(
+        "value",
+        "A0123456X"
+      );
+    });
+
+    it.each<[string, FormItem, string, string]>([
+      ["be given when required", studentNumber({ required: true }), "", BLANK],
+      [
+        "fit their format",
+        studentNumber({ pattern: STUDENT_PATTERN }),
+        "12345",
+        "Enter it like A0000000A",
+      ],
+    ])("must %s", async (_case, item, value, problem) => {
+      await startEditing([item]);
+      const number = question("textbox", "Student number");
+      fireEvent.change(number, { target: { value } });
+
+      press("Save");
+
+      await screen.findByText(problem);
+      expect(isInvalid(number)).toBe(true);
+      await waitFor(() => {
+        expect(hasFocus(number)).toBe(true);
+      });
+      expect(calls.changeAnswers).not.toHaveBeenCalled();
+    });
+
+    it("show one of the guest's own as Other, and save it again", async () => {
+      const answers: FormAnswer[] = [
+        { itemId: year().id, value: "Exchange" },
+        { itemId: diet().id, value: ["Vegan", "Kosher"] },
+      ];
+      await startEditing(
+        [year({ allowOther: true }), diet({ allowOther: true })],
+        answers
+      );
+
+      expect(
+        screen.getByRole("textbox", { name: "Other answer to Year of study" })
+      ).toHaveProperty("value", "Exchange");
+      expect(
+        screen.getByRole("textbox", { name: "Other answer to Dietary needs" })
+      ).toHaveProperty("value", "Kosher");
+      press("Save");
 
       await waitFor(() => {
-        expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({
-          answers: [{ itemId: year().id, value: "Third" }],
+        expect(calls.changeAnswers.mock.calls[0]?.[0]).toMatchObject({
+          answers,
         });
       });
     });
   });
 
-  it("must fit their format before they are saved again", async () => {
-    renderBooking({}, [studentNumber({ pattern: STUDENT_PATTERN })]);
-    await startChanging();
-    const number = question("textbox", "Student number");
-    fireEvent.change(number, { target: { value: "12345" } });
+  it.each<[string, Partial<GuestBooking>, Partial<PublicEvent>]>([
+    ["only times can be changed", {}, { changeScope: "times_only" }],
+    [
+      "only times can be changed, even when no meeting fitted",
+      { status: "unassigned" },
+      { changeScope: "times_only" },
+    ],
+    ["nothing can be changed", {}, { changeScope: "nothing" }],
+    [
+      "nothing can be changed, even when no meeting fitted",
+      { status: "unassigned" },
+      { changeScope: "nothing" },
+    ],
+    ["the event is closed", {}, { status: "closed" }],
+    ["the meeting is sent", { meeting: SENT_MEETING, status: "sent" }, {}],
+  ])("can be read but not edited when %s", async (_case, booking, event) => {
+    await openAnswers(answered(booking, event));
 
-    press("Save changes");
+    expect(answerTo("Student number")).toBe("A0123456X");
+    expect(queryEditAnswers()).toBeNull();
+  });
 
-    await screen.findByText("Enter it like A0000000A");
-    expect(isInvalid(number)).toBe(true);
+  it("can be edited when no meeting fitted", async () => {
+    await openAnswers(answered({ status: "unassigned" }));
+
+    expect(queryEditAnswers()).not.toBeNull();
+  });
+
+  it("stay out of the times an unassigned guest chooses again", async () => {
+    calls.getMine.mockResolvedValue(
+      answered({ slotStarts: [TEN], status: "unassigned" })
+    );
+    await openGuestPage();
+
+    await screen.findByRole("heading", { name: "Choose new times" });
+    await screen.findByRole("button", { name: TEN_LABEL });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    screen.getByRole("link", { name: ANSWERS_LINK });
+    press("Save times");
+
     await waitFor(() => {
-      expect(document.activeElement).toBe(number);
+      expect(calls.changeSlots).toHaveBeenCalledOnce();
     });
-    expect(calls.changeSlots).not.toHaveBeenCalled();
-
-    fireEvent.change(number, { target: { value: "B7654321Y" } });
-    press("Save changes");
-    await waitFor(() => {
-      expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({
-        answers: [{ itemId: studentNumber().id, value: "B7654321Y" }],
-      });
-    });
+    expect(calls.changeSlots.mock.calls[0]?.[0]).not.toHaveProperty("answers");
   });
 
   it("are asked of an invited guest, going to the first problem each time", async () => {
-    renderBooking(
-      { answers: [], name: "", slotStarts: [], status: "invited" },
-      [studentNumber({ required: true })]
+    calls.getMine.mockResolvedValue(
+      invitedWith([studentNumber({ required: true })])
     );
+    await openGuestPage();
     const name = await screen.findByRole("textbox", { name: "Your name" });
     const number = question("textbox", "Student number");
     const time = await screen.findByRole("button", { name: TEN_LABEL });
@@ -357,75 +362,12 @@ describe("a guest's answers", () => {
     fireEvent.click(time);
     press("Save changes");
     await waitFor(() => {
-      expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
-        token: TOKEN,
-        name: "Grace Hopper",
-        teamIds: [SOFTWARE],
-        slotStarts: [TEN],
-        answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
-      });
-    });
-  });
-
-  it("show one of the guest's own as Other, and save it again", async () => {
-    const answers: FormAnswer[] = [
-      { itemId: year().id, value: "Exchange" },
-      { itemId: diet().id, value: ["Vegan", "Kosher"] },
-    ];
-    renderBooking({ answers }, [
-      year({ allowOther: true }),
-      diet({ allowOther: true }),
-    ]);
-    await startChanging();
-
-    expect(isChecked(screen.getByRole("radio", { name: "Other" }))).toBe(true);
-    expect(isChecked(screen.getByRole("checkbox", { name: "Other" }))).toBe(
-      true
-    );
-    expect(
-      screen.getByRole("textbox", { name: "Other answer to Year of study" })
-    ).toHaveProperty("value", "Exchange");
-    expect(
-      screen.getByRole("textbox", { name: "Other answer to Dietary needs" })
-    ).toHaveProperty("value", "Kosher");
-    press("Save changes");
-
-    await waitFor(() => {
-      expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({ answers });
-    });
-  });
-
-  it("are saved with new times when no meeting fitted", async () => {
-    renderBooking({ status: "unassigned" });
-
-    await screen.findByRole("heading", { name: "Choose new times" });
-    await screen.findByRole("button", { name: TEN_LABEL });
-    press("Save changes");
-
-    await waitFor(() => {
       expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({
-        answers: ANSWERS,
+        answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
+        name: "Grace Hopper",
+        slotStarts: [TEN],
+        token: TOKEN,
       });
     });
-  });
-
-  it("are not shown once the meeting is sent", async () => {
-    renderBooking({
-      meeting: {
-        endsAt: new Date("2027-01-09T02:30:00Z"),
-        format: "online",
-        meetUrl: null,
-        onOrganiserCalendar: false,
-        roomName: null,
-        startsAt: TEN,
-      },
-      status: "sent",
-    });
-
-    await screen.findByRole("heading", { name: "Your meeting is ready" });
-    expect(screen.queryByRole("heading", { name: "Your answers" })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Change times or answers" })
-    ).toBeNull();
   });
 });

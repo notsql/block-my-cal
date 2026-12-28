@@ -1,6 +1,4 @@
-import { CardContent } from "@bmc/ui/components/card";
-
-import { BookingHeader } from "@/components/booking/booking-header";
+import { BookingLayout } from "@/components/booking/booking-layout";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { GuestCard } from "@/components/booking/guest-card";
 
@@ -19,14 +17,13 @@ export const GuestBookingView = ({
   token: string;
 }) => (
   <GuestCard>
-    <BookingHeader event={event} />
-    <CardContent className="px-4 sm:px-8">
+    <BookingLayout event={event}>
       <GuestBookingBody
         booking={booking}
         event={event}
         localTimeZone={localTimeZone}
         token={token}
       />
-    </CardContent>
+    </BookingLayout>
   </GuestCard>
 );

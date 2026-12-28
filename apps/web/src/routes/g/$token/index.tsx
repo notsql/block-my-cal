@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { BookingSkeleton } from "@/components/booking/booking-skeleton";
 import { GuestFrame } from "@/components/booking/guest-frame";
+import { localTimeZone } from "@/lib/local-time-zone";
 
 import { GuestBookingLoader } from "./-components/guest-booking-loader";
+import { GuestBookingSkeleton } from "./-components/guest-booking-skeleton";
+import { GuestBookingView } from "./-components/guest-booking-view";
 
 // A guest's own booking, reached through the link we email them. No sign-in.
 const GuestBookingPage = () => {
@@ -11,7 +13,16 @@ const GuestBookingPage = () => {
 
   return (
     <GuestFrame>
-      <GuestBookingLoader token={token} />
+      <GuestBookingLoader token={token}>
+        {(booking, event) => (
+          <GuestBookingView
+            booking={booking}
+            event={event}
+            localTimeZone={localTimeZone()}
+            token={token}
+          />
+        )}
+      </GuestBookingLoader>
     </GuestFrame>
   );
 };
@@ -19,7 +30,7 @@ const GuestBookingPage = () => {
 // Shown before the page itself can run, in place of the app's general skeleton.
 const PendingPage = () => (
   <GuestFrame>
-    <BookingSkeleton />
+    <GuestBookingSkeleton />
   </GuestFrame>
 );
 

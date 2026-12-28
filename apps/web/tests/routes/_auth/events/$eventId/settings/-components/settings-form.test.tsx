@@ -154,8 +154,8 @@ const SAVED = {
   maxTeams: 4,
   requireRoom: true,
   autoReassign: true,
-  allowChanges: true,
   allowLateChanges: false,
+  changeScope: "times_and_answers",
   allowedEmails: ["@nus.edu.sg"],
   verifyEmail: true,
   thankYouMessage: "See you **there**.",
@@ -276,8 +276,8 @@ describe("SettingsForm", () => {
       maxTeams: null,
       requireRoom: false,
       autoReassign: false,
-      allowChanges: true,
       allowLateChanges: false,
+      changeScope: "times_and_answers",
       allowedEmails: [],
       verifyEmail: false,
       thankYouMessage: "",
@@ -714,8 +714,8 @@ describe("SettingsForm", () => {
           <SettingsForm
             event={{
               ...meetsInPerson(),
-              allowChanges: false,
               allowLateChanges: true,
+              changeScope: "nothing",
             }}
             page={page}
           />
@@ -728,8 +728,8 @@ describe("SettingsForm", () => {
         expect(await saved()).toEqual({
           ...SAVED,
           ...edited,
-          allowChanges: false,
           allowLateChanges: true,
+          changeScope: "nothing",
         });
       });
 

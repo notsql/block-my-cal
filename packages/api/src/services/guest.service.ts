@@ -1,6 +1,7 @@
 import type { Database } from "@bmc/db";
 import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
+import { guestEmailCode } from "@bmc/db/schema/guest-email-code";
 import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import { guestTeam } from "@bmc/db/schema/guest-team";
 import type {
@@ -11,7 +12,8 @@ import type {
 } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
-import { and, count, EmptyFilter, eq, inArray, ne, sql } from "drizzle-orm";
+import type { AnyColumn, SQL } from "drizzle-orm";
+import { and, count, EmptyFilter, eq, gt, inArray, ne, sql } from "drizzle-orm";
 
 import { guestInvitationEmail } from "../emails/guest-invitation";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
@@ -48,6 +50,40 @@ export const guestLink = (webUrl: string, token: string): string =>
 // For a relational query's `where` on guests. A saved draft is a row here too, but nobody else
 // sees it as a guest, so every read of guests leaves drafts out.
 export const notDraft = { status: { ne: GuestStatus.Draft } } as const;
+
+// For a relational query's `where` on guests: the one a token opens. It is that of their link,
+// or the live proof that entering an emailed code gave for their address and event. A union,
+// so that a link is still found by its index.
+const openedBy = async (db: Database, token: string) => {
+  const hash = await hashToken(token);
+  const opened = db
+    .select({ id: guest.id })
+    .from(guest)
+    .where(eq(guest.tokenHash, hash))
+    .unionAll(
+      db
+        .select({ id: guest.id })
+        .from(guestEmailCode)
+        .innerJoin(
+          guest,
+          and(
+            eq(guest.eventId, guestEmailCode.eventId),
+            eq(guest.email, guestEmailCode.email)
+          )
+        )
+        .where(
+          and(
+            eq(guestEmailCode.proofHash, hash),
+            gt(guestEmailCode.proofExpiresAt, sql`now()`)
+          )
+        )
+    );
+
+  return {
+    ...notDraft,
+    RAW: (found: { id: AnyColumn }): SQL => inArray(found.id, opened),
+  };
+};
 
 // Narrows the type of a status read with drafts left out.
 const visibleStatus = (status: GuestStatus): VisibleGuestStatus => {
@@ -125,11 +161,12 @@ export const findGuestWithEvent = async (
   db: Database,
   guestId: string
 ): Promise<
-  { event: BookableEvent; name: string; status: GuestStatus } | undefined
+  | (Pick<Guest, "name" | "status" | "tokenHash"> & { event: BookableEvent })
+  | undefined
 > =>
   await db.query.guest.findFirst({
     where: { id: guestId, ...notDraft },
-    columns: { name: true, status: true },
+    columns: { name: true, status: true, tokenHash: true },
     with: { event: { columns: bookableColumns } },
   });
 
@@ -174,7 +211,7 @@ export const listGuests = async (
 
 const readBooking = async (
   db: Database,
-  where: { id: string } | { tokenHash: string }
+  where: { id: string } | Awaited<ReturnType<typeof openedBy>>
 ) =>
   await db.query.guest.findFirst({
     where: { ...where, ...notDraft },
@@ -264,13 +301,13 @@ export const findBooking = async (
   return found ? toBooking(found) : undefined;
 };
 
-// The booking behind a link token and, while it is published, its event: the guest's page
+// The booking a token opens and, while it is published, its event: the guest's page
 // in one query, with no separate lookup of the guest first.
 export const findBookingByToken = async (
   db: Database,
   token: string
 ): Promise<BookingWithEvent | undefined> => {
-  const found = await readBooking(db, { tokenHash: await hashToken(token) });
+  const found = await readBooking(db, await openedBy(db, token));
 
   if (!found) {
     return;
@@ -568,19 +605,16 @@ export const findGuestByToken = async (
 ): Promise<Guest | undefined> =>
   await findGuestByTokenHash(db, await hashToken(token));
 
-// The status of the event's guest whose link this is, if it is one's.
-export const findGuestStatusByToken = async (
+// The event's guest whom the token opens, if it is one's.
+export const findEventGuestByToken = async (
   db: Database,
   eventId: string,
   token: string
-): Promise<GuestStatus | undefined> => {
-  const found = await db.query.guest.findFirst({
-    where: { eventId, tokenHash: await hashToken(token), ...notDraft },
-    columns: { status: true },
+): Promise<Pick<Guest, "id" | "status"> | undefined> =>
+  await db.query.guest.findFirst({
+    where: { eventId, ...(await openedBy(db, token)) },
+    columns: { id: true, status: true },
   });
-
-  return found?.status;
-};
 
 // Only what a guest's procedures need to know who is calling.
 export const findGuestIdentityByToken = async (
@@ -588,7 +622,7 @@ export const findGuestIdentityByToken = async (
   token: string
 ): Promise<Pick<Guest, "eventId" | "id"> | undefined> =>
   await db.query.guest.findFirst({
-    where: { tokenHash: await hashToken(token), ...notDraft },
+    where: await openedBy(db, token),
     columns: { id: true, eventId: true },
   });
 

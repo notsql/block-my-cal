@@ -38,10 +38,17 @@ vi.mock("@/utils/orpc", () => {
             queryFn: () => [new Date("2027-01-09T06:00:00Z")],
           }),
         },
+        listOpen: {
+          queryOptions: ({ input }: { input: object }) => ({
+            queryKey: ["guestSlot", "listOpen", input],
+            queryFn: () => [],
+          }),
+        },
       },
       guestBooking: {
         accept: mutation(),
         cancel: mutation(),
+        changeAnswers: mutation(),
         changeSlots: mutation(),
         getMine: { key: () => ["guestBooking", "getMine"] },
         saveDraft: mutation(),
@@ -119,10 +126,7 @@ describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visit
       await signedInQueryClient()
     );
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "View what you sent" })
-    );
     await screen.findByText("Sat 09/01");
-    screen.getByText("10:00");
+    screen.getByText("10:00–10:30");
   });
 });

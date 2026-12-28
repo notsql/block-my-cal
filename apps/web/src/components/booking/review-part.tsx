@@ -2,17 +2,18 @@ import { Button } from "@bmc/ui/components/button";
 import type { ReactNode } from "react";
 import { useId } from "react";
 
-// One step's worth of what was given, with the way back to it.
+// One step's worth of what was given, with the way to change it.
 export const ReviewPart = ({
   children,
-  editName,
-  onEdit,
   title,
+  editName = title,
+  onEdit,
 }: {
   children: ReactNode;
   // What the button edits, for those who hear it on its own.
-  editName: string;
-  onEdit: () => void;
+  editName?: string;
+  // Left out when it cannot be changed.
+  onEdit?: () => void;
   title: string;
 }) => {
   const id = useId();
@@ -26,15 +27,17 @@ export const ReviewPart = ({
         <h3 className="min-w-0 font-semibold wrap-break-word" id={id}>
           {title}
         </h3>
-        <Button
-          aria-label={`Edit ${editName}`}
-          onClick={onEdit}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          Edit
-        </Button>
+        {onEdit === undefined ? null : (
+          <Button
+            aria-label={`Edit ${editName}`}
+            onClick={onEdit}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Edit
+          </Button>
+        )}
       </div>
       {children}
     </section>

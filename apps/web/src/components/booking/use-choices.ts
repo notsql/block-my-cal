@@ -45,21 +45,31 @@ export const useChoices = (
   // Whether the times can be asked for: no teams is a choice when there are none to make.
   const ready = teamIds.length > 0 || event.teams.length === 0;
 
-  const slots = useQuery({
-    ...orpc.guestSlot.list.queryOptions({
-      input: { slug: event.publicSlug, teamIds, token },
-    }),
+  const input = { slug: event.publicSlug, teamIds, token };
+  const free = useQuery({
+    ...orpc.guestSlot.list.queryOptions({ input }),
     enabled: ready,
   });
+  const isNoneFree = free.data?.length === 0;
+
+  // Every time the event allows, for the organiser to find a host for. A failure shows as no
+  // times: the server may be older than this page, and not have the procedure.
+  const open = useQuery({
+    ...orpc.guestSlot.listOpen.queryOptions({ input }),
+    enabled: ready && isNoneFree,
+    meta: { showsOwnError: true },
+    retry: false,
+  });
+  const openSlots = open.data ?? (open.isError ? [] : undefined);
+  const slots = isNoneFree ? openSlots : free.data;
 
   // Picks for times no longer offered (another team, or taken meanwhile) drop out.
-  const chosen = (slots.data ?? []).filter((start) =>
+  const chosen = (slots ?? []).filter((start) =>
     picked.has(start.toISOString())
   );
 
   // Only known once the times for these teams have loaded.
-  const droppedCount =
-    slots.data === undefined ? 0 : picked.size - chosen.length;
+  const droppedCount = slots === undefined ? 0 : picked.size - chosen.length;
 
   const changePicked = (update: (current: Set<string>) => Set<string>) => {
     setPicked(update);
@@ -131,6 +141,8 @@ export const useChoices = (
     droppedCount,
     hasTimes,
     inEventZone,
+    isNoneFree,
+    loadError: free.error,
     picked,
     ready,
     restore,

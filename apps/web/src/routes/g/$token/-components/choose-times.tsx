@@ -3,8 +3,9 @@ import { GuestStatus } from "@bmc/models/guest";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { FormMessage } from "@/components/booking/form-message";
 
-import { CancelBookingButton } from "./cancel-booking-button";
-import { ChangeTimesForm } from "./change-times-form";
+import { AnswersLink } from "./answers-link";
+import { CancelRow } from "./cancel-row";
+import { ChooseTimesForm } from "./choose-times-form";
 import type { GuestBooking } from "./guest-booking-types";
 import { StatusPanel } from "./status-panel";
 
@@ -31,7 +32,6 @@ export const ChooseTimes = ({
     <div className="flex flex-col gap-8">
       {isInvited ? <FormMessage message={event.formMessage} /> : null}
       <StatusPanel
-        actions={<CancelBookingButton hasMeeting={false} token={token} />}
         description={
           isInvited
             ? invitedGreeting(booking.name)
@@ -39,12 +39,19 @@ export const ChooseTimes = ({
         }
         title={isInvited ? "Choose your times" : "Choose new times"}
       />
-      <ChangeTimesForm
+      <ChooseTimesForm
         booking={booking}
         event={event}
         localTimeZone={localTimeZone}
         token={token}
       />
+      {/* Right under the form's bar, which closes the card's own gap, and as wide. */}
+      <div className="-mx-4 flex flex-col gap-4 border-t px-4 pt-4 sm:-mx-8 sm:px-8">
+        {isInvited ? null : (
+          <AnswersLink booking={booking} event={event} token={token} />
+        )}
+        <CancelRow token={token} />
+      </div>
     </div>
   );
 };

@@ -11,6 +11,7 @@ import { idSchema } from "../lib/id";
 import { enforceLimit } from "../lib/rate-limit";
 import {
   cancelBooking,
+  changeAnswers,
   changeChoices,
   getBookingByToken,
   submitBooking,
@@ -101,11 +102,7 @@ export const guestBookingController = {
     .handler(async ({ context, input }) => {
       await limitSubmits(context, input, "draft:");
 
-      await saveDraft(context.db, {
-        ...input,
-        now: new Date(),
-        webUrl: context.webUrl,
-      });
+      await saveDraft(context.db, { ...input, now: new Date() });
     }),
   submit: publicProcedure
     .input(
@@ -149,6 +146,18 @@ export const guestBookingController = {
           answers: input.answers,
           now: new Date(),
           webUrl: context.webUrl,
+        })
+    ),
+  changeAnswers: guestProcedure
+    .use(syncsGuestSheet)
+    .input(tokenInput.extend({ answers: answersSchema }))
+    .handler(
+      async ({ context, input }) =>
+        await changeAnswers(context.db, {
+          eventId: context.guest.eventId,
+          guestId: context.guest.id,
+          answers: input.answers,
+          now: new Date(),
         })
     ),
   cancel: guestProcedure

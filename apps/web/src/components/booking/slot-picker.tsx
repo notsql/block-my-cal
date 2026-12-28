@@ -2,21 +2,20 @@ import { Alert, AlertDescription } from "@bmc/ui/components/alert";
 import { FieldError } from "@bmc/ui/components/field";
 import { Skeleton } from "@bmc/ui/components/skeleton";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { cellMinutes } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 import { isCovered } from "@/components/timetable/ranges";
 import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
-import { useFormat } from "@/components/use-format";
 
 import { errorMessage } from "@/lib/error-message";
-import type { Format } from "@/lib/format";
 
 import { GridLegend } from "./grid-legend";
 import { PickedTimes } from "./picked-times";
 import { SlotCalendar } from "./slot-calendar";
 import { slotRange, slotRanges, slotSpan, statesByDay } from "./slot-days";
+import { SlotNotes } from "./slot-notes";
 import { StepHeading } from "./step-heading";
 import { ZoneSwitch } from "./zone-switch";
 
@@ -24,40 +23,6 @@ const plural = new Intl.PluralRules("en-GB");
 
 const EMPTY_CLASS =
   "text-muted-foreground rounded-xl border border-dashed px-4 py-6 text-center text-sm";
-
-const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
-
-// "Showing times when Mechanical and Software are both free."
-const sharedNote = (teamNames: string[]): string => {
-  const together = teamNames.length === 2 ? "both" : "all";
-
-  return `Showing times when ${list.format(teamNames)} are ${together} free.`;
-};
-
-// Why the timetable ends short of the event's dates, so a disabled arrow isn't a mystery.
-const edgeNote = (
-  span: { firstDay: string; lastDay: string },
-  startsOn: string,
-  // An event without an end date never ends short.
-  endsOn: string | null,
-  { formatDayHeading }: Format
-): string | null => {
-  const before =
-    span.firstDay > startsOn
-      ? `before ${formatDayHeading(span.firstDay)}`
-      : null;
-  const after =
-    endsOn !== null && span.lastDay < endsOn
-      ? `after ${formatDayHeading(span.lastDay)}`
-      : null;
-  const edges = [before, after].filter((edge) => edge !== null);
-
-  if (edges.length === 0) {
-    return null;
-  }
-
-  return `No free times ${edges.join(" or ")}.`;
-};
 
 const droppedNote = (count: number): string =>
   plural.select(count) === "one"
@@ -73,6 +38,7 @@ export const SlotPicker = ({
   facts,
   hasTeams,
   inEventZone,
+  isNoneFree,
   loadError,
   localTimeZone,
   noTimesHint = "Try the link again later.",
@@ -95,6 +61,8 @@ export const SlotPicker = ({
   facts: ReactNode;
   hasTeams: boolean;
   inEventZone: boolean;
+  // Nobody is free, so the slots are every time the event allows.
+  isNoneFree: boolean;
   loadError: unknown;
   localTimeZone: string;
   // What to do while no time is free, unless other teams can be chosen.
@@ -105,19 +73,25 @@ export const SlotPicker = ({
   slotMinutes: number;
   slots: Date[] | undefined;
   startsOn: string;
-  step: number;
+  step?: number;
   teamNames: string[];
   // The resting fill of free times, from the chosen teams.
   tint: string;
 }) => {
-  const format = useFormat();
   const wide = useWideTimetable();
   const [page, setPage] = useState(0);
   const shownZone = inEventZone ? eventTimeZone : localTimeZone;
-  const offeredStarts = slots ?? [];
+  const offeredStarts = useMemo(() => slots ?? [], [slots]);
   const cell = cellMinutes(slotMinutes);
-  const span = slotSpan(offeredStarts, shownZone, cell);
-  const offered = slotRanges(offeredStarts, slotMinutes);
+  // A long event can offer thousands of times, so these are not worked out again at each pick.
+  const span = useMemo(
+    () => slotSpan(offeredStarts, shownZone, cell),
+    [offeredStarts, shownZone, cell]
+  );
+  const offered = useMemo(
+    () => slotRanges(offeredStarts, slotMinutes),
+    [offeredStarts, slotMinutes]
+  );
   const pickedStarts = offeredStarts.filter((start) =>
     picked.has(start.toISOString())
   );
@@ -177,7 +151,6 @@ export const SlotPicker = ({
       );
     }
 
-    const edge = edgeNote(span, startsOn, endsOn, format);
     return (
       <div className="flex flex-col gap-3">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
@@ -187,18 +160,23 @@ export const SlotPicker = ({
           , or tap a date to pick its whole day. The more you pick, the sooner
           we can find you a meeting.
         </p>
-        {teamNames.length > 1 ? (
-          <p className="text-sm">{sharedNote(teamNames)}</p>
-        ) : null}
-        {edge === null ? null : (
-          <p className="text-muted-foreground text-sm">{edge}</p>
-        )}
+        <SlotNotes
+          canChooseTeams={canChooseTeams}
+          endsOn={endsOn}
+          isNoneFree={isNoneFree}
+          span={span}
+          startsOn={startsOn}
+          teamNames={teamNames}
+        />
         {droppedCount === 0 ? null : (
           <Alert>
             <AlertDescription>{droppedNote(droppedCount)}</AlertDescription>
           </Alert>
         )}
-        <GridLegend tint={tint} />
+        <GridLegend
+          freeLabel={isNoneFree ? "Can pick" : undefined}
+          tint={tint}
+        />
         <SlotCalendar
           blocks={blocks}
           cell={cell}

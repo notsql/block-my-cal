@@ -1,14 +1,27 @@
 import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
+import type { VisibleGuestStatus } from "@bmc/models/guest";
 import { call } from "@orpc/server";
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Context, RateLimiter } from "../../src/context";
 import { appRouter } from "../../src/router";
-import { contextFor, createTestDb, refusing } from "../helpers/db";
+import type { TestUser } from "../helpers/db";
 import {
+  contextFor,
+  createTestDb,
+  insertEvent,
+  insertGuest,
+  insertMeeting,
+  refusing,
+} from "../helpers/db";
+import { addItem } from "../helpers/form";
+import {
+  DEADLINE_PASSED,
   emailsSent,
   lastEmailedToken,
+  setLateChanges,
   setUpBookableEvent,
   slot,
 } from "../helpers/guest";
@@ -16,6 +29,12 @@ import {
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
 const TYPED_EMAIL = " Gina@Example.com ";
+const GINA = "gina@example.com";
+const HAL = "hal@example.com";
+const INVALID_LINK = {
+  code: "UNAUTHORIZED",
+  message: expect.stringContaining("This link is not valid"),
+};
 
 // Allows every call, recording the keys it was asked about.
 const recording = (keys: string[]): RateLimiter => ({
@@ -26,12 +45,14 @@ const recording = (keys: string[]): RateLimiter => ({
 });
 
 describe("guest booking with email verification", () => {
+  let alice: TestUser;
   let db: Database;
+  let eventId: string;
   let slug: string;
   let techId: string;
 
   const setUp = async (values: Partial<NewEvent> = {}) => {
-    ({ slug, techId } = await setUpBookableEvent(
+    ({ alice, eventId, slug, techId } = await setUpBookableEvent(
       db,
       { startsOn: DAY, endsOn: "2099-01-12", verifyEmail: true, ...values },
       DAY
@@ -80,7 +101,11 @@ describe("guest booking with email verification", () => {
     const verified = await verifyCode(await emailedCode());
     const booked = await submit(verified.proof);
 
-    expect(verified).toEqual({ draft: null, proof: expect.any(String) });
+    expect(verified).toEqual({
+      draft: null,
+      hasBooking: false,
+      proof: expect.any(String),
+    });
     expect(booked).toMatchObject({
       email: "gina@example.com",
       status: "drafted",
@@ -135,6 +160,269 @@ describe("guest booking with email verification", () => {
       expect(JSON.stringify(response)).not.toContain("hidden.example");
       expect(JSON.stringify(response)).not.toContain("allowedEmails");
     }
+  });
+
+  describe("coming back to a booking with a code", () => {
+    const anyone = () => ({ context: contextFor(db, null) });
+
+    const askForCode = async (email = GINA, to = slug) => {
+      await call(
+        appRouter.guestBooking.sendCode,
+        { slug: to, email },
+        anyone()
+      );
+    };
+
+    const verify = async (email = GINA, to = slug) => {
+      await askForCode(email, to);
+
+      return await call(
+        appRouter.guestBooking.verifyCode,
+        { slug: to, email, code: await emailedCode() },
+        anyone()
+      );
+    };
+
+    const getMine = async (token: string) =>
+      await call(appRouter.guestBooking.getMine, { token }, anyone());
+
+    const changeTo = async (token: string, time: string) =>
+      await call(
+        appRouter.guestBooking.changeSlots,
+        { token, teamIds: [techId], slotStarts: [slot(time, DAY)] },
+        anyone()
+      );
+
+    // Books as Gina, and gives the token of the link emailed to her.
+    const book = async (): Promise<string> => {
+      await submit((await verify()).proof);
+
+      return await lastEmailedToken(db);
+    };
+
+    beforeEach(async () => {
+      await setUp();
+    });
+
+    it.each<VisibleGuestStatus>(["invited", "submitted", "cancelled"])(
+      "opens the booking of a guest who is %s, once the code is right",
+      async (status) => {
+        await insertGuest(db, { eventId, email: GINA, status });
+        await askForCode();
+        const code = await emailedCode();
+
+        await expect(
+          verifyCode(code === "000000" ? "111111" : "000000")
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: expect.stringContaining("That code is not right"),
+        });
+        const verified = await verifyCode(code);
+
+        expect(verified).toEqual({
+          draft: null,
+          hasBooking: true,
+          proof: expect.any(String),
+        });
+        expect(await getMine(verified.proof)).toMatchObject({
+          email: GINA,
+          status,
+        });
+      }
+    );
+
+    it("leaves the emailed link working, and emails nothing but the code", async () => {
+      const link = await book();
+      const before = (await emailsSent(db)).length;
+
+      const { proof } = await verify();
+      const opened = await getMine(proof);
+
+      expect(opened).toEqual(await getMine(link));
+      expect((await emailsSent(db)).slice(before)).toEqual([
+        expect.objectContaining({
+          subject: expect.stringContaining("verification code"),
+        }),
+      ]);
+    });
+
+    it("emails a new permanent link after a change, never the proof", async () => {
+      const oldLink = await book();
+      await changeTo(oldLink, "01:30");
+      expect(await lastEmailedToken(db)).toBe(oldLink);
+      const { proof } = await verify();
+
+      await changeTo(proof, "02:00");
+
+      const newLink = await lastEmailedToken(db);
+      expect((await emailsSent(db)).at(-1)?.subject).toContain(
+        "Your choices for"
+      );
+      expect(JSON.stringify(await emailsSent(db))).not.toContain(proof);
+      expect(newLink).not.toBe(oldLink);
+      await expect(getMine(oldLink)).rejects.toMatchObject(INVALID_LINK);
+      for (const token of [newLink, proof]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one link after another.
+        expect(await getMine(token)).toMatchObject({
+          slotStarts: [slot("02:00", DAY)],
+        });
+      }
+
+      // The new link outlives the proof.
+      await askForCode();
+      await expect(getMine(proof)).rejects.toMatchObject(INVALID_LINK);
+      expect(await getMine(newLink)).toMatchObject({ email: GINA });
+    });
+
+    it("lets the guest change their answers, emailing nothing and keeping their link", async () => {
+      const { id } = await addItem(db, alice, eventId, { label: "Year" });
+      const link = await book();
+      const { proof } = await verify();
+      const before = await emailsSent(db);
+
+      await call(
+        appRouter.guestBooking.changeAnswers,
+        { token: proof, answers: [{ itemId: id, value: "Two" }] },
+        anyone()
+      );
+
+      expect(await emailsSent(db)).toEqual(before);
+      expect((await getMine(link)).answers).toEqual([
+        { itemId: id, value: "Two" },
+      ]);
+    });
+
+    it("lets the guest accept their meeting, then cancel", async () => {
+      const { id } = await insertGuest(db, {
+        eventId,
+        email: GINA,
+        status: "sent",
+      });
+      await insertMeeting(db, {
+        eventId,
+        startsAt: `${DAY}T01:00:00Z`,
+        endsAt: `${DAY}T01:30:00Z`,
+        status: "sent",
+        teamIds: [techId],
+        guestIds: [id],
+      });
+      const { proof } = await verify();
+
+      expect(
+        await call(appRouter.guestBooking.accept, { token: proof }, anyone())
+      ).toMatchObject({ status: "accepted" });
+      expect(
+        await call(appRouter.guestBooking.cancel, { token: proof }, anyone())
+      ).toMatchObject({ status: "cancelled" });
+    });
+
+    it.each(["list", "listOpen"] as const)(
+      "shows the times after the deadline as the guest's own link does, in %s",
+      async (procedure) => {
+        const other = await insertEvent(db, {
+          status: "open",
+          verifyEmail: true,
+        });
+        const link = await book();
+        const { proof } = await verify();
+        const elsewhere = await verify(GINA, other.publicSlug);
+        const hals = await verify(HAL);
+        await db.execute(sql`update event set bulk_deadline = '2020-01-01'`);
+        await setLateChanges(db, true);
+        const times = async (token: string) =>
+          await call(
+            appRouter.guestSlot[procedure],
+            { slug, teamIds: [techId], token },
+            anyone()
+          );
+
+        expect(await times(proof)).toEqual(await times(link));
+        for (const foreign of [elsewhere.proof, hals.proof]) {
+          // biome-ignore lint/performance/noAwaitInLoops: one proof after another.
+          await expect(times(foreign)).rejects.toMatchObject(DEADLINE_PASSED);
+        }
+      }
+    );
+
+    it("opens nothing with a proof that has expired or been replaced", async () => {
+      await insertGuest(db, { eventId, email: GINA });
+      const first = await verify();
+      expect(await getMine(first.proof)).toMatchObject({ email: GINA });
+
+      // A new code ends the proof before it, even while the code is not entered.
+      await askForCode();
+      await expect(getMine(first.proof)).rejects.toMatchObject(INVALID_LINK);
+
+      const second = await verify();
+      expect(await getMine(second.proof)).toMatchObject({ email: GINA });
+      await db.execute(
+        sql`update guest_email_code set proof_expires_at = now() - interval '1 minute'`
+      );
+      await expect(getMine(second.proof)).rejects.toMatchObject(INVALID_LINK);
+      await expect(changeTo(second.proof, "02:00")).rejects.toMatchObject(
+        INVALID_LINK
+      );
+    });
+
+    it("opens only the booking of its own address and event", async () => {
+      const other = await insertEvent(db, {
+        status: "open",
+        verifyEmail: true,
+      });
+      await insertGuest(db, { eventId, email: GINA, name: "Gina here" });
+      const hals = await verify(HAL);
+      const elsewhere = await verify(GINA, other.publicSlug);
+
+      for (const { hasBooking, proof } of [hals, elsewhere]) {
+        expect(hasBooking).toBe(false);
+        // biome-ignore lint/performance/noAwaitInLoops: one proof after another.
+        await expect(getMine(proof)).rejects.toMatchObject(INVALID_LINK);
+      }
+
+      await insertGuest(db, {
+        eventId: other.id,
+        email: GINA,
+        name: "Gina elsewhere",
+      });
+      expect(await getMine(elsewhere.proof)).toMatchObject({
+        name: "Gina elsewhere",
+      });
+      expect(await getMine((await verify()).proof)).toMatchObject({
+        name: "Gina here",
+      });
+    });
+
+    it("never opens a draft, only the guest who takes its place", async () => {
+      const { proof } = await verify();
+      await call(
+        appRouter.guestBooking.saveDraft,
+        {
+          slug,
+          email: GINA,
+          proof,
+          name: "Unfinished",
+          answers: [],
+          teamIds: [techId],
+          slotStarts: [slot("01:00", DAY)],
+        },
+        anyone()
+      );
+
+      await expect(getMine(proof)).rejects.toMatchObject(INVALID_LINK);
+      await expect(changeTo(proof, "01:00")).rejects.toMatchObject(
+        INVALID_LINK
+      );
+
+      await call(
+        appRouter.guest.invite,
+        { eventId, email: GINA },
+        { context: contextFor(db, alice) }
+      );
+      expect(await getMine(proof)).toMatchObject({
+        name: "",
+        status: "invited",
+      });
+    });
   });
 
   describe("rate limits", () => {

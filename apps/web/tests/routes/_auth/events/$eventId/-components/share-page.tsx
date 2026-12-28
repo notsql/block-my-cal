@@ -28,12 +28,12 @@ export const AFTER_CLOSING = new Date("2027-01-21T04:00:00Z");
 // No setting is at its default, so one that is dropped or reset shows in what is saved.
 const SETTINGS: EventSettings = {
   access: "open",
-  allowChanges: false,
   allowLateChanges: true,
   allowedEmails: ["@example.com"],
   autoReassign: true,
   // In the event's own time zone.
   bulkDeadline: "2027-01-20T18:00",
+  changeScope: "times_only",
   endTime: "17:00",
   endsOn: "2027-01-23",
   format: "hybrid",

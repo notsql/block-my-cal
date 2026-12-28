@@ -9,9 +9,11 @@ export const NEW_TOKEN = "tok_new";
 export const calls = {
   accept: vi.fn(),
   cancel: vi.fn(),
+  changeAnswers: vi.fn(),
   changeSlots: vi.fn(),
   getMine: vi.fn(),
   getPublic: vi.fn(),
+  openSlots: vi.fn(),
   saveDraft: vi.fn(),
   sendCode: vi.fn(),
   slots: vi.fn(),
@@ -28,6 +30,7 @@ const client = {
   guestBooking: {
     accept: withInput(calls.accept),
     cancel: withInput(calls.cancel),
+    changeAnswers: withInput(calls.changeAnswers),
     changeSlots: withInput(calls.changeSlots),
     getMine: withInput(calls.getMine),
     saveDraft: withInput(calls.saveDraft),
@@ -35,7 +38,10 @@ const client = {
     submit: withInput(calls.submit),
     verifyCode: withInput(calls.verifyCode),
   },
-  guestSlot: { list: withInput(calls.slots) },
+  guestSlot: {
+    list: withInput(calls.slots),
+    listOpen: withInput(calls.openSlots),
+  },
 };
 
 // Behind the real query utils, so cache keys are the app's own.
@@ -51,6 +57,7 @@ export const resetCalls = () => {
     spy.mockReset().mockResolvedValue({});
   }
 
+  calls.openSlots.mockResolvedValue([]);
   calls.submit.mockResolvedValue({ token: NEW_TOKEN });
 };
 

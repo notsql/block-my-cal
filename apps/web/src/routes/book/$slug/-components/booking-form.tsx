@@ -1,15 +1,17 @@
+import { Button } from "@bmc/ui/components/button";
+
+import { BookingLayout } from "@/components/booking/booking-layout";
+import { BookingSteps } from "@/components/booking/booking-steps";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { FormMessage } from "@/components/booking/form-message";
+import { TeamsStep } from "@/components/booking/teams-step";
+import { TimesStep } from "@/components/booking/times-step";
 
-import { DRAFT_SAVED } from "./booking-copy";
-import { BookingLayout } from "./booking-layout";
-import { BookingSteps } from "./booking-steps";
+import { DRAFT_SAVED, NO_TIMES_HINT } from "./booking-copy";
 import { DetailsStep } from "./details-step";
 import { StepId } from "./form-steps";
 import { ReviewStep } from "./review-step";
 import { SectionStep } from "./section-step";
-import { TeamsStep } from "./teams-step";
-import { TimesStep } from "./times-step";
 import { useBooking } from "./use-booking";
 
 export const BookingForm = ({
@@ -62,14 +64,26 @@ export const BookingForm = ({
             />
           )}
           {stepId === StepId.Teams ? (
-            <TeamsStep booking={booking} event={event} />
+            <TeamsStep
+              error={booking.teamError}
+              event={event}
+              onBack={booking.goBack}
+              onChange={booking.chooseTeams}
+              step={stepIndex + 1}
+              teamIds={booking.choices.teamIds}
+            />
           ) : null}
           {stepId === StepId.Times ? (
             <TimesStep
-              booking={booking}
+              choices={booking.choices}
               event={event}
               localTimeZone={localTimeZone}
-            />
+              noTimesHint={event.verifyEmail ? NO_TIMES_HINT : undefined}
+              onBack={booking.goBack}
+              step={stepIndex + 1}
+            >
+              <Button type="submit">Next</Button>
+            </TimesStep>
           ) : null}
           {stepId === StepId.Review ? (
             <ReviewStep

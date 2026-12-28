@@ -68,6 +68,7 @@ describe("pageShellFor", () => {
     ["/welcome", "/shells/welcome"],
     ["/book/design-chat", "/shells/book"],
     ["/g/token123", "/shells/g"],
+    ["/g/token123/answers", "/shells/g"],
     ["/invite/token123", "/shells/invite"],
     ["/events", "/shells/app"],
     ["/events/new", "/shells/app"],

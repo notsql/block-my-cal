@@ -14,6 +14,7 @@ import {
   getBookingByToken,
   submitBooking,
 } from "../../src/services/guest-booking.service";
+import { scheduleWaitingGuests } from "../../src/services/guest-slot.service";
 import {
   acceptMeeting,
   sendMeetings,
@@ -22,6 +23,7 @@ import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
   eventSettings,
+  insertBlock,
   insertCalendarEvent,
   insertEvent,
   insertGuest,
@@ -37,8 +39,9 @@ import {
   lastEmailedToken,
   meetingsOf,
   NOW,
+  PAST_DAY,
   requireVerifiedEmails,
-  setAllowChanges,
+  setChangeScope,
   setLateChanges,
   setUpBookableEvent,
   slot,
@@ -84,10 +87,11 @@ describe("guest booking service", () => {
   let techId: string;
   let host: EventMember;
 
-  const setUp = async (values: Partial<NewEvent> = {}) => {
+  const setUp = async (values: Partial<NewEvent> = {}, freeDay?: string) => {
     ({ alice, eventId, slug, techId, host } = await setUpBookableEvent(
       db,
-      values
+      values,
+      freeDay
     ));
   };
 
@@ -249,6 +253,172 @@ describe("guest booking service", () => {
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
   });
+
+  describe.each(["immediate", "bulk"] as const)(
+    "when no host is free in %s mode",
+    (mode) => {
+      // 09:30 and 10:45 in Singapore are 01:30Z and 02:45Z, so 01:30Z and 02:00Z are open.
+      const setUpNobodyFree = async (values: Partial<NewEvent> = {}) => {
+        await setUp(
+          {
+            mode,
+            startsOn: "2027-01-11",
+            endsOn: "2027-01-12",
+            startTime: "09:30",
+            endTime: "10:45",
+            ...values,
+          },
+          PAST_DAY
+        );
+      };
+
+      const submitAt = async (now: Date, slotStarts: Date[]) =>
+        await submitBooking(db, {
+          slug,
+          name: "Gina",
+          email: "gina@example.com",
+          teamIds: [techId],
+          slotStarts,
+          now,
+          webUrl: WEB_URL,
+        });
+
+      const expectNothingStored = async () => {
+        expect(await db.query.guest.findMany()).toEqual([]);
+        expect(await emails()).toEqual([]);
+      };
+
+      it("keeps the guest waiting with the open times they chose, until a host is free then", async () => {
+        await setUpNobodyFree();
+        const chosen = [slot("02:00"), slot("01:30", "2027-01-12")];
+
+        const booking = await submit("gina@example.com", chosen);
+
+        expect(booking).toMatchObject({
+          status: "submitted",
+          teamIds: [techId],
+          slotStarts: chosen,
+          meeting: null,
+        });
+        expect(await liveMeetings()).toEqual([]);
+        expect(await emails()).toMatchObject([
+          {
+            to: "gina@example.com",
+            subject: expect.stringContaining("Your choices for"),
+          },
+        ]);
+
+        await insertBlock(db, {
+          eventId,
+          memberId: host.id,
+          startsAt: "2027-01-12T01:00:00Z",
+          endsAt: "2027-01-12T03:00:00Z",
+        });
+        await scheduleWaitingGuests(db, {
+          eventId,
+          now: NOW,
+          replyToId: host.id,
+          webUrl: WEB_URL,
+        });
+
+        expect(await liveMeetings()).toMatchObject([
+          { status: "draft", startsAt: slot("01:30", "2027-01-12") },
+        ]);
+      });
+
+      it("refuses any time that is not open, storing nothing", async () => {
+        await setUpNobodyFree();
+        const notOpen = [
+          // Before the working hours, running past them, and off the grid.
+          slot("01:00"),
+          slot("02:30"),
+          slot("01:45"),
+          // The days either side of the event.
+          slot("01:30", "2027-01-10"),
+          slot("01:30", "2027-01-13"),
+        ];
+
+        for (const start of notOpen) {
+          // biome-ignore lint/performance/noAwaitInLoops: one time after another.
+          await expect(
+            submit("gina@example.com", [slot("01:30"), start])
+          ).rejects.toMatchObject({ code: "CONFLICT" });
+        }
+
+        await expectNothingStored();
+        expect(await submit("gina@example.com", [slot("01:30")])).toMatchObject(
+          { status: "submitted" }
+        );
+      });
+
+      it("takes times up to 14 days ahead without an end date", async () => {
+        await setUpNobodyFree({ endsOn: null });
+
+        await expect(
+          submit("gina@example.com", [slot("01:30", "2027-01-25")])
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+        expect(
+          await submit("gina@example.com", [slot("01:30", "2027-01-24")])
+        ).toMatchObject({ status: "submitted" });
+      });
+
+      it("treats times that have started as it does when hosts are free", async () => {
+        await setUpNobodyFree();
+        const now = slot("01:45");
+
+        await expect(submitAt(now, [slot("01:30")])).rejects.toMatchObject({
+          code: "CONFLICT",
+        });
+
+        // Only immediate mode ignores them.
+        if (mode === "bulk") {
+          await expect(
+            submitAt(now, [slot("01:30"), slot("02:00")])
+          ).rejects.toMatchObject({ code: "CONFLICT" });
+          await expectNothingStored();
+        }
+
+        expect(
+          await submitAt(
+            now,
+            mode === "bulk" ? [slot("02:00")] : [slot("01:30"), slot("02:00")]
+          )
+        ).toMatchObject({ status: "submitted" });
+      });
+
+      it("moves a guest who changes to teams nobody is free for back to waiting", async () => {
+        await setUp({ mode });
+        const design = await insertTeam(db, eventId, "Design");
+        await submit("gina@example.com", [slot("01:00")]);
+        await requireVerifiedEmails(db);
+        const guest = await guestByToken();
+        const change = async (slotStarts: Date[]) =>
+          await changeChoices(db, {
+            eventId,
+            guestId: guest.id,
+            token: "tok_from_the_email",
+            teamIds: [design.id],
+            slotStarts,
+            now: NOW,
+            webUrl: WEB_URL,
+          });
+
+        expect(await change([slot("05:00")])).toMatchObject({
+          status: "submitted",
+          teamIds: [design.id],
+          slotStarts: [slot("05:00")],
+        });
+        expect(await liveMeetings()).toEqual([]);
+
+        await expect(change([slot("05:10")])).rejects.toMatchObject({
+          code: "CONFLICT",
+        });
+        expect(await getBooking(db, guest.id)).toMatchObject({
+          slotStarts: [slot("05:00")],
+        });
+      });
+    }
+  );
 
   describe.each(["immediate", "bulk"] as const)(
     "around the deadline in %s mode",
@@ -449,7 +619,7 @@ describe("guest booking service", () => {
 
       it("refuses an unassigned guest after it when they cannot change a booking at all", async () => {
         await setLateChanges(db, true);
-        await setAllowChanges(db, false);
+        await setChangeScope(db, "nothing");
         const guest = await insertGuest(db, { eventId, status: "unassigned" });
 
         await expect(changeAt(AFTER, guest.id)).rejects.toMatchObject(
@@ -562,26 +732,32 @@ describe("guest booking service", () => {
         webUrl: WEB_URL,
       });
 
-    it.each<[string, "drafted" | "submitted", Partial<NewEvent>, boolean]>([
+    it.each<
       [
-        "submitted, with changes off",
+        string,
+        "drafted" | "submitted",
+        Partial<NewEvent>,
+        "nothing" | "times_and_answers",
+      ]
+    >([
+      [
+        "submitted, with nothing to change",
         "submitted",
         { verifyEmail: true },
-        false,
+        "nothing",
       ],
-      ["drafted, with changes off", "drafted", { verifyEmail: true }, false],
       [
-        "drafted through an invitation, with changes off",
+        "drafted through an invitation, with nothing to change",
         "drafted",
         { access: "invite_only" },
-        false,
+        "nothing",
       ],
-      ["drafted and never verified", "drafted", {}, true],
+      ["drafted and never verified", "drafted", {}, "times_and_answers"],
     ])(
       "refuses a guest who is %s, changing nothing",
-      async (_case, status, values, allowed) => {
+      async (_case, status, values, changeScope) => {
         await setUp(values);
-        await setAllowChanges(db, allowed);
+        await setChangeScope(db, changeScope);
         const guest = await insertGuest(db, { eventId, status });
         await insertMeeting(db, {
           eventId,
@@ -606,7 +782,7 @@ describe("guest booking service", () => {
       "still lets a guest who is %s choose, promising no later change",
       async (status) => {
         await setUp({ access: "invite_only" });
-        await setAllowChanges(db, false);
+        await setChangeScope(db, "nothing");
         const guest = await insertGuest(db, { eventId, status });
 
         expect(await choose(guest.id)).toMatchObject({
@@ -632,15 +808,15 @@ describe("guest booking service", () => {
       await setUp({ verifyEmail: true });
       const token = "tok_from_the_email";
       await insertGuest(db, { eventId, tokenHash: await hashToken(token) });
-      expect((await getBookingByToken(db, token)).event?.allowChanges).toBe(
-        true
-      );
+      expect((await getBookingByToken(db, token)).event).toMatchObject({
+        changeScope: "times_and_answers",
+      });
 
-      await setAllowChanges(db, false);
+      await setChangeScope(db, "nothing");
 
-      expect((await getBookingByToken(db, token)).event?.allowChanges).toBe(
-        false
-      );
+      expect((await getBookingByToken(db, token)).event).toMatchObject({
+        changeScope: "nothing",
+      });
     });
   });
 

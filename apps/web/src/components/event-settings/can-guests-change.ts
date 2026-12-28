@@ -1,9 +1,9 @@
 import type { EventSettings } from "@bmc/models/event";
-import { EventAccess } from "@bmc/models/event";
+import { ChangeScope, EventAccess } from "@bmc/models/event";
 
 type Rules = Pick<
   EventSettings,
-  "access" | "allowChanges" | "allowedEmails" | "verifyEmail"
+  "access" | "allowedEmails" | "changeScope" | "verifyEmail"
 >;
 
 // A list of who can book is only as good as the address given, so it is always verified.
@@ -19,4 +19,4 @@ export const provesGuests = (settings: Rules): boolean =>
   hasAllowedList(settings);
 
 export const canGuestsChange = (settings: Rules): boolean =>
-  settings.allowChanges && provesGuests(settings);
+  settings.changeScope !== ChangeScope.Nothing && provesGuests(settings);

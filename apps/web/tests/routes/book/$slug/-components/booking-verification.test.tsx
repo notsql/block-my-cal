@@ -102,7 +102,11 @@ describe("verifying a guest's email", () => {
   beforeEach(() => {
     resetCalls();
     calls.sendCode.mockResolvedValue(undefined);
-    calls.verifyCode.mockResolvedValue({ draft: null, proof: "proof-1" });
+    calls.verifyCode.mockResolvedValue({
+      draft: null,
+      hasBooking: false,
+      proof: "proof-1",
+    });
   });
 
   it("asks for the email alone, then its code, then everything else", async () => {
@@ -299,7 +303,7 @@ describe("verifying a guest's email", () => {
     await expectCodeAwaited(ADA);
   });
 
-  it("says beside the email that its address has booked", async () => {
+  it("says beside the email that its address has booked, when an older server refuses it", async () => {
     const message = "This email has already booked; use the link we sent to it";
     calls.verifyCode.mockRejectedValueOnce(refusal("CONFLICT", message));
     await renderBooking(verifiedEvent);
@@ -357,6 +361,35 @@ describe("verifying a guest's email", () => {
 
     await toCode(ADA);
     expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
+  });
+
+  it("opens a booking only for the code still wanted", async () => {
+    const checking = Promise.withResolvers<unknown>();
+    calls.verifyCode.mockReturnValueOnce(checking.promise);
+    const { router, waitForOwnPage } = await renderBooking(verifiedEvent);
+    await toCode();
+    await verifyCode();
+    await waitFor(() => {
+      expect(calls.verifyCode).toHaveBeenCalledOnce();
+    });
+
+    await changeEmail();
+    await act(async () => {
+      checking.resolve({ draft: null, hasBooking: true, proof: "proof-1" });
+      await checking.promise;
+    });
+
+    expectCodeOffered();
+    expect(router.state.location.pathname).toBe("/");
+
+    calls.verifyCode.mockResolvedValue({
+      draft: null,
+      hasBooking: true,
+      proof: "proof-2",
+    });
+    await toCode();
+    await verifyCode();
+    await waitForOwnPage("proof-2");
   });
 
   it("sends another code to an address whose code was awaited", async () => {

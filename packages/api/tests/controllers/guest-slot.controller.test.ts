@@ -119,4 +119,37 @@ describe("guest slot controller", () => {
       expect(slots).toEqual([]);
     });
   });
+
+  describe("listOpen", () => {
+    // No teams is the All team, whose times nobody here is free for.
+    it("lists the event's times when nobody is free, without a session", async () => {
+      const slots = await call(
+        appRouter.guestSlot.listOpen,
+        { slug, teamIds: [] },
+        { context: contextFor(db, null) }
+      );
+
+      // Two whole days in Singapore.
+      expect(slots).toHaveLength(96);
+      expect(slots[0]).toEqual(slot("16:00", "2099-01-10"));
+      expect(slots.at(-1)).toEqual(slot("15:30", "2099-01-12"));
+    });
+
+    it("is limited by the caller's IP", async () => {
+      const keys: string[] = [];
+
+      await expect(
+        call(
+          appRouter.guestSlot.listOpen,
+          { slug, teamIds: [] },
+          {
+            context: contextFor(db, null, {
+              slotLimits: { byIp: refusing(keys) },
+            }),
+          }
+        )
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      expect(keys).toEqual(["203.0.113.7"]);
+    });
+  });
 });

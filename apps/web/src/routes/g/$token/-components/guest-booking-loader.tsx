@@ -1,20 +1,28 @@
 import { Button } from "@bmc/ui/components/button";
-import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
-import { BookingNotice } from "@/components/booking/booking-notice";
-import { BookingSkeleton } from "@/components/booking/booking-skeleton";
-import { localTimeZone } from "@/lib/local-time-zone";
+import type { PublicEvent } from "@/components/booking/booking-types";
+import { isRefusal } from "@/lib/is-refusal";
 import { orpc } from "@/utils/orpc";
 
-import { GuestBookingView } from "./guest-booking-view";
+import { GuestBookingSkeleton } from "./guest-booking-skeleton";
+import type { GuestBooking } from "./guest-booking-types";
+import { GuestNotice } from "./guest-notice";
 
-const isNotFound = (error: unknown): boolean =>
-  error instanceof ORPCError && error.code === "NOT_FOUND";
+// The server refuses a link that opens nothing as unauthorised.
+const isBadLink = (error: unknown): boolean =>
+  isRefusal(error, "UNAUTHORIZED") || isRefusal(error, "NOT_FOUND");
 
-// A guest's booking and its event, which arrive together. A link that is not valid now
-// will not become valid on a retry, and this page explains its own failures.
-export const GuestBookingLoader = ({ token }: { token: string }) => {
+// A guest's booking and its event, which arrive together, or why there is none. A link that is
+// not valid now will not become valid on a retry, and this page explains its own failures.
+export const GuestBookingLoader = ({
+  children,
+  token,
+}: {
+  children: (booking: GuestBooking, event: PublicEvent) => ReactNode;
+  token: string;
+}) => {
   const booking = useQuery({
     ...orpc.guestBooking.getMine.queryOptions({ input: { token } }),
     retry: false,
@@ -27,50 +35,37 @@ export const GuestBookingLoader = ({ token }: { token: string }) => {
 
   // Once it has loaded, a refetch that fails changes nothing: the guest may be part way through
   // changing their answers.
-  if (booking.data === undefined && isNotFound(booking.error)) {
-    return (
-      <div className="w-full max-w-2xl">
-        <BookingNotice title="This link doesn't work">
-          Use the newest link we emailed you: we replace it each time your
-          meeting changes.
-        </BookingNotice>
-      </div>
-    );
-  }
-
-  if (booking.data?.event === null) {
-    return (
-      <div className="w-full max-w-2xl">
-        <BookingNotice title="This event is no longer running">
+  if (booking.data !== undefined) {
+    if (booking.data.event === null) {
+      return (
+        <GuestNotice title="This event is no longer running">
           Reply to any of our emails to reach the organiser.
-        </BookingNotice>
-      </div>
-    );
+        </GuestNotice>
+      );
+    }
+
+    return children(booking.data, booking.data.event);
   }
 
-  if (booking.data === undefined && booking.error !== null) {
+  if (isBadLink(booking.error)) {
     return (
-      <div className="w-full max-w-2xl">
-        <BookingNotice
-          action={<Button onClick={retry}>Try again</Button>}
-          title="We couldn't load your booking"
-        >
-          Check your connection and try again.
-        </BookingNotice>
-      </div>
+      <GuestNotice title="This link doesn't work">
+        Use the newest link we emailed you: we replace it each time your meeting
+        changes.
+      </GuestNotice>
     );
   }
 
-  if (booking.data === undefined) {
-    return <BookingSkeleton />;
+  if (booking.error !== null) {
+    return (
+      <GuestNotice
+        action={<Button onClick={retry}>Try again</Button>}
+        title="We couldn't load your booking"
+      >
+        Check your connection and try again.
+      </GuestNotice>
+    );
   }
 
-  return (
-    <GuestBookingView
-      booking={booking.data}
-      event={booking.data.event}
-      localTimeZone={localTimeZone()}
-      token={token}
-    />
-  );
+  return <GuestBookingSkeleton />;
 };

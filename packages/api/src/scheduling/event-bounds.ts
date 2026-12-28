@@ -39,6 +39,10 @@ const localTimeOf = (event: EngineEvent, instant: number): LocalTime => {
   return local;
 };
 
+// The day a moment falls on in the event's zone: "2027-01-11".
+export const localDayOf = (event: EngineEvent, instant: number): string =>
+  localTimeOf(event, instant).day;
+
 // Whether an interview lies inside the working hours of the day it is on, and that day inside
 // the event's dates. Without a time, that side has no limit. For placing guests only: an
 // organiser may still put a meeting outside by hand.

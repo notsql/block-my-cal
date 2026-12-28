@@ -1,8 +1,8 @@
 import { CardContent } from "@bmc/ui/components/card";
 import type { ReactNode } from "react";
 
-import { BookingHeader } from "@/components/booking/booking-header";
-import type { PublicEvent } from "@/components/booking/booking-types";
+import { BookingHeader } from "./booking-header";
+import type { PublicEvent } from "./booking-types";
 
 // What fills the booking card: the event's header, then the part the guest is at.
 export const BookingLayout = ({

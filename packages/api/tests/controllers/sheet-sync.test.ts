@@ -14,7 +14,13 @@ import {
 } from "../helpers/db";
 import { addItem } from "../helpers/form";
 import type { BookableEvent } from "../helpers/guest";
-import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
+import {
+  lastEmailedToken,
+  requireVerifiedEmails,
+  setUpBookableEvent,
+  slot,
+  submitAs,
+} from "../helpers/guest";
 
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
 // Far enough ahead that the slots stay in the future.
@@ -153,6 +159,27 @@ describe("an event's linked Google Sheet", () => {
       );
 
       expect(await sheetJobs()).toHaveLength(0);
+    });
+
+    it("queues a sync when a guest changes their answers", async () => {
+      const { id } = await addItem(db, alice, eventId, { label: "Year" });
+      await submitAs(db, {
+        email: "gina@example.com",
+        slotStarts: [slot("01:00", DAY)],
+        slug: setUp.slug,
+        teamIds: [setUp.techId],
+      });
+      await requireVerifiedEmails(db);
+      const token = await lastEmailedToken(db);
+      await linkDirectly();
+
+      await call(
+        appRouter.guestBooking.changeAnswers,
+        { token, answers: [{ itemId: id, value: "Two" }] },
+        { context: contextFor(db, null) }
+      );
+
+      expect(await sheetJobs()).toHaveLength(1);
     });
 
     it("queues a sync when a guest books, and again when they cancel", async () => {

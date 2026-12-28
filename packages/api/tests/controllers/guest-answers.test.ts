@@ -24,8 +24,13 @@ import { runAsLockIsTaken } from "../helpers/event-lock";
 import type { NewItem } from "../helpers/form";
 import { addItem } from "../helpers/form";
 import {
+  DEADLINE_PASSED,
+  emailsSent,
   lastEmailedToken,
+  meetingsOf,
   requireVerifiedEmails,
+  setChangeScope,
+  setLateChanges,
   setUpBookableEvent,
   slot,
 } from "../helpers/guest";
@@ -40,6 +45,11 @@ const WRONG_FORMAT = {
 const REQUIRED_MISSING = {
   code: "BAD_REQUEST",
   message: expect.stringContaining("Answer the required questions"),
+};
+
+const ANSWERS_FIXED = {
+  code: "FORBIDDEN",
+  message: expect.stringContaining("guestBooking"),
 };
 
 describe("a guest's answers", () => {
@@ -81,6 +91,13 @@ describe("a guest's answers", () => {
       { context: contextFor(db, null) }
     );
 
+  const changeAnswers = async (token: string, answers: FormAnswer[]) =>
+    await call(
+      appRouter.guestBooking.changeAnswers,
+      { token, answers },
+      { context: contextFor(db, null) }
+    );
+
   const getMine = async (token: string) =>
     await call(
       appRouter.guestBooking.getMine,
@@ -109,6 +126,12 @@ describe("a guest's answers", () => {
     );
 
     return await lastEmailedToken(db);
+  };
+
+  // Booked, on an event whose guests can change their booking.
+  const book = async (...request: Parameters<typeof submit>) => {
+    await submit(...request);
+    await requireVerifiedEmails(db);
   };
 
   const setStatus = async (status: GuestStatus) => {
@@ -496,12 +519,6 @@ describe("a guest's answers", () => {
   });
 
   describe("changeSlots", () => {
-    // Booked, on an event whose guests can change their booking.
-    const book = async (...request: Parameters<typeof submit>) => {
-      await submit(...request);
-      await requireVerifiedEmails(db);
-    };
-
     it("replaces the whole set of answers", async () => {
       const year = await add({ label: "Year" });
       const course = await add({ label: "Course" });
@@ -660,6 +677,210 @@ describe("a guest's answers", () => {
       );
 
       await expect(change(token, [])).rejects.toMatchObject(REQUIRED_MISSING);
+    });
+  });
+
+  describe("changeAnswers", () => {
+    const PASSED = new Date("2020-01-08T10:00:00Z");
+
+    it("replaces the whole set, leaving the rest of the booking and its draft meeting alone", async () => {
+      const year = await add({ label: "Year" });
+      const course = await add({ label: "Course" });
+      const club = await add({ label: "Club" });
+      await book([
+        { itemId: year.id, value: "Two" },
+        { itemId: course.id, value: "Law" },
+      ]);
+      const token = await lastEmailedToken(db);
+      const around = async () => {
+        const { answers: _answers, ...booking } = await getMine(token);
+
+        return {
+          booking,
+          emails: await emailsSent(db),
+          meetings: await meetingsOf(db, eventId),
+        };
+      };
+      const before = await around();
+      expect(before.meetings).toHaveLength(1);
+
+      const changed = await changeAnswers(token, [
+        { itemId: year.id, value: " Three " },
+        { itemId: club.id, value: "Chess" },
+      ]);
+
+      expect(changed).toMatchObject({
+        email: "gina@example.com",
+        slotStarts: [slot("01:00", DAY)],
+        status: "drafted",
+        teamIds: [techId],
+      });
+      expect(await myAnswers()).toEqual({
+        [year.id]: "Three",
+        [club.id]: "Chess",
+      });
+      expect(await around()).toEqual(before);
+    });
+
+    it("refuses answers that do not fit the form, changing nothing", async () => {
+      const { id } = await add({
+        label: "Student number",
+        pattern: PATTERN,
+        required: true,
+      });
+      await book([{ itemId: id, value: "A0123456X" }]);
+      const token = await lastEmailedToken(db);
+      const before = await everythingIn(client);
+
+      await expect(changeAnswers(token, [])).rejects.toMatchObject(
+        REQUIRED_MISSING
+      );
+      await expect(
+        changeAnswers(token, [{ itemId: id, value: "12345" }])
+      ).rejects.toMatchObject(WRONG_FORMAT);
+      expect(await everythingIn(client)).toEqual(before);
+    });
+
+    it.each<[string, () => Promise<unknown>, object]>([
+      ["the meeting is sent", () => setStatus("sent"), { code: "CONFLICT" }],
+      [
+        "the booking is cancelled",
+        () => setStatus("cancelled"),
+        { code: "CONFLICT" },
+      ],
+      [
+        "nothing can be changed",
+        () => setChangeScope(db, "nothing"),
+        { code: "FORBIDDEN" },
+      ],
+      [
+        "only times can be changed",
+        () => setChangeScope(db, "times_only"),
+        ANSWERS_FIXED,
+      ],
+      [
+        "the event is closed",
+        () => db.update(event).set({ status: "closed" }),
+        { code: "BAD_REQUEST" },
+      ],
+      [
+        "the deadline has passed",
+        () => db.update(event).set({ bulkDeadline: PASSED }),
+        DEADLINE_PASSED,
+      ],
+    ])("is refused once %s", async (_case, happen, refusal) => {
+      const { id } = await add();
+      await book([{ itemId: id, value: "Two" }]);
+      const token = await lastEmailedToken(db);
+      await happen();
+
+      await expect(
+        changeAnswers(token, [{ itemId: id, value: "Three" }])
+      ).rejects.toMatchObject(refusal);
+      expect(await myAnswers()).toEqual({ [id]: "Two" });
+    });
+
+    it("is taken after the deadline when late changes are", async () => {
+      const { id } = await add();
+      await book([{ itemId: id, value: "Two" }]);
+      await db.update(event).set({ bulkDeadline: PASSED });
+      await setLateChanges(db, true);
+
+      await changeAnswers(await lastEmailedToken(db), [
+        { itemId: id, value: "Three" },
+      ]);
+
+      expect(await myAnswers()).toEqual({ [id]: "Three" });
+    });
+
+    it("is open to an unassigned guest, who stays unassigned", async () => {
+      const { id } = await add();
+      await book([{ itemId: id, value: "Two" }]);
+      await setStatus("unassigned");
+
+      const changed = await changeAnswers(await lastEmailedToken(db), [
+        { itemId: id, value: "Three" },
+      ]);
+
+      expect(changed.status).toBe("unassigned");
+      expect(await myAnswers()).toEqual({ [id]: "Three" });
+    });
+
+    it("is refused to an unassigned guest when nothing can be changed, though they choose times again", async () => {
+      const { id } = await add();
+      await book([{ itemId: id, value: "Two" }]);
+      await setStatus("unassigned");
+      await setChangeScope(db, "nothing");
+      const token = await lastEmailedToken(db);
+      const changed = [{ itemId: id, value: "Three" }];
+
+      await expect(changeAnswers(token, changed)).rejects.toMatchObject(
+        ANSWERS_FIXED
+      );
+      await expect(change(token, changed)).rejects.toMatchObject(ANSWERS_FIXED);
+      expect(await change(token)).toMatchObject({
+        slotStarts: [slot("02:00", DAY)],
+        status: "drafted",
+      });
+      expect(await myAnswers()).toEqual({ [id]: "Two" });
+    });
+  });
+
+  describe("changeSlots when guests can only change their times", () => {
+    it.each(["submitted", "drafted", "unassigned"] as const)(
+      "refuses changed answers from a guest who is %s, changing nothing",
+      async (status) => {
+        const { id } = await add();
+        await book([{ itemId: id, value: "Two" }]);
+        await setStatus(status);
+        await setChangeScope(db, "times_only");
+        const token = await lastEmailedToken(db);
+        const before = await everythingIn(client);
+
+        await expect(
+          change(token, [{ itemId: id, value: "Three" }])
+        ).rejects.toMatchObject(ANSWERS_FIXED);
+        await expect(change(token, [])).rejects.toMatchObject(ANSWERS_FIXED);
+        expect(await everythingIn(client)).toEqual(before);
+      }
+    );
+
+    it("takes new times with the same answers, or none, whatever is required now", async () => {
+      const year = await add({ label: "Year" });
+      const diet = await add({
+        kind: "multi_choice",
+        options: ["Vegan", "Halal"],
+      });
+      const answers = [
+        { itemId: year.id, value: "Two" },
+        { itemId: diet.id, value: ["Vegan", "Halal"] },
+      ];
+      await book(answers);
+      await add({ label: "Added later", required: true });
+      await setChangeScope(db, "times_only");
+      const token = await lastEmailedToken(db);
+
+      const resent = await change(token, answers.toReversed(), "02:00");
+      expect(resent.slotStarts).toEqual([slot("02:00", DAY)]);
+      const unsent = await change(token, undefined, "02:30");
+      expect(unsent.slotStarts).toEqual([slot("02:30", DAY)]);
+
+      expect(await myAnswers()).toEqual({
+        [year.id]: "Two",
+        [diet.id]: ["Vegan", "Halal"],
+      });
+    });
+
+    it("still takes an invited guest's first answers", async () => {
+      const { id } = await add({ required: true });
+      await setChangeScope(db, "times_only");
+
+      const booked = await change(await invite(), [
+        { itemId: id, value: "Two" },
+      ]);
+
+      expect(booked.status).toBe("drafted");
+      expect(await myAnswers()).toEqual({ [id]: "Two" });
     });
   });
 

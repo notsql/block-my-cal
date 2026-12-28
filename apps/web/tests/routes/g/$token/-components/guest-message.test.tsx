@@ -6,7 +6,6 @@ import {
   within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GuestBookingLoader } from "@/routes/g/$token/-components/guest-booking-loader";
 import type { GuestBooking } from "@/routes/g/$token/-components/guest-booking-types";
 import { createQueryClient } from "@/utils/query-client";
 
@@ -23,7 +22,7 @@ import {
   SLUG,
 } from "../../../../components/booking/public-event-fixture";
 import { follows } from "../../../../components/booking/question-queries";
-import { renderWithRouter } from "../../../../render-with-router";
+import { openGuestPage } from "../guest-page";
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
@@ -84,7 +83,7 @@ const atHeading = async (name: string) =>
 const renderInvited = async (overrides: Partial<GuestBooking> = {}) => {
   calls.getMine.mockResolvedValue(bookingWith(overrides));
   const queryClient = createQueryClient();
-  renderWithRouter(<GuestBookingLoader token="tok_abc" />, "/", queryClient);
+  await openGuestPage("", queryClient);
   await atHeading(FIRST_CHOICE);
 
   return async (changed: Partial<GuestBooking>) => {
@@ -111,11 +110,7 @@ describe("the organiser's thank-you message", () => {
         ...overrides,
       })
     );
-    renderWithRouter(
-      <GuestBookingLoader token="tok_abc" />,
-      "/",
-      createQueryClient()
-    );
+    await openGuestPage();
     await atHeading(heading);
   };
 
@@ -183,8 +178,8 @@ describe("the organiser's message on an invited guest's page", () => {
     await atHeading(CHOSEN);
     expect(queryMessage(MESSAGE)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Change times" }));
-    await atHeading("Change your times");
+    fireEvent.click(screen.getByRole("button", { name: "Edit times" }));
+    await atHeading("When are you free?");
     expect(queryMessage(MESSAGE)).toBeNull();
   });
 

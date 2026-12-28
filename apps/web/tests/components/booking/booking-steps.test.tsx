@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BookingSteps } from "@/routes/book/$slug/-components/booking-steps";
+import { BookingSteps } from "@/components/booking/booking-steps";
 
-import { visibleText } from "../../../../visible-text";
+import { visibleText } from "../../visible-text";
 
 const SEVEN = [
   "Details",

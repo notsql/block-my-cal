@@ -1,19 +1,17 @@
 import { Button } from "@bmc/ui/components/button";
 
 import type { FormSection } from "@/components/booking/form-answers";
-import { FormMessage } from "@/components/booking/form-message";
-import { QuestionFields } from "@/components/booking/question-fields";
-import { StepHeading } from "@/components/booking/step-heading";
+import { SectionFields } from "@/components/booking/section-fields";
+import { StepActions } from "@/components/booking/step-actions";
 import type { AnswersState } from "@/components/booking/use-answers";
 
 import { SECTION_HEADING_ID } from "./form-steps";
-import { StepActions } from "./step-actions";
 
 // One section of the event's form.
 export const SectionStep = ({
   answers,
   onBack,
-  part: { questions, section },
+  part,
   step,
 }: {
   answers: AnswersState;
@@ -21,26 +19,14 @@ export const SectionStep = ({
   part: FormSection;
   step: number;
 }) => (
-  <section aria-labelledby={SECTION_HEADING_ID} className="flex flex-col gap-6">
-    <div className="flex flex-col gap-1">
-      <StepHeading focusable id={SECTION_HEADING_ID} step={step}>
-        <span className="min-w-0 wrap-break-word">{section.label}</span>
-      </StepHeading>
-      <FormMessage
-        className="text-muted-foreground text-sm"
-        message={section.description}
-      />
-    </div>
-    {questions.length === 0 ? null : (
-      <QuestionFields
-        answers={answers.answers}
-        errors={answers.errors}
-        items={questions}
-        onChange={answers.change}
-      />
-    )}
+  <SectionFields
+    answers={answers}
+    headingId={SECTION_HEADING_ID}
+    part={part}
+    step={step}
+  >
     <StepActions onBack={onBack}>
       <Button type="submit">Next</Button>
     </StepActions>
-  </section>
+  </SectionFields>
 );

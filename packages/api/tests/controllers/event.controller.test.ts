@@ -174,7 +174,6 @@ describe("event controller", () => {
       appRouter.event.create,
       {
         ...eventSettings,
-        allowChanges: false,
         allowedEmails: ["@example.com"],
         allowLateChanges: true,
         endTime: "17:00",
@@ -187,7 +186,6 @@ describe("event controller", () => {
     const before = await db.query.event.findFirst({ where: { id } });
 
     for (const setting of [
-      "allowChanges",
       "allowLateChanges",
       "allowedEmails",
       "endTime",
@@ -219,7 +217,7 @@ describe("event controller", () => {
       startTime: "09:30",
       endTime: "17:00",
       thankYouMessage: "Thanks!",
-      allowChanges: false,
+      changeScope: "nothing",
     };
 
     const create = async (rules = {}) =>
@@ -247,8 +245,13 @@ describe("event controller", () => {
       const { id } = await create(SETTINGS);
       expect(await get(id)).toMatchObject(SETTINGS);
 
-      const changes = await create({ allowChanges: true, verifyEmail: false });
-      expect(await get(changes.id)).toMatchObject({ allowChanges: true });
+      const unproven = await create({
+        changeScope: "times_only",
+        verifyEmail: false,
+      });
+      expect(await get(unproven.id)).toMatchObject({
+        changeScope: "times_only",
+      });
     });
 
     it("can be changed and cleared", async () => {
@@ -257,13 +260,32 @@ describe("event controller", () => {
         startTime: null,
         endTime: null,
         thankYouMessage: "",
-        allowChanges: true,
+        changeScope: "times_and_answers",
       };
 
       await update(id, cleared);
 
       expect(await get(id)).toMatchObject(cleared);
     });
+
+    it("let guests change times and answers until told otherwise", async () => {
+      const created = await get((await create()).id);
+
+      expect(created).toMatchObject({ changeScope: "times_and_answers" });
+      // The switch that changeScope replaced.
+      expect(created).not.toHaveProperty("allowChanges");
+    });
+
+    it.each(["nothing", "times_only"] as const)(
+      "keep a stored %s when the released web app leaves it out",
+      async (changeScope) => {
+        const { id } = await create({ changeScope });
+
+        await update(id, { name: "Renamed" });
+
+        expect(await get(id)).toMatchObject({ changeScope, name: "Renamed" });
+      }
+    );
 
     it("keep the end time without an end date", async () => {
       const created = await create({ ...SETTINGS, endsOn: null });
@@ -298,7 +320,7 @@ describe("event controller", () => {
         context: contextFor(db, alice),
       });
 
-      expect(listed).toMatchObject({ allowChanges: false });
+      expect(listed).toMatchObject({ changeScope: "nothing" });
       expect(listed).not.toHaveProperty("thankYouMessage");
     });
   });

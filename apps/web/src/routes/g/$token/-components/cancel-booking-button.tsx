@@ -44,7 +44,7 @@ export const CancelBookingButton = ({
 
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button variant="outline" />}>
+      <AlertDialogTrigger render={<Button variant="ghost" />}>
         Cancel booking
       </AlertDialogTrigger>
       <AlertDialogContent>

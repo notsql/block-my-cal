@@ -10,7 +10,7 @@ const earlier = (a: Date, b: Date): Date =>
   new Date(Math.min(a.getTime(), b.getTime()));
 
 // Joins ranges that overlap or touch, in time order.
-const merge = (ranges: Range[]): Range[] => {
+export const mergeRanges = (ranges: Range[]): Range[] => {
   const sorted = [...ranges].sort(
     (a, b) => a.startsAt.getTime() - b.startsAt.getTime()
   );
@@ -34,12 +34,12 @@ const merge = (ranges: Range[]): Range[] => {
 };
 
 export const addRange = (ranges: Range[], added: Range): Range[] =>
-  merge([...ranges, added]);
+  mergeRanges([...ranges, added]);
 
 export const removeRange = (ranges: Range[], removed: Range): Range[] => {
   const kept: Range[] = [];
 
-  for (const range of merge(ranges)) {
+  for (const range of mergeRanges(ranges)) {
     if (range.startsAt < removed.startsAt) {
       kept.push({
         startsAt: range.startsAt,
@@ -78,8 +78,8 @@ export const toggleRanges = (ranges: Range[], spans: Range[]): Range[] => {
 };
 
 export const sameRanges = (a: Range[], b: Range[]): boolean => {
-  const left = merge(a);
-  const right = merge(b);
+  const left = mergeRanges(a);
+  const right = mergeRanges(b);
 
   return (
     left.length === right.length &&
@@ -95,8 +95,8 @@ export const sameRanges = (a: Range[], b: Range[]): boolean => {
 export const intersectRanges = (ranges: Range[], within: Range[]): Range[] => {
   const overlaps: Range[] = [];
 
-  for (const range of merge(ranges)) {
-    for (const limit of merge(within)) {
+  for (const range of mergeRanges(ranges)) {
+    for (const limit of mergeRanges(within)) {
       const startsAt = later(range.startsAt, limit.startsAt);
       const endsAt = earlier(range.endsAt, limit.endsAt);
 
@@ -106,5 +106,5 @@ export const intersectRanges = (ranges: Range[], within: Range[]): Range[] => {
     }
   }
 
-  return merge(overlaps);
+  return mergeRanges(overlaps);
 };

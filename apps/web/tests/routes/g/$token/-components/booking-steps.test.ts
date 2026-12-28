@@ -37,12 +37,12 @@ describe.each(["immediate", "bulk"] as const)("in %s mode", (mode) => {
       ["invited", true],
       ["unassigned", true],
     ] as const)(
-      "keeps a booking as it is when changes are off (%s: %s)",
+      "keeps a booking as it is when nothing can be changed (%s: %s)",
       (status, expected) => {
         expect(
           canChangeTimes(
             status,
-            publicEventFixture({ allowChanges: false, mode })
+            publicEventFixture({ changeScope: "nothing", mode })
           )
         ).toBe(expected);
       }

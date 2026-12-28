@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/client";
+import { QueryClient } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -744,6 +745,117 @@ describe("BookingContent", () => {
     await screen.findByText(
       "No times are free for these teams. Try choosing others."
     );
+  });
+
+  describe("when no interviewer is free", () => {
+    const NOBODY_FREE =
+      "No interviewers are free for these teams yet. Pick every time you could make and the organiser will find you a meeting, or try other teams.";
+    const NO_TIMES = "No times are free for these teams. Try choosing others.";
+
+    const addMechanical = async () => {
+      back();
+      fireEvent.click(
+        await screen.findByRole("checkbox", { name: "Mechanical" })
+      );
+      next();
+    };
+
+    it("offers every time the event allows, and books those picked", async () => {
+      calls.slots.mockResolvedValue([]);
+      calls.openSlots.mockResolvedValue(SLOTS);
+      renderContent();
+
+      await pickSoftware();
+      await screen.findByText(NOBODY_FREE);
+      expect(calls.openSlots.mock.calls).toEqual([
+        [{ slug: SLUG, teamIds: [SOFTWARE] }],
+      ]);
+      screen.getByText("Can pick");
+      expect(screen.queryByText("Can book")).toBeNull();
+      expect(screen.queryByText(NO_TIMES)).toBeNull();
+      expect(screen.queryByText("No free times", { exact: false })).toBeNull();
+
+      fireEvent.click(await slot(TEN));
+      await book();
+
+      await waitFor(() => {
+        expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
+          slotStarts: [SLOTS[0]],
+          teamIds: [SOFTWARE],
+        });
+      });
+    });
+
+    it("keeps earlier picks when a change of teams leaves nobody free", async () => {
+      calls.slots.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
+        Promise.resolve(teamIds.length > 1 ? [] : SLOTS)
+      );
+      calls.openSlots.mockResolvedValue([...SLOTS, MONDAY_TEN]);
+      renderContent();
+
+      await pickSoftwareAt10();
+      expect(calls.openSlots).not.toHaveBeenCalled();
+      await addMechanical();
+
+      await screen.findByText(NOBODY_FREE);
+      expect(isPressed(await slot(TEN))).toBe(true);
+      expect(isPressed(await slot(HALF_TEN))).toBe(false);
+      expect(
+        screen.queryByText("Showing times when", { exact: false })
+      ).toBeNull();
+    });
+
+    it("keeps loading until the event's times have answered", async () => {
+      const free = Promise.withResolvers<Date[]>();
+      const open = Promise.withResolvers<Date[]>();
+      calls.slots.mockReturnValue(free.promise);
+      calls.openSlots.mockReturnValue(open.promise);
+      renderContent();
+
+      await pickSoftware();
+      await waitFor(() => {
+        expect(calls.slots).toHaveBeenCalled();
+      });
+      expect(calls.openSlots).not.toHaveBeenCalled();
+
+      await act(async () => {
+        free.resolve([]);
+        await free.promise;
+      });
+      await waitFor(() => {
+        expect(calls.openSlots).toHaveBeenCalledOnce();
+      });
+      expect(document.querySelector("[data-slot=skeleton]")).not.toBeNull();
+      expect(screen.queryByText(NO_TIMES)).toBeNull();
+
+      open.resolve(SLOTS);
+
+      await slot(TEN);
+      expect(document.querySelector("[data-slot=skeleton]")).toBeNull();
+    });
+
+    // A server deployed before this page does not have the procedure.
+    it("says no times are free when the event's times cannot be had", async () => {
+      calls.slots.mockResolvedValue([]);
+      calls.openSlots.mockRejectedValue(
+        new ORPCError("NOT_FOUND", { message: "Not Found" })
+      );
+      renderWithRouter(
+        <BookingContent
+          event={publicEventFixture()}
+          localTimeZone="Asia/Singapore"
+        />,
+        "/",
+        // The failure shows at once, not after retries.
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      );
+
+      await pickSoftware();
+
+      await screen.findByText(NO_TIMES);
+      expect(calls.openSlots).toHaveBeenCalled();
+      expect(screen.queryByText("Not Found")).toBeNull();
+    });
   });
 
   it("names time zones in words and can show the event's zone", async () => {

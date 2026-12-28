@@ -1,13 +1,19 @@
-import { Button } from "@bmc/ui/components/button";
-import { Spinner } from "@bmc/ui/components/spinner";
-import { useMutation } from "@tanstack/react-query";
+import { GuestStatus } from "@bmc/models/guest";
+import { Separator } from "@bmc/ui/components/separator";
 import type { FormEvent } from "react";
-import { toast } from "sonner";
+import { Fragment } from "react";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { ChoicesFields } from "@/components/booking/choices-fields";
-import { hasQuestions, toFormAnswers } from "@/components/booking/form-answers";
+import {
+  formSections,
+  hasQuestions,
+  toFormAnswers,
+} from "@/components/booking/form-answers";
 import { PickedBar } from "@/components/booking/picked-bar";
+import { QuestionFields } from "@/components/booking/question-fields";
+import { SectionFields } from "@/components/booking/section-fields";
+import { StepHeading } from "@/components/booking/step-heading";
 import { useAnswers } from "@/components/booking/use-answers";
 import { useChoices } from "@/components/booking/use-choices";
 import {
@@ -15,61 +21,34 @@ import {
   useFocusRequest,
 } from "@/components/booking/use-focus-request";
 import { useAppForm } from "@/components/form/use-app-form";
-import { errorMessage } from "@/lib/error-message";
-import { isRefusal } from "@/lib/is-refusal";
 import { nameSchema } from "@/lib/name-schema";
-import { orpc } from "@/utils/orpc";
 
-import { AnswersFields } from "./answers-fields";
 import type { GuestBooking } from "./guest-booking-types";
-import { useRefreshBooking } from "./use-refresh-booking";
+import { SaveButton } from "./save-button";
+import { useSaveChoices } from "./use-save-choices";
 
 const NAME_INPUT = 'input[name="name"]';
 
-export const ChangeTimesForm = ({
+// Every step on one page: the teams and times, after the form for a guest who has yet to fill
+// it in.
+export const ChooseTimesForm = ({
   booking,
   event,
   localTimeZone,
-  onKeep,
   token,
 }: {
   booking: GuestBooking;
   event: PublicEvent;
   localTimeZone: string;
-  // Offered only when there are times to keep.
-  onKeep?: () => void;
   token: string;
 }) => {
   const choices = useChoices(event, booking, token);
-  const formItems = event.form;
+  const formItems = booking.status === GuestStatus.Invited ? event.form : [];
   const asksQuestions = hasQuestions(formItems);
+  const { details, sections } = formSections(formItems);
   const answers = useAnswers(formItems, booking.answers);
   const requestFocus = useFocusRequest();
-  const refresh = useRefreshBooking();
-  const save = useMutation(
-    orpc.guestBooking.changeSlots.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
-        toast.success(asksQuestions ? "Changes saved" : "Times saved");
-        onKeep?.();
-      },
-      onError: async (error) => {
-        toast.error(
-          errorMessage(
-            error,
-            asksQuestions
-              ? "We couldn't save your changes."
-              : "We couldn't save your times."
-          )
-        );
-
-        // The form may have changed since the page loaded, so its new questions are fetched.
-        if (isRefusal(error, "BAD_REQUEST")) {
-          await refresh();
-        }
-      },
-    })
-  );
+  const save = useSaveChoices({ givesAnswers: asksQuestions });
 
   // A guest invited by email alone gives their name with their first choices.
   const needsName = booking.name === "";
@@ -103,45 +82,77 @@ export const ChangeTimesForm = ({
     },
   });
 
-  const saveLabel = asksQuestions ? "Save changes" : "Save times";
-  const saveText = save.isPending ? "Saving…" : saveLabel;
-
   const handleSubmit = (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault();
     form.handleSubmit({ answered: answers.check(formItems) });
   };
 
+  const hasDetails = needsName || details.length > 0;
+  const firstSection = hasDetails ? 2 : 1;
+  const teamsStep = firstSection + sections.length;
+  const timesStep = event.teams.length > 1 ? teamsStep + 1 : teamsStep;
+
   return (
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
-      {needsName ? (
-        <form.AppField name="name">
-          {(field) => (
-            <field.TextField autoComplete="name" isLarge label="Your name" />
-          )}
-        </form.AppField>
+      {hasDetails ? (
+        <>
+          <section
+            aria-labelledby="details-heading"
+            className="flex flex-col gap-6"
+          >
+            <StepHeading id="details-heading" step={1}>
+              Your details
+            </StepHeading>
+            {needsName ? (
+              <form.AppField name="name">
+                {(field) => (
+                  <field.TextField
+                    autoComplete="name"
+                    isLarge
+                    label="Your name"
+                  />
+                )}
+              </form.AppField>
+            ) : null}
+            {details.length === 0 ? null : (
+              <QuestionFields
+                answers={answers.answers}
+                errors={answers.errors}
+                items={details}
+                onChange={answers.change}
+              />
+            )}
+          </section>
+          <Separator />
+        </>
       ) : null}
-      {asksQuestions ? (
-        <AnswersFields answers={answers} form={formItems} />
-      ) : null}
+      {sections.map((part, index) => (
+        <Fragment key={part.section.id}>
+          <SectionFields
+            answers={answers}
+            headingId={part.section.id}
+            part={part}
+            step={firstSection + index}
+          />
+          <Separator />
+        </Fragment>
+      ))}
       <ChoicesFields
         choices={choices}
         event={event}
         localTimeZone={localTimeZone}
+        teamsStep={teamsStep}
+        timesStep={timesStep === 1 ? undefined : timesStep}
       />
       <PickedBar
         chosen={choices.chosen}
         onClear={choices.clearPicked}
         timeZone={choices.inEventZone ? event.timeZone : localTimeZone}
       >
-        {onKeep === undefined ? null : (
-          <Button onClick={onKeep} type="button" variant="ghost">
-            {asksQuestions ? "Keep what I have" : "Keep current times"}
-          </Button>
-        )}
-        <Button disabled={save.isPending} type="submit">
-          {save.isPending ? <Spinner /> : null}
-          {saveText}
-        </Button>
+        <SaveButton
+          isSaving={save.isPending}
+          label={asksQuestions ? "Save changes" : "Save times"}
+        />
       </PickedBar>
     </form>
   );

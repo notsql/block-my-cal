@@ -245,7 +245,6 @@ export const eventSettings = {
   startTime: null,
   endTime: null,
   thankYouMessage: "",
-  allowChanges: true,
 } as const;
 
 export const insertEvent = async (

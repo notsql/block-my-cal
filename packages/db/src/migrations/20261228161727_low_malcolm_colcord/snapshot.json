@@ -1,0 +1,100 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "008eb903-7ff6-4929-8566-07f4daace557",
+  "prevIds": [
+    "f35a3bb2-c03a-4279-af79-fb4b585c0e3c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "change_scope"
+      ],
+      "writes": [
+        "s|enum|public.change_scope",
+        "n|enum|public.change_scope",
+        "e|enum|public.change_scope",
+        "n|type|public.change_scope"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "change_scope"
+      ],
+      "writes": [
+        "s|col|public.event.change_scope",
+        "n|col|public.event.change_scope",
+        "e|col|public.event.change_scope"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public",
+        "n|enum|public.change_scope"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "event",
+        "allow_changes"
+      ],
+      "writes": [
+        "s|col|public.event.allow_changes",
+        "n|col|public.event.allow_changes",
+        "e|col|public.event.allow_changes"
+      ],
+      "reads": [
+        "n|tbl|public.event",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "change_scope",
+        "values": [
+          "nothing",
+          "times_only",
+          "times_and_answers"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event",
+        "name": "change_scope",
+        "type": "change_scope",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'times_and_answers'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"event\",\"allow_changes\"]"
+    }
+  ]
+}

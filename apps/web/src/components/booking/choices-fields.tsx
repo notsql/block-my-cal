@@ -10,10 +10,6 @@ import { SlotPicker } from "./slot-picker";
 import { TeamPicker } from "./team-picker";
 import type { Choices } from "./use-choices";
 
-// Teams come first when there is a choice of them; the times follow.
-export const timesStep = (event: PublicEvent): number =>
-  event.teams.length > 1 ? 2 : 1;
-
 // The times on offer for the teams chosen, and the guest's picks among them.
 export const TimesField = ({
   choices,
@@ -27,7 +23,7 @@ export const TimesField = ({
   localTimeZone: string;
   // What to do while no time is free.
   noTimesHint?: string;
-  step: number;
+  step?: number;
 }) => {
   const format = useFormat();
   const teamNames = event.teams
@@ -55,14 +51,15 @@ export const TimesField = ({
       }
       hasTeams={choices.ready}
       inEventZone={choices.inEventZone}
-      loadError={choices.slots.error}
+      isNoneFree={choices.isNoneFree}
+      loadError={choices.loadError}
       localTimeZone={localTimeZone}
       noTimesHint={noTimesHint}
       onInEventZoneChange={choices.setInEventZone}
       onPickedChange={choices.changePicked}
       picked={choices.picked}
       slotMinutes={event.slotMinutes}
-      slots={choices.slots.data}
+      slots={choices.slots}
       startsOn={event.startsOn}
       step={step}
       teamNames={teamNames}
@@ -75,14 +72,19 @@ export const TimesField = ({
   );
 };
 
+// Teams come first when there is a choice of them; the times follow.
 export const ChoicesFields = ({
   choices,
   event,
   localTimeZone,
+  teamsStep,
+  timesStep,
 }: {
   choices: Choices;
   event: PublicEvent;
   localTimeZone: string;
+  teamsStep: number;
+  timesStep?: number;
 }) => (
   <>
     {event.teams.length > 1 ? (
@@ -90,7 +92,7 @@ export const ChoicesFields = ({
         <TeamPicker
           maxTeams={event.maxTeams}
           onChange={choices.chooseTeams}
-          step={1}
+          step={teamsStep}
           teamIds={choices.teamIds}
           teams={event.teams}
         />
@@ -101,7 +103,7 @@ export const ChoicesFields = ({
       choices={choices}
       event={event}
       localTimeZone={localTimeZone}
-      step={timesStep(event)}
+      step={timesStep}
     />
   </>
 );

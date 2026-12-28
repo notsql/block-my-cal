@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { ChangeScope } from "@bmc/models/event";
 import type { FormAnswer } from "@bmc/models/form-item";
 import type {
   Booking,
@@ -10,7 +11,7 @@ import { GuestStatus } from "@bmc/models/guest";
 import { guestChoicesEmail } from "../emails/guest-choices";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
-import { newToken } from "../lib/token";
+import { hashToken, newToken } from "../lib/token";
 import { enqueueSheetSync } from "./connection.service";
 import type { BookableEvent } from "./event.service";
 import {
@@ -29,10 +30,11 @@ import {
   guestNotFound,
   insertGuest,
   invalidGuestLink,
+  rotateGuestToken,
   setGuestName,
   setGuestStatus,
 } from "./guest.service";
-import { saveAnswers } from "./guest-answer.service";
+import { hasSameAnswers, saveAnswers } from "./guest-answer.service";
 import {
   alreadyBooked,
   assertMayBook,
@@ -191,8 +193,66 @@ export const submitBooking = async (
   });
 };
 
-// Through the guest's own link. An invited guest's first choices also come through here,
-// with their name if they were invited without one.
+type ChangingGuest = NonNullable<
+  Awaited<ReturnType<typeof findGuestWithEvent>>
+>;
+
+// Takes the event's lock, then checks that the guest may still change their booking.
+const lockForChange = async (
+  tx: Database,
+  request: { eventId: string; guestId: string; now: Date }
+): Promise<ChangingGuest> => {
+  // The lock comes before the status read, so an organiser cannot send the guest's meeting in
+  // between. The read is sent behind it on the same connection, so it runs once it is held.
+  const [, current] = await Promise.all([
+    lockEvent(tx, request.eventId),
+    findGuestWithEvent(tx, request.guestId),
+  ]);
+
+  if (!current) {
+    throw guestNotFound();
+  }
+
+  if (!CHANGEABLE.includes(current.status)) {
+    throw moduleError(
+      MODULE,
+      "CONFLICT",
+      "This booking can no longer be changed"
+    );
+  }
+
+  if (
+    HOLDING_CHOICES.includes(current.status) &&
+    !guestsMayChange(current.event)
+  ) {
+    throw moduleError(
+      MODULE,
+      "FORBIDDEN",
+      "This event doesn't let guests change their booking"
+    );
+  }
+
+  // Ahead of the name and the answers, so that a closed event always says so.
+  assertMayChoose(current.event, request.now, current.status);
+
+  return current;
+};
+
+// An invited guest's first answers are not a change. An unassigned guest gets this far even on
+// an event that lets guests change nothing, but only to choose times again.
+const mayChangeAnswers = ({ event, status }: ChangingGuest): boolean =>
+  status === GuestStatus.Invited ||
+  (guestsMayChange(event) && event.changeScope === ChangeScope.TimesAndAnswers);
+
+const answersAreFixed = () =>
+  moduleError(
+    MODULE,
+    "FORBIDDEN",
+    "This event doesn't let guests change their answers"
+  );
+
+// Through the guest's own link, or the proof of their address. An invited guest's first
+// choices also come through here, with their name if they were invited without one.
 export const changeChoices = async (
   db: Database,
   request: Choices & {
@@ -205,57 +265,37 @@ export const changeChoices = async (
     token: string;
     webUrl: string;
   }
-): Promise<Booking> =>
-  await db.transaction(async (tx) => {
-    // The lock comes before the status read, so an organiser cannot send the guest's meeting in
-    // between. The read is sent behind it on the same connection, so it runs once it is held.
-    const [, current] = await Promise.all([
-      lockEvent(tx, request.eventId),
-      findGuestWithEvent(tx, request.guestId),
-    ]);
+): Promise<Booking> => {
+  const usedHash = await hashToken(request.token);
 
-    if (!current) {
-      throw guestNotFound();
-    }
-
-    if (!CHANGEABLE.includes(current.status)) {
-      throw moduleError(
-        MODULE,
-        "CONFLICT",
-        "This booking can no longer be changed"
-      );
-    }
-
-    if (
-      HOLDING_CHOICES.includes(current.status) &&
-      !guestsMayChange(current.event)
-    ) {
-      throw moduleError(
-        MODULE,
-        "FORBIDDEN",
-        "This event doesn't let guests change their booking"
-      );
-    }
-
-    // Ahead of the name and the answers, so that a closed event always says so.
-    assertMayChoose(current.event, request.now, current.status);
-
+  return await db.transaction(async (tx) => {
+    const current = await lockForChange(tx, request);
     const newName = current.name === "" ? request.name : undefined;
 
     if (current.name === "" && !newName) {
       throw moduleError(MODULE, "BAD_REQUEST", "Enter your name");
     }
 
-    // An invited guest has answered nothing yet, so what is required is missing without a set.
-    if (
-      request.answers !== undefined ||
-      current.status === GuestStatus.Invited
+    const answers = {
+      answers: request.answers ?? [],
+      eventId: current.event.id,
+      guestId: request.guestId,
+    };
+
+    if (mayChangeAnswers(current)) {
+      // An invited guest has answered nothing yet, so what is required is missing without a set.
+      if (
+        request.answers !== undefined ||
+        current.status === GuestStatus.Invited
+      ) {
+        await saveAnswers(tx, answers);
+      }
+    } else if (
+      // An older page sends the stored answers back with the times.
+      request.answers !== undefined &&
+      !(await hasSameAnswers(tx, answers))
     ) {
-      await saveAnswers(tx, {
-        answers: request.answers ?? [],
-        eventId: current.event.id,
-        guestId: request.guestId,
-      });
+      throw answersAreFixed();
     }
 
     await placeChoices(tx, current.event.id, request.guestId, {
@@ -263,19 +303,50 @@ export const changeChoices = async (
       previousStatus: current.status,
     });
 
+    // A proof soon stops working, and only the hash of their link is stored, so a guest who
+    // came with a proof is emailed a new link.
+    const linkToken =
+      current.tokenHash === usedHash
+        ? request.token
+        : await rotateGuestToken(tx, request.guestId);
+
     // The booking read does not touch the email queue, so it is sent alongside, behind the name.
     const [, , booking] = await Promise.all([
       sendChoicesEmail(
         tx,
         current.event,
         request.guestId,
-        guestLink(request.webUrl, request.token)
+        guestLink(request.webUrl, linkToken)
       ),
       newName ? setGuestName(tx, request.guestId, newName) : undefined,
       getBooking(tx, request.guestId),
     ]);
 
     return booking;
+  });
+};
+
+// Only the answers: the times, teams, status and draft meeting stay as they are, and nobody is
+// emailed.
+export const changeAnswers = async (
+  db: Database,
+  request: {
+    answers: FormAnswer[];
+    eventId: string;
+    guestId: string;
+    now: Date;
+  }
+): Promise<Booking> =>
+  await db.transaction(async (tx) => {
+    const current = await lockForChange(tx, request);
+
+    if (!mayChangeAnswers(current)) {
+      throw answersAreFixed();
+    }
+
+    await saveAnswers(tx, request);
+
+    return await getBooking(tx, request.guestId);
   });
 
 // A guest whose meeting was sent leaves it: they are told it is cancelled, and so is the

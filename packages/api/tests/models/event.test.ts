@@ -14,7 +14,6 @@ const addresses = (count: number): string[] =>
   Array.from({ length: count }, (_, index) => `guest${index}@example.com`);
 
 it.each([
-  "allowChanges",
   "allowLateChanges",
   "allowedEmails",
   "endTime",
@@ -46,6 +45,21 @@ describe("eventSettingsSchema booking deadline", () => {
       allowLateChanges: true,
     });
     expect(parse({ allowLateChanges: "yes" }).success).toBe(false);
+  });
+});
+
+describe("eventSettingsSchema what guests can change", () => {
+  it.each([
+    ["nothing", true],
+    ["times_only", true],
+    ["times_and_answers", true],
+    ["answers_only", false],
+    [null, false],
+  ])("is one of three choices (%s: %s)", (changeScope, isTaken) => {
+    const parsed = parse({ changeScope });
+
+    expect(parsed.success).toBe(isTaken);
+    expect(parsed.data?.changeScope).toBe(isTaken ? changeScope : undefined);
   });
 });
 

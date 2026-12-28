@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsForm } from "@/routes/_auth/events/$eventId/settings/-components/settings-form";
@@ -23,12 +23,24 @@ vi.mock(
 
 const VERIFY_FIRST =
   "Turn on Verify emails first, so only the guest can change it.";
+const NOTHING = /^Nothing/u;
+const TIMES_ONLY = /^Times only/u;
+const TIMES_AND_ANSWERS = /^Times and answers/u;
+const CHOICES = [NOTHING, TIMES_ONLY, TIMES_AND_ANSWERS];
 const DEADLINE = new Date("2027-01-08T10:00:00Z");
 
-const allowChanges = () =>
-  screen.getByRole("switch", { name: "Let guests change their booking" });
+const choice = (name: RegExp) => screen.getByRole("radio", { name });
 
-const isOn = () => allowChanges().getAttribute("aria-checked") === "true";
+const pick = (name: RegExp) => {
+  fireEvent.click(choice(name));
+};
+
+const picked = () =>
+  CHOICES.filter(
+    (name) => choice(name).getAttribute("aria-checked") === "true"
+  );
+
+const areDisabled = () => CHOICES.map((name) => isDisabled(choice(name)));
 
 const openBooking = async (overrides: Parameters<typeof eventFixture>[0]) => {
   renderWithRouter(
@@ -52,92 +64,105 @@ const editSomethingElse = () => {
   });
 };
 
-describe("whether guests can change their booking", () => {
+describe("what guests can change", () => {
   beforeEach(() => {
     resetApi();
+  });
+
+  it("is one choice of three, in order, with no switch beside it", async () => {
+    await openBooking({ verifyEmail: true });
+
+    const group = screen.getByRole("group", {
+      name: "What guests can change",
+    });
+    expect(within(group).getAllByRole("radio")).toEqual(CHOICES.map(choice));
+    expect(picked()).toEqual([TIMES_AND_ANSWERS]);
+    expect(
+      screen.queryByRole("switch", { name: "Let guests change their booking" })
+    ).toBeNull();
   });
 
   it.each<[string, Parameters<typeof eventFixture>[0]]>([
     ["verifies emails", { verifyEmail: true }],
     ["has an allowed list", { allowedEmails: ["@example.com"] }],
     ["is invite-only", { access: "invite_only" }],
-  ])("can be switched off when the event %s", async (_case, event) => {
+  ])("can be nothing when the event %s", async (_case, event) => {
     await openBooking(event);
-    expect(isOn()).toBe(true);
-    expect(isDisabled(allowChanges())).toBe(false);
+    expect(areDisabled()).toEqual([false, false, false]);
     expect(screen.queryByText(VERIFY_FIRST)).toBeNull();
 
-    fireEvent.click(allowChanges());
+    pick(NOTHING);
 
-    expect(await save()).toMatchObject({ allowChanges: false });
+    expect(await save()).toMatchObject({
+      changeScope: "nothing",
+    });
   });
 
-  it("can be switched back on", async () => {
-    await openBooking({ allowChanges: false, verifyEmail: true });
-    expect(isOn()).toBe(false);
+  it("can go from nothing to times only", async () => {
+    await openBooking({
+      changeScope: "nothing",
+      verifyEmail: true,
+    });
+    expect(picked()).toEqual([NOTHING]);
 
-    fireEvent.click(allowChanges());
+    pick(TIMES_ONLY);
 
-    expect(await save()).toMatchObject({ allowChanges: true });
+    expect(await save()).toMatchObject({
+      changeScope: "times_only",
+    });
   });
 
-  it("is off and out of reach while nobody's email is verified, keeping what is stored", async () => {
-    await openBooking({ allowChanges: true, verifyEmail: false });
+  it("is times and answers when the released server does not say", async () => {
+    await openBooking({ changeScope: undefined, verifyEmail: true });
 
-    expect(isOn()).toBe(false);
-    expect(isDisabled(allowChanges())).toBe(true);
+    expect(picked()).toEqual([TIMES_AND_ANSWERS]);
+  });
+
+  it("is nothing and out of reach while nobody's email is verified, keeping what is stored", async () => {
+    await openBooking({ changeScope: "times_only", verifyEmail: false });
+
+    expect(picked()).toEqual([NOTHING]);
+    expect(areDisabled()).toEqual([true, true, true]);
     screen.getByText(VERIFY_FIRST);
     editSomethingElse();
 
-    expect(await save()).toMatchObject({ allowChanges: true, maxTeams: 2 });
+    expect(await save()).toMatchObject({
+      changeScope: "times_only",
+      maxTeams: 2,
+    });
   });
 
-  it.each([
-    [
-      "Verify emails is switched on",
-      () => {
-        fireEvent.click(screen.getByRole("switch", { name: "Verify emails" }));
-      },
-    ],
-    [
-      "the allowed list is used",
-      () => {
-        fireEvent.change(
-          screen.getByRole("textbox", { name: "Allowed emails" }),
-          { target: { value: "@example.com" } }
-        );
-      },
-    ],
-  ])("comes back as stored once %s", async (_case, verify) => {
-    await openBooking({ allowChanges: true, verifyEmail: false });
-    expect(isOn()).toBe(false);
+  it("comes back as stored once emails are verified", async () => {
+    await openBooking({ changeScope: "times_only", verifyEmail: false });
+    expect(picked()).toEqual([NOTHING]);
 
-    verify();
+    fireEvent.click(screen.getByRole("switch", { name: "Verify emails" }));
 
     await waitFor(() => {
-      expect(isOn()).toBe(true);
+      expect(picked()).toEqual([TIMES_ONLY]);
     });
-    expect(isDisabled(allowChanges())).toBe(false);
+    expect(areDisabled()).toEqual([false, false, false]);
     expect(screen.queryByText(VERIFY_FIRST)).toBeNull();
   });
 
   describe("and late changes", () => {
-    it("are offered only while guests can change bookings", async () => {
+    it("are offered only while guests can change something", async () => {
       await openBooking({
         allowLateChanges: true,
         bulkDeadline: DEADLINE,
+        changeScope: "times_only",
         verifyEmail: true,
       });
       expect(lateChanges().getAttribute("aria-checked")).toBe("true");
 
-      fireEvent.click(allowChanges());
+      pick(NOTHING);
 
       await waitFor(() => {
         expect(queryLateChanges()).toBeNull();
       });
       expect(await save()).toMatchObject({
-        allowChanges: false,
         allowLateChanges: true,
+        changeScope: "nothing",
       });
     });
 
@@ -151,7 +176,6 @@ describe("whether guests can change their booking", () => {
       editSomethingElse();
 
       expect(await save()).toMatchObject({
-        allowChanges: true,
         allowLateChanges: true,
       });
     });

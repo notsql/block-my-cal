@@ -22,6 +22,9 @@ export const DAY = "2027-01-11";
 // The event runs in Singapore; 01:00Z is 09:00 there.
 export const NOW = new Date("2027-01-10T00:00:00Z");
 
+// Before NOW, so a host free only on this day has no time left to offer.
+export const PAST_DAY = "2027-01-05";
+
 export const TOKEN_IN_LINK = /\/g\/(?<token>[\w-]+)/u;
 
 export const slot = (time: string, day = DAY): Date =>
@@ -52,12 +55,12 @@ export const setLateChanges = async (
   }
 };
 
-// Sets the organiser's own choice of whether guests can change a booking, on every event.
-export const setAllowChanges = async (
+// Sets what guests can change, on every event.
+export const setChangeScope = async (
   db: Database,
-  allowed: boolean
+  scope: "nothing" | "times_and_answers" | "times_only"
 ): Promise<void> => {
-  await db.execute(sql`update event set allow_changes = ${allowed}`);
+  await db.execute(sql`update event set change_scope = ${scope}`);
 };
 
 export interface BookableEvent {

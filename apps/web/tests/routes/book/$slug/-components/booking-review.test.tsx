@@ -160,14 +160,16 @@ describe("the promise that a booking can be changed", () => {
     resetCalls();
   });
 
-  it.each([
-    ["is not made when changes are off", false],
-    ["is made when changes are on", true],
-  ])("%s", async (_case, allowChanges) => {
-    await renderBooking(publicEventFixture({ allowChanges, teams: [] }));
+  it.each<[string, Partial<PublicEvent>, boolean]>([
+    [
+      "is not made when nothing can be changed",
+      { changeScope: "nothing" },
+      false,
+    ],
+    ["is made when times can be", { changeScope: "times_only" }, true],
+  ])("%s", async (_case, event, isMade) => {
+    await renderBooking(publicEventFixture({ ...event, teams: [] }));
 
-    expect(PROMISES_CHANGES.test(document.body.textContent ?? "")).toBe(
-      allowChanges
-    );
+    expect(PROMISES_CHANGES.test(document.body.textContent ?? "")).toBe(isMade);
   });
 });

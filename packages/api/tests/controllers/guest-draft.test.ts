@@ -20,7 +20,6 @@ import {
   insertGuest,
   insertTeam,
   refusing,
-  WEB_URL,
 } from "../helpers/db";
 import { runBeforeGuestWrite } from "../helpers/event-lock";
 import { addItem, getForm } from "../helpers/form";
@@ -37,7 +36,6 @@ const GINA = "gina@example.com";
 const HAL = "hal@example.com";
 const PAST = new Date("2020-01-01T00:00:00Z");
 const GUEST_ID = /^gst_/u;
-const MENTIONS_CODE = /\bcode\b/iu;
 const UNVERIFIED = {
   code: "FORBIDDEN",
   message: expect.stringContaining("Verify your email first"),
@@ -204,7 +202,11 @@ describe("a guest's draft", () => {
 
     expect(await save(proof, first)).toBeUndefined();
     const resumed = await verify();
-    expect(resumed.draft).toEqual(first);
+    expect(resumed).toEqual({
+      draft: first,
+      hasBooking: false,
+      proof: expect.any(String),
+    });
 
     const second = {
       name: "Gina Tan",
@@ -450,17 +452,15 @@ describe("a guest's draft", () => {
       });
     });
 
-    it("emails a link back to the booking page the first time only", async () => {
+    it("sends no email, the first time or after", async () => {
       const { proof } = await verify();
-      const before = (await emailsSent(db)).length;
+      const before = await emailsSent(db);
 
       await save(proof);
       await save(proof, { name: "Gina" });
 
-      const sent = (await emailsSent(db)).slice(before);
-      expect(sent.map(({ to }) => to)).toEqual([GINA]);
-      expect(sent[0]?.text).toContain(`${WEB_URL}/book/${slug}`);
-      expect(sent[0]?.text).toMatch(MENTIONS_CODE);
+      expect(await storedDrafts()).toHaveLength(1);
+      expect(await emailsSent(db)).toEqual(before);
     });
 
     it("is limited by IP and by email, apart from the other steps", async () => {
