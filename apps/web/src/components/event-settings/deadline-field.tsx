@@ -44,42 +44,40 @@ export const DeadlineField = () => {
 
   return (
     <Field data-invalid={invalid}>
-      <div className="grid grid-cols-3 gap-3">
-        <Field className="col-span-2">
-          <FieldLabel htmlFor={id}>Bookings close on</FieldLabel>
-          <div className="flex gap-1">
-            <div className="min-w-0 flex-1">
-              <DatePicker
-                id={id}
-                invalid={invalid && !lacksTime}
-                onChange={handleDate}
-                ref={dateRef}
-                value={date}
-              />
-            </div>
-            {date === "" ? null : (
-              <Button
-                aria-label="Clear closing date"
-                onClick={handleClear}
-                size="icon"
-                type="button"
-                variant="ghost"
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            )}
-          </div>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={timeId}>Time</FieldLabel>
-          <TimeInput
-            aria-invalid={invalid && lacksTime}
-            disabled={date === ""}
-            id={timeId}
-            onChange={handleTime}
-            value={time}
-          />
-        </Field>
+      <div className="flex items-end gap-1">
+        <div className="grid min-w-0 flex-1 grid-cols-5 gap-3">
+          <Field className="col-span-3">
+            <FieldLabel htmlFor={id}>Bookings close on</FieldLabel>
+            <DatePicker
+              id={id}
+              invalid={invalid && !lacksTime}
+              onChange={handleDate}
+              ref={dateRef}
+              value={date}
+            />
+          </Field>
+          <Field className="col-span-2">
+            <FieldLabel htmlFor={timeId}>Time</FieldLabel>
+            <TimeInput
+              aria-invalid={invalid && lacksTime}
+              disabled={date === ""}
+              id={timeId}
+              onChange={handleTime}
+              value={time}
+            />
+          </Field>
+        </div>
+        {date === "" ? null : (
+          <Button
+            aria-label="Clear closing date"
+            onClick={handleClear}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        )}
       </div>
       <FieldDescription>Optional. In the event's time zone.</FieldDescription>
       <FieldError errors={messages} />
