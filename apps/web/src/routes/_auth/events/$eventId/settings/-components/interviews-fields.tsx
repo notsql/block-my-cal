@@ -4,7 +4,7 @@ import { PanelRulesFields } from "@/components/event-settings/panel-rules-fields
 import { PanelSizeFields } from "@/components/event-settings/panel-size-fields";
 import { withForm } from "@/components/form/use-app-form";
 
-import { SettingsSection } from "./settings-section";
+import { SettingsSection } from "@/components/settings-section";
 
 export const InterviewsFields = withForm({
   defaultValues: eventDefaults(""),

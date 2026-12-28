@@ -194,27 +194,28 @@ describe("CreateEventForm", () => {
 
         return before === undefined || follows(before, element);
       });
-    const event = screen.getByRole("group", { name: "Event" });
-    const interviews = screen.getByRole("group", { name: "Interviews" });
-    const booking = screen.getByRole("group", { name: "Booking" });
-    const hours = within(event).getByRole("group", { name: "Working hours" });
+    const details = screen.getByRole("region", { name: "Details" });
+    const dates = screen.getByRole("region", { name: "Dates and times" });
+    const interviews = screen.getByRole("region", { name: "Interviews" });
+    const booking = screen.getByRole("region", { name: "Bookings" });
+    const hours = within(dates).getByRole("group", { name: "Working hours" });
 
-    expect(inOrder([event, interviews, booking, more])).toBe(true);
+    expect(inOrder([details, dates, interviews, booking, more])).toBe(true);
     expect(
       inOrder([
-        within(event).getByLabelText("Event name"),
-        within(event).getByRole("button", { name: "Start date" }),
-        within(event).getByRole("button", { name: "End date" }),
-        within(event).getByRole("checkbox", { name: "No end date" }),
+        within(details).getByLabelText("Event name"),
+        within(dates).getByRole("button", { name: "Start date" }),
+        within(dates).getByRole("button", { name: "End date" }),
+        within(dates).getByRole("checkbox", { name: "No end date" }),
         within(hours).getByLabelText("Start time"),
         within(hours).getByLabelText("End time"),
+        within(dates).getByRole("combobox", { name: "Time zone" }),
         within(interviews).getByRole("group", { name: "Interview length" }),
         within(interviews).getByRole("group", { name: "Format" }),
         within(booking).getByRole("group", { name: "Who can book" }),
         within(booking).getByRole("group", {
           name: "When meetings are drafted",
         }),
-        within(booking).getByRole("combobox", { name: "Time zone" }),
       ])
     ).toBe(true);
     expect(screen.queryByLabelText("Hosts per team")).toBeNull();

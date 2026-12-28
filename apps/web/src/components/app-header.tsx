@@ -4,7 +4,7 @@ import UserMenu from "@/components/user-menu";
 import { Wordmark } from "@/components/wordmark";
 
 export const AppHeader = () => (
-  <header className="border-border border-b">
+  <header className="bg-background border-b">
     <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-5 sm:px-8">
       <Link to="/events">
         <Wordmark />

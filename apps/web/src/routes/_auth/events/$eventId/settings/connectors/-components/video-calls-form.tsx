@@ -40,11 +40,9 @@ const selectVideo = (state: { values: VideoValues }): VideoProvider =>
 
 export const VideoCallsForm = ({
   choices,
-  disabled,
   event,
 }: {
   choices: VideoChoice[];
-  disabled: boolean;
   event: EventDetail;
 }) => {
   const queryClient = useQueryClient();
@@ -84,17 +82,11 @@ export const VideoCallsForm = ({
     <form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
         <form.AppField name="video">
-          {() => (
-            <VideoField
-              choices={choices}
-              disabled={disabled}
-              eventId={event.id}
-            />
-          )}
+          {() => <VideoField choices={choices} eventId={event.id} />}
         </form.AppField>
         <form.Subscribe selector={selectVideo}>
           {(video) =>
-            video === VideoProvider.Custom && !disabled ? (
+            video === VideoProvider.Custom ? (
               <form.AppField name="videoUrl">
                 {(field) => (
                   <field.TextField
@@ -116,7 +108,7 @@ export const VideoCallsForm = ({
         ) : null}
         <div className="flex justify-end">
           <form.SubmitButton
-            disabled={disabled || !hasChanges}
+            disabled={!hasChanges}
             label="Save video calls"
             pendingLabel="Saving…"
           />

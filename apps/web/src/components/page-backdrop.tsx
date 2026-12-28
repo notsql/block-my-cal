@@ -1,4 +1,4 @@
-// The grey every event page's white cards sit on, as on the guest pages.
+// The grey that white sheets sit on, as on the guest pages.
 export const PageBackdrop = () => (
   <div
     aria-hidden="true"

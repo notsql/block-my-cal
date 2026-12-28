@@ -7,11 +7,13 @@ import { connectLabel } from "./connect-label";
 // The one button every service connects with, so that all rows look the same.
 export const ConnectButton = ({
   broken,
-  disabled = false,
   kind,
   opening,
   ...props
-}: Omit<ComponentProps<typeof Button>, "children" | "size" | "variant"> &
+}: Omit<
+  ComponentProps<typeof Button>,
+  "children" | "disabled" | "size" | "variant"
+> &
   ConnectStatus) => {
   const { name, text } = connectLabel({ broken, kind, opening });
 
@@ -19,7 +21,7 @@ export const ConnectButton = ({
     <Button
       {...props}
       aria-label={name}
-      disabled={disabled || opening}
+      disabled={opening}
       type="button"
       variant="outline"
     >

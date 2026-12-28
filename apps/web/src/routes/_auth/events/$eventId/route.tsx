@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
 import { AppHeader } from "@/components/app-header";
+import { PageBackdrop } from "@/components/page-backdrop";
 import { orpc } from "@/utils/orpc";
-
 import { AvailabilityReminder } from "./-components/availability-reminder";
 import { EventBar } from "./-components/event-bar";
 import { EventLoading } from "./-components/event-loading";
 import { EventNotFound } from "./-components/event-not-found";
-import { PageBackdrop } from "./-components/page-backdrop";
 
 const EventLayout = () => {
   const { eventId } = Route.useParams();

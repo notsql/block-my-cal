@@ -20,7 +20,7 @@ const MS_PER_MINUTE = 60_000;
 // As the web app names them.
 const STATUS_LABELS: Record<VisibleGuestStatus, string> = {
   [VisibleGuestStatus.Invited]: "Invited",
-  [VisibleGuestStatus.Submitted]: "Waiting for a meeting",
+  [VisibleGuestStatus.Submitted]: "Unscheduled",
   [VisibleGuestStatus.Drafted]: "Scheduled",
   [VisibleGuestStatus.Sent]: "Contacted",
   [VisibleGuestStatus.Accepted]: "Confirmed",

@@ -227,7 +227,7 @@ describe.each(services)("the Responses tab in $name", (service) => {
         [
           "Gina",
           "guest1@example.com",
-          "Waiting for a meeting",
+          "Unscheduled",
           "Design, Tech",
           JAN_11,
           "11/01/2027 07:00 – 07:30, 11/01/2027 10:00 – 10:30",
@@ -243,7 +243,7 @@ describe.each(services)("the Responses tab in $name", (service) => {
     it("names each status as organisers see it", async () => {
       const labels = {
         invited: "Invited",
-        submitted: "Waiting for a meeting",
+        submitted: "Unscheduled",
         drafted: "Scheduled",
         sent: "Contacted",
         accepted: "Confirmed",
@@ -396,7 +396,7 @@ describe.each(services)("the Responses tab in $name", (service) => {
       await db.delete(guest).where(eq(guest.id, hugo.id));
       await sync();
 
-      const details = ["Gina", "guest1@example.com", "Waiting for a meeting"];
+      const details = ["Gina", "guest1@example.com", "Unscheduled"];
       expect(responses()).toEqual([
         [...FIXED_COLUMNS, "Diet", "Subject"],
         [...details, "", "", "", "Vegan", "Law"],

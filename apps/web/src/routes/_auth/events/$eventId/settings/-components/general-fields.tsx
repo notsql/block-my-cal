@@ -6,7 +6,7 @@ import { EventTimeZoneField } from "@/components/event-settings/event-time-zone-
 import { WorkingHoursFields } from "@/components/event-settings/working-hours-fields";
 import { withForm } from "@/components/form/use-app-form";
 
-import { SettingsSection } from "./settings-section";
+import { SettingsSection } from "@/components/settings-section";
 
 export const GeneralFields = withForm({
   defaultValues: eventDefaults(""),

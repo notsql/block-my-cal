@@ -1,9 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-
+import { SheetCard } from "@/components/sheet-card";
 import { orpc } from "@/utils/orpc";
-
-import { SheetCard } from "../-components/sheet-card";
 import { SettingsNav } from "./-components/settings-nav";
 import { useWideSettings } from "./-components/use-wide-settings";
 

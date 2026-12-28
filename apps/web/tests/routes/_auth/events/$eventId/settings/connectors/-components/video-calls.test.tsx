@@ -100,6 +100,9 @@ const SERVICES = [
 ];
 const ARROWS = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"];
 const FULL_LINK = /starting with https/u;
+const IN_PERSON = "This event is in person";
+const IN_PERSON_HINT =
+  "In-person events have no video calls. Switch to Online or Hybrid to use them.";
 
 const show = (overrides: Partial<EventDetail> = {}) =>
   renderWithRouter(<VideoCalls event={eventFixture(overrides)} />);
@@ -128,6 +131,12 @@ const disconnect = async (title: string) => {
 
 const isOff = (element: HTMLElement) =>
   element.getAttribute("aria-disabled") === "true";
+
+const isReachable = (element: HTMLElement) =>
+  element.closest("[inert]") === null;
+
+const reachableButtons = () =>
+  screen.queryAllByRole("button", { hidden: true }).filter(isReachable);
 
 const save = () => {
   fireEvent.click(screen.getByRole("button", { name: "Save video calls" }));
@@ -449,43 +458,68 @@ describe("VideoCalls", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("greys everything out for an in-person event and says why", async () => {
-    list.mockResolvedValue([]);
+  it("covers the options of an in-person event with a notice that says why", async () => {
+    let load: (connections: object[]) => void = () => undefined;
+    list.mockReturnValue(
+      new Promise((resolve) => {
+        load = resolve;
+      })
+    );
     show({ format: "in_person" });
 
-    const options = await joinOptions();
-    for (const radio of screen.getAllByRole("radio")) {
-      expect(isOff(radio)).toBe(true);
-    }
-    for (const name of ["Connect Google Meet", "Connect Microsoft Teams"]) {
-      expect(
-        options.getByRole<HTMLButtonElement>("button", { name }).disabled
-      ).toBe(true);
-    }
-    expect(
-      screen.getByRole("button", { name: "Save video calls" })
-    ).toHaveProperty("disabled", true);
-    expect(
-      screen
-        .getByRole("link", { name: "Change the format" })
-        .getAttribute("href")
-    ).toBe(`/events/${eventFixture().id}/settings/interviews`);
+    const heading = await screen.findByRole("heading", { name: "Video calls" });
+    expect(isReachable(heading)).toBe(true);
+    expect(screen.queryByText(IN_PERSON)).toBeNull();
+
+    load([]);
+
+    const title = await screen.findByText(IN_PERSON);
+    const hint = screen.getByText(IN_PERSON_HINT);
+    const link = screen.getByRole("link", { name: "Change the format" });
+    expect([heading, title, hint, link].every(isReachable)).toBe(true);
+    expect(link.getAttribute("href")).toBe(
+      `/events/${eventFixture().id}/settings/interviews`
+    );
+    const radios = screen.getAllByRole("radio", { hidden: true });
+    // Each option also has a hidden native input, which has no role of its own.
+    expect(radios.filter((radio) => radio.hasAttribute("role"))).toHaveLength(
+      4
+    );
+    expect(radios.filter(isReachable)).toEqual([]);
+    screen.getByRole("button", { hidden: true, name: "Save video calls" });
+    // Nothing is connected, so there is nothing to disconnect either.
+    expect(reachableButtons()).toEqual([]);
   });
 
-  it("still lets an in-person event disconnect a service", async () => {
-    show({ format: "in_person" });
+  it.each(SERVICES)(
+    "still lets an in-person event disconnect $title, working or broken",
+    async ({ kind, title }) => {
+      list.mockResolvedValue([linked(kind)]);
+      const { unmount } = show({ format: "in_person" });
+      await screen.findByText(IN_PERSON);
+      expect(reachableButtons()).toEqual([
+        screen.getByRole("button", { name: `Disconnect ${title}` }),
+      ]);
+      unmount();
 
-    expect(isOff(await choice(MEET))).toBe(true);
-    await disconnect("Google Meet");
+      list.mockResolvedValue([linked(kind, BROKEN_AT)]);
+      show({ format: "in_person" });
+      await screen.findByText(IN_PERSON);
+      const button = screen.getByRole("button", {
+        name: `Disconnect ${title}`,
+      });
+      expect(reachableButtons()).toEqual([button]);
+      fireEvent.click(button);
 
-    await waitFor(() => {
-      expect(unlink).toHaveBeenCalled();
-    });
-    expect(unlink.mock.calls[0]?.[0]).toEqual({
-      eventId: eventFixture().id,
-      kind: "google-meet",
-    });
-  });
+      await waitFor(() => {
+        expect(unlink).toHaveBeenCalled();
+      });
+      expect(unlink.mock.calls[0]?.[0]).toEqual({
+        eventId: eventFixture().id,
+        kind,
+      });
+    }
+  );
 
   it("shows nothing for hosts", async () => {
     const { container, router } = show({ role: "host" });

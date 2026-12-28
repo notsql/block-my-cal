@@ -24,6 +24,7 @@ export const DeadlineField = () => {
   const id = useId();
   const timeId = `${id}-time`;
   const dateRef = useRef<HTMLButtonElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
   const [date = "", time = DEFAULT_DEADLINE_TIME] = (
     field.state.value ?? ""
   ).split("T");
@@ -49,6 +50,7 @@ export const DeadlineField = () => {
           <Field className="col-span-3">
             <FieldLabel htmlFor={id}>Bookings close on</FieldLabel>
             <DatePicker
+              focusAfterPick={timeRef}
               id={id}
               invalid={invalid && !lacksTime}
               onChange={handleDate}
@@ -63,6 +65,7 @@ export const DeadlineField = () => {
               disabled={date === ""}
               id={timeId}
               onChange={handleTime}
+              ref={timeRef}
               value={time}
             />
           </Field>

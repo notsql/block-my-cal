@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { SheetCard } from "../sheet-card";
+import { SheetCard } from "@/components/sheet-card";
 
 const HEADING_ID = "schedule-heading";
 

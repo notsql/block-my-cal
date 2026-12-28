@@ -17,6 +17,7 @@ import {
   pageDays,
 } from "@/components/timetable/grid-geometry";
 import { useFormat } from "@/components/use-format";
+import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 
 import type { EventDetail } from "../event-detail";
 import type { Team } from "../people-types";
@@ -83,6 +84,8 @@ export const MeetingCalendar = ({
 
   return (
     <CalendarPanel
+      // With no time zone under it, the calendar is the foot of the sheet.
+      className={cn(isLocalTimeZone(event.timeZone) && "rounded-b-xl")}
       isFlat={isFlat}
       toolbar={
         <CalendarToolbar

@@ -1,5 +1,5 @@
+import { SheetCard } from "@/components/sheet-card";
 import type { EventDetail } from "../../-components/event-detail";
-import { SheetCard } from "../../-components/sheet-card";
 import { THANK_YOU_ID } from "./element-ids";
 import { MessageBlock } from "./message-block";
 import { THANK_YOU_PLACEHOLDER } from "./message-placeholders";

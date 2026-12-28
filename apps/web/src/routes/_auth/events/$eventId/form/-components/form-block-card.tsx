@@ -1,5 +1,5 @@
 import type { FormItemView } from "@bmc/models/form-item";
-import { SheetCard } from "../../-components/sheet-card";
+import { SheetCard } from "@/components/sheet-card";
 import { BlockHeader } from "./block-header";
 import { BlockQuestions } from "./block-questions";
 import type { FormBlock } from "./form-blocks";

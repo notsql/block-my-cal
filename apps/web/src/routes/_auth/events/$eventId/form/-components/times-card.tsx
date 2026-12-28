@@ -6,13 +6,12 @@ import {
   statesByDay,
 } from "@/components/booking/slot-days";
 import { freeTintClass } from "@/components/event/team-hue";
+import { SheetCard } from "@/components/sheet-card";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
 import { cellMinutes } from "@/components/timetable/grid-geometry";
 import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 import { zoneName } from "@/lib/zone-name";
-
 import type { EventDetail } from "../../-components/event-detail";
-import { SheetCard } from "../../-components/sheet-card";
 import { AlwaysAsked } from "./always-asked";
 import { exampleTimes } from "./example-times";
 

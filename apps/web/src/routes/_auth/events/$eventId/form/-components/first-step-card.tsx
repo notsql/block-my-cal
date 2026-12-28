@@ -1,5 +1,5 @@
+import { SheetCard } from "@/components/sheet-card";
 import type { EventDetail } from "../../-components/event-detail";
-import { SheetCard } from "../../-components/sheet-card";
 import { DetailsBlock } from "./details-block";
 import { MESSAGE_ID } from "./element-ids";
 import { EventDeadline } from "./event-deadline";

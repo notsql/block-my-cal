@@ -18,12 +18,9 @@ const keepArrowKeys = (event: KeyboardEvent) => {
 };
 
 export const VideoServiceActions = ({
-  disabled,
   eventId,
   service: { kind, linked, returnPath },
 }: {
-  // The event has no video calls, so it can be disconnected but not connected.
-  disabled: boolean;
   eventId: string;
   service: VideoService;
 }) => {
@@ -46,7 +43,6 @@ export const VideoServiceActions = ({
       {needsConnecting ? (
         <ConnectButton
           broken={broken}
-          disabled={disabled}
           kind={kind}
           onClick={connect}
           opening={opening}

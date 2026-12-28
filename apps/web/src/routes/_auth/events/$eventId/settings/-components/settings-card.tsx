@@ -1,7 +1,7 @@
 import { cn } from "@bmc/ui/lib/utils";
 import type { ReactNode } from "react";
 
-import { SheetCard } from "../../-components/sheet-card";
+import { SheetCard } from "@/components/sheet-card";
 
 // A settings page's own card on a phone. From md up it is part of the one sheet it shares
 // with the side nav. Nothing is clipped, so save buttons can stick to the screen's bottom.

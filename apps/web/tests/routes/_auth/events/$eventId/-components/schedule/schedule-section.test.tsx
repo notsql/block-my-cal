@@ -132,7 +132,7 @@ const AWAIT_INVITES = "Guests show up here once they are invited.";
 const NO_GUEST_COUNTS = [
   "All (0)",
   "Invited (0)",
-  "Waiting for a meeting (0)",
+  "Unscheduled (0)",
   "Scheduled (0)",
   "Contacted (0)",
   "Confirmed (0)",
@@ -608,7 +608,7 @@ describe("ScheduleSection", () => {
     await rowOf("Grace Hopper");
 
     expect(guestCells()).toEqual([grace, alan, ada, linus].map(cell));
-    within(await rowOf("Linus Torvalds")).getByText("Waiting for a meeting");
+    within(await rowOf("Linus Torvalds")).getByText("Unscheduled");
   });
 
   it("marks a guest booked with All", async () => {
@@ -798,7 +798,7 @@ describe("ScheduleSection", () => {
     expect(optionsOf(list)).toEqual([
       "All (4)",
       "Invited (0)",
-      "Waiting for a meeting (1)",
+      "Unscheduled (1)",
       "Scheduled (2)",
       "Contacted (0)",
       "Confirmed (1)",
@@ -2028,7 +2028,7 @@ describe("ScheduleSection", () => {
       },
       {
         change: async () => {
-          await pickOption("Status", "Waiting for a meeting (30)");
+          await pickOption("Status", "Unscheduled (30)");
         },
         name: "filtering",
       },
@@ -2602,7 +2602,7 @@ describe("ScheduleSection", () => {
       expect(menuItems(menu)).toEqual([
         "All (4)",
         "Invited (0)",
-        "Waiting for a meeting (1)",
+        "Unscheduled (1)",
         "Scheduled (2)",
         "Contacted (0)",
         "Confirmed (1)",

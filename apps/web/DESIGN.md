@@ -156,7 +156,7 @@ Archivo, a single variable grotesque, carries everything: tightly tracked at dis
 
 **Key Characteristics:**
 
-- White paper, cool-grey grid lines (the timetable ruling recurs as a background on the login screen, the empty state and the closing band).
+- White paper, cool-grey grid lines (the timetable ruling is drawn only inside calendars, never behind a page).
 - One ink for type; one cobalt for primary actions, focus and bookable slots.
 - Colour only ever means a team.
 - Archivo throughout; negative tracking on display; tabular figures for times.
@@ -207,7 +207,7 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 
 - **Display** (600, 2.25rem on phones, 3.75rem from sm; leading 1.02; tracking -0.035em; balanced): the landing hero headline only.
 - **Headline** (600, 1.875rem to 2.25rem, 3rem for the closing band; tracking -0.025em; balanced): landing section heads.
-- **Page title** (600, 1.875rem to 2.25rem; tracking -0.02em): app page h1 ("My events"); 1.5rem on the login card.
+- **Page title** (600, 1.875rem to 2.25rem; tracking -0.02em): app page h1 ("Account"); 1.5rem on a white sheet ("My events", "Create an event"); 1.5rem on the login card.
 - **Title** (600, 1rem to 1.125rem): card titles, event names, role names.
 - **Settings titles** (600, tracking -0.02em on the first): 1.5rem for an event settings page, 1.125rem for each section in it. Sections are split by hairlines, with 0.875rem labels inside, as on Account and Settings.
 - **Body** (400, 1rem, 1.125rem for ledes from sm; leading 1.625; muted slate; pretty wrapping): ledes and descriptions, kept under 42rem.
@@ -247,7 +247,7 @@ Near-flat. Depth comes from hairline borders and the 1px ink-at-10% ring on card
 
 **The Hairline Rule.** Separate with hairlines, not shadows or background grids. The only shadow is Vega's extra-small one; there are no exceptions.
 
-**The Frame (public pages only).** The landing page and sign in sit in a column (`PageFrame`) framed by hairline rails (12px from the viewport edge on phones, 24px from sm, max 72rem). Section boundaries are hairlines that run the full viewport width, with a small muted plus where each meets a rail (`FrameDivider`, `FrameCross`). Inside a section, cells split with inset hairlines; figures sit directly on white, drawn in the same hairlines. Sign in puts its card on a mist cell between two full-width dividers. Signed-in app screens (My events onward) do not use the frame: they keep a plain bar with a bottom hairline, a 56rem column, outline rows and a rounded empty state. Lines only: never a ruled or dotted background pattern.
+**The Frame (public pages only).** The landing page and sign in sit in a column (`PageFrame`) framed by hairline rails (12px from the viewport edge on phones, 24px from sm, max 72rem). Section boundaries are hairlines that run the full viewport width, with a small muted plus where each meets a rail (`FrameDivider`, `FrameCross`). Inside a section, cells split with inset hairlines; figures sit directly on white, drawn in the same hairlines. Sign in puts its card on a mist cell between two full-width dividers. Signed-in app screens (My events onward) do not use the frame: they keep a plain bar with a bottom hairline, and white sheets on grey. Lines only: never a ruled or dotted background pattern.
 
 ## Shapes
 
@@ -279,8 +279,9 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 - **Background:** paper with a 1px ink-at-10% ring and extra-small shadow.
 - **Internal Padding:** 24px default; header and footer separated by hairlines where the card holds a grid.
 - **Banners** (`Banner`): one colour throughout, with the cards' radius: a light tint behind, the outline and words in the colour, and a solid button. Warning yellow for setup still to do, destructive red for deleting an event. The availability reminder is as wide as the page under it, and on phones runs edge to edge under the tabs.
-- **Sheets on grey:** every event tab sits on `ground`, and its content is a white sheet, never controls or a small box loose on the grey. Responses and settings are each one sheet in the usual column, growing to fill the screen under the event bar and any banner, however little is in it. Responses is headed by its title, with its toolbar, table or calendar and footer inside; settings holds its nav on the left behind a hairline and the page on the right, headed by its title, its sections split by hairlines and its save buttons at the foot. Availability is its panel, just as tall. With no guests, Responses keeps every control and centres an icon, a line on what to do next and at most one button in the space left. The Form tab's sections and a guest's response are 42rem sheets with 32px sides, the guest card's own measure. Tables and calendars inside a sheet are flat and run to its edges: never a card inside a card. Phones run the sheets edge to edge, with the responses tools on the grey above the list. No rails or pluses: those stay on public pages.
-- **Quiet containers:** the login page, the empty events state and the closing band sit on mist (40–50%), never on a grid pattern.
+- **Sheets on grey:** My events, Create an event and every event tab sit on `ground`, and their content is a white sheet, never controls or a small box loose on the grey. Responses and settings are each one sheet in the usual column, growing to fill the screen under the event bar and any banner, however little is in it. Responses is headed by its title, with its toolbar, table or calendar and footer inside; settings holds its nav on the left behind a hairline and the page on the right, headed by its title, its sections split by hairlines and its save buttons at the foot. Availability is its panel, just as tall. With no guests, Responses keeps every control and centres an icon, a line on what to do next and at most one button in the space left. Create an event, the Form tab's sections and a guest's response are 42rem sheets with 32px sides, the guest card's own measure. Tables and calendars inside a sheet are flat and run to its edges: never a card inside a card. Phones run the sheets edge to edge, with the responses tools on the grey above the list. No rails or pluses: those stay on public pages.
+- **Not used here:** what an event's format rules out (rooms online, video calls in person) stays on its settings page, inert under a mist tint and a small blur, with a centred notice over it that says why and links to the format.
+- **Quiet containers:** the login page and the closing band sit on mist (40–50%), never on a grid pattern.
 
 ### Inputs / Fields
 
@@ -294,7 +295,7 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 
 ### Lists
 
-- **Event rows:** from md up, outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
+- **Event rows:** hairline rows across the My events sheet: the name at 600 with its status badge beside it (a dot and a small line under it on phones), a tabular meta line joined by middots, then the person's role and a chevron at the end.
 - **Connector rows:** the service's own full-colour logo in a small white hairline tile, its name and description, then one outline button on the right ("Connect"). Brand logos keep their own colours; this is the one exception to the Team Colour Rule on app screens. The "Where people join" options carry the same tile and Connect button inside the option, beside its label.
 - **Data table (responses, from lg):** a 14px-cornered hairline box with a mist heading row, hairlines between rows and ticked rows filled with mist. Below it, the count and time zone sit on the left; rows per page, "Page 1 of 3" and first, previous, next and last buttons on the right.
 - **A guest's response:** one card on the grey page, split by hairlines into a bar (the way back, and previous and next guest), who they are, Times and Answers, which are grouped under the form's section titles. Labels and questions sit muted in the left third with what the guest gave in ink beside them; phones stack the two.

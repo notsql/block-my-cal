@@ -3,9 +3,8 @@ import { Button, buttonVariants } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { BetweenHorizontalStartIcon, FileInputIcon } from "lucide-react";
-
+import { SheetCard } from "@/components/sheet-card";
 import type { EventDetail } from "../../-components/event-detail";
-import { SheetCard } from "../../-components/sheet-card";
 import { ADD_SECTION_ID } from "./element-ids";
 import { FirstStepCard } from "./first-step-card";
 import { FormBlockCard } from "./form-block-card";

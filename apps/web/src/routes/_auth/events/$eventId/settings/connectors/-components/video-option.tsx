@@ -19,17 +19,14 @@ import { VideoServiceActions } from "./video-service-actions";
 // also picks its radio.
 export const VideoOption = ({
   choice,
-  disabled,
   eventId,
   id,
 }: {
   choice: VideoChoice;
-  // The event has no video calls. A choice can also be unavailable by itself.
-  disabled: boolean;
   eventId: string;
   id: string;
 }) => {
-  const unavailable = disabled || choice.disabled === true;
+  const unavailable = choice.disabled === true;
   const broken = Boolean(choice.service?.linked?.brokenAt);
 
   return (
@@ -76,11 +73,7 @@ export const VideoOption = ({
         </Field>
       </Label>
       {choice.service === undefined ? null : (
-        <VideoServiceActions
-          disabled={disabled}
-          eventId={eventId}
-          service={choice.service}
-        />
+        <VideoServiceActions eventId={eventId} service={choice.service} />
       )}
     </Item>
   );

@@ -115,6 +115,7 @@ export const AvailabilityEditor = ({
   return (
     <div className="flex flex-1 flex-col">
       <CalendarPanel
+        className={cn(isFlat && "rounded-br-xl")}
         footer={
           <>
             {save.isError ? (

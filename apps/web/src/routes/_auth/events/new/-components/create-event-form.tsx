@@ -54,19 +54,23 @@ export const CreateEventForm = () => {
   };
 
   return (
-    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+    <form className="flex flex-1 flex-col" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
         <CreateEventFields form={form} />
 
         {createEvent.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {errorMessage(createEvent.error, COULD_NOT_CREATE)}
-            </AlertDescription>
-          </Alert>
+          <div className="px-5 pb-6 sm:px-8">
+            <Alert variant="destructive">
+              <AlertDescription>
+                {errorMessage(createEvent.error, COULD_NOT_CREATE)}
+              </AlertDescription>
+            </Alert>
+          </div>
         ) : null}
 
-        <ActionBar>
+        {/* The foot of the sheet. On a phone it reaches into the page's bottom padding, to end
+            flush with the screen. */}
+        <ActionBar className="mx-0 max-md:-mb-10 sm:mx-0 md:mt-auto md:rounded-b-xl">
           <Link className={buttonVariants({ variant: "ghost" })} to="/events">
             Cancel
           </Link>

@@ -4,15 +4,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
 
 import { BACK_LINK_CLASS } from "@/components/back-link-class";
+import { SheetCard } from "@/components/sheet-card";
 import { orpc } from "@/utils/orpc";
-
 import { scheduleRows } from "../../-components/schedule/schedule-rows";
 import {
   keepView,
   viewSearchSchema,
 } from "../../-components/schedule/schedule-view";
 import { useMeetings } from "../../-components/schedule/use-meetings";
-import { SheetCard } from "../../-components/sheet-card";
 import { GuestNav } from "./-components/guest-nav";
 import { GuestResponse } from "./-components/guest-response";
 import { ResponseLoading } from "./-components/response-loading";

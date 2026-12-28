@@ -11,11 +11,9 @@ import { VideoOption } from "./video-option";
 // Where people join. Unlike a ChoiceField, a service is also connected from its option.
 export const VideoField = ({
   choices,
-  disabled,
   eventId,
 }: {
   choices: VideoChoice[];
-  disabled: boolean;
   eventId: string;
 }) => {
   const field = useFieldContext<VideoProvider>();
@@ -40,7 +38,6 @@ export const VideoField = ({
         {choices.map((choice) => (
           <VideoOption
             choice={choice}
-            disabled={disabled}
             eventId={eventId}
             id={`${field.name}-${choice.value}`}
             key={choice.value}

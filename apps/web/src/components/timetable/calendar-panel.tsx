@@ -7,12 +7,15 @@ import type { ReactNode } from "react";
 // A phone has no panel; the page itself scrolls, toolbar and all.
 export const CalendarPanel = ({
   children,
+  className,
   footer,
   heading,
   isFlat = false,
   toolbar,
 }: {
   children: ReactNode;
+  // Rounds the corners a flat panel shares with its sheet, which clips nothing itself.
+  className?: string;
   footer?: ReactNode;
   // The page's own title, above the toolbar.
   heading?: ReactNode;
@@ -23,7 +26,8 @@ export const CalendarPanel = ({
   <Card
     className={cn(
       "gap-0 py-0 max-sm:contents sm:shrink-0 sm:grow sm:basis-80",
-      isFlat && "rounded-none border-t shadow-none ring-0"
+      isFlat && "rounded-none border-t shadow-none ring-0",
+      className
     )}
   >
     {heading}

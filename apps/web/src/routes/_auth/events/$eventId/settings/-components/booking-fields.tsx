@@ -6,7 +6,7 @@ import { eventDefaults } from "@/components/event-settings/event-form-options";
 import { MaxTeamsField } from "@/components/event-settings/max-teams-field";
 import { withForm } from "@/components/form/use-app-form";
 
-import { SettingsSection } from "./settings-section";
+import { SettingsSection } from "@/components/settings-section";
 
 export const BookingFields = withForm({
   defaultValues: eventDefaults(""),

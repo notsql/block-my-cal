@@ -188,7 +188,7 @@ describe("a guest's response", () => {
 
     await screen.findByRole("heading", { name: "Grace Hopper" });
     screen.getByText("grace@example.com");
-    screen.getAllByText("Waiting for a meeting");
+    screen.getAllByText("Unscheduled");
     // With nobody else to move to.
     expect(screen.queryByRole("navigation", { name: "Guests" })).toBeNull();
   });

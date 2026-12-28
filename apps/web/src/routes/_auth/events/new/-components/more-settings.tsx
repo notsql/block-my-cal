@@ -9,7 +9,7 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export const MoreSettings = ({ children }: { children: ReactNode }) => (
-  <Collapsible className="-mx-5 border-t px-5 pt-4 sm:-mx-8 sm:px-8 md:mx-0 md:px-0">
+  <Collapsible className="px-5 py-4 sm:px-8">
     <CollapsibleTrigger
       className={cn(
         buttonVariants({ variant: "ghost" }),
@@ -22,7 +22,7 @@ export const MoreSettings = ({ children }: { children: ReactNode }) => (
         className="text-muted-foreground transition-transform group-data-panel-open:rotate-180"
       />
     </CollapsibleTrigger>
-    <CollapsibleContent className="flex flex-col gap-6 pt-4">
+    <CollapsibleContent className="flex flex-col gap-6 pt-4 pb-2">
       {children}
     </CollapsibleContent>
   </Collapsible>

@@ -4,10 +4,9 @@ import { useState } from "react";
 
 import { Banner } from "@/components/banner";
 import { BANNER_BUTTON_CLASS, BannerTone } from "@/components/banner-tones";
-
+import { SettingsSection } from "@/components/settings-section";
 import type { EventDetail } from "../../-components/event-detail";
 import { DeleteEventDialog } from "./delete-event-dialog";
-import { SettingsSection } from "./settings-section";
 
 // Organisers only: the API refuses hosts, so they never see the button.
 export const DeleteEvent = ({ event }: { event: EventDetail }) => {
