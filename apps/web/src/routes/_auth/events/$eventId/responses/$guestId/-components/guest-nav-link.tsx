@@ -28,7 +28,9 @@ export const GuestNavLink = ({
         "aria-disabled:pointer-events-none aria-disabled:opacity-50"
       )}
       disabled={guestId === undefined}
-      params={{ eventId, guestId: guestId ?? "" }}
+      from="/events/$eventId/responses/$guestId/"
+      // A disabled link still builds its path, so it needs a real guest: the one on show.
+      params={guestId === undefined ? true : { eventId, guestId }}
       search={keepView}
       to="/events/$eventId/responses/$guestId"
     >

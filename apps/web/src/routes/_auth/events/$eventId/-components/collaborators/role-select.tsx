@@ -11,13 +11,10 @@ import { useId } from "react";
 
 import { useFieldContext } from "@/components/form/form-context";
 
+import { ROLE_CHOICES } from "./role-choices";
+
 const isRole = (value: unknown): value is MemberRole =>
   Object.values<unknown>(MemberRole).includes(value);
-
-const ROLES = [
-  { value: MemberRole.Host, label: "Host" },
-  { value: MemberRole.Organiser, label: "Organiser" },
-];
 
 export const RoleSelect = () => {
   const field = useFieldContext<MemberRole>();
@@ -34,7 +31,7 @@ export const RoleSelect = () => {
     <Field>
       <FieldLabel htmlFor={id}>Role</FieldLabel>
       <Select
-        items={ROLES}
+        items={ROLE_CHOICES}
         onValueChange={handleChange}
         value={field.state.value}
       >
@@ -42,9 +39,12 @@ export const RoleSelect = () => {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {ROLES.map(({ label, value }) => (
+          {ROLE_CHOICES.map(({ icon: Icon, label, value }) => (
             <SelectItem key={value} value={value}>
-              {label}
+              <span className="flex items-center gap-2">
+                <Icon aria-hidden="true" />
+                {label}
+              </span>
             </SelectItem>
           ))}
         </SelectContent>

@@ -1,5 +1,6 @@
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
 import { Link } from "@tanstack/react-router";
+import { FileTextIcon } from "lucide-react";
 
 import { guestLabel } from "./guest-label";
 import type { MeetingGuest } from "./meeting-types";
@@ -24,6 +25,7 @@ export const ViewAnswersItems = ({
         />
       }
     >
+      <FileTextIcon aria-hidden="true" />
       {guests.length === 1
         ? "View answers"
         : `View ${guestLabel(guest)}'s answers`}

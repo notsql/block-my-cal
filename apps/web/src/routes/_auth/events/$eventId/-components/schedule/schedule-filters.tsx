@@ -7,6 +7,7 @@ import {
 } from "@bmc/ui/components/select";
 
 import { GuestSearch } from "./guest-search";
+import { RowFilterIcon } from "./row-filter-icon";
 import { ROW_FILTER_LABELS, RowFilter } from "./schedule-rows";
 import type { ScheduleView } from "./schedule-view";
 import { ViewToggle } from "./view-toggle";
@@ -49,10 +50,13 @@ export const ScheduleFilters = ({
         <SelectTrigger aria-label="Status" className="bg-card w-44 shrink-0">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className="w-56">
+        <SelectContent className="w-64">
           {items.map(({ label, value }) => (
             <SelectItem key={value} value={value}>
-              {label}
+              <span className="flex items-center gap-2">
+                <RowFilterIcon filter={value} />
+                {label}
+              </span>
             </SelectItem>
           ))}
         </SelectContent>

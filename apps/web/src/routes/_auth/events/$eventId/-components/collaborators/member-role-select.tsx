@@ -15,14 +15,10 @@ import { orpc } from "@/utils/orpc";
 import type { Member } from "../people-types";
 import { changeMember, useEditMembers } from "../use-edit-members";
 import { useRefreshPeople } from "../use-refresh-people";
+import { ROLE_CHOICES } from "./role-choices";
 
 const isRole = (value: unknown): value is MemberRole =>
   Object.values<unknown>(MemberRole).includes(value);
-
-const ROLES = [
-  { value: MemberRole.Host, label: "Host" },
-  { value: MemberRole.Organiser, label: "Organiser" },
-];
 
 // Changes someone's role in place. The last organiser cannot become a host: the API
 // refuses to leave an event without one.
@@ -58,7 +54,7 @@ export const MemberRoleSelect = ({
   return (
     <Select
       disabled={setRole.isPending}
-      items={ROLES}
+      items={ROLE_CHOICES}
       onValueChange={change}
       value={member.role}
     >
@@ -66,13 +62,16 @@ export const MemberRoleSelect = ({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {ROLES.map(({ label, value }) => (
+        {ROLE_CHOICES.map(({ icon: Icon, label, value }) => (
           <SelectItem
             disabled={value === MemberRole.Host && !canDemote}
             key={value}
             value={value}
           >
-            {label}
+            <span className="flex items-center gap-2">
+              <Icon aria-hidden="true" />
+              {label}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>

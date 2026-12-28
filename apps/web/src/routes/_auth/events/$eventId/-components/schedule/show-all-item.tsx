@@ -1,4 +1,5 @@
 import { SelectItem } from "@bmc/ui/components/select";
+import { ChevronDownIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 
 const SHOW_ALL = "show-all";
@@ -30,6 +31,7 @@ export const ShowAllItem = ({
       onClick={show}
       value={SHOW_ALL}
     >
+      <ChevronDownIcon aria-hidden="true" />
       Show all ({count} more)
     </SelectItem>
   );

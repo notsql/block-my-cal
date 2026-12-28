@@ -5,7 +5,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { EllipsisVerticalIcon } from "lucide-react";
+import {
+  CalendarPlusIcon,
+  EllipsisVerticalIcon,
+  UserMinusIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { WithTooltip } from "@/components/with-tooltip";
@@ -62,10 +66,12 @@ export const GuestActionsMenu = ({
           ) : null}
           {isWaiting(guest) ? (
             <DropdownMenuItem onClick={schedule}>
+              <CalendarPlusIcon aria-hidden="true" />
               Schedule guest
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem onClick={askToRemove} variant="destructive">
+            <UserMinusIcon aria-hidden="true" />
             Remove guest
           </DropdownMenuItem>
         </DropdownMenuContent>

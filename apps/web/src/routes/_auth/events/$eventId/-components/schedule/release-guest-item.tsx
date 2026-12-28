@@ -1,4 +1,5 @@
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
+import { UserMinusIcon } from "lucide-react";
 
 import type { MeetingGuest } from "./meeting-types";
 
@@ -14,6 +15,9 @@ export const ReleaseGuestItem = ({
   };
 
   return (
-    <DropdownMenuItem onClick={release}>Release {guest.name}</DropdownMenuItem>
+    <DropdownMenuItem onClick={release}>
+      <UserMinusIcon aria-hidden="true" />
+      Release {guest.name}
+    </DropdownMenuItem>
   );
 };

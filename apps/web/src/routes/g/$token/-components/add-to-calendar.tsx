@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { CalendarPlusIcon } from "lucide-react";
+import { CalendarPlusIcon, DownloadIcon } from "lucide-react";
 
 import type { CalendarEntry } from "./calendar-links";
 import {
@@ -65,6 +65,13 @@ export const AddToCalendar = ({
             <a href={googleCalendarUrl(entry)} rel="noopener" target="_blank" />
           }
         >
+          <img
+            alt=""
+            className="size-4 object-contain"
+            height={16}
+            src="/connectors/google-calendar.svg"
+            width={16}
+          />
           Google Calendar
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -76,6 +83,13 @@ export const AddToCalendar = ({
             />
           }
         >
+          <img
+            alt=""
+            className="size-4 object-contain"
+            height={16}
+            src="/connectors/outlook-calendar.svg"
+            width={16}
+          />
           Outlook
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -86,6 +100,7 @@ export const AddToCalendar = ({
             />
           }
         >
+          <DownloadIcon aria-hidden="true" />
           Download .ics
         </DropdownMenuItem>
       </DropdownMenuContent>

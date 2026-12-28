@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { EllipsisVerticalIcon } from "lucide-react";
+import { EllipsisVerticalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { DeleteRoomDialog } from "./delete-room-dialog";
@@ -40,8 +40,12 @@ export const RoomActionsMenu = ({
           <EllipsisVerticalIcon aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-36">
-          <DropdownMenuItem onClick={onRename}>Rename</DropdownMenuItem>
+          <DropdownMenuItem onClick={onRename}>
+            <PencilIcon aria-hidden="true" />
+            Rename
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={ask} variant="destructive">
+            <Trash2Icon aria-hidden="true" />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>

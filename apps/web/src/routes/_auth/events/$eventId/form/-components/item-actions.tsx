@@ -7,7 +7,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { EllipsisVerticalIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  EllipsisVerticalIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { WithTooltip } from "@/components/with-tooltip";
@@ -76,15 +82,21 @@ export const ItemActions = ({
           finalFocus={actionsButton}
         >
           {isSection ? null : (
-            <DropdownMenuItem onClick={duplicate}>Duplicate</DropdownMenuItem>
+            <DropdownMenuItem onClick={duplicate}>
+              <CopyIcon aria-hidden="true" />
+              Duplicate
+            </DropdownMenuItem>
           )}
           <DropdownMenuItem disabled={up === null} onClick={() => go(up)}>
+            <ArrowUpIcon aria-hidden="true" />
             Move up
           </DropdownMenuItem>
           <DropdownMenuItem disabled={down === null} onClick={() => go(down)}>
+            <ArrowDownIcon aria-hidden="true" />
             Move down
           </DropdownMenuItem>
           <DropdownMenuItem onClick={askToDelete} variant="destructive">
+            <Trash2Icon aria-hidden="true" />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>

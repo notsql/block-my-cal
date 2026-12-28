@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@bmc/ui/components/select";
+import { GlobeIcon, LockIcon } from "lucide-react";
 import { useId } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +23,11 @@ import {
   useSettingsBeingSaved,
   useUpdateSettings,
 } from "./use-update-settings";
+
+const ACCESS_ICONS = {
+  [EventAccess.Open]: GlobeIcon,
+  [EventAccess.InviteOnly]: LockIcon,
+};
 
 // Who can book, saved as it is chosen, and whose emails can when that is anyone.
 export const ShareAccess = ({
@@ -76,11 +82,18 @@ export const ShareAccess = ({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {ACCESS_CHOICES.map(({ label, value }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
+            {ACCESS_CHOICES.map(({ label, value }) => {
+              const Icon = ACCESS_ICONS[value];
+
+              return (
+                <SelectItem key={value} value={value}>
+                  <span className="flex items-center gap-2">
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </span>
+                </SelectItem>
+              );
+            })}
           </SelectContent>
         </Select>
       </Field>

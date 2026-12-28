@@ -5,7 +5,12 @@ import { buttonVariants } from "@bmc/ui/components/button";
 import { DropdownMenuItem } from "@bmc/ui/components/dropdown-menu";
 import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon } from "lucide-react";
+import {
+  ExternalLinkIcon,
+  FileSpreadsheetIcon,
+  PlusIcon,
+  UnlinkIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -93,9 +98,11 @@ export const MicrosoftExcel = ({ event }: { event: EventDetail }) => {
               opening={opening}
             >
               <DropdownMenuItem onClick={createWorkbook}>
+                <PlusIcon aria-hidden="true" />
                 Create new workbook
               </DropdownMenuItem>
               <DropdownMenuItem onClick={chooseWorkbook}>
+                <FileSpreadsheetIcon aria-hidden="true" />
                 Choose existing workbook
               </DropdownMenuItem>
             </ConnectMenu>
@@ -120,6 +127,7 @@ export const MicrosoftExcel = ({ event }: { event: EventDetail }) => {
           <>
             {needsConnecting ? null : (
               <DropdownMenuItem disabled={opening} onClick={chooseWorkbook}>
+                <FileSpreadsheetIcon aria-hidden="true" />
                 Choose another workbook
               </DropdownMenuItem>
             )}
@@ -128,6 +136,7 @@ export const MicrosoftExcel = ({ event }: { event: EventDetail }) => {
               onClick={unlinkWorkbook}
               variant="destructive"
             >
+              <UnlinkIcon aria-hidden="true" />
               {unlink.isPending ? "Unlinking…" : "Unlink workbook"}
             </DropdownMenuItem>
           </>

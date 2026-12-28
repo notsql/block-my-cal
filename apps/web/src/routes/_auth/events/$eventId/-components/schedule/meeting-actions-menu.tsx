@@ -8,7 +8,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { EllipsisVerticalIcon } from "lucide-react";
+import {
+  CalendarXIcon,
+  EllipsisVerticalIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { WithTooltip } from "@/components/with-tooltip";
@@ -89,6 +93,7 @@ export const MeetingActionsMenu = ({
               disabled={reassign.pending}
               onClick={askToReassign}
             >
+              <RefreshCwIcon aria-hidden="true" />
               Find a new panel
             </DropdownMenuItem>
             {meeting.guests.map((guest) => (
@@ -101,6 +106,7 @@ export const MeetingActionsMenu = ({
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={askToCancel} variant="destructive">
+            <CalendarXIcon aria-hidden="true" />
             Cancel meeting
           </DropdownMenuItem>
         </DropdownMenuContent>

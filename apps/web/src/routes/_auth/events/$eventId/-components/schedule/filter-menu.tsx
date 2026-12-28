@@ -12,6 +12,7 @@ import { ListFilterIcon } from "lucide-react";
 
 import { WithTooltip } from "@/components/with-tooltip";
 
+import { RowFilterIcon } from "./row-filter-icon";
 import { ROW_FILTER_LABELS, RowFilter } from "./schedule-rows";
 
 const isFilter = (value: unknown): value is RowFilter =>
@@ -54,12 +55,13 @@ export const FilterMenu = ({
           <ListFilterIcon aria-hidden="true" />
         </DropdownMenuTrigger>
       </WithTooltip>
-      <DropdownMenuContent align="start" className="w-60">
+      <DropdownMenuContent align="start" className="w-68">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Status</DropdownMenuLabel>
           <DropdownMenuRadioGroup onValueChange={handleChange} value={filter}>
             {ROW_FILTER_LABELS.map(([value, name]) => (
               <DropdownMenuRadioItem closeOnClick key={value} value={value}>
+                <RowFilterIcon filter={value} />
                 {name}{" "}
                 <span className="text-muted-foreground tabular-nums">
                   ({counts.get(value) ?? 0})

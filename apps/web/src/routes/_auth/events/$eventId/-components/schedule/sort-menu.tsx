@@ -9,7 +9,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { ArrowUpDownIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  CircleDotIcon,
+  ClockIcon,
+  ListIcon,
+  UserRoundIcon,
+} from "lucide-react";
 
 import { WithTooltip } from "@/components/with-tooltip";
 
@@ -19,10 +28,10 @@ import { SortColumn, SortDirection } from "./schedule-rows";
 // The default order (meetings by time, then guests still waiting) is no sort at all.
 const DEFAULT = "default";
 
-const FIELDS: [SortColumn, string][] = [
-  [SortColumn.Guest, "Guest"],
-  [SortColumn.When, "When"],
-  [SortColumn.Status, "Status"],
+const FIELDS: [SortColumn, string, LucideIcon][] = [
+  [SortColumn.Guest, "Guest", UserRoundIcon],
+  [SortColumn.When, "When", ClockIcon],
+  [SortColumn.Status, "Status", CircleDotIcon],
 ];
 
 const isColumn = (value: unknown): value is SortColumn =>
@@ -82,10 +91,12 @@ export const SortMenu = ({
             value={sort?.column ?? DEFAULT}
           >
             <DropdownMenuRadioItem value={DEFAULT}>
+              <ListIcon aria-hidden="true" />
               Default
             </DropdownMenuRadioItem>
-            {FIELDS.map(([value, label]) => (
+            {FIELDS.map(([value, label, Icon]) => (
               <DropdownMenuRadioItem key={value} value={value}>
+                <Icon aria-hidden="true" />
                 {label}
               </DropdownMenuRadioItem>
             ))}
@@ -102,12 +113,14 @@ export const SortMenu = ({
               disabled={sort === null}
               value={SortDirection.Ascending}
             >
+              <ArrowUpIcon aria-hidden="true" />
               Ascending
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem
               disabled={sort === null}
               value={SortDirection.Descending}
             >
+              <ArrowDownIcon aria-hidden="true" />
               Descending
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
