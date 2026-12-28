@@ -7,6 +7,7 @@ import { useAppForm } from "@/components/form/use-app-form";
 import type { EventDetail } from "../../-components/event-detail";
 import { EditorForm } from "./editor-form";
 import { THANK_YOU_ID } from "./element-ids";
+import { THANK_YOU_PLACEHOLDER } from "./message-placeholders";
 import type { Builder } from "./use-form-builder";
 import { useSaveSettings } from "./use-save-settings";
 
@@ -43,10 +44,9 @@ export const ThankYouForm = ({
         {(field) => (
           <field.RichTextField
             autoFocus
-            description="Guests see this once they have booked."
             inputClassName="border-input"
             label="Thank-you message"
-            placeholder="Thank-you message"
+            placeholder={THANK_YOU_PLACEHOLDER}
           />
         )}
       </form.AppField>

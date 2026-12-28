@@ -1,4 +1,5 @@
 import type { Format } from "@/lib/format";
+import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 import { minutesOfDay } from "@/lib/zoned-clock-time";
 
 import type { EventDetail } from "../../-components/event-detail";
@@ -22,13 +23,21 @@ const hoursText = (
   return end === null ? null : `until ${end}`;
 };
 
-// Whose times the grid shows, and when guests can book if the event has working hours.
+// Whose times the grid shows, unless they are the viewer's own, and when guests can book if
+// the event has working hours; null when there is neither to say.
 export const hoursNote = (
   event: Pick<EventDetail, "endTime" | "startTime" | "timeZone">,
   format: Format
-): string => {
-  const zone = `Times are in ${event.timeZone}.`;
+): string | null => {
   const hours = hoursText(event, format);
+  const zone = isLocalTimeZone(event.timeZone)
+    ? null
+    : `Times are in ${event.timeZone}.`;
+  const offered = hours === null ? null : `Guests are offered ${hours}.`;
 
-  return hours === null ? zone : `${zone} Guests are offered ${hours}.`;
+  if (zone !== null && offered !== null) {
+    return `${zone} ${offered}`;
+  }
+
+  return zone ?? offered;
 };

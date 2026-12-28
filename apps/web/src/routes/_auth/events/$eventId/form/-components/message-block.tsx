@@ -1,6 +1,5 @@
 import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
-import { PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId } from "react";
 
@@ -10,21 +9,25 @@ import { EditButton } from "./edit-button";
 import { POINTED_TEXT } from "./pointed-piece";
 import type { Builder } from "./use-form-builder";
 
-// A message for guests, which opens to be edited, or a way to add one.
+// A message for guests, which opens to be edited, or a box like an empty input to add one.
 export const MessageBlock = ({
   addLabel,
   builder,
   buttonClassName,
+  caption,
   children,
   editorId,
   label,
   message,
   name,
+  placeholder,
 }: {
   addLabel: string;
   builder: Builder;
   // For the button that edits it, which covers the whole block.
   buttonClassName?: string;
+  // Above the box that adds one, where nothing else on the page names it.
+  caption?: string;
   // Its editor.
   children: ReactNode;
   editorId: string;
@@ -32,6 +35,8 @@ export const MessageBlock = ({
   message: string;
   // What its edit button says it edits.
   name: string;
+  // What to write, in the box that adds one.
+  placeholder: string;
 }) => {
   const descriptionId = useId();
   const add = () => {
@@ -44,16 +49,20 @@ export const MessageBlock = ({
 
   if (message === "") {
     return (
-      <div className="px-5 py-2 sm:px-8">
+      <div className="flex flex-col gap-2 px-5 py-4 sm:px-8">
+        {caption === undefined ? null : (
+          <p className="text-sm font-medium">{caption}</p>
+        )}
         <Button
-          className="text-muted-foreground -ml-2.5 max-md:h-11"
+          aria-describedby={descriptionId}
+          aria-label={addLabel}
+          className="border-input text-muted-foreground hover:text-muted-foreground h-auto min-h-24 w-full cursor-text items-start justify-start py-2 text-left text-base font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0 md:min-h-20 md:text-sm"
           id={editorId}
           onClick={add}
           type="button"
-          variant="ghost"
+          variant="outline"
         >
-          <PlusIcon aria-hidden="true" />
-          {addLabel}
+          <span id={descriptionId}>{placeholder}</span>
         </Button>
       </div>
     );

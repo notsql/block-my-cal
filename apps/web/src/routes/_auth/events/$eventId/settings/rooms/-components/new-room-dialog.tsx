@@ -5,24 +5,32 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@bmc/ui/components/dialog";
+import type { RefObject } from "react";
+
 import { AddRoomForm } from "./add-room-form";
 import type { Room, RoomEvent } from "./room-types";
 
 // The Add a room form in a dialog opened from elsewhere, such as a list's "Add new room…".
 export const NewRoomDialog = ({
   event,
+  finalFocus,
   onAdded,
   onOpenChange,
   open,
 }: {
   event: RoomEvent;
+  // Gets focus as it closes, if not what had it before.
+  finalFocus?: RefObject<HTMLElement | null>;
   onAdded: (room: Room) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) => (
   <Dialog onOpenChange={onOpenChange} open={open}>
     {/* Tall enough to need scrolling on a small phone. */}
-    <DialogContent className="max-h-dvh overflow-y-auto">
+    <DialogContent
+      className="max-h-dvh overflow-y-auto"
+      finalFocus={finalFocus}
+    >
       <DialogHeader>
         <DialogTitle>Add a room</DialogTitle>
         <DialogDescription>

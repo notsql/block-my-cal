@@ -30,6 +30,15 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 
+// The viewer's own zone, which is not the event's unless a test says so.
+const { viewer } = vi.hoisted(() => ({
+  viewer: { timeZone: "America/New_York" },
+}));
+
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => viewer.timeZone,
+}));
+
 vi.mock(
   "@/utils/orpc",
   async () => (await import("../../../../../api-fake")).apiFake
@@ -50,6 +59,7 @@ const pickDay = async (day: number) => {
 
 describe("when bookings close, in Share", () => {
   beforeEach(() => {
+    viewer.timeZone = "America/New_York";
     resetApi();
     vi.mocked(toast.success).mockReset();
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -71,6 +81,13 @@ describe("when bookings close, in Share", () => {
     await renderShare({}, { dateFormat: "mdy", timeFormat: "12h" });
 
     screen.getByText("Closes 01/20/2027, 6:00 pm (Singapore Standard Time)");
+  });
+
+  it("leaves the time zone out for somebody already in it", async () => {
+    viewer.timeZone = "Asia/Singapore";
+    await renderShare();
+
+    screen.getByText("Closes 20/01/2027, 18:00");
   });
 
   it("tells organisers of an open event that its closing date has passed", async () => {

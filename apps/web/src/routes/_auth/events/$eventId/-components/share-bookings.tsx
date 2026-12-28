@@ -3,7 +3,9 @@ import { MemberRole } from "@bmc/models/event-member";
 import { Button } from "@bmc/ui/components/button";
 
 import { closingText } from "@/components/booking/closing-text";
+import { EventStatusBadge } from "@/components/event/event-status-badge";
 import { useFormat } from "@/components/use-format";
+import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 
 import type { EventDetail } from "./event-detail";
 import { ShareLine } from "./share-line";
@@ -34,6 +36,12 @@ export const ShareBookings = ({
   const format = useFormat();
   const now = new Date();
   const isOrganiser = event.role === MemberRole.Organiser;
+  const closing = closingText(
+    event,
+    now,
+    format,
+    !isLocalTimeZone(event.timeZone)
+  );
   const hasDate = event.bulkDeadline !== null;
   const hasPassed = event.bulkDeadline !== null && event.bulkDeadline <= now;
   const note =
@@ -42,10 +50,13 @@ export const ShareBookings = ({
       : STATUS_NOTE[event.status];
 
   return (
-    <div className="flex flex-col gap-3">
+    <>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="text-sm font-medium">Bookings</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium">Bookings</p>
+            <EventStatusBadge status={event.status} />
+          </div>
           <p className="text-muted-foreground text-sm">{note}</p>
         </div>
         <Button
@@ -60,12 +71,13 @@ export const ShareBookings = ({
       {isOrganiser ? (
         <ShareLine
           action={hasDate ? "Change" : "Set"}
+          label="Closing date"
           name={hasDate ? "Change closing date" : "Set closing date"}
           onOpen={onChangeDate}
           takesFocus={takesFocus}
-          text={closingText(event, now, format) ?? "No closing date"}
+          text={closing ?? "No closing date"}
         />
       ) : null}
-    </div>
+    </>
   );
 };

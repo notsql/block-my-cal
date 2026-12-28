@@ -46,7 +46,7 @@ const ADD = "Add to form";
 const ANOTHER = "Choose another form";
 const FROM_DRIVE = "Choose from Google Drive";
 const CLOSED_OR_PRIVATE = /closed or private/iu;
-const FORM_MESSAGE = "Form message";
+const FORM_MESSAGE = "Event description";
 const WELCOME = "Welcome to the club!";
 const CLOSED =
   "This form is closed, so Microsoft won't show its questions. Reopen it, then try again.";

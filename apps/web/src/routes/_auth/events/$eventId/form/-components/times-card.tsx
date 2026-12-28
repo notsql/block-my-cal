@@ -8,6 +8,7 @@ import {
 import { freeTintClass } from "@/components/event/team-hue";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
 import { cellMinutes } from "@/components/timetable/grid-geometry";
+import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 import { zoneName } from "@/lib/zone-name";
 
 import type { EventDetail } from "../../-components/event-detail";
@@ -25,6 +26,7 @@ export const TimesCard = ({ event }: { event: EventDetail }) => {
   const { slotMinutes, timeZone } = event;
   const { days, offered, picked } = exampleTimes(event);
   const cell = cellMinutes(slotMinutes);
+  const zone = isLocalTimeZone(timeZone) ? "" : ` in ${zoneName(timeZone)}`;
 
   return (
     <section aria-label={HEADING}>
@@ -35,8 +37,7 @@ export const TimesCard = ({ event }: { event: EventDetail }) => {
             <AlwaysAsked className="text-sm" />
           </div>
           <p className="text-muted-foreground px-5 sm:px-8">
-            Example times in {zoneName(timeZone)}. Guests pick from the times
-            your teams are free.
+            Example times{zone}. Guests pick from the times your teams are free.
           </p>
           {/* On a phone the calendar reaches 16px out, to the card's edges. */}
           <div

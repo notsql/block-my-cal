@@ -50,8 +50,8 @@ describe("the guest's first step, at the top of the Form tab", () => {
   });
 
   it.each([
-    ["the message", MESSAGE, () => block("Message")],
-    ["a way to add one", "", () => button("Add a message")],
+    ["the message", MESSAGE, () => block("Event description")],
+    ["a way to add one", "", () => button("Add event description")],
   ])(
     "goes on with %s, then the guest's details, all in one card",
     async (_case, formMessage, message) => {
@@ -77,9 +77,9 @@ describe("the guest's first step, at the top of the Form tab", () => {
   it("keeps the message in that card while it is edited", async () => {
     await openForm(FORM, { formMessage: MESSAGE });
 
-    press("Edit message");
+    press("Edit event description");
 
-    const input = screen.getByRole("textbox", { name: "Message" });
+    const input = screen.getByRole("textbox", { name: "Event description" });
     expect(cardOf(input)).toBe(cardOf(title()));
     expect(follows(title(), input)).toBe(true);
   });
@@ -104,7 +104,7 @@ describe("the guest's first step, at the top of the Form tab", () => {
     expect(details.contains(title())).toBe(false);
     expect(within(details).getAllByRole("heading")).toHaveLength(1);
     expect(details.contains(button(EDIT_NAME))).toBe(false);
-    expect(details.contains(button("Edit message"))).toBe(false);
+    expect(details.contains(button("Edit event description"))).toBe(false);
     expect(details.contains(button("Edit Student number"))).toBe(true);
   });
 });

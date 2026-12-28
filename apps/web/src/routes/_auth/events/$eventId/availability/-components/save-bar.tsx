@@ -18,8 +18,8 @@ export const SaveBar = ({
 }: {
   hasChanges: boolean;
   leading: ReactNode;
-  // Under `leading`.
-  note: string;
+  // Under `leading`, if there is anything to say.
+  note: string | null;
   onDiscard: () => void;
   onSave: () => void;
   saving: boolean;
@@ -30,9 +30,11 @@ export const SaveBar = ({
     <ActionBar className="sm:bg-muted/50 -mb-10 py-3 max-sm:gap-1 sm:static sm:mx-0 sm:mt-auto sm:mb-0 sm:px-6 sm:backdrop-blur-none">
       <div className="mr-auto min-w-0 sm:whitespace-nowrap">
         {leading}
-        <p className="text-muted-foreground text-xs whitespace-normal">
-          {note}
-        </p>
+        {note === null ? null : (
+          <p className="text-muted-foreground text-xs whitespace-normal">
+            {note}
+          </p>
+        )}
       </div>
       {wide && hasChanges ? (
         <p className="text-muted-foreground shrink-0 text-sm">

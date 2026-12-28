@@ -11,6 +11,7 @@ import { useId } from "react";
 import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
 import { useFormat } from "@/components/use-format";
+import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 
 import { ClockTimeField } from "./clock-time-field";
 import { RoomDaysField } from "./room-days-field";
@@ -93,7 +94,10 @@ export const RoomHoursField = ({ event }: { event: RoomEvent }) => {
             value={hours.weekdays}
           />
           <FieldDescription>
-            Times are in {event.timeZone}. You can fine-tune them later.
+            {isLocalTimeZone(event.timeZone)
+              ? null
+              : `Times are in ${event.timeZone}. `}
+            You can fine-tune them later.
           </FieldDescription>
         </>
       )}

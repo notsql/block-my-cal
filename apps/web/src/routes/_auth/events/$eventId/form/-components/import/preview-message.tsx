@@ -35,10 +35,10 @@ export const PreviewMessage = ({
           onCheckedChange={onCheckedChange}
         />
         <FieldContent className="min-w-0">
-          <FieldLabel htmlFor={id}>Form message</FieldLabel>
+          <FieldLabel htmlFor={id}>Event description</FieldLabel>
           {replaces ? (
             <FieldDescription id={warningId}>
-              This replaces your current message.
+              This replaces your current description.
             </FieldDescription>
           ) : null}
           {/* Screen readers skip what is inert, so they get the text from here. */}

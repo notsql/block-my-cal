@@ -55,9 +55,10 @@ vi.mock(
   async () => (await import("../../../../../../api-fake")).apiFake
 );
 
-const ADD = "Add a message";
-const EDIT = "Edit message";
+const ADD = "Add event description";
+const EDIT = "Edit event description";
 const HINT = "Guests see this before they start.";
+const PLACEHOLDER = "Tell guests what this is about and how to prepare.";
 const SAVES = "Saves when you click away";
 const TOO_LONG = "Keep the message under 5001 characters";
 const UNSAVED = "Leave without saving?";
@@ -73,13 +74,14 @@ const openWith = async (formMessage = MESSAGE) =>
 const openChanged = async (text = CHANGED) => {
   const page = await openWith();
   press(EDIT);
-  await waitForFocus(() => field("Message"));
-  type("Message", text);
+  await waitForFocus(() => field("Event description"));
+  type("Event description", text);
 
   return page;
 };
 
-const queryField = () => screen.queryByRole("textbox", { name: "Message" });
+const queryField = () =>
+  screen.queryByRole("textbox", { name: "Event description" });
 
 const waitForClosed = async (opener = EDIT) => {
   await screen.findByRole("button", { name: opener });
@@ -88,14 +90,14 @@ const waitForClosed = async (opener = EDIT) => {
 
 const waitForMessage = async (message: string) => {
   await waitFor(() => {
-    getMessage(message, block("Message"));
+    getMessage(message, block("Event description"));
   });
 };
 
 const pressKey = (key: string) =>
-  fireEvent.keyDown(field("Message"), { code: key, key });
+  fireEvent.keyDown(field("Event description"), { code: key, key });
 
-describe("the message at the top of the form", () => {
+describe("the event description at the top of the form", () => {
   beforeEach(() => {
     resetApi();
   });
@@ -108,15 +110,22 @@ describe("the message at the top of the form", () => {
     it("can be added, above the details, when there is none", async () => {
       await openForm(FORM, { formMessage: "" });
 
-      expect(follows(button(ADD), block(DETAILS))).toBe(true);
-      expect(screen.queryByRole("region", { name: "Message" })).toBeNull();
+      const add = screen.getByRole("button", {
+        description: PLACEHOLDER,
+        name: ADD,
+      });
+      screen.getByText(PLACEHOLDER);
+      expect(follows(add, block(DETAILS))).toBe(true);
+      expect(
+        screen.queryByRole("region", { name: "Event description" })
+      ).toBeNull();
       expect(screen.queryByRole("button", { name: EDIT })).toBeNull();
     });
 
     it("is shown as guests see it, above the details", async () => {
       await openWith();
 
-      const region = block("Message");
+      const region = block("Event description");
       getMessage(MESSAGE, region);
       expect(follows(region, block(DETAILS))).toBe(true);
       expect(screen.queryByRole("button", { name: ADD })).toBeNull();
@@ -126,18 +135,20 @@ describe("the message at the top of the form", () => {
       stubFinePointer();
       await openWith();
 
-      expect(within(block("Message")).getAllByRole("button")).toEqual([
-        button(EDIT),
-      ]);
+      expect(within(block("Event description")).getAllByRole("button")).toEqual(
+        [button(EDIT)]
+      );
       expect(handles()).toHaveLength(FORM.length);
-      expect(block("Message").querySelector("[draggable=true]")).toBeNull();
+      expect(
+        block("Event description").querySelector("[draggable=true]")
+      ).toBeNull();
     });
 
     it("has no link that can be used", async () => {
       const message = "Read https://example.com/faq first.";
       await openWith(message);
 
-      const region = block("Message");
+      const region = block("Event description");
       getMessage(message, region);
       expect(
         [
@@ -150,7 +161,7 @@ describe("the message at the top of the form", () => {
       const message = "**Bring** your\n- [card](https://example.com)";
       await openWith(message);
 
-      const region = block("Message");
+      const region = block("Event description");
       const shown = [
         ...region.querySelectorAll<HTMLElement>("strong, ul, a"),
       ].filter((element) => element.closest("[hidden]") === null);
@@ -165,7 +176,9 @@ describe("the message at the top of the form", () => {
 
       press(EDIT);
 
-      expect(editorShape(field("Message"))).toEqual(guestShape(message));
+      expect(editorShape(field("Event description"))).toEqual(
+        guestShape(message)
+      );
     });
 
     it.each([
@@ -190,7 +203,7 @@ describe("the message at the top of the form", () => {
 
       press(EDIT);
 
-      expect(textIn("Message")).toBe(MESSAGE);
+      expect(textIn("Event description")).toBe(MESSAGE);
     });
   });
 
@@ -202,10 +215,12 @@ describe("the message at the top of the form", () => {
 
     press(opener);
 
-    await waitForFocus(() => field("Message"));
-    expect(field("Message").getAttribute("aria-multiline")).toBe("true");
-    expect(textIn("Message")).toBe(message);
-    expect(follows(field("Message"), block(DETAILS))).toBe(true);
+    await waitForFocus(() => field("Event description"));
+    expect(field("Event description").getAttribute("aria-multiline")).toBe(
+      "true"
+    );
+    expect(textIn("Event description")).toBe(message);
+    expect(follows(field("Event description"), block(DETAILS))).toBe(true);
     screen.getByText(HINT);
     screen.getByText(SAVES);
     button("Cancel");
@@ -220,7 +235,7 @@ describe("the message at the top of the form", () => {
     ])("happens on a click away (%s)", async (opener, before) => {
       const { message } = await openWith(before);
       press(opener);
-      type("Message", CHANGED);
+      type("Event description", CHANGED);
 
       clickAway();
 
@@ -271,12 +286,12 @@ describe("the message at the top of the form", () => {
     it("does not happen on Enter, which makes a new paragraph", async () => {
       await openChanged();
 
-      placeCaret(field("Message"), "end");
+      placeCaret(field("Event description"), "end");
       pressKey("Enter");
-      insertText(field("Message"), "Thanks");
+      insertText(field("Event description"), "Thanks");
       await settle();
 
-      expect(textIn("Message")).toBe(`${CHANGED}\n\nThanks`);
+      expect(textIn("Event description")).toBe(`${CHANGED}\n\nThanks`);
       expectNothingSent();
     });
 
@@ -300,7 +315,9 @@ describe("the message at the top of the form", () => {
       await waitForClosed(ADD);
       expect(message()).toBe("");
       expect(api("form.setMessage")).toHaveBeenCalledOnce();
-      expect(screen.queryByRole("region", { name: "Message" })).toBeNull();
+      expect(
+        screen.queryByRole("region", { name: "Event description" })
+      ).toBeNull();
     });
   });
 
@@ -314,8 +331,8 @@ describe("the message at the top of the form", () => {
     async (_key, opener, before, leave) => {
       const { message } = await openWith(before);
       press(opener);
-      await waitForFocus(() => field("Message"));
-      type("Message", CHANGED);
+      await waitForFocus(() => field("Event description"));
+      type("Event description", CHANGED);
 
       leave();
 
@@ -326,7 +343,7 @@ describe("the message at the top of the form", () => {
       expectNothingSent();
 
       press(opener);
-      expect(textIn("Message")).toBe(before);
+      expect(textIn("Event description")).toBe(before);
     }
   );
 
@@ -337,12 +354,14 @@ describe("the message at the top of the form", () => {
       clickAway();
 
       await screen.findByText(TOO_LONG);
-      await waitForFocus(() => field("Message"));
-      expect(field("Message").getAttribute("aria-invalid")).toBe("true");
+      await waitForFocus(() => field("Event description"));
+      expect(field("Event description").getAttribute("aria-invalid")).toBe(
+        "true"
+      );
       expectNothingSent();
 
       // The spaces around it do not count.
-      type("Message", ` ${"a".repeat(5000)}\n`);
+      type("Event description", ` ${"a".repeat(5000)}\n`);
       clickAway();
       await waitForClosed();
       await waitForMessage("a".repeat(5000));
@@ -368,7 +387,7 @@ describe("the message at the top of the form", () => {
         clickAway();
 
         await screen.findByText(alert);
-        expect(textIn("Message")).toBe(CHANGED);
+        expect(textIn("Event description")).toBe(CHANGED);
         expect(screen.getByRole("status").textContent).not.toBe("Saved");
         expect(message()).toBe(MESSAGE);
 
@@ -427,8 +446,8 @@ describe("the message at the top of the form", () => {
 
         press(opener);
 
-        await waitForFocus(() => field("Message"));
-        expect(textIn("Message")).toBe(message);
+        await waitForFocus(() => field("Event description"));
+        expect(textIn("Event description")).toBe(message);
         await screen.findByRole("button", { name: "Edit Shoe size" });
         expect(screen.queryByRole("textbox", { name })).toBeNull();
         expect(items().map(({ label }) => label)).toContain("Shoe size");
@@ -456,11 +475,11 @@ describe("the message at the top of the form", () => {
       press("Edit Can you drive?");
 
       await screen.findByText(TOO_LONG);
-      await waitForFocus(() => field("Message"));
+      await waitForFocus(() => field("Event description"));
       button("Edit Can you drive?");
       expectNothingSent();
 
-      type("Message", CHANGED);
+      type("Event description", CHANGED);
       clickAway();
       await waitForClosed();
       expect(screen.queryByRole("textbox", { name: "Question" })).toBeNull();
@@ -472,10 +491,10 @@ describe("the message at the top of the form", () => {
     const leaveWith = async (text?: string) => {
       const { message, router } = await openWith();
       press(EDIT);
-      await waitForFocus(() => field("Message"));
+      await waitForFocus(() => field("Event description"));
 
       if (text !== undefined) {
-        type("Message", text);
+        type("Event description", text);
       }
 
       return {
@@ -533,7 +552,7 @@ describe("the message at the top of the form", () => {
       });
       expect(path()).toBe(FORM_PATH);
       screen.getByText(TOO_LONG);
-      expect(textIn("Message")).toBe(text);
+      expect(textIn("Event description")).toBe(text);
 
       leave();
       await screen.findByRole("alertdialog", { name: UNSAVED });
@@ -556,7 +575,7 @@ describe("the message at the top of the form", () => {
 
       await screen.findByText("Event not found");
       expect(path()).toBe(FORM_PATH);
-      expect(textIn("Message")).toBe(CHANGED);
+      expect(textIn("Event description")).toBe(CHANGED);
     });
   });
 });

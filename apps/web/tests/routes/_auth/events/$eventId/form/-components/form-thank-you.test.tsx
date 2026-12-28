@@ -37,6 +37,8 @@ vi.mock(
 const ADD = "Add thank-you message";
 const EDIT = "Edit thank-you message";
 const MESSAGE = "Thank-you message";
+const HINT = "Guests see this once they have booked.";
+const PLACEHOLDER = "Thank guests and tell them what happens next.";
 const THANKS = "Thanks for booking!\nSee you soon.";
 const TOO_LONG = "Keep the message under 5001 characters";
 
@@ -48,6 +50,37 @@ const sentMessage = () => sentSettings().at(-1)?.thankYouMessage;
 describe("the message guests see once they have booked", () => {
   beforeEach(() => {
     resetApi();
+  });
+
+  it.each([
+    ["there is none", "", ADD],
+    ["there is one", THANKS, EDIT],
+  ])(
+    "is headed and explained once, also while edited, when %s",
+    async (_case, thankYouMessage, opener) => {
+      const expectHeaded = () => {
+        screen.getByRole("heading", { level: 3, name: MESSAGE });
+        // Finding one by text also means there is no second copy.
+        screen.getByText(HINT);
+      };
+      await openWith(thankYouMessage);
+      expectHeaded();
+
+      press(opener);
+      await waitForFocus(() => field(MESSAGE));
+      expectHeaded();
+
+      press("Cancel");
+      await waitForFocus(() => button(opener));
+    }
+  );
+
+  it("shows what to write on the button that adds one", async () => {
+    await openWith("");
+
+    screen.getByRole("button", { description: PLACEHOLDER, name: ADD });
+    screen.getByText(PLACEHOLDER);
+    expect(screen.queryByRole("region", { name: MESSAGE })).toBeNull();
   });
 
   it("can be added after the times, leaving the event's other settings alone", async () => {

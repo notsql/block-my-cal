@@ -30,7 +30,7 @@ export const TIMES = "When are you free?";
 export const EDIT_NAME = "Edit event name";
 // The event's name, facts and messages have one too, but are not questions or sections.
 const EDIT =
-  /^Edit (?!(?:event name|dates|meeting length|format|time zone|deadline|message|thank-you message)$)/u;
+  /^Edit (?!(?:event name|dates|meeting length|format|time zone|deadline|event description|thank-you message)$)/u;
 
 export const view = (item: FormItem, answerCount = 0): FormItemView => ({
   ...item,

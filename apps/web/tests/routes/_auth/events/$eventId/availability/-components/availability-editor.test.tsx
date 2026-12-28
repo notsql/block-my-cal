@@ -18,6 +18,15 @@ const { calls } = vi.hoisted(() => ({
   calls: { list: vi.fn(), set: vi.fn() },
 }));
 
+// The viewer's own zone, which is not the event's unless a test says so.
+const { viewer } = vi.hoisted(() => ({
+  viewer: { timeZone: "America/New_York" },
+}));
+
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => viewer.timeZone,
+}));
+
 vi.mock("@/utils/orpc", () => ({
   orpc: {
     availabilityBlock: {
@@ -95,6 +104,7 @@ const swipeGrid = (x: number) => {
 
 describe("AvailabilityEditor", () => {
   beforeEach(() => {
+    viewer.timeZone = "America/New_York";
     calls.list
       .mockReset()
       .mockResolvedValue([
@@ -167,6 +177,15 @@ describe("AvailabilityEditor", () => {
     await screen.findByRole("rowheader", { name: "06:00" });
   });
 
+  it("does not name the time zone to somebody already in it", async () => {
+    viewer.timeZone = "Asia/Singapore";
+    renderEditor();
+
+    await screen.findByRole("button", { name: "Save availability" });
+    expect(document.body.textContent).not.toContain("Times are in");
+    expect(document.body.textContent).not.toContain("Singapore");
+  });
+
   describe("for an event with working hours", () => {
     const renderWithHours = () =>
       renderWithRouter(
@@ -193,6 +212,13 @@ describe("AvailabilityEditor", () => {
 
       await screen.findByRole("button", { name: "Sat 09/01, 00:00 to 00:30" });
       expect(rowTimes()).toHaveLength(48);
+    });
+
+    it("says only the hours to somebody in the event's time zone", async () => {
+      viewer.timeZone = "Asia/Singapore";
+      renderWithHours();
+
+      await screen.findByText("Guests are offered 10:00 to 18:00.");
     });
 
     it("keeps time saved outside them when the hours shown are marked", async () => {

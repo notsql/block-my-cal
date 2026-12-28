@@ -72,7 +72,11 @@ const FORMATTED = "**Bring** your\n- [card](https://example.com/apply)";
 
 // What can be edited with formatting: what is there already, and how it is saved.
 const PLACES = [
-  { name: "Message", opener: "Edit message", procedure: "form.setMessage" },
+  {
+    name: "Event description",
+    opener: "Edit event description",
+    procedure: "form.setMessage",
+  },
   { name: "Description", opener: "Edit About you", procedure: "form.update" },
 ] as const;
 
@@ -89,7 +93,7 @@ const openAll = async (text: string) => {
   return {
     items,
     saved: (name: (typeof PLACES)[number]["name"]) =>
-      name === "Message" ? message() : items().at(-1)?.description,
+      name === "Event description" ? message() : items().at(-1)?.description,
   };
 };
 
@@ -99,7 +103,8 @@ const pressEscape = (target: Element) => {
 
 // Opens an editor once it has put focus where it starts.
 const openEditor = async (opener: string) => {
-  const start = opener === "Edit message" ? "Message" : "Section title";
+  const start =
+    opener === "Edit event description" ? "Event description" : "Section title";
   press(opener);
   await waitForFocus(() => field(start));
 };
@@ -342,13 +347,13 @@ describe("editing formatted text in the form", () => {
 
   it("waits for a failed link to be put right, without saving", async () => {
     await openAll(TEXT);
-    await openEditor("Edit message");
-    selectLine(field("Message"));
+    await openEditor("Edit event description");
+    selectLine(field("Event description"));
 
     await saveLink(await openLinkDialog(), "javascript:alert(1)");
 
     await waitFor(() => {
-      expect(editorShape(field("Message"))).toEqual([TEXT]);
+      expect(editorShape(field("Event description"))).toEqual([TEXT]);
     });
     expectNothingSent();
   });

@@ -15,6 +15,7 @@ import type { MouseEvent } from "react";
 import { useState } from "react";
 
 import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
+import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 
 import { MeetingSlot } from "./meeting-slot";
 import type { Meeting } from "./meeting-types";
@@ -97,7 +98,10 @@ export const WhenCell = ({
             <DialogHeader className="min-w-0 pr-8">
               <DialogTitle>Move meeting</DialogTitle>
               <DialogDescription className="tabular-nums">
-                {name}. Times are in {event.timeZone}.
+                {name}.
+                {isLocalTimeZone(event.timeZone)
+                  ? null
+                  : ` Times are in ${event.timeZone}.`}
               </DialogDescription>
             </DialogHeader>
             <div className="min-w-0">{picker}</div>

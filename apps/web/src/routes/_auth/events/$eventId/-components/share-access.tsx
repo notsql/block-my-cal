@@ -63,7 +63,7 @@ export const ShareAccess = ({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <>
       <Field data-disabled={isSaving}>
         <FieldLabel htmlFor={id}>Who can book</FieldLabel>
         <Select
@@ -87,12 +87,13 @@ export const ShareAccess = ({
       {isOpen ? (
         <ShareLine
           action="Manage"
+          label="Allowed emails"
           name="Manage allowed emails"
           onOpen={onManageEmails}
           takesFocus={takesFocus}
           text={allowedEmailsText(event)}
         />
       ) : null}
-    </div>
+    </>
   );
 };

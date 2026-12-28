@@ -5,15 +5,12 @@ import { SettingsBack } from "./settings-back";
 // The top of a settings page's card: what the page is for, and what can be added to it.
 export const SettingsHeader = ({
   action,
-  children,
   description,
   eventId,
   id,
   title,
 }: {
   action?: ReactNode;
-  // Under the description.
-  children?: ReactNode;
   description: ReactNode;
   eventId: string;
   id?: string;
@@ -30,7 +27,6 @@ export const SettingsHeader = ({
           {title}
         </h2>
         <p className="text-muted-foreground text-pretty">{description}</p>
-        {children}
       </div>
       {action}
     </div>

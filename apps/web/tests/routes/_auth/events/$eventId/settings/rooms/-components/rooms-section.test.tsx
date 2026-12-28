@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +21,7 @@ import {
   pressEnter,
   typeClock,
 } from "../../../../../../../clock-combobox";
-import { isDisabled } from "../../../../../../../is-disabled";
+import { follows } from "../../../../../../../components/booking/question-queries";
 import { renderWithPreferences } from "../../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../../stub-phone";
@@ -37,6 +38,15 @@ const { calls } = vi.hoisted(() => ({
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
+
+// The viewer's own zone, which is not the event's unless a test says so.
+const { viewer } = vi.hoisted(() => ({
+  viewer: { timeZone: "America/New_York" },
+}));
+
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => viewer.timeZone,
+}));
 
 vi.mock("@/utils/orpc", () => {
   const mutation = (fn: unknown) => ({
@@ -63,8 +73,15 @@ vi.mock("@/utils/orpc", () => {
 
 const EVENT_ID = "evt_01jh0000000000000000000000";
 const ROOM_REQUIRED = /only offered times when a room is free/u;
-const ONLINE_ONLY =
-  "This event is online, so it doesn't use rooms. Change the format to In person or Hybrid to use them.";
+const EMPTY_HINT =
+  "Add the rooms your meetings can use, then mark when each one is free.";
+const ONLINE = "This event is online";
+const ONLINE_HINT =
+  "Online events don't use rooms. Switch to In person or Hybrid to use them.";
+const WIDTHS = [
+  ["a wide screen", () => undefined],
+  ["a phone", stubPhone],
+] as const;
 
 const inPersonEvent = (overrides: Partial<EventDetail> = {}): EventDetail =>
   eventFixture({ format: "in_person", ...overrides });
@@ -91,6 +108,19 @@ const lab = {
   eventId: EVENT_ID,
   id: "room_01jh0000000000000000000002",
   name: "Lab 2",
+};
+
+// The rooms as their page reads them, so a new one shows before the server answers.
+const RoomsPage = ({ load }: { load: () => (typeof lab)[] }) => {
+  const { data = [] } = useQuery({
+    queryFn: load,
+    queryKey: ["room", "list", { input: {} }],
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+  return (
+    <RoomsSection event={inPersonEvent()} requireRoom={false} rooms={data} />
+  );
 };
 
 const openAddRoom = async (): Promise<HTMLElement> => {
@@ -150,6 +180,7 @@ const COULD_NOT_SAVE_TIMES =
 
 describe("RoomsSection", () => {
   beforeEach(() => {
+    viewer.timeZone = "America/New_York";
     toastError.mockReset();
     for (const fn of Object.values(calls)) {
       fn.mockReset().mockResolvedValue({});
@@ -157,11 +188,67 @@ describe("RoomsSection", () => {
     calls.create.mockResolvedValue(lab);
   });
 
-  it("says there are no rooms yet", async () => {
-    renderSection([]);
-
-    await screen.findByText("No rooms yet.");
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
+
+  it.each(WIDTHS)(
+    "says there are no rooms yet, what to do, and offers one way to add one, on %s",
+    async (_width, setWidth) => {
+      setWidth();
+      renderSection([]);
+
+      const title = await screen.findByText("No rooms yet");
+      const hint = screen.getByText(EMPTY_HINT);
+      // Finding one by role also means there is no second button.
+      const add = screen.getByRole("button", { name: "Add room" });
+      expect(follows(title, hint)).toBe(true);
+      expect(follows(hint, add)).toBe(true);
+    }
+  );
+
+  it.each(WIDTHS)(
+    "keeps the dialog open while the first room is listed but not yet saved, on %s",
+    async (_width, setWidth) => {
+      setWidth();
+      const server = refusedLater(
+        new Error("[room] This event already has a room with that name")
+      );
+      const saved = Promise.withResolvers<typeof lab>();
+      calls.create
+        .mockImplementationOnce(server.call)
+        .mockImplementationOnce(() => saved.promise);
+      let stored: (typeof lab)[] = [];
+      const { queryClient } = cachedList(["room", "list"], stored);
+      const openDialog = () =>
+        screen.getByRole("dialog", { name: "Add a room" });
+      renderWithRouter(<RoomsPage load={() => stored} />, "/", queryClient);
+
+      await screen.findByText("No rooms yet");
+      submitRoom(await openAddRoom());
+      await screen.findByText("Lab 2");
+      openDialog();
+
+      server.refuse();
+      await within(openDialog()).findByText(
+        "This event already has a room with that name"
+      );
+      await screen.findByText("No rooms yet");
+
+      submitRoom(openDialog());
+      await screen.findByText("Lab 2");
+      openDialog();
+
+      stored = [lab];
+      saved.resolve(lab);
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      expect(calls.setBlocks).toHaveBeenCalledOnce();
+      screen.getByText("Lab 2");
+      screen.getByRole("button", { name: "Add room" });
+    }
+  );
 
   it("says guests are only offered slots with a free room when one is required", async () => {
     renderSection([], true);
@@ -212,6 +299,15 @@ describe("RoomsSection", () => {
       expect(pressedDays(dialog)).toEqual(WEEK.slice(0, 5));
       within(daysGroup(dialog)).getByRole("button", { name: "Monday" });
       within(dialog).getByText(NOTE);
+    });
+
+    it("does not name the time zone to somebody already in it", async () => {
+      viewer.timeZone = "Asia/Singapore";
+      renderSection([]);
+
+      const dialog = await openAddRoom();
+
+      within(dialog).getByText("You can fine-tune them later.");
     });
 
     it.each([
@@ -744,72 +840,68 @@ describe("RoomsSection", () => {
     });
   });
 
-  describe("for an online event", () => {
-    const renderOnline = async () => {
+  describe.each(WIDTHS)("for an online event, on %s", (_width, setWidth) => {
+    beforeEach(() => {
+      setWidth();
+    });
+
+    const renderOnline = async (rooms = [room]) => {
       renderSection(
-        [room],
+        rooms,
         false,
         undefined,
         eventFixture({ format: "online" })
       );
-      await screen.findByText(room.name);
+
+      return await screen.findByText(ONLINE);
     };
 
-    const expectDisabled = (names: string[]) => {
-      for (const name of names) {
-        expect(isDisabled(screen.getByRole("button", { name })), name).toBe(
-          true
-        );
-      }
-    };
-
-    const roomLinks = () =>
-      screen
-        .queryAllByRole("link")
-        .map((link) => link.getAttribute("href"))
-        .filter((href) => href?.includes("/settings/rooms/"));
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
+    const isReachable = (element: HTMLElement) =>
+      element.closest("[inert]") === null;
 
     it("says why rooms are not used, and where to change that", async () => {
-      await renderOnline();
+      const title = await renderOnline();
 
+      const hint = screen.getByText(ONLINE_HINT);
       const link = screen.getByRole("link", { name: "Change the format" });
-
       expect(link.getAttribute("href")).toBe(
         `/events/${EVENT_ID}/settings/interviews`
       );
-      expect(link.parentElement?.textContent).toBe(ONLINE_ONLY);
+      expect([title, hint, link].every(isReachable)).toBe(true);
     });
 
-    it("lists the rooms, with nothing about them to change", async () => {
+    it("still shows the rooms, with nothing about them to use", async () => {
       await renderOnline();
 
-      expectDisabled([
-        "Add room",
-        "Rename Seminar Room 1",
-        "Delete Seminar Room 1",
-      ]);
-      expect(roomLinks()).toEqual([]);
+      expect(isReachable(screen.getByText(room.name))).toBe(false);
+      const controls = [
+        ...screen.queryAllByRole("button"),
+        ...screen.queryAllByRole("link"),
+      ].filter(isReachable);
+      expect(
+        controls.filter(
+          (control) =>
+            control.outerHTML.includes(room.name) ||
+            control.outerHTML.includes(room.id)
+        )
+      ).toEqual([]);
+      expect(
+        screen.queryByRole("button", { hidden: true, name: "Add room" })
+      ).toBeNull();
     });
 
-    it("lists them the same way on a phone", async () => {
-      stubPhone();
-      await renderOnline();
+    it("shows only that when there are no rooms", async () => {
+      await renderOnline([]);
 
-      expectDisabled(["Add room", "Room actions, Seminar Room 1"]);
-      expect(roomLinks()).toEqual([]);
+      expect(screen.queryByText("No rooms yet")).toBeNull();
+      expect(
+        screen.queryByRole("button", { hidden: true, name: "Add room" })
+      ).toBeNull();
     });
   });
 
   describe("on a phone", () => {
     beforeEach(stubPhone);
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
 
     it("leads back to the settings list", async () => {
       renderSection();

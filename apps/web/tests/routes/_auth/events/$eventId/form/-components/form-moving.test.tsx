@@ -260,8 +260,8 @@ describe("moving while the message is being edited", () => {
 
   it("is off in the menus while it cannot be saved", async () => {
     await openForm(FORM, { formMessage: "Welcome!" });
-    press("Edit message");
-    type("Message", "a".repeat(5001));
+    press("Edit event description");
+    type("Event description", "a".repeat(5001));
 
     expect(await isOff("Question actions, Year of study", "Move up")).toBe(
       true
@@ -270,8 +270,8 @@ describe("moving while the message is being edited", () => {
   });
 
   it.each([
-    ["Edit message", "Welcome!"],
-    ["Add a message", ""],
+    ["Edit event description", "Welcome!"],
+    ["Add event description", ""],
   ])("offers nothing to drag (%s)", async (opener, formMessage) => {
     stubFinePointer();
     await openForm(FORM, { formMessage });
@@ -279,7 +279,7 @@ describe("moving while the message is being edited", () => {
 
     press(opener);
 
-    await screen.findByRole("textbox", { name: "Message" });
+    await screen.findByRole("textbox", { name: "Event description" });
     expect(handles()).toHaveLength(0);
 
     press("Cancel");

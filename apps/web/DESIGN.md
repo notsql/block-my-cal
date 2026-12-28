@@ -161,7 +161,7 @@ Archivo, a single variable grotesque, carries everything: tightly tracked at dis
 - Colour only ever means a team.
 - Archivo throughout; negative tracking on display; tabular figures for times.
 - shadcn Vega components only; near-flat, hairline-bordered surfaces.
-- Times 24-hour and dates DD/MM/YYYY by default, and always for guests and emails; signed-in people can choose other formats for their own screens. The time zone is always named.
+- Times 24-hour and dates DD/MM/YYYY by default, and always for guests and emails; signed-in people can choose other formats for their own screens. Guest pages and emails always name the time zone; signed-in event screens name it only when it differs from the viewer's own.
 
 ## Colors
 
@@ -217,7 +217,7 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 
 ### Named Rules
 
-**The Tabular Time Rule.** Every time and date is set with tabular figures, by default times as 24-hour `HH:MM` and dates as `DD/MM/YYYY`. Guest pages, the landing page and emails always use those; signed-in screens follow the format the person chose in Settings (`useFormat`). Any surface showing times names its zone (e.g. "Times in SGT (GMT+8)").
+**The Tabular Time Rule.** Every time and date is set with tabular figures, by default times as 24-hour `HH:MM` and dates as `DD/MM/YYYY`. Guest pages, the landing page and emails always use those; signed-in screens follow the format the person chose in Settings (`useFormat`). Guest pages and emails always name the zone of their times. Signed-in event screens name the event's zone only when it differs from the viewer's own (`isLocalTimeZone`).
 
 ## Layout
 
@@ -231,7 +231,7 @@ Every calendar, on phones too, sizes its hours to the screen: all of them at onc
 
 The schedule's calendar view is the same toolbar, headings and phone layout, flat inside the Responses sheet with no box or save bar of its own, with each meeting a one-line block in the cell it starts in.
 
-From lg the schedule has one toolbar row, inside the Responses sheet under its title, white and stuck under the event bar as the guests scroll: search, status and the view on the left, actions on the right. No intro line sits above it, and the time zone goes in the footer beside the guest count, which sits at the sheet's foot, or below the calendar. Ticking guests swaps only the actions, for the count, a clear button, Remove, and either Schedule, when every ticked guest is waiting, or Send, when every one has a draft ready. The search box gives way first, and the row never wraps or changes height.
+From lg the schedule has one toolbar row, inside the Responses sheet under its title, white and stuck under the event bar as the guests scroll: search, status and the view on the left, actions on the right. No intro line sits above it, and the time zone, when it differs from the viewer's own, goes in the footer beside the guest count, which sits at the sheet's foot, or below the calendar. Ticking guests swaps only the actions, for the count, a clear button, Remove, and either Schedule, when every ticked guest is waiting, or Send, when every one has a draft ready. The search box gives way first, and the row never wraps or changes height.
 
 Below lg, search sits above the list, with Filter and Sort as icon buttons and the view beneath it. Organisers' buttons sit in one plain paper bar with a top hairline, fixed to the bottom of the screen: Select (outline, list only) and Invite guest (primary). Select, or a guest's own menu, starts a mode where the whole row is the control: no checkbox shows, a selected row is filled edge to edge with `selection`, its fields become plain text, and nothing on it moves. The bottom bar then holds Cancel at the far left and, once someone is selected, Remove with Schedule or Send at the right, while the Filter row shows the count and sticks under the event bar. Toasts sit 12px above the bottom bar wherever it shows.
 
@@ -316,7 +316,7 @@ Each role on the landing page is headed by a tiny mark in the timetable's langua
 - **Do** use only shadcn Vega components from `packages/ui`, sized and composed with utilities.
 - **Do** reserve the four team hues for teams, and give each team one hue for lanes, swatch and tinted toggle.
 - **Do** mark bookable or sent slots as solid cobalt blocks with white tabular times; drafts as dashed outlines.
-- **Do** name the event's time zone on any surface that shows times, and write dates as DD/MM/YYYY unless the signed-in person chose another format.
+- **Do** name the time zone of times on guest pages and in emails, and on signed-in event screens when it differs from the viewer's own, and write dates as DD/MM/YYYY unless the signed-in person chose another format.
 - **Do** set Archivo semibold with negative tracking (-0.02em to -0.035em) for headings and tabular figures for every time.
 - **Don't** put grid-line patterns behind pages or containers; use mist and hairlines.
 - **Do** write UI copy in British spelling.
@@ -329,4 +329,4 @@ Each role on the landing page is headed by a tiny mark in the timetable's langua
 - **Don't** add a second accent beside cobalt, or a brand gradient.
 - **Don't** add shadows beyond Vega's extra-small one, or lift elements on hover.
 - **Don't** ship the dark theme: it is light only until dark team tokens are designed.
-- **Don't** show 12-hour times to guests or in emails, only to signed-in people who chose them, and never show a time without its zone.
+- **Don't** show 12-hour times to guests or in emails, only to signed-in people who chose them, and never show guests a time without its zone.

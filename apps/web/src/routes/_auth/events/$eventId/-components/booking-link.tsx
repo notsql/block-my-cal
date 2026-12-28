@@ -30,10 +30,13 @@ export const BookingLink = ({ event }: { event: EventDetail }) => {
 
   return (
     <div className="flex items-center gap-2">
-      <p className="bg-muted/50 min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.5 text-sm select-all">
+      <p className="border-input bg-background min-w-0 flex-1 truncate rounded-md border px-2.5 py-1.75 text-sm shadow-xs select-all">
         {url}
       </p>
-      <Button onClick={copy} variant="outline">
+      <Button
+        onClick={copy}
+        variant={event.status === EventStatus.Open ? "default" : "outline"}
+      >
         <CopyIcon aria-hidden="true" />
         Copy link
       </Button>

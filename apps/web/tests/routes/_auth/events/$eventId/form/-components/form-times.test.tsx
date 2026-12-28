@@ -25,6 +25,15 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 
+// The viewer's own zone, which is not the event's unless a test says so.
+const { viewer } = vi.hoisted(() => ({
+  viewer: { timeZone: "America/New_York" },
+}));
+
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => viewer.timeZone,
+}));
+
 vi.mock(
   "@/utils/orpc",
   async () => (await import("../../../../../../api-fake")).apiFake
@@ -52,6 +61,7 @@ const freeCells = () =>
 
 describe("the times guests pick, on the Form tab", () => {
   beforeEach(() => {
+    viewer.timeZone = "America/New_York";
     resetApi();
   });
 
@@ -80,6 +90,15 @@ describe("the times guests pick, on the Form tab", () => {
 
     within(block(TIMES)).getByText(
       `Example times in ${zoneName("Europe/London")}. Guests pick from the times your teams are free.`
+    );
+  });
+
+  it("name no time zone to somebody already in it", async () => {
+    viewer.timeZone = "Asia/Singapore";
+    await openForm(FORM);
+
+    within(block(TIMES)).getByText(
+      "Example times. Guests pick from the times your teams are free."
     );
   });
 

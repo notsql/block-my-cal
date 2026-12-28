@@ -6,23 +6,28 @@ import {
   DialogTitle,
 } from "@bmc/ui/components/dialog";
 
+import type { RefObject } from "react";
+
 import type { Team } from "../../../-components/people-types";
 import { AddTeamForm } from "./add-team-form";
 
 // The Add a team form in a dialog opened from elsewhere, such as a list's "Add new team…".
 export const NewTeamDialog = ({
   eventId,
+  finalFocus,
   onAdded,
   onOpenChange,
   open,
 }: {
   eventId: string;
+  // Gets focus as it closes, if not what had it before.
+  finalFocus?: RefObject<HTMLElement | null>;
   onAdded: (team: Team) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) => (
   <Dialog onOpenChange={onOpenChange} open={open}>
-    <DialogContent>
+    <DialogContent finalFocus={finalFocus}>
       <DialogHeader>
         <DialogTitle>Add a team</DialogTitle>
         <DialogDescription>

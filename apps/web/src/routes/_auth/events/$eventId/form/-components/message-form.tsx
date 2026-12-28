@@ -13,12 +13,13 @@ import { orpc } from "@/utils/orpc";
 
 import { EditorForm } from "./editor-form";
 import { MESSAGE_ID } from "./element-ids";
+import { DESCRIPTION_PLACEHOLDER } from "./message-placeholders";
 import { returnsFocus, SaveCause } from "./save-cause";
 import type { Builder } from "./use-form-builder";
 
 const messageSchema = z.object({ message: formMessageSchema });
 
-// Edits the message at the top of the form in its place. Saving it empty removes it.
+// Edits the event description at the top of the form in its place. Saving it empty removes it.
 export const MessageForm = ({
   builder,
   message,
@@ -84,8 +85,8 @@ export const MessageForm = ({
             autoFocus
             description="Guests see this before they start."
             inputClassName="border-input"
-            label="Message"
-            placeholder="Message"
+            label="Event description"
+            placeholder={DESCRIPTION_PLACEHOLDER}
           />
         )}
       </form.AppField>

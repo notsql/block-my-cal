@@ -31,6 +31,15 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 
+// The viewer's own zone, which is not the event's unless a test says so.
+const { viewer } = vi.hoisted(() => ({
+  viewer: { timeZone: "America/New_York" },
+}));
+
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => viewer.timeZone,
+}));
+
 vi.mock(
   "@/utils/orpc",
   async () => (await import("../../../../../../api-fake")).apiFake
@@ -170,6 +179,7 @@ const namesTeam = (area: HTMLElement, name: string): boolean =>
 
 describe("a guest's response", () => {
   beforeEach(() => {
+    viewer.timeZone = "America/New_York";
     resetApi();
   });
 
@@ -284,6 +294,15 @@ describe("a guest's response", () => {
       const times = await section("Times");
       expectInOrder(times.textContent, ["09/01", "09:00", "10/01", "07:30"]);
       expect(times.textContent).toMatch(ZONE);
+    });
+
+    it("leaves the zone out for somebody already in it", async () => {
+      viewer.timeZone = "Asia/Singapore";
+      await openGuest();
+
+      const times = await section("Times");
+      expectInOrder(times.textContent, ["09/01", "09:00", "10/01", "07:30"]);
+      expect(times.textContent).not.toMatch(ZONE);
     });
 
     it("starts with the meeting, its hosts and its room", async () => {

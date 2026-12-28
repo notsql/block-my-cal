@@ -123,7 +123,7 @@ describe("the event's name on the Form tab", () => {
       expect(within(editor()).getAllByRole("textbox")).toEqual([field(FIELD)]);
       expect(field(FIELD).tagName).toBe("INPUT");
       expect(field(FIELD)).toHaveProperty("value", NAME);
-      expect(follows(field(FIELD), button("Add a message"))).toBe(true);
+      expect(follows(field(FIELD), button("Add event description"))).toBe(true);
       expect(follows(field(FIELD), block(DETAILS))).toBe(true);
       screen.getByText(SAVES);
       button("Cancel");
@@ -330,8 +330,8 @@ describe("the event's name on the Form tab", () => {
 
   describe("moving between it and the other editors", () => {
     it.each([
-      ["Edit message", "Message", "Welcome!", "Welcome!"],
-      ["Add a message", "Message", "", ""],
+      ["Edit event description", "Event description", "Welcome!", "Welcome!"],
+      ["Add event description", "Event description", "", ""],
       ["Edit Can you drive?", "Question", "Can you drive?", ""],
       ["Edit About you", "Section title", "About you", ""],
       ["Add question to Your details", "Question", "", ""],
@@ -353,8 +353,13 @@ describe("the event's name on the Form tab", () => {
     );
 
     it.each([
-      ["Edit message", "Message", "form.setMessage", "Welcome!"],
-      ["Add a message", "Message", "form.setMessage", ""],
+      [
+        "Edit event description",
+        "Event description",
+        "form.setMessage",
+        "Welcome!",
+      ],
+      ["Add event description", "Event description", "form.setMessage", ""],
       ["Edit Student number", "Question", "form.update", ""],
       ["Edit About you", "Section title", "form.update", ""],
       ["Add question to About you", "Question", "form.create", ""],

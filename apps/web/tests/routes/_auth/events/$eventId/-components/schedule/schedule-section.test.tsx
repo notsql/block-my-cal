@@ -49,6 +49,15 @@ const { calls, toast } = vi.hoisted(() => ({
 
 vi.mock("sonner", () => ({ toast }));
 
+// The viewer's own zone, which is not the event's unless a test says so.
+const { viewer } = vi.hoisted(() => ({
+  viewer: { timeZone: "America/New_York" },
+}));
+
+vi.mock("@/lib/local-time-zone", () => ({
+  localTimeZone: () => viewer.timeZone,
+}));
+
 vi.mock("@/utils/orpc", () => {
   const mutation = (fn: unknown) => ({
     mutationOptions: (options: object) => ({ ...options, mutationFn: fn }),
@@ -134,6 +143,7 @@ const TIME_ZONE_NOTE = "Times in Asia/Singapore";
 const DIALOG_TIME_ZONE_NOTE = "Times are in Asia/Singapore.";
 // Either wording, so a leftover note counts as a second one.
 const ANY_TIME_ZONE_NOTE = /Times (?:are )?in /u;
+const COUNT_THEN_MIDDOT = /Showing 1–4 of 4\s*·/u;
 const HOSTS_TOLD = /hosts/u;
 const CANCELLED_EMAIL = /email them that it is cancelled/u;
 const ANY_ACTIONS = /(?:Guest|Meeting) actions/u;
@@ -542,6 +552,7 @@ const onlyZoneNote = (): HTMLElement => {
 
 describe("ScheduleSection", () => {
   beforeEach(() => {
+    viewer.timeZone = "America/New_York";
     for (const fn of Object.values(calls)) {
       fn.mockReset().mockResolvedValue({});
     }
@@ -1547,6 +1558,33 @@ describe("ScheduleSection", () => {
     renderSection({ event: eventFixture({ timeZone: "Europe/London" }) });
 
     await screen.findByText("Times in Europe/London");
+  });
+
+  describe("for somebody in the event's own time zone", () => {
+    beforeEach(() => {
+      viewer.timeZone = "Asia/Singapore";
+    });
+
+    it("counts the guests without naming the zone", async () => {
+      renderSection();
+
+      const table = await screen.findByRole("table");
+      expectInOrder([table, screen.getByText("Showing 1–4 of 4")]);
+      expect(document.body.textContent).not.toMatch(COUNT_THEN_MIDDOT);
+      expect(document.body.textContent).not.toContain("Singapore");
+    });
+
+    it("puts no note under the calendar", async () => {
+      renderSection({ view: "calendar" });
+
+      await screen.findByRole("table", { name: "Meetings by day and time" });
+      expect(document.body.textContent).not.toContain("Singapore");
+      expect(
+        [...document.querySelectorAll("p")].filter(
+          ({ textContent }) => textContent.trim() === ""
+        )
+      ).toEqual([]);
+    });
   });
 
   it("switches between the table and the calendar", async () => {
@@ -2662,6 +2700,18 @@ describe("ScheduleSection", () => {
           }
         }
       );
+
+      it("names only the meeting to somebody in the event's own time zone", async () => {
+        viewer.timeZone = "Asia/Singapore";
+        renderSection();
+
+        await openWhen(DRAFT_NAME, "day");
+        const dialog = await screen.findByRole("dialog", {
+          name: "Move meeting",
+        });
+
+        within(dialog).getByText(`${DRAFT_NAME}.`);
+      });
 
       it("closes from its close button, moving nothing", async () => {
         renderSection();

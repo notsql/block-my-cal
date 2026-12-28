@@ -13,11 +13,9 @@ import type { Room } from "./room-types";
 
 // The phone's actions for a room, folded into one menu so the name keeps the row.
 export const RoomActionsMenu = ({
-  disabled,
   onRename,
   room,
 }: {
-  disabled: boolean;
   onRename: () => void;
   room: Room;
 }) => {
@@ -31,7 +29,6 @@ export const RoomActionsMenu = ({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          disabled={disabled}
           render={
             <Button
               aria-label={`Room actions, ${room.name}`}

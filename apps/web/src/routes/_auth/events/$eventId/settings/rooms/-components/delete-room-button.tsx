@@ -7,13 +7,7 @@ import { WithTooltip } from "@/components/with-tooltip";
 import { DeleteRoomDialog } from "./delete-room-dialog";
 import type { Room } from "./room-types";
 
-export const DeleteRoomButton = ({
-  disabled,
-  room,
-}: {
-  disabled: boolean;
-  room: Room;
-}) => {
+export const DeleteRoomButton = ({ room }: { room: Room }) => {
   const [confirming, setConfirming] = useState(false);
 
   const ask = () => {
@@ -25,7 +19,6 @@ export const DeleteRoomButton = ({
       <WithTooltip label={`Delete ${room.name}`}>
         <Button
           aria-label={`Delete ${room.name}`}
-          disabled={disabled}
           onClick={ask}
           size="icon"
           variant="ghost"
