@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -111,6 +112,55 @@ describe("AvailabilityEditor", () => {
         { id: "blk_1", startsAt: at("09:00"), endsAt: at("10:00") },
       ]);
     calls.set.mockReset().mockResolvedValue([]);
+  });
+
+  describe("before the saved availability has loaded", () => {
+    const renderLoading = async () => {
+      const answer = Promise.withResolvers<object[]>();
+      calls.list.mockReturnValue(answer.promise);
+      renderWithRouter(
+        <AvailabilityEditor
+          event={event}
+          heading={<h1>Availability</h1>}
+          label="Your availability"
+          owner={{ memberId: MEMBER_ID }}
+        />,
+        "/",
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      );
+
+      await screen.findByRole("heading", { name: "Availability" });
+      screen.getByRole("button", { name: "Next days" });
+      screen.getByRole("status", { name: "Loading availability" });
+      expect(screen.queryByRole("table")).toBeNull();
+
+      return answer;
+    };
+    const expectLoaded = async () => {
+      await screen.findByRole("table", { name: "Your availability" });
+      expect(
+        screen.queryByRole("status", { name: "Loading availability" })
+      ).toBeNull();
+    };
+
+    it("shows no timetable to mark, then the saved time once it arrives", async () => {
+      const answer = await renderLoading();
+
+      answer.resolve([{ startsAt: at("09:00"), endsAt: at("10:00") }]);
+
+      await expectLoaded();
+      expect(blockTimes()).toEqual({
+        "Sat 09/01, 09:00 to 09:30": "09:00 – 10:00",
+      });
+    });
+
+    it("shows the timetable when the saved time cannot be loaded", async () => {
+      const answer = await renderLoading();
+
+      answer.reject(new Error("Offline"));
+
+      await expectLoaded();
+    });
   });
 
   it("saves the time marked free alongside what was saved", async () => {

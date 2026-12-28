@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { AuthFrame } from "@/components/auth-frame";
+import { AuthLoading } from "@/components/auth-loading";
 import { authClient } from "@/lib/auth-client";
 import { nextPage } from "@/lib/next-page";
 import { redirectPath } from "@/lib/redirect-path";
@@ -32,5 +33,6 @@ export const Route = createFileRoute("/login/")({
     }
   },
   head: () => ({ meta: [{ title: "Sign in · notcal" }] }),
+  pendingComponent: AuthLoading,
   component: LoginPage,
 });

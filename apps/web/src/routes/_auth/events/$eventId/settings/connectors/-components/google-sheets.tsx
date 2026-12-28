@@ -21,6 +21,7 @@ import { orpc } from "@/utils/orpc";
 import type { EventDetail } from "../../../-components/event-detail";
 import { ConnectMenu } from "./connect-menu";
 import { ConnectorRow } from "./connector-row";
+import { ConnectorRowLoading } from "./connector-row-loading";
 import { describeSheet, sheetUrl, stateOfSheet } from "./google-sheets-status";
 
 const COULD_NOT_UNLINK =
@@ -31,7 +32,7 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
   const queryClient = useQueryClient();
   const [opening, setOpening] = useState(false);
   const organiser = event.role === MemberRole.Organiser;
-  const { data: connections } = useQuery({
+  const { data: connections, isFetched } = useQuery({
     ...orpc.connection.list.queryOptions({ input: { eventId: event.id } }),
     enabled: organiser,
   });
@@ -51,6 +52,11 @@ export const GoogleSheets = ({ event }: { event: EventDetail }) => {
 
   if (!organiser) {
     return null;
+  }
+
+  // A failed load counts as fetched, so the row still offers to connect.
+  if (!isFetched) {
+    return <ConnectorRowLoading kind={ConnectorKind.GoogleSheets} />;
   }
 
   const linked = connections?.find(

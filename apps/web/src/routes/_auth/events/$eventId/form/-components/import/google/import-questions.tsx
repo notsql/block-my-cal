@@ -1,4 +1,5 @@
 import { ImportPreview } from "../import-preview";
+import { ReadingForm } from "../reading-form";
 import { Working } from "../working";
 import { ConnectGoogle } from "./connect-google";
 import { FormAccessError } from "./google-form";
@@ -26,7 +27,7 @@ export const ImportQuestions = ({
   }
 
   if (read.isPending) {
-    return <Working message="Reading the form…" />;
+    return <ReadingForm />;
   }
 
   if (read.error instanceof FormAccessError) {

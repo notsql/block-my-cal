@@ -1,9 +1,9 @@
-import { Spinner } from "@bmc/ui/components/spinner";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { ErrorPage } from "./components/error-page";
 import { NotFound } from "./components/not-found";
+import { PageLoading } from "./components/page-loading";
 import { routeTree } from "./routeTree.gen";
 import { orpc } from "./utils/orpc";
 import { createQueryClient } from "./utils/query-client";
@@ -16,11 +16,7 @@ export const getRouter = () => {
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
     context: { orpc, queryClient },
-    defaultPendingComponent: () => (
-      <div className="flex justify-center pt-8">
-        <Spinner className="size-6" />
-      </div>
-    ),
+    defaultPendingComponent: PageLoading,
     defaultNotFoundComponent: NotFound,
     defaultErrorComponent: ErrorPage,
   });

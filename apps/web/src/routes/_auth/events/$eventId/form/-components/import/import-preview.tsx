@@ -15,9 +15,9 @@ import { LeftOut } from "./left-out";
 import { PreviewItem } from "./preview-item";
 import { PreviewMessage } from "./preview-message";
 import { PreviewSection } from "./preview-section";
+import { ReadingForm } from "./reading-form";
 import { useMessageChoice } from "./use-message-choice";
 import { wantedItems } from "./wanted-items";
-import { Working } from "./working";
 
 const COULD_NOT_ADD =
   "We couldn't add the questions. Check your connection and try again.";
@@ -91,7 +91,7 @@ export const ImportPreview = ({
   };
 
   if (message.isWaiting) {
-    return <Working message="Reading the form…" />;
+    return <ReadingForm />;
   }
 
   return (

@@ -1,5 +1,4 @@
 import { Label } from "@bmc/ui/components/label";
-import { Spinner } from "@bmc/ui/components/spinner";
 import { Switch } from "@bmc/ui/components/switch";
 import { cn } from "@bmc/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +21,7 @@ import { GuestDayButton } from "./guest-day-button";
 import type { Meeting } from "./meeting-types";
 import { PhoneDayButton } from "./phone-day-button";
 import { byDay } from "./start-times";
+import { WhenLoading } from "./when-loading";
 import { WhenStep } from "./when-step";
 
 const WIDE_CALENDAR = { DayButton: GuestDayButton };
@@ -112,10 +112,7 @@ export const WhenPicker = ({
   return (
     <div className={cn("flex flex-col", wide && "w-72")}>
       {times.data === undefined ? (
-        <p className="text-muted-foreground flex items-center gap-2 p-4 text-sm">
-          <Spinner aria-hidden="true" />
-          Finding free times…
-        </p>
+        <WhenLoading />
       ) : (
         <>
           <WhenStep

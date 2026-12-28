@@ -7,6 +7,7 @@ import {
 
 import { AppHeader } from "@/components/app-header";
 import { FormatProvider } from "@/components/format-provider";
+import { PageLoading } from "@/components/page-loading";
 import { hasName } from "@/lib/has-name";
 import { preferencesOf } from "@/lib/preferences";
 import { currentSession } from "@/lib/session";
@@ -29,8 +30,17 @@ const AuthLayout = () => {
   );
 };
 
+// Shown while the session is checked.
+const AuthPending = () => (
+  <>
+    <AppHeader />
+    <PageLoading />
+  </>
+);
+
 export const Route = createFileRoute("/_auth")({
   ssr: false,
+  pendingComponent: AuthPending,
   component: AuthLayout,
   beforeLoad: async ({ context, location }) => {
     const session = await currentSession(context.queryClient);

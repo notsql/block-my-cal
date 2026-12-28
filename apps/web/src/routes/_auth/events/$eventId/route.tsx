@@ -1,12 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
-import { AppHeader } from "@/components/app-header";
 import { PageBackdrop } from "@/components/page-backdrop";
 import { orpc } from "@/utils/orpc";
 import { AvailabilityReminder } from "./-components/availability-reminder";
 import { EventBar } from "./-components/event-bar";
+import { EventFrame } from "./-components/event-frame";
 import { EventLoading } from "./-components/event-loading";
 import { EventNotFound } from "./-components/event-not-found";
+
+const EventPending = () => (
+  <EventFrame>
+    <EventLoading />
+  </EventFrame>
+);
 
 const EventLayout = () => {
   const { eventId } = Route.useParams();
@@ -33,12 +39,7 @@ const EventLayout = () => {
 
   if (event === undefined) {
     return (
-      <>
-        <AppHeader />
-        <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-10 sm:px-8">
-          {isError ? <EventNotFound /> : <EventLoading />}
-        </main>
-      </>
+      <EventFrame>{isError ? <EventNotFound /> : <EventLoading />}</EventFrame>
     );
   }
 
@@ -73,5 +74,6 @@ export const Route = createFileRoute("/_auth/events/$eventId")({
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.name ?? "Event"} · notcal` }],
   }),
+  pendingComponent: EventPending,
   component: EventLayout,
 });

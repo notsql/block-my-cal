@@ -16,7 +16,7 @@ const BookingPage = () => {
   );
 };
 
-// Shown before the page itself can run, in place of the app's bare spinner.
+// Shown before the page itself can run, in place of the app's general skeleton.
 const PendingPage = () => (
   <GuestFrame>
     <BookingSkeleton />

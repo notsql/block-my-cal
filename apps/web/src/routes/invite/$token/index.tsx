@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AuthFrame } from "@/components/auth-frame";
+import { AuthLoading } from "@/components/auth-loading";
 import { hasName } from "@/lib/has-name";
 import { signedInUser } from "@/lib/signed-in-user";
 
@@ -31,5 +32,6 @@ export const Route = createFileRoute("/invite/$token/")({
     return { signedInAs: user?.email ?? null };
   },
   head: () => ({ meta: [{ title: "Your invitation · notcal" }] }),
+  pendingComponent: AuthLoading,
   component: InvitePage,
 });

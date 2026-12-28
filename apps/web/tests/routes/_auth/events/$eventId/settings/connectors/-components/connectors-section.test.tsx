@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -85,9 +86,8 @@ const brokenConnections = [
   brokenAt: BROKEN_AT,
 }));
 
-const findRow = async (title: string): Promise<HTMLElement> => {
-  await screen.findByRole("heading", { name: title });
-  const row = screen
+const rowOf = (title: string): HTMLElement => {
+  const row = within(screen.getByRole("list", { name: "Connectors" }))
     .getAllByRole("listitem")
     .find((item) => within(item).queryByRole("heading", { name: title }));
 
@@ -96,6 +96,33 @@ const findRow = async (title: string): Promise<HTMLElement> => {
   }
 
   return row;
+};
+
+const isBusy = (title: string): boolean =>
+  rowOf(title).getAttribute("aria-busy") === "true";
+
+// The service's row, once its connection has loaded.
+const findRow = async (title: string): Promise<HTMLElement> => {
+  await screen.findByRole("heading", { name: title });
+  await waitFor(() => {
+    expect(isBusy(title)).toBe(false);
+  });
+
+  return rowOf(title);
+};
+
+const expectConnectable = async (title: string) => {
+  const row = await findRow(title);
+  within(row).getByRole("button", { name: `Connect ${title}` });
+};
+
+const expectAllLoading = async () => {
+  await screen.findByRole("heading", { name: "Connectors" });
+
+  for (const { title } of services) {
+    expect(isBusy(title), `${title} is busy`).toBe(true);
+    expect(within(rowOf(title)).queryAllByRole("button")).toEqual([]);
+  }
 };
 
 describe("ConnectorsSection", () => {
@@ -108,6 +135,45 @@ describe("ConnectorsSection", () => {
     renderWithRouter(<ConnectorsSection event={eventFixture()} />);
 
     await screen.findByRole("heading", { name: "Connectors" });
+  });
+
+  it("offers nothing to connect until it knows what is connected", async () => {
+    const answer = Promise.withResolvers<object[]>();
+    list.mockReturnValue(answer.promise);
+    renderWithRouter(<ConnectorsSection event={eventFixture()} />);
+
+    await expectAllLoading();
+
+    answer.resolve([
+      {
+        kind: "google-calendar",
+        accountEmail: "alex@example.com",
+        brokenAt: null,
+        settings: {},
+      },
+    ]);
+
+    const connected = await findRow("Google Calendar");
+    within(connected).getByRole("link", { name: "Open calendar" });
+    await expectConnectable("Outlook Calendar");
+    await expectConnectable("Google Sheets");
+    await expectConnectable("Microsoft Excel");
+  });
+
+  it("stops loading and offers to connect when the connections cannot be loaded", async () => {
+    const answer = Promise.withResolvers<object[]>();
+    list.mockReturnValue(answer.promise);
+    renderWithRouter(
+      <ConnectorsSection event={eventFixture()} />,
+      "/",
+      new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    );
+
+    await expectAllLoading();
+
+    answer.reject(new Error("Offline"));
+
+    await Promise.all(services.map(({ title }) => expectConnectable(title)));
   });
 
   it.each(services)(

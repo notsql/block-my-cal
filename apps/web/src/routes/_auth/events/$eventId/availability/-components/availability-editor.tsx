@@ -23,6 +23,7 @@ import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 import type { EventDetail } from "../../-components/event-detail";
 import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
+import { AvailabilityLoading } from "./availability-loading";
 import { hoursNote } from "./hours-note";
 import { HoursSwitch } from "./hours-switch";
 import { SaveBar } from "./save-bar";
@@ -154,20 +155,25 @@ export const AvailabilityEditor = ({
           />
         }
       >
-        <AvailabilityGrid
-          blocks={draft ?? savedBlocks}
-          cell={cell}
-          days={days}
-          headerTop="top-23.25 sm:top-0"
-          label={label}
-          nextDays={hasNext ? daysOn(page + 1) : undefined}
-          onChange={setDraft}
-          onNextDays={hasNext ? showNext : undefined}
-          onPreviousDays={hasPrevious ? showPrevious : undefined}
-          previousDays={hasPrevious ? daysOn(page - 1) : undefined}
-          rows={rowStarts(cell, allHours, event)}
-          timeZone={event.timeZone}
-        />
+        {/* A failed load counts as fetched, so the timetable still shows. */}
+        {saved.isFetched ? (
+          <AvailabilityGrid
+            blocks={draft ?? savedBlocks}
+            cell={cell}
+            days={days}
+            headerTop="top-23.25 sm:top-0"
+            label={label}
+            nextDays={hasNext ? daysOn(page + 1) : undefined}
+            onChange={setDraft}
+            onNextDays={hasNext ? showNext : undefined}
+            onPreviousDays={hasPrevious ? showPrevious : undefined}
+            previousDays={hasPrevious ? daysOn(page - 1) : undefined}
+            rows={rowStarts(cell, allHours, event)}
+            timeZone={event.timeZone}
+          />
+        ) : (
+          <AvailabilityLoading days={days} />
+        )}
       </CalendarPanel>
       <UnsavedChangesDialog
         description={UNSAVED}

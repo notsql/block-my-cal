@@ -10,6 +10,7 @@ import { orpc } from "@/utils/orpc";
 import type { EventDetail } from "../../../-components/event-detail";
 import { ConnectButton } from "./connect-button";
 import { ConnectorRow, ConnectorState } from "./connector-row";
+import { ConnectorRowLoading } from "./connector-row-loading";
 import { DisconnectItem } from "./disconnect-item";
 import type { ConnectorCopy, Linked } from "./linked-connector-status";
 import { describeLinked } from "./linked-connector-status";
@@ -47,7 +48,7 @@ export const LinkedConnector = ({
   returnPath: string;
 }) => {
   const organiser = event.role === MemberRole.Organiser;
-  const { data: connections } = useQuery({
+  const { data: connections, isFetched } = useQuery({
     ...orpc.connection.list.queryOptions({ input: { eventId: event.id } }),
     enabled: organiser,
   });
@@ -59,6 +60,11 @@ export const LinkedConnector = ({
 
   if (!organiser) {
     return null;
+  }
+
+  // A failed load counts as fetched, so the row still offers to connect.
+  if (!isFetched) {
+    return <ConnectorRowLoading kind={kind} />;
   }
 
   const linked = connections?.find((connection) => connection.kind === kind);

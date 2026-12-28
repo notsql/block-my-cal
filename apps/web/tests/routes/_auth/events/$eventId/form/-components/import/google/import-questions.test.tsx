@@ -389,7 +389,10 @@ describe("importing from Google Drive", () => {
       await pick("picked-1");
 
       await screen.findByText("Reading the form…");
-      expect(dialog().querySelector("[data-slot=spinner]")).not.toBeNull();
+      const reading = within(dialog()).getByRole("status");
+      within(reading).getByText("Reading the form…");
+      expect(reading.getAttribute("aria-busy")).toBe("true");
+      expect(dialog().querySelector("[data-slot=spinner]")).toBeNull();
       expect(lastRead()).toBe("https://forms.googleapis.com/v1/forms/picked-1");
 
       answer.resolve(Response.json(googleForm([number])));
