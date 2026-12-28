@@ -1,8 +1,6 @@
 import { MemberRole } from "@bmc/models/event-member";
 import { Button } from "@bmc/ui/components/button";
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -13,6 +11,8 @@ import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { UserPlusIcon } from "lucide-react";
 
+import { ResponsiveDialog } from "@/components/responsive-dialog";
+import { ResponsiveDialogContent } from "@/components/responsive-dialog-content";
 import { WithTooltip } from "@/components/with-tooltip";
 import { orpc } from "@/utils/orpc";
 
@@ -35,7 +35,7 @@ export const CollaboratorsDialog = ({
   const youOrganise = isOrganiser(members.data, userId);
 
   return (
-    <Dialog>
+    <ResponsiveDialog>
       <WithTooltip label="Collaborators">
         <DialogTrigger
           render={
@@ -45,7 +45,7 @@ export const CollaboratorsDialog = ({
           <UserPlusIcon aria-hidden="true" />
         </DialogTrigger>
       </WithTooltip>
-      <DialogContent className="gap-5 sm:max-w-lg">
+      <ResponsiveDialogContent>
         <DialogHeader>
           <DialogTitle>Collaborators</DialogTitle>
           <DialogDescription>
@@ -58,7 +58,7 @@ export const CollaboratorsDialog = ({
         {teams.data === undefined || members.data === undefined ? (
           <Skeleton className="h-32 w-full" />
         ) : (
-          <ul className="-mx-4 max-h-80 divide-y overflow-y-auto">
+          <ul className="-mx-4 divide-y sm:max-h-80 sm:overflow-y-auto">
             {members.data.map((member) => (
               <MemberRow
                 canChangeRole={youOrganise}
@@ -75,7 +75,7 @@ export const CollaboratorsDialog = ({
             ))}
           </ul>
         )}
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 };

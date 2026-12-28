@@ -38,7 +38,7 @@ export const ScheduleList = ({
 }) => (
   <ItemGroup
     aria-label="Guests"
-    className="bg-card -mx-5 w-auto gap-0 border-y has-data-[size=sm]:gap-0 sm:-mx-8"
+    className="bg-card -mx-5 -mt-4 w-auto gap-0 border-b has-data-[size=sm]:gap-0 sm:-mx-8"
   >
     {rows.map((row) => (
       <GuestItem

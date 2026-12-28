@@ -8,6 +8,7 @@ import {
   studentNumber,
 } from "../../../../../../components/booking/form-fixture";
 import { selectedOption } from "../../../../../../pick-select-option";
+import { stubPhone } from "../../../../../../stub-phone";
 import {
   block,
   button,
@@ -18,6 +19,7 @@ import {
   expectNothingSent,
   field,
   holdSave,
+  isDisabled,
   openActions,
   openForm,
   press,
@@ -100,6 +102,60 @@ describe("saving an open question or section", () => {
     expect(screen.queryByText(HINT)).toBeNull();
     letThrough();
     await waitForClosedEditor();
+  });
+
+  describe("on a phone", () => {
+    beforeEach(stubPhone);
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const save = () => within(editor()).getByRole("button", { name: "Save" });
+
+    it("saves and closes with a Save button", async () => {
+      const { items } = await openChanged();
+      expect(screen.queryByText(HINT)).toBeNull();
+      const letThrough = holdSave("form.update");
+
+      click(save());
+
+      await waitFor(() => {
+        expect(isDisabled(save())).toBe(true);
+      });
+      letThrough();
+      await waitForClosedEditor();
+      expect(items()[0]?.label).toBe("Matric number");
+      expect(api("form.update")).toHaveBeenCalledOnce();
+      await waitForFocus(() => button("Edit Matric number"));
+    });
+
+    it("only closes when nothing has changed", async () => {
+      await openForm(FORM);
+      press("Edit About you");
+
+      click(save());
+
+      await waitForClosedEditor();
+      expectNothingSent();
+
+      // Something new keeps its own button alone.
+      press("Add section");
+      within(editor()).getByRole("button", { name: "Add section" });
+      expect(
+        within(editor()).queryByRole("button", { name: "Save" })
+      ).toBeNull();
+    });
+
+    it("stays open with a problem", async () => {
+      await openChanged(" ");
+
+      click(save());
+
+      await screen.findByText(NO_LABEL);
+      editor();
+      expectNothingSent();
+    });
   });
 
   describe("by clicking away", () => {

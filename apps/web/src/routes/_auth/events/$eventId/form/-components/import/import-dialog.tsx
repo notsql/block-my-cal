@@ -4,11 +4,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@bmc/ui/components/dialog";
+import { cn } from "@bmc/ui/lib/utils";
 import { useIsMutating } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 
 import { DrivePicker } from "@/components/drive-picker/drive-picker";
+import { MODAL_WIDTH } from "@/components/modal-width";
 import { orpc } from "@/utils/orpc";
 
 import { ImportQuestions } from "./google/import-questions";
@@ -68,7 +70,7 @@ export const ImportDialog = ({
   return (
     <Dialog onOpenChange={closeUnlessAdding} open>
       {/* A long form's preview needs scrolling. */}
-      <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-lg">
+      <DialogContent className={cn("max-h-dvh overflow-y-auto", MODAL_WIDTH)}>
         <DialogHeader>
           <DialogTitle>Import questions</DialogTitle>
         </DialogHeader>

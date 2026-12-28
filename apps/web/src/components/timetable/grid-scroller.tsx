@@ -44,7 +44,7 @@ export const GridScroller = ({
     opensAtEnd
   );
   const pinned = useRef<HTMLDivElement>(null);
-  // Swipes are for phones, the only place the pinned days show. Elsewhere a finger paints.
+  // Swipes are for phones, the only place the pinned days show.
   const swipeable = () => {
     if (
       pinned.current === null ||

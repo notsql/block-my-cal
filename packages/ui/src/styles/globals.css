@@ -114,6 +114,12 @@
     3 +
     env(safe-area-inset-bottom, 0px)
   );
+  /* The foot of a sheet from the bottom of the screen, clear of the same. */
+  --spacing-sheet-bottom: calc(
+    var(--spacing) *
+    6 +
+    env(safe-area-inset-bottom, 0px)
+  );
   --color-grid-line: var(--grid-line);
   --color-selection: var(--selection);
   --color-team-1: var(--team-1);

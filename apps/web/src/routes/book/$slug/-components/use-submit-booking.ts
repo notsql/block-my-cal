@@ -26,7 +26,7 @@ export const useSubmitBooking = ({
   refuseEmail,
 }: {
   // The address must be verified, again or for the first time.
-  onUnproven: () => void;
+  onUnproven: (email: string) => void;
   refetchEvent: () => Promise<void>;
   refuseEmail: (message: string) => void;
 }) => {
@@ -34,7 +34,8 @@ export const useSubmitBooking = ({
   const navigate = useNavigate();
   const submit = useMutation(orpc.guestBooking.submit.mutationOptions());
 
-  const book = async (request: BookingRequest) => {
+  // Says whether it was booked.
+  const book = async (request: BookingRequest): Promise<boolean> => {
     setError(null);
 
     try {
@@ -42,20 +43,22 @@ export const useSubmitBooking = ({
 
       toast.success("Booked. We've emailed you a link to this page.");
       await navigate({ to: "/g/$token", params: { token }, replace: true });
+
+      return true;
     } catch (failure) {
       const message = errorMessage(failure, COULD_NOT_BOOK);
 
       if (isRefusal(failure, "CONFLICT")) {
         refuseEmail(message);
-        return;
+        return false;
       }
 
       if (isRefusal(failure, "FORBIDDEN")) {
-        onUnproven();
+        onUnproven(request.email);
         refuseEmail(message);
         // The event may only now ask for a verified address.
         await refetchEvent();
-        return;
+        return false;
       }
 
       setError(message);
@@ -63,6 +66,8 @@ export const useSubmitBooking = ({
       if (isRefusal(failure, "BAD_REQUEST")) {
         await refetchEvent();
       }
+
+      return false;
     }
   };
 

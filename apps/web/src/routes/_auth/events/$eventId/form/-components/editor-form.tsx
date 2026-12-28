@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/form/form-alert";
 
 import { failureMessage } from "../../-components/save-failure";
 import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
+import { useWideSettings } from "../../settings/-components/use-wide-settings";
 import { ITEM_FORM_ID } from "./element-ids";
 import { isComposing } from "./is-composing";
 import { returnsFocus, SaveCause } from "./save-cause";
@@ -48,7 +49,8 @@ const fieldToReturnTo = (): HTMLElement | null =>
 
 // The form around whatever is being edited. It saves and closes on Enter in a title, or once
 // the person opens another editor or leaves the page. What exists already also does on a click
-// away or Tab, while something new waits for its own buttons.
+// away or Tab, while something new waits for its own buttons. Below md it has
+// a Save button too.
 export const EditorForm = ({
   addLabel,
   builder,
@@ -77,7 +79,9 @@ export const EditorForm = ({
 }) => {
   const { close } = builder;
   const isNew = addLabel !== undefined;
-  const hint = isNew ? "" : "Saves when you click away";
+  const wide = useWideSettings();
+  const submitLabel = wide ? addLabel : (addLabel ?? "Save");
+  const hint = submitLabel === undefined ? "Saves when you click away" : "";
   const status = isPending ? "Saving…" : hint;
   // Whether the save on its way closed the editor, shared by all who ask meanwhile.
   const saving = useRef<Promise<boolean> | null>(null);
@@ -192,7 +196,7 @@ export const EditorForm = ({
           >
             Cancel
           </Button>
-          {isNew ? (
+          {submitLabel === undefined ? null : (
             // Keeps focus while it saves, to be pressed again if that fails.
             <Button
               className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
@@ -200,9 +204,9 @@ export const EditorForm = ({
               focusableWhenDisabled
               type="submit"
             >
-              {addLabel}
+              {submitLabel}
             </Button>
-          ) : null}
+          )}
         </div>
       </FieldGroup>
       {/* In the form, so that a click in it is not a click away. */}

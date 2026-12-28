@@ -9,11 +9,9 @@ import { StepHeading } from "@/components/booking/step-heading";
 import { FormAlert } from "@/components/form/form-alert";
 
 import { CodeBox } from "./code-box";
-import { ContinueDraft } from "./continue-draft";
 import { DraftOffer } from "./draft-offer";
 import { StepActions } from "./step-actions";
 import type { Booking } from "./use-booking";
-import { CodePurpose } from "./use-email-code";
 
 export const DetailsStep = ({
   booking,
@@ -22,8 +20,16 @@ export const DetailsStep = ({
   booking: Booking;
   event: PublicEvent;
 }) => {
-  const { answers, details, emailCode, form } = booking;
-  const { request } = emailCode;
+  const { answers, askedEmail, details, emailCode, form, isUnlocked } = booking;
+  const isWaiting = askedEmail !== null || booking.offeredDraft !== null;
+  const nameField = (
+    <form.AppField name="name">
+      {(field) => <field.TextField autoComplete="name" isLarge label="Name" />}
+    </form.AppField>
+  );
+  // Around the email, which stays in place as the name appears.
+  const nameFirst = event.verifyEmail ? null : nameField;
+  const nameAfter = event.verifyEmail && isUnlocked ? nameField : null;
 
   return (
     <section aria-labelledby="details-heading" className="flex flex-col gap-6">
@@ -37,22 +43,9 @@ export const DetailsStep = ({
             : "We email you a link to your booking."}
         </p>
       </div>
-      <ContinueDraft
-        email={booking.typed.email}
-        emailCode={emailCode}
-        error={booking.finderError}
-        onError={booking.setFinderError}
-      />
       <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
-        <form.AppField name="name">
-          {(field) => (
-            <field.TextField autoComplete="name" isLarge label="Name" />
-          )}
-        </form.AppField>
-        <form.AppField
-          listeners={{ onChange: booking.changeEmail }}
-          name="email"
-        >
+        {nameFirst}
+        <form.AppField name="email">
           {(field) => (
             <field.TextField
               autoComplete="email"
@@ -64,18 +57,27 @@ export const DetailsStep = ({
             />
           )}
         </form.AppField>
+        {nameAfter}
       </FieldGroup>
-      {request?.purpose === CodePurpose.Book ? (
+      {askedEmail === null ? null : (
         <CodeBox
+          email={askedEmail}
           emailCode={emailCode}
-          onAlreadyBooked={booking.refuseEmail}
-          request={request}
+          onAlreadyBooked={(message) => {
+            booking.refuseCode(askedEmail, message);
+          }}
+          onVerified={() => {
+            booking.focusAfterCode(askedEmail);
+          }}
         />
-      ) : null}
-      {booking.offeredDraft === null ? null : (
-        <DraftOffer onKeep={booking.keepTyped} onUse={booking.takeDraft} />
       )}
-      {details.length === 0 ? null : (
+      {booking.offeredDraft === null ? null : (
+        <DraftOffer
+          onContinue={booking.continueDraft}
+          onStartNew={booking.startNew}
+        />
+      )}
+      {details.length === 0 || !isUnlocked ? null : (
         <QuestionFields
           answers={answers.answers}
           errors={answers.errors}
@@ -88,13 +90,17 @@ export const DetailsStep = ({
         hasQuestions={hasQuestions(booking.formItems)}
       />
       <FormAlert message={booking.detailsError} />
-      <StepActions>
-        {event.verifyEmail ? (
-          <form.SubmitButton label="Next" pendingLabel="Sending code…" />
-        ) : (
-          <Button type="submit">Next</Button>
-        )}
-      </StepActions>
+      {isWaiting ? null : (
+        <StepActions>
+          {isUnlocked ? (
+            <Button type="submit">Next</Button>
+          ) : (
+            <Button disabled={booking.isSending} type="submit">
+              {booking.isSending ? "Sending code…" : "Continue"}
+            </Button>
+          )}
+        </StepActions>
+      )}
     </section>
   );
 };

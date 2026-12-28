@@ -1,7 +1,5 @@
 import { Button } from "@bmc/ui/components/button";
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -9,6 +7,9 @@ import {
 } from "@bmc/ui/components/dialog";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
+
+import { ResponsiveDialog } from "@/components/responsive-dialog";
+import { ResponsiveDialogContent } from "@/components/responsive-dialog-content";
 
 import { InviteGuestForm } from "./invite-guest-form";
 
@@ -20,12 +21,12 @@ export const InviteGuestDialog = ({ eventId }: { eventId: string }) => {
   };
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    <ResponsiveDialog onOpenChange={setOpen} open={open}>
       <DialogTrigger render={<Button />}>
         <PlusIcon aria-hidden="true" />
         Invite guest
       </DialogTrigger>
-      <DialogContent>
+      <ResponsiveDialogContent>
         <DialogHeader>
           <DialogTitle>Invite a guest</DialogTitle>
           <DialogDescription>
@@ -33,7 +34,7 @@ export const InviteGuestDialog = ({ eventId }: { eventId: string }) => {
           </DialogDescription>
         </DialogHeader>
         <InviteGuestForm eventId={eventId} onSent={close} />
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 };

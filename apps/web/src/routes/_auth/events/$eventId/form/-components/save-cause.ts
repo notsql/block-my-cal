@@ -1,6 +1,6 @@
 // What made an editor save, which decides where focus goes.
 export const SaveCause = {
-  // Enter, or the button that adds a new one.
+  // Enter, or the button that adds or saves.
   Enter: "enter",
   // Another editor was chosen.
   Choice: "choice",

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { cellMinutes } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 import { isCovered } from "@/components/timetable/ranges";
+import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
 import { useFormat } from "@/components/use-format";
 
 import { errorMessage } from "@/lib/error-message";
@@ -110,6 +111,7 @@ export const SlotPicker = ({
   tint: string;
 }) => {
   const format = useFormat();
+  const wide = useWideTimetable();
   const [page, setPage] = useState(0);
   const shownZone = inEventZone ? eventTimeZone : localTimeZone;
   const offeredStarts = slots ?? [];
@@ -179,9 +181,11 @@ export const SlotPicker = ({
     return (
       <div className="flex flex-col gap-3">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-          Tap or drag across every time you could make, or tap a date to pick
-          its whole day. The more you pick, the sooner we can find you a
-          meeting.
+          {wide
+            ? "Tap or drag across every time you could make"
+            : "Tap every time you could make and drag its handles to pick more"}
+          , or tap a date to pick its whole day. The more you pick, the sooner
+          we can find you a meeting.
         </p>
         {teamNames.length > 1 ? (
           <p className="text-sm">{sharedNote(teamNames)}</p>

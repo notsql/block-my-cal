@@ -119,6 +119,15 @@ export const verifyCode = async (code = "123456") => {
   press("Verify and continue");
 };
 
+// Where codes are asked for, the details open with the email alone. This sends its code, enters
+// it, and waits for the name, which a saved draft would come before.
+export const verifyEmail = async (email = "grace@example.com") => {
+  type(emailField(), email);
+  press("Continue");
+  await verifyCode();
+  await screen.findByLabelText("Name");
+};
+
 export const currentStep = () =>
   screen
     .getAllByRole("listitem")

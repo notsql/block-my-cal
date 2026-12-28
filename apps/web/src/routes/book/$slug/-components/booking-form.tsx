@@ -1,6 +1,7 @@
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { FormMessage } from "@/components/booking/form-message";
 
+import { DRAFT_SAVED } from "./booking-copy";
 import { BookingLayout } from "./booking-layout";
 import { BookingSteps } from "./booking-steps";
 import { DetailsStep } from "./details-step";
@@ -32,10 +33,22 @@ export const BookingForm = ({
           {stepId === StepId.Details ? (
             <FormMessage message={event.formMessage} />
           ) : null}
-          <BookingSteps
-            current={stepIndex}
-            labels={steps.map(({ label }) => label)}
-          />
+          <div className="flex flex-col gap-2">
+            <BookingSteps
+              current={stepIndex}
+              labels={steps.map(({ label }) => label)}
+            />
+            {event.verifyEmail ? (
+              // Always on the page and as tall, so screen readers announce the text when it
+              // arrives and nothing below moves.
+              <p
+                className="text-muted-foreground min-h-4 text-xs text-pretty"
+                role="status"
+              >
+                {booking.isDraftSaved ? DRAFT_SAVED : null}
+              </p>
+            ) : null}
+          </div>
           {stepId === StepId.Details ? (
             <DetailsStep booking={booking} event={event} />
           ) : null}

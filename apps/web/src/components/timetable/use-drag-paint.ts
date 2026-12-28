@@ -16,7 +16,7 @@ interface Drag {
   fill: boolean;
 }
 
-type SpanOf = (point: Point) => Range;
+export type SpanOf = (point: Point) => Range;
 
 // Each day in the box gets one unbroken span, from its top cell to its bottom one.
 const paint = (blocks: Range[], drag: Drag, spanOf: SpanOf): Range[] => {
@@ -37,37 +37,22 @@ const paint = (blocks: Range[], drag: Drag, spanOf: SpanOf): Range[] => {
   return painted;
 };
 
-// The cell under a finger. A finger stays captured by the cell it started on, so the cells
-// it moves over never hear about it; each cell carries its place for this lookup instead.
-const pointAt = (x: number, y: number): Point | null => {
-  const found = document
-    .elementFromPoint(x, y)
-    ?.closest<HTMLElement>("[data-col][data-row]");
-
-  if (!found) {
-    return null;
-  }
-
-  return { col: Number(found.dataset.col), row: Number(found.dataset.row) };
-};
-
-// A mouse, pen or finger drags out a box. The cells take touch for themselves, so the page
-// scrolls from the time column and around the grid instead. Where the grid scrolls sideways,
-// a finger that sets off sideways is a swipe and paints nothing, whether or not the
-// browser takes it over and cancels the drag.
+// A mouse or pen drags out a box; a finger scrolls instead. Where the grid scrolls sideways, a
+// pen that sets off sideways scrolls it too.
 export const useDragPaint = ({
   blocks,
   onChange,
+  pansSideways,
   spanOf,
 }: {
   blocks: Range[];
   onChange: (blocks: Range[]) => void;
+  pansSideways: boolean;
   spanOf: SpanOf;
 }) => {
   const [drag, setDrag] = useState<Drag | null>(null);
   const pointerType = useRef<string | null>(null);
-  // Where a finger landed, until it is clear whether it is swiping or painting.
-  const undecidedFrom = useRef<{ x: number; y: number } | null>(null);
+  const from = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     if (drag === null) {
@@ -81,45 +66,31 @@ export const useDragPaint = ({
     const abandon = () => {
       setDrag(null);
     };
-    const follow = (event: globalThis.PointerEvent) => {
-      if (event.pointerType !== "touch") {
-        return;
-      }
-
-      if (undecidedFrom.current !== null) {
-        const sideways = headsSideways(
-          event.clientX - undecidedFrom.current.x,
-          event.clientY - undecidedFrom.current.y
+    // The cells let touches scroll, which a pen's drag counts as.
+    const keepFromScrolling = (event: TouchEvent) => {
+      const [touch] = Array.from(event.touches);
+      const isPan =
+        pansSideways &&
+        touch !== undefined &&
+        headsSideways(
+          touch.clientX - from.current.x,
+          touch.clientY - from.current.y
         );
 
-        if (sideways) {
-          abandon();
-          return;
-        }
-
-        if (sideways === false) {
-          undecidedFrom.current = null;
-        }
-      }
-
-      const point = pointAt(event.clientX, event.clientY);
-
-      if (point !== null) {
-        setDrag((current) =>
-          current === null ? null : { ...current, current: point }
-        );
+      if (!isPan && event.cancelable) {
+        event.preventDefault();
       }
     };
     window.addEventListener("pointerup", commit);
     window.addEventListener("pointercancel", abandon);
-    window.addEventListener("pointermove", follow);
+    window.addEventListener("touchmove", keepFromScrolling, { passive: false });
 
     return () => {
       window.removeEventListener("pointerup", commit);
       window.removeEventListener("pointercancel", abandon);
-      window.removeEventListener("pointermove", follow);
+      window.removeEventListener("touchmove", keepFromScrolling);
     };
-  }, [blocks, drag, onChange, spanOf]);
+  }, [blocks, drag, onChange, pansSideways, spanOf]);
 
   const start = (point: Point, event: PointerEvent) => {
     pointerType.current = event.pointerType;
@@ -128,12 +99,7 @@ export const useDragPaint = ({
       return;
     }
 
-    const swipes =
-      event.pointerType === "touch" &&
-      getComputedStyle(event.currentTarget).touchAction === "pan-x";
-    undecidedFrom.current = swipes
-      ? { x: event.clientX, y: event.clientY }
-      : null;
+    from.current = { x: event.clientX, y: event.clientY };
     setDrag({
       anchor: point,
       current: point,

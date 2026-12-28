@@ -1,85 +1,80 @@
 import type { GuestDraft } from "@bmc/models/guest";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useState } from "react";
 
 import { client } from "@/utils/orpc";
 
-// What an address is being verified for. Only one is asked about at a time.
-export const CodePurpose = {
-  Book: "book",
-  ContinueDraft: "continue_draft",
-  SaveDraft: "save_draft",
-} as const;
-export type CodePurpose = (typeof CodePurpose)[keyof typeof CodePurpose];
-
-export interface CodeRequest {
-  email: string;
-  purpose: CodePurpose;
-}
-
-export interface VerifiedCode extends CodeRequest {
-  // What was saved for the address, if anything.
+interface Address {
+  // What is saved for it, until the guest has said whether to go on with it.
   draft: GuestDraft | null;
+  // Whether its saved draft is this page's own, or one the guest has been asked about.
+  isSettled: boolean;
+  proof?: string;
 }
+
+const NEW_ADDRESS: Address = { draft: null, isSettled: false };
+
+// The same for every way of typing one address.
+export const addressKey = (email: string): string => email.trim().toLowerCase();
 
 export const isSameAddress = (one: string, other: string): boolean =>
-  one.trim().toLowerCase() === other.trim().toLowerCase();
+  addressKey(one) === addressKey(other);
 
-// Proving an address with an emailed code. The last one proven is kept with its proof.
-export const useEmailCode = (
-  slug: string,
-  onVerified: (verified: VerifiedCode) => void
-) => {
-  // The code being asked for, once it has been sent.
-  const [request, setRequest] = useState<CodeRequest | null>(null);
-  const [proven, setProven] = useState<{ email: string; proof: string } | null>(
-    null
-  );
-  const [arrived, setArrived] = useState<VerifiedCode | null>(null);
-  const tell = useEffectEvent(onVerified);
+// Proving addresses with emailed codes. Each one proven is kept, with its proof.
+export const useEmailCode = (slug: string) => {
+  // The address whose code is being asked for, once it has been sent.
+  const [request, setRequest] = useState<string | null>(null);
+  const [addresses, setAddresses] = useState<Record<string, Address>>({});
 
-  // Told a render later, so that it sees the proof and all that was typed during the check.
-  useEffect(() => {
-    if (arrived === null) {
-      return;
-    }
+  const update = (email: string, change: (address: Address) => Address) => {
+    const key = addressKey(email);
+    setAddresses((current) => ({
+      ...current,
+      [key]: change(current[key] ?? NEW_ADDRESS),
+    }));
+  };
 
-    setArrived(null);
-    tell(arrived);
-  }, [arrived]);
+  const forgetProof = (email: string) => {
+    update(email, (address) => ({ ...address, proof: undefined }));
+  };
 
-  const send = async ({ email, purpose }: CodeRequest): Promise<void> => {
-    await client.guestBooking.sendCode({
+  const send = async (email: string): Promise<void> => {
+    await client.guestBooking.sendCode({ slug, email });
+    // A new code undoes the proof its address already had.
+    forgetProof(email);
+  };
+
+  const verify = async (email: string, code: string): Promise<void> => {
+    const { draft, proof } = await client.guestBooking.verifyCode({
       slug,
       email,
-      ...(purpose === CodePurpose.Book ? {} : { forDraft: true }),
+      code,
     });
-    // A new code undoes the proof its address already had.
-    setProven((current) =>
-      current !== null && isSameAddress(current.email, email) ? null : current
+    update(email, ({ isSettled }) => ({
+      draft: isSettled ? null : draft,
+      isSettled,
+      proof,
+    }));
+    setRequest((current) =>
+      current !== null && isSameAddress(current, email) ? null : current
     );
   };
 
-  const verify = async (asked: CodeRequest, code: string): Promise<void> => {
-    const { draft, proof } = await client.guestBooking.verifyCode({
-      slug,
-      email: asked.email,
-      code,
-    });
-    setProven({ email: asked.email, proof });
-    setRequest(null);
-    setArrived({ ...asked, draft });
-  };
-
   return {
+    addressOf: (email: string): Address =>
+      addresses[addressKey(email)] ?? NEW_ADDRESS,
     close: () => setRequest(null),
-    forgetProof: () => setProven(null),
+    forgetProof,
     open: setRequest,
-    proofFor: (email: string): string | undefined =>
-      proven !== null && isSameAddress(proven.email, email)
-        ? proven.proof
-        : undefined,
     request,
     send,
+    // The address's saved draft needs no more asking about.
+    settle: (email: string) => {
+      update(email, (address) => ({
+        ...address,
+        draft: null,
+        isSettled: true,
+      }));
+    },
     verify,
   };
 };

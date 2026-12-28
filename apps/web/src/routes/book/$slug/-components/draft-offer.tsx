@@ -2,13 +2,14 @@ import { Button } from "@bmc/ui/components/button";
 
 export const DRAFT_OFFER_ID = "draft-offer";
 
-// A draft came back to a guest who has already filled some of the form in: they say which counts.
+// An address with a saved draft was verified: the guest says whether to go on with it, before
+// anything new can be saved over it.
 export const DraftOffer = ({
-  onKeep,
-  onUse,
+  onContinue,
+  onStartNew,
 }: {
-  onKeep: () => void;
-  onUse: () => void;
+  onContinue: () => void;
+  onStartNew: () => void;
 }) => (
   <section
     aria-labelledby={DRAFT_OFFER_ID}
@@ -23,15 +24,16 @@ export const DraftOffer = ({
         You have a saved draft
       </h3>
       <p className="text-muted-foreground text-sm text-pretty">
-        Your email is verified. The draft would replace what you've typed here.
+        Your email is verified. A new one replaces the draft once you start
+        filling it in.
       </p>
     </div>
     <div className="flex flex-wrap gap-3">
-      <Button onClick={onUse} type="button">
-        Use saved draft
+      <Button onClick={onContinue} type="button">
+        Continue where I left off
       </Button>
-      <Button onClick={onKeep} type="button" variant="outline">
-        Keep what I've typed
+      <Button onClick={onStartNew} type="button" variant="outline">
+        Start a new one
       </Button>
     </div>
   </section>

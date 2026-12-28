@@ -1,11 +1,9 @@
 import type { FormItem } from "@bmc/models/form-item";
-import type { GuestDraft } from "@bmc/models/guest";
 import { useStore } from "@tanstack/react-form";
 import type { FormEvent } from "react";
 import { useState } from "react";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
-import type { Answers } from "@/components/booking/form-answers";
 import {
   formSections,
   hasQuestions,
@@ -21,20 +19,21 @@ import { useAppForm } from "@/components/form/use-app-form";
 import { errorMessage } from "@/lib/error-message";
 import { isRefusal } from "@/lib/is-refusal";
 
-import { COULD_NOT_SEND, NO_DRAFT, NO_TEAM } from "./booking-copy";
-import { detailsSchema, NO_DETAILS } from "./booking-details";
+import { COULD_NOT_SEND, NO_TEAM } from "./booking-copy";
+import { detailsSchema, emailRule, NO_DETAILS } from "./booking-details";
 import { DRAFT_OFFER_ID } from "./draft-offer";
 import { firstUnfinishedStep } from "./first-unfinished-step";
 import { STEP_HEADING, StepId, stepsOf } from "./form-steps";
-import type { VerifiedCode } from "./use-email-code";
-import { CodePurpose, isSameAddress, useEmailCode } from "./use-email-code";
+import { useAutosave } from "./use-autosave";
+import { isSameAddress, useEmailCode } from "./use-email-code";
 import { useRefetchEvent } from "./use-refetch-event";
-import { useSaveDraft } from "./use-save-draft";
 import { useStep } from "./use-step";
 import { useSubmitBooking } from "./use-submit-booking";
 
 const EMAIL_INPUT = 'input[name="email"]';
 const CODE_INPUT = 'input[name="code"]';
+// What a verified email opens: only one of the two is there.
+const AFTER_CODE = `#${DRAFT_OFFER_ID}, input[name="name"]`;
 
 // Everything a guest gives through the open link, and the way from one step to the next.
 export const useBooking = (event: PublicEvent) => {
@@ -44,24 +43,21 @@ export const useBooking = (event: PublicEvent) => {
   const verifiesEmail = event.verifyEmail;
   const { details, sections } = formSections(formItems);
   const answers = useAnswers(formItems);
+  const formAnswers = toFormAnswers(formItems, answers.answers);
   const steps = stepsOf(event, sections);
   const requestFocus = useFocusRequest();
   const refetchEvent = useRefetchEvent(event.publicSlug);
   const [teamError, setTeamError] = useState<string | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
-  const [finderError, setFinderError] = useState<string | null>(null);
-  // A draft that came back to a guest who has typed something else.
-  const [offeredDraft, setOfferedDraft] = useState<GuestDraft | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const emailCode = useEmailCode(event.publicSlug);
 
   // What is said on a step is out of date once the guest has left it.
   const clearNews = () => {
     emailCode.close();
     setTeamError(null);
     setDetailsError(null);
-    setFinderError(null);
-    setOfferedDraft(null);
     submission.clearError();
-    saving.clearError();
   };
 
   const { goBack, goNext, goTo, stepId } = useStep(
@@ -80,25 +76,26 @@ export const useBooking = (event: PublicEvent) => {
       const email = value.email.trim();
 
       if (meta.book) {
-        await submission.book({
+        autosave.stop();
+        const isBooked = await submission.book({
           slug: event.publicSlug,
           name: value.name.trim(),
           email,
           teamIds: choices.teamIds,
           slotStarts: choices.chosen,
-          answers: toFormAnswers(formItems, answers.answers),
-          proof: emailCode.proofFor(email),
+          answers: formAnswers,
+          proof: emailCode.addressOf(email).proof,
         });
+
+        if (!isBooked) {
+          autosave.resume();
+        }
+
         return;
       }
 
       if (!meta.answered) {
         requestFocus(FIRST_PROBLEM);
-        return;
-      }
-
-      if (verifiesEmail && emailCode.proofFor(email) === undefined) {
-        await askForCode(email);
         return;
       }
 
@@ -116,6 +113,37 @@ export const useBooking = (event: PublicEvent) => {
     name: typed.name,
     teamIds: choices.teamIds,
   };
+  const address = emailCode.addressOf(typed.email);
+  const offeredDraft = verifiesEmail ? address.draft : null;
+  // Where codes are asked for, the email comes before everything else.
+  const isUnlocked =
+    !verifiesEmail || (address.proof !== undefined && offeredDraft === null);
+  // A code is for the address it went to, whatever the field says now.
+  const askedEmail =
+    !isUnlocked &&
+    emailCode.request !== null &&
+    isSameAddress(emailCode.request, typed.email)
+      ? emailCode.request
+      : null;
+
+  const autosave = useAutosave({
+    draft: {
+      answers: formAnswers,
+      name: typed.name.trim(),
+      slotStarts: [...choices.picked].sort().map((start) => new Date(start)),
+      teamIds: choices.teamIds,
+    },
+    email: typed.email.trim(),
+    // An only team is chosen for the guest.
+    isFilledIn:
+      typed.name.trim() !== "" ||
+      formAnswers.length > 0 ||
+      choices.picked.size > 0 ||
+      (event.teams.length > 1 && choices.teamIds.length > 0),
+    onSaved: emailCode.settle,
+    proof: verifiesEmail && isUnlocked ? address.proof : undefined,
+    slug: event.publicSlug,
+  });
 
   const setEmailError = (message: string | null) => {
     form.setFieldMeta("email", (fieldMeta) => ({
@@ -133,18 +161,19 @@ export const useBooking = (event: PublicEvent) => {
     goTo(StepId.Details, EMAIL_INPUT);
   };
 
-  const explainUnsent = async (
-    error: unknown,
-    say: (message: string) => void
-  ) => {
+  // It may have been edited while an answer was on its way.
+  const isStillTyped = (email: string): boolean =>
+    isSameAddress(form.getFieldValue("email"), email);
+
+  const explainUnsent = async (error: unknown) => {
     const message = errorMessage(error, COULD_NOT_SEND);
 
-    if (isRefusal(error, "FORBIDDEN")) {
+    if (isRefusal(error, "FORBIDDEN") || isRefusal(error, "CONFLICT")) {
       refuseEmail(message);
       return;
     }
 
-    say(message);
+    setDetailsError(message);
 
     if (isRefusal(error, "BAD_REQUEST")) {
       await refetchEvent();
@@ -152,90 +181,54 @@ export const useBooking = (event: PublicEvent) => {
   };
 
   const askForCode = async (email: string) => {
-    const request = { email, purpose: CodePurpose.Book };
+    setIsSending(true);
 
     try {
-      await emailCode.send(request);
+      await emailCode.send(email);
+      setIsSending(false);
 
-      // It may have been edited while the code was on its way.
-      if (isSameAddress(form.getFieldValue("email"), email)) {
-        emailCode.open(request);
+      if (isStillTyped(email)) {
+        emailCode.open(email);
       }
     } catch (error) {
-      await explainUnsent(error, setDetailsError);
+      setIsSending(false);
+
+      if (isStillTyped(email)) {
+        await explainUnsent(error);
+      }
     }
   };
 
-  // On from the details, once they have been looked at again. Answers only just filled in are
-  // given, as they are not in place yet.
-  const leaveDetails = (filled?: Answers) => {
-    form.handleSubmit({
-      answered: answers.check(details, filled),
-      book: false,
-    });
-  };
-
-  const fillIn = (draft: GuestDraft, name: string) => {
-    form.setFieldValue("name", name);
-
-    return {
-      answers: answers.replace(draft.answers),
-      name,
-      teamIds: choices.restore(draft),
-    };
-  };
-
-  const continueDraft = ({ draft, email }: VerifiedCode) => {
-    if (draft === null) {
-      setFinderError(NO_DRAFT);
+  const continueDraft = () => {
+    if (offeredDraft === null) {
       return;
     }
 
-    const filled = fillIn(draft, draft.name || typed.name);
-    form.setFieldValue("email", email);
-    setEmailError(null);
+    const name = offeredDraft.name || typed.name;
+    const filled = {
+      answers: answers.replace(offeredDraft.answers),
+      name,
+      teamIds: choices.restore(offeredDraft),
+    };
+    form.setFieldValue("name", name);
+    emailCode.settle(typed.email);
+    // As it is on the page, without what the event no longer asks: only a change is saved.
+    autosave.markLoaded({
+      draft: {
+        answers: toFormAnswers(formItems, filled.answers),
+        name: offeredDraft.name.trim(),
+        slotStarts: offeredDraft.slotStarts,
+        teamIds: filled.teamIds,
+      },
+      email: typed.email,
+    });
     goTo(firstUnfinishedStep(steps, details, filled));
   };
 
-  // Whether there is nothing but a name and email for a draft to replace.
-  const isUntouched = () =>
-    toFormAnswers(formItems, answers.answers).length === 0 &&
-    choices.picked.size === 0 &&
-    (event.teams.length <= 1 || choices.teamIds.length === 0);
-
-  const continueBooking = ({ draft, email }: VerifiedCode) => {
-    // The code was for the address before; the one there now needs its own.
-    if (!isSameAddress(typed.email, email)) {
-      return;
-    }
-
-    if (draft === null) {
-      leaveDetails();
-      return;
-    }
-
-    if (isUntouched()) {
-      leaveDetails(fillIn(draft, typed.name || draft.name).answers);
-      return;
-    }
-
-    setOfferedDraft(draft);
-    requestFocus(`#${DRAFT_OFFER_ID}`);
+  const startNew = () => {
+    emailCode.settle(typed.email);
+    requestFocus(AFTER_CODE);
   };
-
-  const emailCode = useEmailCode(event.publicSlug, (verified) => {
-    if (verified.purpose === CodePurpose.SaveDraft) {
-      saving.save();
-      return;
-    }
-
-    if (verified.purpose === CodePurpose.ContinueDraft) {
-      continueDraft(verified);
-      return;
-    }
-
-    continueBooking(verified);
-  });
 
   const submission = useSubmitBooking({
     onUnproven: emailCode.forgetProof,
@@ -243,49 +236,48 @@ export const useBooking = (event: PublicEvent) => {
     refuseEmail,
   });
 
-  const saving = useSaveDraft({
-    draft: {
-      answers: toFormAnswers(formItems, answers.answers),
-      name: typed.name.trim(),
-      slotStarts: [...choices.picked].sort().map((start) => new Date(start)),
-      teamIds: choices.teamIds,
-    },
-    email: typed.email.trim(),
-    emailCode,
-    explainUnsent,
-    refetchEvent,
-    refuseEmail,
-    slug: event.publicSlug,
-  });
-
-  // A code or draft already on the way out of the details is dealt with first.
-  const waitsForGuest = (): boolean => {
-    if (emailCode.request?.purpose === CodePurpose.Book) {
+  const submitEmail = () => {
+    if (askedEmail !== null) {
       requestFocus(CODE_INPUT);
-      return true;
+      return;
     }
 
     if (offeredDraft !== null) {
       requestFocus(`#${DRAFT_OFFER_ID}`);
-      return true;
+      return;
     }
 
-    return false;
+    if (isSending) {
+      return;
+    }
+
+    const email = typed.email.trim();
+    const problem = emailRule.safeParse(email).error?.issues[0];
+    setDetailsError(null);
+    setEmailError(problem?.message ?? null);
+
+    if (problem !== undefined) {
+      requestFocus(EMAIL_INPUT);
+      return;
+    }
+
+    askForCode(email);
   };
 
   const submitDetails = () => {
-    if (waitsForGuest()) {
+    if (!isUnlocked) {
+      submitEmail();
       return;
     }
 
     setDetailsError(null);
 
-    // The same address can be verified again after the server refused it.
+    // The server may have refused it before.
     if (verifiesEmail) {
       setEmailError(null);
     }
 
-    leaveDetails();
+    form.handleSubmit({ answered: answers.check(details), book: false });
   };
 
   const submitSection = (questions: FormItem[]) => {
@@ -363,60 +355,42 @@ export const useBooking = (event: PublicEvent) => {
 
   return {
     answers,
-    changeEmail: () => {
-      // The code, and any draft it brought back, were for the address before.
-      if (emailCode.request?.purpose === CodePurpose.Book) {
-        emailCode.close();
-      }
-
-      setOfferedDraft(null);
-    },
+    askedEmail,
     chooseTeams: (teamIds: string[]) => {
       setTeamError(null);
       choices.chooseTeams(teamIds);
     },
     choices,
+    continueDraft,
     details,
     detailsError,
     emailCode,
-    finderError,
+    focusAfterCode: (email: string) => {
+      if (isStillTyped(email)) {
+        requestFocus(AFTER_CODE);
+      }
+    },
     form,
     formItems,
     goBack,
     goTo,
     handleSubmit,
-    keepTyped: () => {
-      setOfferedDraft(null);
-      leaveDetails();
-    },
+    isDraftSaved: autosave.isSaved,
+    isSending,
+    isUnlocked,
     offeredDraft,
     part,
-    refuseEmail,
-    saveDraft: () => {
-      if (emailCode.request?.purpose === CodePurpose.SaveDraft) {
-        requestFocus(CODE_INPUT);
-        return;
+    refuseCode: (email: string, message: string) => {
+      if (isStillTyped(email)) {
+        refuseEmail(message);
       }
-
-      saving.save();
     },
-    saving,
-    setFinderError,
+    startNew,
     stepId,
     stepIndex,
     steps,
     submission,
     teamError,
-    takeDraft: () => {
-      if (offeredDraft === null) {
-        return;
-      }
-
-      setOfferedDraft(null);
-      leaveDetails(
-        fillIn(offeredDraft, offeredDraft.name || typed.name).answers
-      );
-    },
     typed,
   };
 };

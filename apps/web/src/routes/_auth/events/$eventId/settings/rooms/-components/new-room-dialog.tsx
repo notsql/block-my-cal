@@ -5,7 +5,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@bmc/ui/components/dialog";
+import { cn } from "@bmc/ui/lib/utils";
 import type { RefObject } from "react";
+
+import { MODAL_WIDTH } from "@/components/modal-width";
 
 import { AddRoomForm } from "./add-room-form";
 import type { Room, RoomEvent } from "./room-types";
@@ -28,7 +31,7 @@ export const NewRoomDialog = ({
   <Dialog onOpenChange={onOpenChange} open={open}>
     {/* Tall enough to need scrolling on a small phone. */}
     <DialogContent
-      className="max-h-dvh overflow-y-auto"
+      className={cn("max-h-dvh overflow-y-auto", MODAL_WIDTH)}
       finalFocus={finalFocus}
     >
       <DialogHeader>

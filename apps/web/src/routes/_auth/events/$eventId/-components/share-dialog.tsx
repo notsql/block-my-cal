@@ -1,11 +1,10 @@
 import { Button } from "@bmc/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTrigger,
-} from "@bmc/ui/components/dialog";
+import { DialogTrigger } from "@bmc/ui/components/dialog";
 import { Share2Icon } from "lucide-react";
 import { useState } from "react";
+
+import { ResponsiveDialog } from "@/components/responsive-dialog";
+import { ResponsiveDialogContent } from "@/components/responsive-dialog-content";
 
 import type { EventDetail } from "./event-detail";
 import { ShareAllowedEmails } from "./share-allowed-emails";
@@ -37,7 +36,7 @@ export const ShareDialog = ({ event }: { event: EventDetail }) => {
   const detail = { event, isOpen, onBack: goBack };
 
   return (
-    <Dialog onOpenChange={handleOpenChange} open={isOpen}>
+    <ResponsiveDialog onOpenChange={handleOpenChange} open={isOpen}>
       {/* A phone keeps only the icon, leaving the bar's width to the event's name. */}
       <DialogTrigger
         aria-label="Share"
@@ -46,8 +45,7 @@ export const ShareDialog = ({ event }: { event: EventDetail }) => {
         <Share2Icon aria-hidden="true" />
         <span className="max-sm:hidden">Share</span>
       </DialogTrigger>
-      {/* A phone on its side is shorter than this. */}
-      <DialogContent className="max-h-dvh overflow-y-auto">
+      <ResponsiveDialogContent>
         {view === ShareView.Overview ? (
           <ShareOverview
             event={event}
@@ -62,7 +60,7 @@ export const ShareDialog = ({ event }: { event: EventDetail }) => {
         {view === ShareView.AllowedEmails ? (
           <ShareAllowedEmails {...detail} />
         ) : null}
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 };

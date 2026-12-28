@@ -8,6 +8,8 @@ import {
 
 import type { RefObject } from "react";
 
+import { MODAL_WIDTH } from "@/components/modal-width";
+
 import type { Team } from "../../../-components/people-types";
 import { AddTeamForm } from "./add-team-form";
 
@@ -27,7 +29,7 @@ export const NewTeamDialog = ({
   open: boolean;
 }) => (
   <Dialog onOpenChange={onOpenChange} open={open}>
-    <DialogContent finalFocus={finalFocus}>
+    <DialogContent className={MODAL_WIDTH} finalFocus={finalFocus}>
       <DialogHeader>
         <DialogTitle>Add a team</DialogTitle>
         <DialogDescription>

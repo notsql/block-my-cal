@@ -7,22 +7,25 @@ import { errorMessage } from "@/lib/error-message";
 import { isRefusal } from "@/lib/is-refusal";
 
 import { COULD_NOT_CHECK, COULD_NOT_SEND } from "./booking-copy";
-import type { CodeRequest, EmailCode } from "./use-email-code";
+import type { EmailCode } from "./use-email-code";
 
 // Asks for the code just emailed, within the booking's form: it is no form itself, as a browser
 // drops one inside another.
 export const CodeBox = ({
+  email,
   emailCode,
   onAlreadyBooked,
-  request,
+  onVerified,
 }: {
+  // Where the code was sent.
+  email: string;
   emailCode: EmailCode;
   onAlreadyBooked: (message: string) => void;
-  request: CodeRequest;
+  onVerified: () => void;
 }) => {
   const sendAgain = async (): Promise<string | null> => {
     try {
-      await emailCode.send(request);
+      await emailCode.send(email);
 
       return null;
     } catch (failure) {
@@ -32,7 +35,8 @@ export const CodeBox = ({
 
   const check = async (code: string): Promise<AuthFailure | null> => {
     try {
-      await emailCode.verify(request, code);
+      await emailCode.verify(email, code);
+      onVerified();
 
       return null;
     } catch (failure) {
@@ -65,10 +69,8 @@ export const CodeBox = ({
     >
       <p className="text-muted-foreground text-sm text-pretty">
         We sent a code to{" "}
-        <span className="text-foreground font-medium break-all">
-          {request.email}
-        </span>
-        . It lasts 10 minutes.
+        <span className="text-foreground font-medium break-all">{email}</span>.
+        It lasts 10 minutes.
       </p>
       <div className="w-full max-w-sm">
         <form.AppField name="code">

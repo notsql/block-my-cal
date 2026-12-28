@@ -132,46 +132,6 @@ describe("AvailabilityGrid", () => {
     ]);
   });
 
-  it("fills every cell a finger is dragged across", () => {
-    const onChange = renderGrid();
-    const from = cell("Wed 20/01, 09:00 to 09:30");
-    const to = cell("Wed 20/01, 10:00 to 10:30");
-    // A finger stays captured by the cell it started on; the grid looks for the cell under it.
-    // jsdom has no layout, so it is told which cell is there.
-    Object.defineProperty(document, "elementFromPoint", {
-      configurable: true,
-      value: () => to,
-    });
-
-    fireEvent.pointerDown(from, { button: 0, pointerType: "touch" });
-    fireEvent.pointerMove(window, {
-      clientX: 10,
-      clientY: 90,
-      pointerType: "touch",
-    });
-    fireEvent.pointerUp(window);
-    fireEvent.click(from, { detail: 1 });
-
-    expect(onChange).toHaveBeenCalledOnce();
-    expect(onChange).toHaveBeenCalledWith([
-      range("2027-01-20", "09:00", "10:30"),
-    ]);
-  });
-
-  it("still picks one cell with a tap", () => {
-    const onChange = renderGrid();
-    const tapped = cell("Thu 21/01, 09:30 to 10:00");
-
-    fireEvent.pointerDown(tapped, { button: 0, pointerType: "touch" });
-    fireEvent.pointerUp(window);
-    fireEvent.click(tapped, { detail: 1 });
-
-    expect(onChange).toHaveBeenCalledOnce();
-    expect(onChange).toHaveBeenCalledWith([
-      range("2027-01-21", "09:30", "10:00"),
-    ]);
-  });
-
   // The browser sends pointercancel when it takes a touch over to scroll.
   it.each([
     { start: "an empty cell", time: "10:00 to 10:30", pressed: "false" },
@@ -1110,7 +1070,7 @@ describe("AvailabilityGrid", () => {
       expect(calls.onNextDays).toHaveBeenCalledOnce();
     });
 
-    it("paints a finger's drag down the grid without changing days", () => {
+    it("neither paints nor changes days when a finger is dragged down the grid", () => {
       const calls = renderSwipeable();
       const from = cell("Wed 20/01, 09:00 to 09:30");
       const to = cell("Wed 20/01, 10:00 to 10:30");
@@ -1121,13 +1081,12 @@ describe("AvailabilityGrid", () => {
 
       fireEvent.pointerDown(from, { button: 0, pointerType: "touch" });
       touchDown(from);
-      fireEvent.pointerMove(window, { pointerType: "touch" });
-      fireEvent.pointerUp(window, { pointerType: "touch" });
+      const lifted = { clientX: -60, clientY: 90, pointerType: "touch" };
+      fireEvent.pointerMove(from, lifted);
+      fireEvent.pointerUp(from, lifted);
       touchUp(from, -60, 90);
 
-      expect(calls.onChange.mock.calls).toEqual([
-        [[range("2027-01-20", "09:00", "10:30")]],
-      ]);
+      expect(calls.onChange).not.toHaveBeenCalled();
       expect(calls.onNextDays).not.toHaveBeenCalled();
       expect(calls.onPreviousDays).not.toHaveBeenCalled();
 

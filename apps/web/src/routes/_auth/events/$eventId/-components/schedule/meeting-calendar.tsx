@@ -89,7 +89,7 @@ export const MeetingCalendar = ({
       isFlat={isFlat}
       toolbar={
         <CalendarToolbar
-          className="max-sm:border-t"
+          className="max-sm:-mt-4"
           days={days}
           hasNext={hasNext}
           hasPrevious={hasPrevious}

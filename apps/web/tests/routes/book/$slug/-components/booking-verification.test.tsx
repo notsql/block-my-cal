@@ -16,7 +16,7 @@ import {
   SLUG,
 } from "../../../../components/booking/public-event-fixture";
 import {
-  follows,
+  queryQuestion,
   question,
 } from "../../../../components/booking/question-queries";
 import { pressEnter } from "../../../../press-enter";
@@ -28,7 +28,6 @@ import {
   currentStep,
   emailField,
   expectEmailRefused,
-  fillDetails,
   nextTo,
   pickTen,
   press,
@@ -36,6 +35,7 @@ import {
   TEN,
   type,
   verifyCode,
+  verifyEmail,
   WHEN,
 } from "./booking-flow";
 
@@ -52,29 +52,31 @@ vi.mock("@/lib/local-time-zone", () => ({
 const DETAILS = "Your details";
 const GRACE = "grace@example.com";
 const ADA = "ada@example.com";
-const ALREADY_BOOKED =
-  "This email has already booked; use the link we sent to it";
+const DRAFT_OFFER = "You have a saved draft";
+const TOO_MANY = "Too many tries; wait a minute";
 const VERIFY_FIRST = "Verify your email first";
 
-const verifiedEvent = publicEventFixture({ teams: [], verifyEmail: true });
-const withForm = publicEventFixture({
+const verifiedEvent = publicEventFixture({
   form: [studentNumber(), aboutYou(), motivation()],
   teams: [],
   verifyEmail: true,
 });
 
 const toCode = async (email = GRACE) => {
-  fillDetails(email);
-  press("Next");
+  type(emailField(), email);
+  press("Continue");
   await codeField();
 };
 
-const queryCode = () => screen.queryByRole("textbox", { name: "Code" });
+const nameField = () => screen.getByLabelText("Name");
 
-const verify = async (heading: string) => {
-  await toCode();
-  await verifyCode();
-  await atStep(heading);
+// The step asks for the email and nothing else.
+const expectEmailAlone = () => {
+  screen.getByRole("heading", { name: DETAILS });
+  emailField();
+  expect(screen.queryByLabelText("Name")).toBeNull();
+  expect(queryQuestion("textbox", "Student number")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
 };
 
 describe("verifying a guest's email", () => {
@@ -84,139 +86,30 @@ describe("verifying a guest's email", () => {
     calls.verifyCode.mockResolvedValue({ draft: null, proof: "proof-1" });
   });
 
-  it("asks for the emailed code on the details, which stay filled in", async () => {
-    await renderBooking(withForm);
-    type(question("textbox", "Student number"), "A0123456X");
+  it("asks for the email alone, then its code, then everything else", async () => {
+    await renderBooking(verifiedEvent);
+    expectEmailAlone();
+    expect(currentStep()).toBe("Details");
 
     await toCode();
 
     expect(calls.sendCode.mock.calls).toEqual([[{ slug: SLUG, email: GRACE }]]);
-    const code = await codeField();
-    await waitFor(() => {
-      expect(document.activeElement).toBe(code);
-    });
-    screen.getByRole("heading", { name: DETAILS });
-    expect(screen.getByLabelText("Name")).toHaveProperty(
-      "value",
-      "Grace Hopper"
-    );
-    expect(emailField()).toHaveProperty("value", GRACE);
-    const number = question("textbox", "Student number");
-    expect(number).toHaveProperty("value", "A0123456X");
-    expect(follows(emailField(), code)).toBe(true);
-    expect(follows(code, number)).toBe(true);
-    expect(currentStep()).toBe("Details");
-    // Browsers drop a form inside a form.
-    expect(document.querySelector("form form")).toBeNull();
-  });
-
-  it("verifies on Enter in the code, sending no other code", async () => {
-    await renderBooking(verifiedEvent);
-    await toCode();
-    const code = await codeField();
-    screen.getByRole("heading", { name: DETAILS });
-    type(code, "123456");
-
-    pressEnter(code);
-
-    await atStep(WHEN);
-    expect(calls.verifyCode).toHaveBeenCalledOnce();
-    expect(calls.sendCode).toHaveBeenCalledOnce();
-  });
-
-  it("asks again for an address edited after its code was sent", async () => {
-    await renderBooking(verifiedEvent);
-    await toCode();
-
-    type(emailField(), ADA);
-
-    await waitFor(() => {
-      expect(queryCode()).toBeNull();
-    });
-    press("Next");
-    await codeField();
-    expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
-    await verifyCode();
-    await atStep(WHEN);
-    expect(calls.verifyCode.mock.calls).toEqual([
-      [{ slug: SLUG, email: ADA, code: "123456" }],
-    ]);
-  });
-
-  it("checks what was edited beside the code before moving on", async () => {
-    await renderBooking(
-      publicEventFixture({
-        form: [studentNumber({ required: true })],
-        teams: [],
-        verifyEmail: true,
-      })
-    );
-    type(question("textbox", "Student number"), "A0123456X");
-    await toCode();
-    type(screen.getByLabelText("Name"), "");
-    type(question("textbox", "Student number"), "");
+    expectEmailAlone();
 
     await verifyCode();
 
-    await screen.findByText("Enter your name");
-    await screen.findByText("Answer this question");
-    screen.getByRole("heading", { name: DETAILS });
-  });
-
-  it("shows that the code is on its way", async () => {
-    const sending = Promise.withResolvers<void>();
-    calls.sendCode.mockReturnValue(sending.promise);
-    await renderBooking(verifiedEvent);
-    fillDetails();
-    const button = screen.getByRole("button", { name: "Next" });
-
-    press("Next");
-
     await waitFor(() => {
-      expect(calls.sendCode).toHaveBeenCalledOnce();
-      expect(
-        button.hasAttribute("disabled") ||
-          button.getAttribute("aria-disabled") === "true" ||
-          button.getAttribute("aria-busy") === "true"
-      ).toBe(true);
+      expect(document.activeElement).toBe(nameField());
     });
-    screen.getByRole("heading", { name: DETAILS });
-
-    act(() => {
-      sending.resolve();
-    });
-    await codeField();
-  });
-
-  it("sends no code while the details have problems", async () => {
-    await renderBooking(
-      publicEventFixture({
-        form: [studentNumber({ required: true })],
-        teams: [],
-        verifyEmail: true,
-      })
-    );
-    fillDetails();
-
-    press("Next");
-
-    await screen.findByText("Answer this question");
-    expect(calls.sendCode).not.toHaveBeenCalled();
-  });
-
-  it("moves on with a right code and books with its proof", async () => {
-    await renderBooking(verifiedEvent);
-
-    await verify(WHEN);
-
     expect(calls.verifyCode.mock.calls).toEqual([
       [{ slug: SLUG, email: GRACE, code: "123456" }],
     ]);
-    await waitFor(() => {
-      expect(document.activeElement).toBe(
-        screen.getByRole("heading", { name: WHEN })
-      );
-    });
+    screen.getByRole("heading", { name: DETAILS });
+    expect(emailField()).toHaveProperty("value", GRACE);
+    type(nameField(), "Grace Hopper");
+    type(question("textbox", "Student number"), "A0123456X");
+    await nextTo("About you");
+    await nextTo(WHEN);
     await pickTen();
     await book();
     await waitFor(() => {
@@ -226,18 +119,47 @@ describe("verifying a guest's email", () => {
         email: GRACE,
         teamIds: [],
         slotStarts: [TEN],
-        answers: [],
+        answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
         proof: "proof-1",
       });
     });
+    expect(calls.sendCode).toHaveBeenCalledOnce();
   });
 
-  it("goes on to the first section", async () => {
-    await renderBooking(withForm);
+  it("sends no code to an invalid email", async () => {
+    await renderBooking(verifiedEvent);
+    type(emailField(), "grace@");
 
-    await verify("About you");
+    press("Continue");
 
-    expect(currentStep()).toBe("About you");
+    await waitFor(() => {
+      expect(emailField().getAttribute("aria-invalid")).toBe("true");
+    });
+    expect(calls.sendCode).not.toHaveBeenCalled();
+    expectEmailAlone();
+  });
+
+  it("verifies on Enter in the code, sending no other code", async () => {
+    await renderBooking(verifiedEvent);
+    await toCode();
+    const code = await codeField();
+    type(code, "123456");
+
+    pressEnter(code);
+
+    await screen.findByLabelText("Name");
+    expect(calls.verifyCode).toHaveBeenCalledOnce();
+    expect(calls.sendCode).toHaveBeenCalledOnce();
+  });
+
+  it("does not go on without a name", async () => {
+    await renderBooking(verifiedEvent);
+    await verifyEmail();
+
+    press("Next");
+
+    await screen.findByText("Enter your name");
+    screen.getByRole("heading", { name: DETAILS });
   });
 
   it("says when a code is wrong, and takes another", async () => {
@@ -250,27 +172,10 @@ describe("verifying a guest's email", () => {
     await verifyCode("000000");
 
     await screen.findByText("That code is not right");
-    screen.getByRole("heading", { name: DETAILS });
+    expectEmailAlone();
 
     await verifyCode();
-    await atStep(WHEN);
-  });
-
-  it("says beside the email that its address has booked", async () => {
-    calls.verifyCode.mockRejectedValueOnce(refusal("CONFLICT", ALREADY_BOOKED));
-    await renderBooking(verifiedEvent);
-    await toCode();
-
-    await verifyCode();
-
-    await atStep(DETAILS);
-    await expectEmailRefused(ALREADY_BOOKED);
-    expect(emailField()).toHaveProperty("value", GRACE);
-
-    type(emailField(), ADA);
-    press("Next");
-    await codeField();
-    expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
+    await screen.findByLabelText("Name");
   });
 
   it("sends a new code when asked", async () => {
@@ -286,88 +191,129 @@ describe("verifying a guest's email", () => {
     ]);
   });
 
-  it("says when a new code cannot be sent", async () => {
-    await renderBooking(verifiedEvent);
-    await toCode();
-    calls.sendCode.mockRejectedValueOnce(
-      refusal("TOO_MANY_REQUESTS", "Too many tries; wait a minute")
-    );
-
-    press("Send a new code");
-
-    await screen.findByText("Too many tries; wait a minute");
-    await codeField();
-    expect(screen.queryByText("We sent a new code.")).toBeNull();
-  });
-
-  it("asks once per address", async () => {
-    await renderBooking(verifiedEvent);
-    await verify(WHEN);
-
-    await backTo(DETAILS);
-    await nextTo(WHEN);
-    expect(calls.sendCode).toHaveBeenCalledOnce();
-
-    await backTo(DETAILS);
-    calls.verifyCode.mockResolvedValue({ draft: null, proof: "proof-2" });
-    type(emailField(), ADA);
-    press("Next");
-    await codeField();
-    expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
-    await verifyCode();
-    await atStep(WHEN);
-    await pickTen();
-    await book();
-
-    await waitFor(() => {
-      expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
-        email: ADA,
-        proof: "proof-2",
-      });
-    });
-  });
-
   it("says beside the email when its address is not allowed", async () => {
     const message =
       "This event only takes bookings from certain email addresses";
     calls.sendCode.mockRejectedValueOnce(refusal("FORBIDDEN", message));
     await renderBooking(verifiedEvent);
-    fillDetails();
+    type(emailField(), GRACE);
 
-    press("Next");
+    press("Continue");
 
-    await screen.findByText(message);
-    expect(emailField().getAttribute("aria-invalid")).toBe("true");
-    screen.getByRole("heading", { name: DETAILS });
+    await expectEmailRefused(message);
+    expectEmailAlone();
 
-    type(emailField(), ADA);
-    press("Next");
+    await toCode(ADA);
+  });
+
+  it("says beside the email that its address has booked", async () => {
+    const message = "This email has already booked; use the link we sent to it";
+    calls.verifyCode.mockRejectedValueOnce(refusal("CONFLICT", message));
+    await renderBooking(verifiedEvent);
+    await toCode();
+
+    await verifyCode();
+
+    await expectEmailRefused(message);
+    expectEmailAlone();
+
+    await toCode(ADA);
+    expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
+  });
+
+  it("alerts when the code cannot be sent", async () => {
+    calls.sendCode.mockRejectedValueOnce(
+      refusal("TOO_MANY_REQUESTS", TOO_MANY)
+    );
+    await renderBooking(verifiedEvent);
+    type(emailField(), GRACE);
+
+    press("Continue");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(TOO_MANY);
+    expect(emailField().getAttribute("aria-invalid")).not.toBe("true");
+
+    press("Continue");
     await codeField();
   });
 
-  it("alerts on the details when the code cannot be sent", async () => {
-    calls.sendCode.mockRejectedValueOnce(
-      refusal("TOO_MANY_REQUESTS", "Too many tries; wait a minute")
-    );
+  it("ignores the answer to a code once its address has been edited", async () => {
+    const checking = Promise.withResolvers<unknown>();
+    calls.verifyCode.mockReturnValueOnce(checking.promise);
     await renderBooking(verifiedEvent);
-    fillDetails();
+    await toCode();
+    await verifyCode();
+    await waitFor(() => {
+      expect(calls.verifyCode).toHaveBeenCalledOnce();
+    });
 
-    press("Next");
+    type(emailField(), ADA);
+    await act(async () => {
+      checking.resolve({
+        draft: { answers: [], name: "Grace", slotStarts: [], teamIds: [] },
+        proof: "proof-1",
+      });
+      await checking.promise;
+    });
 
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe("Too many tries; wait a minute");
-    expect(emailField().getAttribute("aria-invalid")).not.toBe("true");
-    screen.getByRole("heading", { name: DETAILS });
+    expectEmailAlone();
+    expect(screen.queryByRole("region", { name: DRAFT_OFFER })).toBeNull();
+    expect(emailField()).toHaveProperty("value", ADA);
 
-    press("Next");
-    await codeField();
+    await toCode(ADA);
+    expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
+  });
+
+  it("hides the rest while the email is another, and keeps what was typed", async () => {
+    await renderBooking(verifiedEvent);
+    await verifyEmail();
+    type(nameField(), "Grace Hopper");
+    type(question("textbox", "Student number"), "A0123456X");
+    await nextTo("About you");
+    await backTo(DETAILS);
+
+    type(emailField(), ADA);
+
+    await waitFor(expectEmailAlone);
+
+    type(emailField(), GRACE);
+
+    expect(await screen.findByLabelText("Name")).toHaveProperty(
+      "value",
+      "Grace Hopper"
+    );
+    expect(question("textbox", "Student number")).toHaveProperty(
+      "value",
+      "A0123456X"
+    );
+    await nextTo("About you");
+    expect(calls.sendCode).toHaveBeenCalledOnce();
+
+    await backTo(DETAILS);
+    calls.verifyCode.mockResolvedValue({ draft: null, proof: "proof-2" });
+    await verifyEmail(ADA);
+    await nextTo("About you");
+    await nextTo(WHEN);
+    await pickTen();
+    await book();
+    await waitFor(() => {
+      expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
+        answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
+        email: ADA,
+        name: "Grace Hopper",
+        proof: "proof-2",
+      });
+    });
   });
 
   it("verifies again when the booking is refused, keeping the rest", async () => {
     calls.submit.mockRejectedValueOnce(refusal("FORBIDDEN", VERIFY_FIRST));
-    await renderBooking(withForm);
+    await renderBooking(verifiedEvent);
+    await verifyEmail();
+    type(nameField(), "Grace Hopper");
     type(question("textbox", "Student number"), "A0123456X");
-    await verify("About you");
+    await nextTo("About you");
     type(question("textbox", "Why robotics?"), "Robots");
     await nextTo(WHEN);
     await pickTen();
@@ -376,13 +322,14 @@ describe("verifying a guest's email", () => {
 
     await atStep(DETAILS);
     await expectEmailRefused(VERIFY_FIRST);
+    expectEmailAlone();
 
     calls.verifyCode.mockResolvedValue({ draft: null, proof: "proof-2" });
-    press("Next");
-    await codeField();
-    expect(calls.sendCode).toHaveBeenCalledTimes(2);
+    press("Continue");
     await verifyCode();
-    await atStep("About you");
+    await screen.findByLabelText("Name");
+    expect(calls.sendCode).toHaveBeenCalledTimes(2);
+    await nextTo("About you");
     await nextTo(WHEN);
     await book();
 

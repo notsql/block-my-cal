@@ -4,12 +4,13 @@ import type { ReactNode } from "react";
 import { useId } from "react";
 
 import { FormMessage } from "@/components/booking/form-message";
+import { InlineShade } from "@/components/form/inline-shade";
 
 import { EditButton } from "./edit-button";
 import { POINTED_TEXT } from "./pointed-piece";
 import type { Builder } from "./use-form-builder";
 
-// A message for guests, which opens to be edited, or a box like an empty input to add one.
+// A message for guests, which opens to be edited, or a line of placeholder text to write one in.
 export const MessageBlock = ({
   addLabel,
   builder,
@@ -26,7 +27,7 @@ export const MessageBlock = ({
   builder: Builder;
   // For the button that edits it, which covers the whole block.
   buttonClassName?: string;
-  // Above the box that adds one, where nothing else on the page names it.
+  // Above the line that adds one, where nothing else on the page names it.
   caption?: string;
   // Its editor.
   children: ReactNode;
@@ -35,7 +36,7 @@ export const MessageBlock = ({
   message: string;
   // What its edit button says it edits.
   name: string;
-  // What to write, in the box that adds one.
+  // What to write, on the line that adds one.
   placeholder: string;
 }) => {
   const descriptionId = useId();
@@ -53,17 +54,19 @@ export const MessageBlock = ({
         {caption === undefined ? null : (
           <p className="text-sm font-medium">{caption}</p>
         )}
-        <Button
-          aria-describedby={descriptionId}
-          aria-label={addLabel}
-          className="border-input text-muted-foreground hover:text-muted-foreground h-auto min-h-24 w-full cursor-text items-start justify-start py-2 text-left text-base font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0 md:min-h-20 md:text-sm"
-          id={editorId}
-          onClick={add}
-          type="button"
-          variant="outline"
-        >
-          <span id={descriptionId}>{placeholder}</span>
-        </Button>
+        <InlineShade>
+          <Button
+            aria-describedby={descriptionId}
+            aria-label={addLabel}
+            className="text-muted-foreground hover:text-muted-foreground h-auto min-h-9 w-full cursor-text justify-start rounded-sm border-0 px-0 py-1.75 text-left text-base font-normal whitespace-normal hover:bg-transparent active:not-aria-[haspopup]:translate-y-0"
+            id={editorId}
+            onClick={add}
+            type="button"
+            variant="ghost"
+          >
+            <span id={descriptionId}>{placeholder}</span>
+          </Button>
+        </InlineShade>
       </div>
     );
   }

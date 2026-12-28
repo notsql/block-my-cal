@@ -8,10 +8,10 @@ import { SortMenu } from "./sort-menu";
 import type { useGuestSelection } from "./use-guest-selection";
 import { ViewToggle } from "./view-toggle";
 
-// Under the event bar, which is taller below md, where its tabs have a row of their own. The
-// padding is taken back by the margins, so the row sits where it did before it stuck.
-const STUCK_ROW =
-  "bg-ground sticky top-23.25 z-25 -mx-5 -mt-4 -mb-2 px-5 py-2 sm:-mx-8 sm:px-8 md:top-14.25";
+// White to the screen's edges, running on into the guests or calendar below.
+const BAND = "bg-card -mx-5 px-5 sm:-mx-8 sm:px-8";
+// Under the event bar, which is taller below md, where its tabs have a row of their own.
+const STUCK_ROW = "sticky top-23.25 z-25 md:top-14.25";
 
 // The narrow schedule's controls: search across the width, then
 // filter and sort menus with the view on the right. Sorting orders the list, so the calendar
@@ -53,13 +53,14 @@ export const ScheduleTools = ({
 
   return (
     <>
-      <div className="flex">
+      <div className={cn(BAND, "flex border-t pt-4 pb-1")}>
         <GuestSearch keepOpen onQueryChange={onQueryChange} query={query} />
       </div>
       <div
         className={cn(
-          "flex items-center gap-2",
-          selection.selecting ? STUCK_ROW : "-mt-2"
+          BAND,
+          "-mt-4 flex items-center gap-2 border-b py-2",
+          selection.selecting && STUCK_ROW
         )}
       >
         <FilterMenu

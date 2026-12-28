@@ -1,6 +1,12 @@
 import type { GuestDraft } from "@bmc/models/guest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
 
@@ -12,6 +18,7 @@ import {
 } from "../../../../components/booking/form-fixture";
 import {
   calls,
+  NEW_TOKEN,
   refusal,
   resetCalls,
 } from "../../../../components/booking/guest-orpc-mock";
@@ -23,14 +30,15 @@ import {
 } from "../../../../components/booking/public-event-fixture";
 import {
   isChecked,
+  queryQuestion,
   question,
 } from "../../../../components/booking/question-queries";
 import {
   atStep,
   backTo,
   book,
-  codeField,
   emailField,
+  expectEmailRefused,
   fillDetails,
   nextTo,
   pickTen,
@@ -40,8 +48,10 @@ import {
   TEN_LABEL,
   type,
   verifyCode,
+  verifyEmail,
   WHEN,
   WHO,
+  waitForSent,
 } from "./booking-flow";
 
 vi.mock(
@@ -55,17 +65,21 @@ vi.mock("@/lib/local-time-zone", () => ({
 }));
 
 const GRACE = "grace@example.com";
+const ADA = "ada@example.com";
 const HALF_TEN = new Date("2027-01-09T02:30:00Z");
 const DETAILS = "Your details";
-const SAVE = "Save for later";
-const SAVED =
-  "Saved. We've emailed you a link. Enter a code sent to grace@example.com to carry on, on any device.";
-const CONTINUE = "Continue a saved draft";
-const NOT_FOUND = "We couldn't find a draft for this email";
-const USE_DRAFT = "Use saved draft";
-const KEEP_TYPED = "Keep what I've typed";
-const NONE_FREE = "No times are free right now";
-const EMAIL_NAME = /email/iu;
+const SAVED = "Draft saved. Open this link again to carry on, on any device.";
+const OFFER = "You have a saved draft";
+const RESUME = "Continue where I left off";
+const START_NEW = "Start a new one";
+const VERIFY_FIRST = "Verify your email first";
+const ANY_DRAFT = /draft|save/iu;
+
+// A save goes 2 seconds after the last change, and 20 seconds after the save before it. The
+// clock also runs by itself while a test waits, so these keep well clear of both.
+const SETTLED = 2500;
+const NEXT_SAVE = 21_000;
+const LONG_AFTER = 60_000;
 
 const draftFixture = (overrides: Partial<GuestDraft> = {}): GuestDraft => ({
   answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
@@ -76,68 +90,116 @@ const draftFixture = (overrides: Partial<GuestDraft> = {}): GuestDraft => ({
 });
 
 const eventWith = (overrides: Partial<PublicEvent> = {}) =>
-  publicEventFixture({ form: [studentNumber()], teams: [], ...overrides });
+  publicEventFixture({
+    form: [studentNumber()],
+    teams: [],
+    verifyEmail: true,
+    ...overrides,
+  });
 
-const answerDraft = (draft: GuestDraft | null) => {
-  calls.verifyCode.mockResolvedValue({ draft, proof: "proof-1" });
+const answerDraft = (draft: GuestDraft | null, proof = "proof-1") => {
+  calls.verifyCode.mockResolvedValue({ draft, proof });
 };
 
-const toTimes = async () => {
-  fillDetails();
-  await nextTo(WHEN);
+const pass = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
 };
+
+const setVisibility = (state: "hidden" | "visible") => {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: state,
+  });
+  fireEvent(document, new Event("visibilitychange", { bubbles: true }));
+};
+
+const typeName = (name = "Grace Hopper") => {
+  type(screen.getByLabelText("Name"), name);
+};
+
+const saves = () => calls.saveDraft.mock.calls.map(([input]) => input);
+
+const waitForOffer = async () =>
+  await screen.findByRole("region", { name: OFFER });
 
 const isPicked = async () =>
   (await screen.findByRole("button", { name: TEN_LABEL })).getAttribute(
     "aria-pressed"
   ) === "true";
 
-// Opens the section for going back to a draft, which has an email field of its own and a
-// "Send code" button, then enters the code.
-const continueDraft = async () => {
-  const main = emailField();
-  press(CONTINUE);
-  const own = await waitFor(() => {
-    const found = screen
-      .getAllByRole("textbox", { name: EMAIL_NAME })
-      .find((field) => field !== main);
-
-    if (found === undefined) {
-      throw new Error("The draft section has no email field of its own");
-    }
-
-    return found;
+beforeEach(() => {
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+      "Date",
+    ],
   });
-  type(own, GRACE);
-  press("Send code");
-  await verifyCode();
-};
+  resetCalls();
+  answerDraft(null);
+});
 
-describe("saving a booking for later", () => {
-  beforeEach(() => {
-    resetCalls();
-    answerDraft(null);
-  });
+afterEach(() => {
+  Reflect.deleteProperty(document, "visibilityState");
+  vi.useRealTimers();
+});
 
-  it("proves the address on the spot, saves, and saves again at once", async () => {
-    await renderBooking(eventWith());
-    type(question("textbox", "Student number"), "A0123456X");
-    await toTimes();
-    await pickTen();
+it("has no drafts where emails are not verified", async () => {
+  await renderBooking(eventWith({ verifyEmail: false }), []);
+  expect(screen.queryByRole("button", { name: ANY_DRAFT })).toBeNull();
+  type(question("textbox", "Student number"), "A0123456X");
+  fillDetails();
 
-    press(SAVE);
+  await nextTo(WHEN);
+  await screen.findByText("No times are free right now", { exact: false });
+  await pass(LONG_AFTER);
+  setVisibility("hidden");
 
-    await codeField();
-    screen.getByRole("heading", { name: WHEN });
-    expect(calls.sendCode.mock.calls).toEqual([
-      [{ slug: SLUG, email: GRACE, forDraft: true }],
-    ]);
-    expect(calls.saveDraft).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: ANY_DRAFT })).toBeNull();
+  expect(screen.queryByText(ANY_DRAFT)).toBeNull();
+  expect(calls.sendCode).not.toHaveBeenCalled();
+  expect(calls.verifyCode).not.toHaveBeenCalled();
+  expect(calls.saveDraft).not.toHaveBeenCalled();
+});
 
+describe("coming back to a saved draft", () => {
+  const verifyToOffer = async () => {
+    type(emailField(), GRACE);
+    press("Continue");
     await verifyCode();
 
-    await screen.findByText(SAVED);
-    const saved = {
+    return await waitForOffer();
+  };
+
+  it("asks first, then fills in everything and goes to the times", async () => {
+    answerDraft(draftFixture());
+    await renderBooking(eventWith());
+
+    const offer = await verifyToOffer();
+
+    within(offer).getByRole("button", { name: START_NEW });
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    expect(queryQuestion("textbox", "Student number")).toBeNull();
+    await pass(LONG_AFTER);
+    setVisibility("hidden");
+    setVisibility("visible");
+    expect(calls.saveDraft).not.toHaveBeenCalled();
+
+    press(RESUME);
+
+    await atStep(WHEN);
+    expect(await isPicked()).toBe(true);
+    // It is what is saved already.
+    await pass(LONG_AFTER);
+    expect(calls.saveDraft).not.toHaveBeenCalled();
+    await book();
+    await waitForSent();
+    expect(calls.submit.mock.calls[0]?.[0]).toEqual({
       answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
       email: GRACE,
       name: "Grace Hopper",
@@ -145,124 +207,8 @@ describe("saving a booking for later", () => {
       slotStarts: [TEN],
       slug: SLUG,
       teamIds: [],
-    };
-    expect(calls.saveDraft.mock.calls).toEqual([[saved]]);
-    screen.getByRole("heading", { name: WHEN });
-
-    // Still the guest's to edit.
-    await pickTen();
-    press(SAVE);
-
-    await waitFor(() => {
-      expect(calls.saveDraft.mock.calls[1]).toEqual([
-        { ...saved, slotStarts: [] },
-      ]);
     });
     expect(calls.sendCode).toHaveBeenCalledOnce();
-    expect(calls.submit).not.toHaveBeenCalled();
-  });
-
-  it("asks for no second code from an address already verified", async () => {
-    await renderBooking(eventWith({ verifyEmail: true }));
-    fillDetails();
-    press("Next");
-    await verifyCode();
-    await atStep(WHEN);
-
-    press(SAVE);
-
-    await screen.findByText(SAVED);
-    expect(calls.sendCode).toHaveBeenCalledOnce();
-    expect(calls.saveDraft.mock.calls[0]?.[0]).toMatchObject({
-      proof: "proof-1",
-    });
-  });
-
-  it("works when no time is free", async () => {
-    await renderBooking(eventWith(), []);
-    await toTimes();
-    await screen.findByText(NONE_FREE, { exact: false });
-
-    press(SAVE);
-    await verifyCode();
-
-    await screen.findByText(SAVED);
-    expect(calls.saveDraft.mock.calls[0]?.[0]).toMatchObject({
-      slotStarts: [],
-    });
-  });
-
-  it("keeps the picks that are not on offer now", async () => {
-    await renderBooking(publicEventFixture());
-    calls.slots.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
-      Promise.resolve(teamIds.length > 1 ? [TEN] : [TEN, HALF_TEN])
-    );
-    fillDetails();
-    await nextTo(WHO);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Software" }));
-    await nextTo(WHEN);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sat 09/01, pick all" })
-    );
-    await backTo(WHO);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mechanical" }));
-    await nextTo(WHEN);
-    await screen.findByRole("button", { name: TEN_LABEL });
-
-    press(SAVE);
-    await verifyCode();
-
-    await screen.findByText(SAVED);
-    const saved = calls.saveDraft.mock.calls[0]?.[0];
-    expect(
-      new Set(saved.slotStarts.map((start: Date) => start.getTime()))
-    ).toEqual(new Set([TEN.getTime(), HALF_TEN.getTime()]));
-    expect(new Set(saved.teamIds)).toEqual(new Set([MECHANICAL, SOFTWARE]));
-  });
-
-  it("says when it could not save", async () => {
-    calls.saveDraft.mockRejectedValueOnce(
-      refusal("TOO_MANY_REQUESTS", "Too many tries; wait a minute")
-    );
-    await renderBooking(eventWith());
-    await toTimes();
-
-    press(SAVE);
-    await verifyCode();
-
-    await screen.findByText("Too many tries; wait a minute");
-    expect(screen.queryByText(SAVED)).toBeNull();
-  });
-});
-
-describe("carrying on with a saved draft", () => {
-  beforeEach(() => {
-    resetCalls();
-  });
-
-  it("fills in everything and goes to the times, ready to book", async () => {
-    answerDraft(draftFixture());
-    await renderBooking(eventWith({ verifyEmail: true }));
-
-    await continueDraft();
-
-    await atStep(WHEN);
-    expect(calls.sendCode.mock.calls).toEqual([
-      [{ slug: SLUG, email: GRACE, forDraft: true }],
-    ]);
-    expect(await isPicked()).toBe(true);
-    await book();
-    await waitFor(() => {
-      expect(calls.submit.mock.calls[0]?.[0]).toEqual({
-        answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
-        email: GRACE,
-        name: "Grace Hopper",
-        proof: "proof-1",
-        slotStarts: [TEN],
-        slug: SLUG,
-        teamIds: [],
-      });
-    });
   });
 
   it("goes to the first step with something required left, without answers that no longer fit", async () => {
@@ -285,8 +231,9 @@ describe("carrying on with a saved draft", () => {
         ],
       })
     );
+    await verifyToOffer();
 
-    await continueDraft();
+    press(RESUME);
 
     await atStep("About you");
     expect(screen.getAllByRole("radio").some(isChecked)).toBe(false);
@@ -298,90 +245,304 @@ describe("carrying on with a saved draft", () => {
     );
   });
 
-  it("keeps what is typed, and the proof, when there is none", async () => {
-    answerDraft(null);
-    await renderBooking(eventWith({ verifyEmail: true }));
-    fillDetails();
-    type(question("textbox", "Student number"), "B7654321Y");
+  it("starts a new one with none of the draft in it", async () => {
+    answerDraft(draftFixture());
+    await renderBooking(eventWith());
+    await verifyToOffer();
 
-    await continueDraft();
+    press(START_NEW);
 
-    await screen.findByText(NOT_FOUND, { exact: false });
-    expect(screen.getByLabelText("Name")).toHaveProperty(
+    expect(await screen.findByLabelText("Name")).toHaveProperty("value", "");
+    expect(question("textbox", "Student number")).toHaveProperty("value", "");
+    expect(screen.queryByRole("region", { name: OFFER })).toBeNull();
+    typeName("Grace Murray");
+    await pass(SETTLED);
+    expect(saves()).toEqual([
+      {
+        answers: [],
+        email: GRACE,
+        name: "Grace Murray",
+        proof: "proof-1",
+        slotStarts: [],
+        slug: SLUG,
+        teamIds: [],
+      },
+    ]);
+    await nextTo(WHEN);
+    expect(await isPicked()).toBe(false);
+  });
+});
+
+describe("saving a draft by itself", () => {
+  it("saves each change from any step, spaced out, and says so", async () => {
+    await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+    type(question("textbox", "Student number"), "A0123456X");
+
+    await pass(1000);
+    expect(calls.saveDraft).not.toHaveBeenCalled();
+    await pass(1500);
+
+    const first = {
+      answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
+      email: GRACE,
+      name: "Grace Hopper",
+      proof: "proof-1",
+      slotStarts: [],
+      slug: SLUG,
+      teamIds: [],
+    };
+    expect(saves()).toEqual([first]);
+    const news = await screen.findByText(SAVED);
+    expect(news.closest("[role=status]")).not.toBeNull();
+
+    typeName("Grace");
+    expect(screen.queryByText(SAVED)).toBeNull();
+    await pass(10_000);
+    typeName("Grace Murray");
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+    await pass(11_000);
+    const second = { ...first, name: "Grace Murray" };
+    expect(saves()).toEqual([first, second]);
+
+    await nextTo(WHEN);
+    await screen.findByText(SAVED);
+    await pickTen();
+    expect(screen.queryByText(SAVED)).toBeNull();
+    await pass(NEXT_SAVE);
+    expect(saves()).toEqual([first, second, { ...second, slotStarts: [TEN] }]);
+
+    // Nothing has changed since.
+    await pass(LONG_AFTER);
+    setVisibility("hidden");
+    expect(calls.saveDraft).toHaveBeenCalledTimes(3);
+    expect(calls.sendCode).toHaveBeenCalledOnce();
+  });
+
+  it("saves nothing while only the email is filled in", async () => {
+    // One team is chosen for the guest.
+    await renderBooking(
+      eventWith({ teams: [{ id: SOFTWARE, name: "Software" }] })
+    );
+    await verifyEmail();
+
+    await pass(LONG_AFTER);
+    setVisibility("hidden");
+
+    expect(calls.saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("keeps the picks that are not on offer now", async () => {
+    await renderBooking(publicEventFixture({ verifyEmail: true }));
+    calls.slots.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
+      Promise.resolve(teamIds.length > 1 ? [TEN] : [TEN, HALF_TEN])
+    );
+    await verifyEmail();
+    typeName();
+    await nextTo(WHO);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Software" }));
+    await nextTo(WHEN);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sat 09/01, pick all" })
+    );
+    await backTo(WHO);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mechanical" }));
+    await nextTo(WHEN);
+    await screen.findByRole("button", { name: TEN_LABEL });
+
+    await pass(NEXT_SAVE);
+
+    const saved = saves().at(-1);
+    expect(
+      new Set(saved?.slotStarts.map((start: Date) => start.getTime()))
+    ).toEqual(new Set([TEN.getTime(), HALF_TEN.getTime()]));
+    expect(new Set(saved?.teamIds)).toEqual(new Set([MECHANICAL, SOFTWARE]));
+  });
+
+  it("saves at once when the page is hidden", async () => {
+    await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+    await pass(SETTLED);
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+    typeName("Grace Murray");
+
+    setVisibility("hidden");
+
+    await waitFor(() => {
+      expect(calls.saveDraft).toHaveBeenCalledTimes(2);
+    });
+    expect(saves()[1]).toMatchObject({ name: "Grace Murray" });
+  });
+
+  it("never sends two saves at once", async () => {
+    const saving = Promise.withResolvers<unknown>();
+    calls.saveDraft.mockReturnValueOnce(saving.promise);
+    await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+    await pass(SETTLED);
+    typeName("Grace Murray");
+
+    await pass(LONG_AFTER);
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+
+    saving.resolve({});
+    await pass(NEXT_SAVE);
+    expect(saves().map(({ name }) => name)).toEqual([
+      "Grace Hopper",
+      "Grace Murray",
+    ]);
+  });
+
+  it("tries again quietly after a failure, with the latest contents", async () => {
+    calls.saveDraft.mockRejectedValueOnce(
+      refusal("TOO_MANY_REQUESTS", "Too many tries; wait a minute")
+    );
+    await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+    await pass(SETTLED);
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+
+    screen.getByRole("heading", { name: DETAILS });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Too many tries; wait a minute")).toBeNull();
+    expect(screen.queryByText(SAVED)).toBeNull();
+    type(question("textbox", "Student number"), "A0123456X");
+    await pass(10_000);
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+    await pass(11_000);
+
+    expect(calls.saveDraft).toHaveBeenCalledTimes(2);
+    expect(saves()[1]).toMatchObject({
+      answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
+    });
+    await screen.findByText(SAVED);
+  });
+
+  it.each(["CONFLICT", "FORBIDDEN"])(
+    "stops after a %s, leaving the booking to report it",
+    async (code) => {
+      calls.saveDraft.mockRejectedValue(refusal(code, "Not this address"));
+      await renderBooking(eventWith());
+      await verifyEmail();
+      typeName();
+      await pass(SETTLED);
+      expect(calls.saveDraft).toHaveBeenCalledOnce();
+
+      typeName("Grace Murray");
+      await pass(LONG_AFTER);
+
+      expect(calls.saveDraft).toHaveBeenCalledOnce();
+      expect(screen.queryByText("Not this address")).toBeNull();
+      expect(emailField().getAttribute("aria-invalid")).not.toBe("true");
+      await nextTo(WHEN);
+      await pickTen();
+      calls.submit.mockRejectedValueOnce(refusal(code, "Not this address"));
+      await book();
+      await atStep(DETAILS);
+      await expectEmailRefused("Not this address");
+    }
+  );
+
+  it("carries on once verified again, without asking about its own draft", async () => {
+    await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+    await pass(SETTLED);
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+    await nextTo(WHEN);
+    await pickTen();
+    calls.submit.mockRejectedValueOnce(refusal("FORBIDDEN", VERIFY_FIRST));
+    await book();
+    await atStep(DETAILS);
+    await expectEmailRefused(VERIFY_FIRST);
+    answerDraft(draftFixture({ answers: [], slotStarts: [] }), "proof-2");
+
+    press("Continue");
+    await verifyCode();
+
+    expect(await screen.findByLabelText("Name")).toHaveProperty(
       "value",
       "Grace Hopper"
     );
-    expect(question("textbox", "Student number")).toHaveProperty(
-      "value",
-      "B7654321Y"
-    );
-    await nextTo(WHEN);
-    expect(calls.sendCode).toHaveBeenCalledOnce();
-  });
-});
-
-describe("a draft that comes back on verifying to book", () => {
-  beforeEach(() => {
-    resetCalls();
-    answerDraft(draftFixture());
-  });
-
-  const verifyToBook = async (typed: string) => {
-    await renderBooking(eventWith({ verifyEmail: true }));
-    fillDetails();
-    type(question("textbox", "Student number"), typed);
-    press("Next");
-    await verifyCode();
-  };
-
-  const bookedAnswer = async () => {
-    await book();
-    await waitFor(() => {
-      expect(calls.submit).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("region", { name: OFFER })).toBeNull();
+    typeName("Grace Murray");
+    await pass(NEXT_SAVE);
+    expect(saves().at(-1)).toMatchObject({
+      name: "Grace Murray",
+      proof: "proof-2",
+      slotStarts: [TEN],
     });
+  });
 
-    return calls.submit.mock.calls[0]?.[0].answers[0]?.value;
+  it("saves nothing under an address that is not verified", async () => {
+    await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+
+    type(emailField(), ADA);
+    await pass(LONG_AFTER);
+    setVisibility("hidden");
+    setVisibility("visible");
+    expect(calls.saveDraft).not.toHaveBeenCalled();
+
+    answerDraft(null, "proof-2");
+    await verifyEmail(ADA);
+    typeName("Ada Lovelace");
+    await pass(NEXT_SAVE);
+    expect(saves()).toHaveLength(1);
+    expect(saves()[0]).toMatchObject({
+      email: ADA,
+      name: "Ada Lovelace",
+      proof: "proof-2",
+    });
+  });
+
+  // One save has gone, and the time picked since is still to be saved.
+  const bookWithUnsaved = async () => {
+    const page = await renderBooking(eventWith());
+    await verifyEmail();
+    typeName();
+    await pass(SETTLED);
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+    await nextTo(WHEN);
+    await pickTen();
+    await book();
+    await waitForSent();
+
+    return page;
   };
 
-  it("is filled in when nothing else has been typed", async () => {
-    await verifyToBook("");
+  it("saves nothing during or after a booking", async () => {
+    const booking = Promise.withResolvers<{ token: string }>();
+    calls.submit.mockReturnValueOnce(booking.promise);
+    const { waitForOwnPage } = await bookWithUnsaved();
 
-    await atStep(WHEN);
-    expect(screen.queryByRole("button", { name: USE_DRAFT })).toBeNull();
-    expect(await isPicked()).toBe(true);
-    expect(await bookedAnswer()).toBe("A0123456X");
+    await pass(LONG_AFTER);
+    setVisibility("hidden");
+    setVisibility("visible");
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
+
+    booking.resolve({ token: NEW_TOKEN });
+    await waitForOwnPage();
+    await pass(LONG_AFTER);
+    setVisibility("hidden");
+    expect(calls.saveDraft).toHaveBeenCalledOnce();
   });
 
-  it("never replaces typed answers unasked", async () => {
-    await verifyToBook("B7654321Y");
+  it("saves again once a booking is refused", async () => {
+    calls.submit.mockRejectedValueOnce(
+      refusal("TOO_MANY_REQUESTS", "Too many tries; wait a minute")
+    );
+    await bookWithUnsaved();
+    await screen.findByText("Too many tries; wait a minute");
 
-    fireEvent.click(await screen.findByRole("button", { name: KEEP_TYPED }));
+    await pass(NEXT_SAVE);
 
-    await atStep(WHEN);
-    expect(await isPicked()).toBe(false);
-    await pickTen();
-    expect(await bookedAnswer()).toBe("B7654321Y");
+    expect(calls.saveDraft).toHaveBeenCalledTimes(2);
+    expect(saves()[1]).toMatchObject({ slotStarts: [TEN] });
   });
-
-  it("replaces typed answers when asked to", async () => {
-    await verifyToBook("B7654321Y");
-
-    fireEvent.click(await screen.findByRole("button", { name: USE_DRAFT }));
-
-    await atStep(WHEN);
-    expect(await isPicked()).toBe(true);
-    expect(await bookedAnswer()).toBe("A0123456X");
-  });
-});
-
-it("offers drafts beside the details only", async () => {
-  resetCalls();
-  await renderBooking(eventWith());
-  screen.getByRole("button", { name: CONTINUE });
-  expect(screen.queryByRole("button", { name: SAVE })).toBeNull();
-
-  await toTimes();
-  expect(screen.queryByRole("button", { name: CONTINUE })).toBeNull();
-  screen.getByRole("button", { name: SAVE });
-  expect(screen.queryByRole("heading", { name: DETAILS })).toBeNull();
 });

@@ -1,8 +1,10 @@
+import type { PointerEvent } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useFormat } from "@/components/use-format";
 import { fromZonedClockTime } from "@/lib/zoned-clock-time";
 
+import { BlockHandle } from "./block-handle";
 import { BlockTime } from "./block-time";
 import type { FrameCell, FrameDay, FrameRow } from "./calendar-frame";
 import { CalendarFrame } from "./calendar-frame";
@@ -11,13 +13,18 @@ import { DayHeading } from "./day-heading";
 import type { DayStates } from "./day-state";
 import type { CellHandlers } from "./grid-cell";
 import { GridCell } from "./grid-cell";
+import { daysSwipe } from "./grid-columns";
 import { movedPoint } from "./grid-keys";
 import type { Range } from "./ranges";
-import { intersectRanges, isCovered } from "./ranges";
+import { addRange, intersectRanges, isCovered, removeRange } from "./ranges";
 import { revealCell } from "./reveal-cell";
 import { RowHeading } from "./row-heading";
 import type { Point } from "./use-drag-paint";
 import { useDragPaint } from "./use-drag-paint";
+import { BlockEdge, useResizeBlock } from "./use-resize-block";
+import type { Block } from "./use-selected-block";
+import { useSelectedBlock } from "./use-selected-block";
+import { useTap } from "./use-tap";
 import { useWideTimetable } from "./use-wide-timetable";
 
 const PAINT_ACTIONS = { clear: "clear all day", fill: "mark all day" };
@@ -26,7 +33,8 @@ const PICK_ACTIONS = { clear: "clear", fill: "pick all" };
 
 const pointKey = (point: Point): string => `${point.col}:${point.row}`;
 
-// Paints any time free by default; given `offered`, picks only from those times.
+// Paints any time free by default; given `offered`, picks only from those times. A mouse or pen
+// drags out a box, while a finger taps a block to select it and drags the handles on its edges.
 export const AvailabilityGrid = ({
   blocks,
   cell,
@@ -104,15 +112,92 @@ export const AvailabilityGrid = ({
     },
     [offered, onChange]
   );
-  const paint = useDragPaint({ blocks, onChange: change, spanOf });
+  const paint = useDragPaint({
+    blocks,
+    onChange: change,
+    pansSideways: !wide && daysSwipe(days, { onNextDays, onPreviousDays }),
+    spanOf,
+  });
+  const resize = useResizeBlock({ blocks, onChange: change, spanOf });
+  const tap = useTap();
+  const preview = resize.preview ?? paint.preview;
   const shown =
-    offered === undefined
-      ? paint.preview
-      : intersectRanges(paint.preview, offered);
+    offered === undefined ? preview : intersectRanges(preview, offered);
 
   const runs = spans.map((daySpans) =>
     cellRuns(daySpans.map((span) => isCovered(shown, span)))
   );
+
+  const { deselect, select, selected } = useSelectedBlock(spans, runs);
+
+  // Its block has gone, or its days have.
+  if (selected === null && resize.resizing !== null) {
+    resize.cancel();
+  }
+
+  // Marks a cell, selects the block it is in, or clears that block once it is selected.
+  const tapCell = (point: Point) => {
+    const run = runs[point.col]?.[point.row];
+
+    if (run === undefined) {
+      change(addRange(blocks, spanOf(point)));
+      select(point);
+      return;
+    }
+
+    if (selected?.col !== point.col || selected.run.firstRow !== run.firstRow) {
+      select(point);
+      return;
+    }
+
+    const { col } = point;
+    change(
+      removeRange(blocks, {
+        startsAt: spanOf({ col, row: run.firstRow }).startsAt,
+        endsAt: spanOf({ col, row: run.lastRow }).endsAt,
+      })
+    );
+    deselect();
+  };
+
+  const startResize = (edge: BlockEdge, event: PointerEvent) => {
+    if (selected === null) {
+      return;
+    }
+
+    const { col, run } = selected;
+
+    // Known by the end that stays put, so it is still selected afterwards.
+    select({ col, row: edge === BlockEdge.Start ? run.lastRow : run.firstRow });
+    resize.start(edge, selected, event);
+  };
+
+  const edgeRow = (edge: BlockEdge, block: Block | null) =>
+    edge === BlockEdge.Start ? block?.run.firstRow : block?.run.lastRow;
+
+  const handleAt = (edge: BlockEdge, { col, row }: Point) => {
+    if (selected?.col !== col) {
+      return null;
+    }
+
+    const hasButton = edgeRow(edge, resize.resizing ?? selected) === row;
+    const hasGrip = edgeRow(edge, selected) === row;
+
+    if (!(hasButton || hasGrip)) {
+      return null;
+    }
+
+    return (
+      <BlockHandle
+        atLimit={row === (edge === BlockEdge.Start ? 0 : rows.length - 1)}
+        edge={edge}
+        hasButton={hasButton}
+        hasGrip={hasGrip}
+        isResizing={resize.resizing !== null}
+        onStart={startResize}
+      />
+    );
+  };
 
   // The times of the block that starts at a cell, if one does.
   const blockTimeAt = (point: Point) => {
@@ -185,7 +270,15 @@ export const AvailabilityGrid = ({
         return;
       }
 
-      paint.toggle(point, event);
+      // The keyboard's clicks have no detail.
+      if (event.detail === 0 || !tap.isTouch()) {
+        paint.toggle(point, event);
+        return;
+      }
+
+      if (tap.isTap()) {
+        tapCell(point);
+      }
     },
     onKeyDown: (from, event) => {
       const to = movedPoint(event.key, from, {
@@ -202,8 +295,15 @@ export const AvailabilityGrid = ({
       buttons.current.get(pointKey(to))?.focus();
       revealCell(buttons.current.get(pointKey(to)));
     },
-    onPointerDown: paint.start,
+    onPointerDown: (point, event) => {
+      tap.start(event);
+
+      if (event.pointerType !== "touch") {
+        paint.start(point, event);
+      }
+    },
     onPointerEnter: paint.extend,
+    onPointerMove: tap.follow,
   };
 
   const registerButton =
@@ -239,6 +339,7 @@ export const AvailabilityGrid = ({
   const renderCell = ({ col, day, lines, row, start }: FrameCell) => (
     <GridCell
       blockTime={blockTimeAt({ col, row })}
+      endHandle={handleAt(BlockEdge.End, { col, row })}
       focusable={focused.col === col && focused.row === row}
       free={isCovered(shown, spanOf({ col, row }))}
       handlers={handlers}
@@ -247,6 +348,7 @@ export const AvailabilityGrid = ({
       lines={lines}
       point={{ col, row }}
       ref={registerButton({ col, row })}
+      startHandle={handleAt(BlockEdge.Start, { col, row })}
       tint={tint}
       unavailable={!isOffered({ col, row })}
     />
