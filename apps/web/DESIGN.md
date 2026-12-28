@@ -207,6 +207,7 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 - **Headline** (600, 1.875rem to 2.25rem, 3rem for the closing band; tracking -0.025em; balanced): landing section heads.
 - **Page title** (600, 1.875rem to 2.25rem; tracking -0.02em): app page h1 ("My events"); 1.5rem on the login card.
 - **Title** (600, 1rem to 1.125rem): card titles, event names, role names.
+- **Settings titles** (600, tracking -0.02em on the first): 1.5rem for an event settings page, 1.125rem for each section in it. Sections are split by hairlines, with 0.875rem labels inside, as on Account and Settings.
 - **Body** (400, 1rem, 1.125rem for ledes from sm; leading 1.625; muted slate; pretty wrapping): ledes and descriptions, kept under 42rem.
 - **Label** (500, 0.875rem): buttons, toggles, status lines, form labels.
 - **Time** (500, 0.6875rem to 0.75rem, tabular): slot times, hour labels, legends, date ranges.

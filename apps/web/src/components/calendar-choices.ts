@@ -1,11 +1,10 @@
 import {
   CalendarUnit,
+  MONTHS_PER_YEAR,
   monthName,
   nearestMonth,
   shortMonthName,
 } from "./calendar-view";
-
-const MONTHS_PER_YEAR = 12;
 
 interface CalendarChoice {
   disabled: boolean;

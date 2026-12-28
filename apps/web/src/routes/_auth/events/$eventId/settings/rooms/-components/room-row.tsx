@@ -12,7 +12,14 @@ import { RenameRoomForm } from "./rename-room-form";
 import { RoomActionsMenu } from "./room-actions-menu";
 import type { Room } from "./room-types";
 
-export const RoomRow = ({ room }: { room: Room }) => {
+// Disabled, it only names the room: an online event has no use for it.
+export const RoomRow = ({
+  disabled,
+  room,
+}: {
+  disabled: boolean;
+  room: Room;
+}) => {
   const [renaming, setRenaming] = useState(false);
   const wide = useWideSettings();
   const startRenaming = () => {
@@ -22,10 +29,21 @@ export const RoomRow = ({ room }: { room: Room }) => {
     setRenaming(false);
   };
 
-  if (renaming) {
+  if (renaming && !disabled) {
     return (
       <li className="px-5 py-3 md:px-4">
         <RenameRoomForm onDone={stopRenaming} room={room} />
+      </li>
+    );
+  }
+
+  if (disabled && !wide) {
+    return (
+      <li className="flex min-h-12 items-center justify-between gap-3 pr-3 pl-5">
+        <span className="text-muted-foreground truncate text-sm font-medium">
+          {room.name}
+        </span>
+        <RoomActionsMenu disabled onRename={startRenaming} room={room} />
       </li>
     );
   }
@@ -45,26 +63,48 @@ export const RoomRow = ({ room }: { room: Room }) => {
             className="text-muted-foreground size-4 shrink-0"
           />
         </Link>
-        <RoomActionsMenu onRename={startRenaming} room={room} />
+        <RoomActionsMenu
+          disabled={false}
+          onRename={startRenaming}
+          room={room}
+        />
       </li>
     );
   }
 
   return (
     <li className="flex items-center justify-between gap-3 py-2 pr-2 pl-4">
-      <span className="truncate text-sm font-medium">{room.name}</span>
+      <span
+        className={cn(
+          "truncate text-sm font-medium",
+          disabled && "text-muted-foreground"
+        )}
+      >
+        {room.name}
+      </span>
       <div className="flex shrink-0 gap-1">
-        <Link
-          aria-label={`Set availability for ${room.name}`}
-          className={cn(buttonVariants({ variant: "outline" }))}
-          params={{ eventId: room.eventId, roomId: room.id }}
-          to="/events/$eventId/settings/rooms/$roomId"
-        >
-          Set availability
-        </Link>
+        {disabled ? (
+          <Button
+            aria-label={`Set availability for ${room.name}`}
+            disabled
+            variant="outline"
+          >
+            Set availability
+          </Button>
+        ) : (
+          <Link
+            aria-label={`Set availability for ${room.name}`}
+            className={cn(buttonVariants({ variant: "outline" }))}
+            params={{ eventId: room.eventId, roomId: room.id }}
+            to="/events/$eventId/settings/rooms/$roomId"
+          >
+            Set availability
+          </Link>
+        )}
         <WithTooltip label={`Rename ${room.name}`}>
           <Button
             aria-label={`Rename ${room.name}`}
+            disabled={disabled}
             onClick={startRenaming}
             size="icon"
             variant="ghost"
@@ -72,7 +112,7 @@ export const RoomRow = ({ room }: { room: Room }) => {
             <PencilIcon aria-hidden="true" />
           </Button>
         </WithTooltip>
-        <DeleteRoomButton room={room} />
+        <DeleteRoomButton disabled={disabled} room={room} />
       </div>
     </li>
   );

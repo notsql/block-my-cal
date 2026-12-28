@@ -25,7 +25,7 @@ export const RoomAvailability = ({
         Rooms
       </Link>
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold" id="room-heading">
+        <h2 className="text-2xl font-semibold tracking-tight" id="room-heading">
           {room.name}
         </h2>
         <p className="text-muted-foreground text-sm">

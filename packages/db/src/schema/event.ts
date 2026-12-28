@@ -43,8 +43,8 @@ export const event = pgTable(
     timeZone: text("time_zone").notNull(),
     startsOn: date("starts_on").notNull(),
     endsOn: date("ends_on"),
-    // "HH:mm" in the event's zone: when it opens on its first day and ends on its last. Null
-    // for the whole day, and there is no end time without an end date.
+    // "HH:mm" in the event's zone: its working hours, the same on every day. Null for no limit
+    // on that side.
     startTime: text("start_time"),
     endTime: text("end_time"),
     // When bookings close, in either mode; null for never.

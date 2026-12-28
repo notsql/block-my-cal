@@ -1,22 +1,30 @@
 import { Field, FieldError, FieldLabel } from "@bmc/ui/components/field";
 
-import { DatePicker } from "./date-picker";
+import { DateTrigger } from "./date-trigger";
 import { fieldMessages } from "./field-messages";
 import { useFieldContext } from "./form-context";
 
-export const DateField = ({ label }: { label: string }) => {
-  const field = useFieldContext<string>();
+// A date's button and messages. The Popover around it holds the calendar, which other dates can
+// share, and tells them apart by their buttons' ids: the fields' names.
+export const DateField = ({
+  disabled = false,
+  label,
+}: {
+  disabled?: boolean;
+  label: string;
+}) => {
+  const field = useFieldContext<string | null>();
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;
 
   return (
-    <Field data-invalid={invalid}>
+    <Field data-disabled={disabled} data-invalid={invalid}>
       <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-      <DatePicker
+      <DateTrigger
+        disabled={disabled}
         id={field.name}
         invalid={invalid}
-        onChange={field.handleChange}
-        value={field.state.value}
+        value={field.state.value ?? ""}
       />
       <FieldError errors={messages} />
     </Field>

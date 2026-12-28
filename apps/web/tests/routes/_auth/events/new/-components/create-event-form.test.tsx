@@ -7,8 +7,10 @@ import {
   choose,
   enabledMonths,
   firstWeekday,
+  openList,
   years,
 } from "../../../../../calendar-lists";
+import { click } from "../../../../../click";
 import { follows } from "../../../../../components/booking/question-queries";
 import {
   calendarOf,
@@ -17,9 +19,11 @@ import {
   dayIn,
   isCalendarOpen,
   isInvalid,
+  monthsOf,
   noEndDate,
   openCalendar,
   pickDate,
+  pickDates,
   timeInput,
   typeTime,
   waitForNoCalendar,
@@ -38,8 +42,10 @@ import {
   queryLateChanges,
   typeClosingTime,
 } from "../../../../../components/event-settings/deadline-queries";
+import { isDisabled } from "../../../../../is-disabled";
 import { renderWithPreferences } from "../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../render-with-router";
+import { stubPhone } from "../../../../../stub-phone";
 
 const { create } = vi.hoisted(() => ({ create: vi.fn() }));
 
@@ -76,6 +82,46 @@ const pickDay = async (field: string, day: number) => {
   }
 
   fireEvent.click(button);
+};
+
+const monthNames = (months: HTMLElement[]) =>
+  months.map((month) => month.getAttribute("aria-label"));
+
+const daysIn = (month: HTMLElement) =>
+  within(month)
+    .getAllByRole("button")
+    .map((day) => day.textContent);
+
+const daysUpTo = (last: number) =>
+  Array.from({ length: last }, (_, index) => String(index + 1));
+
+const rightOf = (months: HTMLElement[]): HTMLElement => {
+  const [, right] = months;
+
+  if (right === undefined) {
+    throw new Error("The calendar shows fewer than two months");
+  }
+
+  return right;
+};
+
+const isDayDisabled = (calendar: HTMLElement, day: number): boolean =>
+  dayIn(calendar, day).hasAttribute("disabled");
+
+// A day in March, from a calendar that is open on an earlier month.
+const pickMarchDay = async (day: number) => {
+  await choose("month", "March");
+  fireEvent.click(
+    dayIn(await screen.findByRole("grid", { name: "March 2027" }), day)
+  );
+};
+
+// A start in the month shown, and an end in March.
+const pickDatesToMarch = async (start: number, end: number) => {
+  await pickDate("Start date", start);
+  await calendarOf("Start date");
+  await pickMarchDay(end);
+  await waitForNoCalendar();
 };
 
 // An event that starts on this day of the month shown, with no end date.
@@ -120,6 +166,7 @@ describe("CreateEventForm", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -134,6 +181,8 @@ describe("CreateEventForm", () => {
       "value",
       timeZone
     );
+    expect(timeInput("Start time").value).toBe("09:00");
+    expect(timeInput("End time").value).toBe("18:00");
   });
 
   it("keeps every setting on one page, with the rarer ones behind More settings", async () => {
@@ -148,15 +197,17 @@ describe("CreateEventForm", () => {
     const event = screen.getByRole("group", { name: "Event" });
     const interviews = screen.getByRole("group", { name: "Interviews" });
     const booking = screen.getByRole("group", { name: "Booking" });
+    const hours = within(event).getByRole("group", { name: "Working hours" });
 
     expect(inOrder([event, interviews, booking, more])).toBe(true);
     expect(
       inOrder([
         within(event).getByLabelText("Event name"),
         within(event).getByRole("button", { name: "Start date" }),
-        within(event).getByLabelText("Start time"),
         within(event).getByRole("button", { name: "End date" }),
-        within(event).getByLabelText("End time"),
+        within(event).getByRole("checkbox", { name: "No end date" }),
+        within(hours).getByLabelText("Start time"),
+        within(hours).getByLabelText("End time"),
         within(interviews).getByRole("group", { name: "Interview length" }),
         within(interviews).getByRole("group", { name: "Format" }),
         within(booking).getByRole("group", { name: "Who can book" }),
@@ -229,39 +280,221 @@ describe("CreateEventForm", () => {
   });
 
   describe("the start and end", () => {
-    it("opens the end's calendar once a start is picked, on its month and not before it", async () => {
+    it("picks the start and then the end in one calendar, whose months stay put", async () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
 
       await openCalendar("Start date");
-      await choose("month", "February");
-      await pickDate("Start date", 15);
+      const months = await monthsOf("Start date");
+      expect(monthNames(months)).toEqual(["January 2027", "February 2027"]);
+      expect(months.map(daysIn)).toEqual([daysUpTo(31), daysUpTo(28)]);
+      fireEvent.click(dayIn(rightOf(months), 15));
 
-      const calendar = await calendarOf("End date");
-      expect(isCalendarOpen("Start date")).toBe(false);
-      expect(screen.getByRole("grid", { name: "February 2027" })).toBe(
-        calendar
-      );
-      expect(dayIn(calendar, 14).hasAttribute("disabled")).toBe(true);
-      expect(dayIn(calendar, 15).hasAttribute("disabled")).toBe(false);
+      await waitFor(() => {
+        expect(dateButton("Start date").textContent).toBe("15/02/2027");
+      });
+      const after = await monthsOf("Start date");
+      expect(isCalendarOpen("End date")).toBe(false);
+      expect(monthNames(after)).toEqual(["January 2027", "February 2027"]);
+      expect(isDayDisabled(rightOf(after), 14)).toBe(true);
+      expect(isDayDisabled(rightOf(after), 15)).toBe(false);
 
-      await pickDate("End date", 18);
+      fireEvent.click(dayIn(rightOf(after), 18));
+      await waitForNoCalendar();
+      await waitFor(() => {
+        expect(document.activeElement).toBe(dateButton("Start date"));
+      });
+      expect(isCalendarOpen("End date")).toBe(false);
+      pressCreate();
+
+      expect(await created()).toMatchObject({
+        endTime: "18:00",
+        endsOn: "2027-02-18",
+        startTime: "09:00",
+        startsOn: "2027-02-15",
+      });
+    });
+
+    it("ends on the day it starts when that day is picked twice", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+
+      await pickDates(20, 20);
+      pressCreate();
+
+      expect(await created()).toMatchObject({
+        endsOn: "2027-01-20",
+        startsOn: "2027-01-20",
+      });
+    });
+
+    it("begins with the start again each time Start date is opened", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+      await pickDate("Start date", 20);
+      await calendarOf("Start date");
+      await closeWithEscape();
+
+      const calendar = await openCalendar("Start date");
+      expect(isDayDisabled(calendar, 11)).toBe(false);
+      await pickDates(11, 13);
+      pressCreate();
+
+      expect(await created()).toMatchObject({
+        endsOn: "2027-01-13",
+        startsOn: "2027-01-11",
+      });
+    });
+
+    it("changes only the end from End date, with the end's month on the right", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+      await pickDatesToMarch(20, 3);
+
+      await openCalendar("End date");
+      const months = await monthsOf("End date");
+      expect(monthNames(months)).toEqual(["February 2027", "March 2027"]);
+      fireEvent.click(dayIn(rightOf(months), 10));
+      await waitForNoCalendar();
+      await waitFor(() => {
+        expect(document.activeElement).toBe(dateButton("End date"));
+      });
+      pressCreate();
+
+      expect(await created()).toMatchObject({
+        endsOn: "2027-03-10",
+        startsOn: "2027-01-20",
+      });
+    });
+
+    it("opens End date on the start's month, on the left, when the end is in it too", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+      await pickDates(20, 24);
+
+      const calendar = await openCalendar("End date");
+
+      expect(monthNames(await monthsOf("End date"))).toEqual([
+        "January 2027",
+        "February 2027",
+      ]);
+      expect(isDayDisabled(calendar, 19)).toBe(true);
+      expect(isDayDisabled(calendar, 20)).toBe(false);
+    });
+
+    it("opens End date on the start's month, on the left, when there is no end", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+      await openCalendar("Start date");
+      fireEvent.click(dayIn(rightOf(await monthsOf("Start date")), 15));
+      await calendarOf("Start date");
+      await closeWithEscape();
+
+      const calendar = await openCalendar("End date");
+
+      expect(monthNames(await monthsOf("End date"))).toEqual([
+        "February 2027",
+        "March 2027",
+      ]);
+      expect(isDayDisabled(calendar, 14)).toBe(true);
+      expect(isDayDisabled(calendar, 15)).toBe(false);
+    });
+
+    it("begins with the start from End date when there is none, then picks the end", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+
+      await pickDate("End date", 20);
+      await waitFor(() => {
+        expect(dateButton("Start date").textContent).toBe("20/01/2027");
+      });
+      expect(dateButton("End date").textContent).toBe("Pick a date");
+      expect(monthNames(await monthsOf("End date"))).toEqual([
+        "January 2027",
+        "February 2027",
+      ]);
+      fireEvent.click(dayIn(await calendarOf("End date"), 24));
       await waitForNoCalendar();
       pressCreate();
 
       expect(await created()).toMatchObject({
-        endTime: null,
-        endsOn: "2027-02-18",
-        startTime: null,
-        startsOn: "2027-02-15",
+        endsOn: "2027-01-24",
+        startsOn: "2027-01-20",
       });
+    });
+
+    it("hands the open calendar to the other date when its button is pressed", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+      await pickDates(20, 24);
+
+      await openCalendar("Start date");
+      click(dateButton("End date"));
+      expect(await monthsOf("End date")).toHaveLength(2);
+      expect(isCalendarOpen("Start date")).toBe(false);
+      fireEvent.click(dayIn(await calendarOf("End date"), 26));
+      await waitForNoCalendar();
+      expect(dateButton("Start date").textContent).toBe("20/01/2027");
+      expect(dateButton("End date").textContent).toBe("26/01/2027");
+
+      await openCalendar("End date");
+      click(dateButton("Start date"));
+      expect(await monthsOf("Start date")).toHaveLength(2);
+      expect(isCalendarOpen("End date")).toBe(false);
+      fireEvent.click(dayIn(await calendarOf("Start date"), 22));
+      await waitFor(() => {
+        expect(dateButton("Start date").textContent).toBe("22/01/2027");
+      });
+      expect(dateButton("End date").textContent).toBe("26/01/2027");
+    });
+
+    it("shows one month on a phone, for the start and then the end", async () => {
+      stubPhone();
+      renderWithRouter(<CreateEventForm />);
+      await nameEvent();
+      await openCalendar("Start date");
+      expect(monthNames(await monthsOf("Start date"))).toEqual([
+        "January 2027",
+      ]);
+
+      await pickDate("Start date", 20);
+      expect(monthNames(await monthsOf("Start date"))).toEqual([
+        "January 2027",
+      ]);
+      await pickMarchDay(3);
+      await waitForNoCalendar();
+      expect(dateButton("End date").textContent).toBe("03/03/2027");
+
+      await openCalendar("End date");
+      expect(monthNames(await monthsOf("End date"))).toEqual(["March 2027"]);
+    });
+
+    it("keeps a month chosen from a heading on that heading's side", async () => {
+      renderWithRouter(<CreateEventForm />);
+      await screen.findByRole("button", { name: "Start date" });
+      await openCalendar("Start date");
+
+      await openList("month", "right");
+      expect(screen.queryAllByRole("grid")).toHaveLength(0);
+      fireEvent.click(screen.getByRole("button", { name: "June" }));
+      await screen.findByRole("grid", { name: "June 2027" });
+      expect(monthNames(await monthsOf("Start date"))).toEqual([
+        "May 2027",
+        "June 2027",
+      ]);
+
+      await choose("month", "March", "left");
+      await screen.findByRole("grid", { name: "March 2027" });
+      expect(monthNames(await monthsOf("Start date"))).toEqual([
+        "March 2027",
+        "April 2027",
+      ]);
     });
 
     it("sends the times typed", async () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
-      await pickDate("Start date", 20);
-      await pickDate("End date", 24);
+      await pickDates(20, 24);
 
       typeTime("Start time", "09:30");
       typeTime("End time", "17:05");
@@ -275,11 +508,10 @@ describe("CreateEventForm", () => {
       });
     });
 
-    it("means the whole day again once a time is emptied", async () => {
+    it("sends no limit for a time that is emptied", async () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
-      await pickDate("Start date", 20);
-      await pickDate("End date", 24);
+      await pickDates(20, 24);
       typeTime("Start time", "09:30");
       typeTime("End time", "17:05");
 
@@ -294,7 +526,7 @@ describe("CreateEventForm", () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
       await pickDate("Start date", 20);
-      await calendarOf("End date");
+      await calendarOf("Start date");
 
       await closeWithEscape();
 
@@ -309,12 +541,10 @@ describe("CreateEventForm", () => {
     it("keeps an end that is still valid when the start moves", async () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
-      await pickDate("Start date", 20);
-      await pickDate("End date", 24);
-      await waitForNoCalendar();
+      await pickDates(20, 24);
 
       await pickDate("Start date", 22);
-      await calendarOf("End date");
+      await calendarOf("Start date");
       await closeWithEscape();
       pressCreate();
 
@@ -327,12 +557,10 @@ describe("CreateEventForm", () => {
     it("clears an end that the start has moved past, and asks for another", async () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
-      await pickDate("Start date", 10);
-      await pickDate("End date", 12);
-      await waitForNoCalendar();
+      await pickDates(10, 12);
 
       await pickDate("Start date", 20);
-      await calendarOf("End date");
+      await calendarOf("Start date");
       await closeWithEscape();
       expect(dateButton("End date").textContent).not.toContain("12/01/2027");
       pressCreate();
@@ -347,12 +575,10 @@ describe("CreateEventForm", () => {
       });
     });
 
-    it("can have no end, which drops the end date and time already given", async () => {
+    it("can have no end date, which drops only the date already given", async () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
-      await pickDate("Start date", 20);
-      await pickDate("End date", 24);
-      await waitForNoCalendar();
+      await pickDates(20, 24);
       typeTime("End time", "17:00");
 
       fireEvent.click(noEndDate());
@@ -360,7 +586,8 @@ describe("CreateEventForm", () => {
       await waitFor(() => {
         expect(dateButton("End date").hasAttribute("disabled")).toBe(true);
       });
-      expect(timeInput("End time").disabled).toBe(true);
+      expect(timeInput("End time").disabled).toBe(false);
+      expect(timeInput("End time").value).toBe("17:00");
       // With no end to pick, only the start's calendar opens.
       await pickDate("Start date", 21);
       await waitForNoCalendar();
@@ -368,7 +595,7 @@ describe("CreateEventForm", () => {
       pressCreate();
 
       expect(await created()).toMatchObject({
-        endTime: null,
+        endTime: "17:00",
         endsOn: null,
         startsOn: "2027-01-21",
       });
@@ -384,17 +611,15 @@ describe("CreateEventForm", () => {
       await waitFor(() => {
         expect(dateButton("End date").hasAttribute("disabled")).toBe(false);
       });
-      expect(timeInput("End time").disabled).toBe(false);
       pressCreate();
       await screen.findByText("Choose an end date");
       expect(create).not.toHaveBeenCalled();
     });
 
-    it("refuses an end before the start on the same day, beside the end time", async () => {
+    it("refuses hours that end before they start on a longer event, beside the end time", async () => {
       renderWithRouter(<CreateEventForm />);
       await nameEvent();
-      await pickDate("Start date", 20);
-      await pickDate("End date", 20);
+      await pickDates(20, 24);
       typeTime("Start time", "14:00");
       typeTime("End time", "13:00");
 
@@ -564,19 +789,24 @@ describe("CreateEventForm", () => {
     });
   });
 
-  it("only offers a required room for events that meet in person", async () => {
+  it("greys out a required room until the event meets in person", async () => {
     renderWithRouter(<CreateEventForm />);
 
     fireEvent.click(
       await screen.findByRole("button", { name: "More settings" })
     );
-    expect(
-      screen.queryByRole("switch", { name: "Every meeting needs a room" })
-    ).toBeNull();
+    const needsRoom = () =>
+      screen.getByRole("switch", {
+        name: "Every meeting needs a room",
+        checked: false,
+      });
+    expect(isDisabled(needsRoom())).toBe(true);
 
     fireEvent.click(screen.getByRole("radio", { name: "In person" }));
 
-    await screen.findByRole("switch", { name: "Every meeting needs a room" });
+    await waitFor(() => {
+      expect(isDisabled(needsRoom())).toBe(false);
+    });
   });
 
   it("creates the event with what was entered, and a default for every other setting", async () => {
@@ -607,8 +837,8 @@ describe("CreateEventForm", () => {
       allowChanges: true,
       allowLateChanges: false,
       allowedEmails: [],
-      endTime: null,
-      startTime: null,
+      endTime: "18:00",
+      startTime: "09:00",
       thankYouMessage: "",
       verifyEmail: false,
     });
@@ -639,11 +869,10 @@ describe("CreateEventForm", () => {
       await screen.findByRole("button", { name: "Start date" });
       await openCalendar("Start date");
       expect(await firstWeekday()).toBe(first);
-      await pickDate("Start date", 20);
-      await calendarOf("End date");
+      await pickDates(20, 21);
+      await openCalendar("End date");
       expect(await firstWeekday()).toBe(first);
-      await pickDate("End date", 21);
-      await waitForNoCalendar();
+      await closeWithEscape();
 
       fireEvent.click(
         await screen.findByRole("button", { name: "Bookings close on" })
@@ -656,8 +885,7 @@ describe("CreateEventForm", () => {
     renderWithPreferences(<CreateEventForm />, { dateFormat: "mdy" });
     await screen.findByRole("button", { name: "Start date" });
 
-    await pickDate("Start date", 20);
-    await pickDate("End date", 24);
+    await pickDates(20, 24);
 
     expect(dateButton("Start date").textContent).toBe("01/20/2027");
     expect(dateButton("End date").textContent).toBe("01/24/2027");

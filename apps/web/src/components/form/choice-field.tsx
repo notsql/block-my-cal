@@ -10,6 +10,7 @@ import {
 } from "@bmc/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@bmc/ui/components/radio-group";
 import { cn } from "@bmc/ui/lib/utils";
+import { useId } from "react";
 
 import { fieldMessages } from "./field-messages";
 import { useFieldContext } from "./form-context";
@@ -34,6 +35,8 @@ export const ChoiceField = <Value extends string>({
   label,
 }: ChoiceFieldProps<Value>) => {
   const field = useFieldContext<Value>();
+  // Its own, so two forms on show at once never share one.
+  const groupId = useId();
   const messages = fieldMessages(field.state.meta.errors);
   const handleChange = (value: unknown) => {
     const picked = choices.find((choice) => choice.value === value);
@@ -53,7 +56,7 @@ export const ChoiceField = <Value extends string>({
         value={field.state.value}
       >
         {choices.map((choice) => {
-          const id = `${field.name}-${choice.value}`;
+          const id = `${groupId}-${choice.value}`;
 
           return (
             <FieldLabel htmlFor={id} key={choice.value}>

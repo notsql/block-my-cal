@@ -51,11 +51,7 @@ export const MeetingCalendar = ({
     DAYS_PER_PAGE
   );
   const hasPrevious = page > 0;
-  const { byCell, cell, rows } = calendarCells(
-    meetings,
-    event.timeZone,
-    event.slotMinutes
-  );
+  const { byCell, cell, rows } = calendarCells(meetings, event);
   const canManage = event.role === MemberRole.Organiser;
 
   const showNext = () => {

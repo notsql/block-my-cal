@@ -1,3 +1,5 @@
+import { minutesOfDay } from "@/lib/zoned-clock-time";
+
 const MINUTES_PER_DAY = 1440;
 const MIN_CELL_MINUTES = 15;
 const DAY_STARTS = 480;
@@ -12,17 +14,57 @@ export const DAYS_PER_PAGE = 7;
 export const cellMinutes = (slotMinutes: number): number =>
   Math.ceil(MIN_CELL_MINUTES / slotMinutes) * slotMinutes;
 
-// Cell starts from midnight, as the server cuts slots, none crossing the next midnight.
-export const rowStarts = (cell: number, allHours: boolean): number[] => {
+// An event's working hours, "HH:mm" or null for no limit on that side.
+export interface WorkingHours {
+  endTime: string | null;
+  slotMinutes: number;
+  startTime: string | null;
+}
+
+// Whether a cell holds a whole interview within the hours.
+const holdsInterview = (
+  start: number,
+  cell: number,
+  { endTime, slotMinutes, startTime }: WorkingHours
+): boolean => {
+  const opens = startTime === null ? DAY_STARTS : minutesOfDay(startTime);
+  const closes = endTime === null ? DAY_ENDS : minutesOfDay(endTime);
+  const earliest =
+    Math.ceil(Math.max(start, opens) / slotMinutes) * slotMinutes;
+
+  return earliest + slotMinutes <= Math.min(start + cell, closes);
+};
+
+// Cell starts from midnight, as the server cuts slots, none crossing the next midnight. Only
+// those in the event's hours, or in the usual ones when it has none, unless all are asked for
+// or no interview fits its hours.
+export const rowStarts = (
+  cell: number,
+  allHours: boolean,
+  hours?: WorkingHours
+): number[] => {
   const starts: number[] = [];
 
   for (let start = 0; start + cell <= MINUTES_PER_DAY; start += cell) {
-    if (allHours || (start >= DAY_STARTS && start + cell <= DAY_ENDS)) {
-      starts.push(start);
-    }
+    starts.push(start);
   }
 
-  return starts;
+  if (allHours) {
+    return starts;
+  }
+
+  if (
+    hours === undefined ||
+    (hours.startTime === null && hours.endTime === null)
+  ) {
+    return starts.filter(
+      (start) => start >= DAY_STARTS && start + cell <= DAY_ENDS
+    );
+  }
+
+  const working = starts.filter((start) => holdsInterview(start, cell, hours));
+
+  return working.length === 0 ? starts : working;
 };
 
 export const addDays = (isoDate: string, days: number): string =>

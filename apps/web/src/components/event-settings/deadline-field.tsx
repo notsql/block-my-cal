@@ -5,7 +5,6 @@ import {
   FieldError,
   FieldLabel,
 } from "@bmc/ui/components/field";
-import { Input } from "@bmc/ui/components/input";
 import { XIcon } from "lucide-react";
 import type { ChangeEvent } from "react";
 import { useId, useRef } from "react";
@@ -13,6 +12,7 @@ import { useId, useRef } from "react";
 import { DatePicker } from "@/components/form/date-picker";
 import { fieldMessages } from "@/components/form/field-messages";
 import { useFieldContext } from "@/components/form/form-context";
+import { TimeInput } from "@/components/form/time-input";
 
 import { DEFAULT_DEADLINE_TIME } from "./event-form-options";
 
@@ -72,13 +72,11 @@ export const DeadlineField = () => {
         </Field>
         <Field>
           <FieldLabel htmlFor={timeId}>Time</FieldLabel>
-          <Input
+          <TimeInput
             aria-invalid={invalid && lacksTime}
-            className="tabular-nums"
             disabled={date === ""}
             id={timeId}
             onChange={handleTime}
-            type="time"
             value={time}
           />
         </Field>

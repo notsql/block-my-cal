@@ -98,6 +98,8 @@
 }
 
 @theme inline {
+  /* A popup across two fields side by side, 1rem apart, that opens from either. */
+  --container-field-pair: calc(var(--anchor-width) * 2 + 1rem);
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   /* Half of its container's width, less a w-10 or w-15 column beside it. */
   --spacing-half-beside-10: calc((100cqi - var(--spacing) * 10) / 2);

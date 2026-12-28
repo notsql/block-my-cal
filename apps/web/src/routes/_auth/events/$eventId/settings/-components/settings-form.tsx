@@ -85,14 +85,16 @@ export const SettingsForm = ({
   return (
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
-        {page === "general" ? (
-          <>
-            <GeneralFields form={form} />
-            <DeleteEvent event={event} />
-          </>
-        ) : null}
-        {page === "interviews" ? <InterviewsFields form={form} /> : null}
-        {page === "booking" ? <BookingFields form={form} /> : null}
+        <div className="-mx-5 divide-y border-t sm:-mx-8 md:mx-0">
+          {page === "general" ? (
+            <>
+              <GeneralFields form={form} />
+              <DeleteEvent event={event} />
+            </>
+          ) : null}
+          {page === "interviews" ? <InterviewsFields form={form} /> : null}
+          {page === "booking" ? <BookingFields form={form} /> : null}
+        </div>
 
         {updateEvent.isError ? (
           <Alert variant="destructive">

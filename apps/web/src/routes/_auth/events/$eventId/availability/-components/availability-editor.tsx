@@ -17,10 +17,12 @@ import {
 } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 import { sameRanges } from "@/components/timetable/ranges";
+import { useFormat } from "@/components/use-format";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 import type { EventDetail } from "../../-components/event-detail";
 import { UnsavedChangesDialog } from "../../-components/unsaved-changes-dialog";
+import { hoursNote } from "./hours-note";
 import { HoursSwitch } from "./hours-switch";
 import { SaveBar } from "./save-bar";
 
@@ -43,6 +45,7 @@ export const AvailabilityEditor = ({
   // The page has a heading of its own above, which leaves the panel less room.
   underHeading?: boolean;
 }) => {
+  const format = useFormat();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Range[] | null>(null);
   const [page, setPage] = useState(0);
@@ -123,7 +126,7 @@ export const AvailabilityEditor = ({
               leading={
                 <HoursSwitch checked={allHours} onCheckedChange={setAllHours} />
               }
-              note={`Times are in ${event.timeZone}.`}
+              note={hoursNote(event, format)}
               onDiscard={discard}
               onSave={submit}
               saving={save.isPending}
@@ -153,7 +156,7 @@ export const AvailabilityEditor = ({
           onNextDays={hasNext ? showNext : undefined}
           onPreviousDays={hasPrevious ? showPrevious : undefined}
           previousDays={hasPrevious ? daysOn(page - 1) : undefined}
-          rows={rowStarts(cell, allHours)}
+          rows={rowStarts(cell, allHours, event)}
           timeZone={event.timeZone}
         />
       </CalendarPanel>

@@ -13,18 +13,21 @@ export const PanelRulesFields = withForm({
   render: ({ form }) => (
     <>
       <form.Subscribe selector={selectFormat}>
-        {(format) =>
-          format === EventFormat.Online ? null : (
-            <form.AppField name="requireRoom">
-              {(field) => (
-                <field.SwitchField
-                  description="Slots with no free room are not offered."
-                  label="Every meeting needs a room"
-                />
-              )}
-            </form.AppField>
-          )
-        }
+        {(format) => (
+          <form.AppField name="requireRoom">
+            {(field) => (
+              <field.SwitchField
+                description={
+                  format === EventFormat.Online
+                    ? "Online events don't use rooms."
+                    : "Slots with no free room are not offered."
+                }
+                label="Every meeting needs a room"
+                lockedTo={format === EventFormat.Online ? false : undefined}
+              />
+            )}
+          </form.AppField>
+        )}
       </form.Subscribe>
       <form.AppField name="autoReassign">
         {(field) => (

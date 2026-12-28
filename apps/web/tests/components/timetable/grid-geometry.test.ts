@@ -36,6 +36,51 @@ describe("rowStarts", () => {
   it("keeps the slot grid lined up from midnight", () => {
     expect(rowStarts(45, false).slice(0, 2)).toEqual([495, 540]);
   });
+
+  it.each([
+    {
+      which: "both hours",
+      cell: 60,
+      hours: { startTime: "09:00", endTime: "18:00", slotMinutes: 60 },
+      first: 540,
+      last: 1020,
+    },
+    {
+      which: "a start alone, ending at 20:00",
+      cell: 60,
+      hours: { startTime: "10:00", endTime: null, slotMinutes: 60 },
+      first: 600,
+      last: 1140,
+    },
+    {
+      which: "an end alone, starting at 08:00",
+      cell: 60,
+      hours: { startTime: null, endTime: "18:00", slotMinutes: 60 },
+      first: 480,
+      last: 1020,
+    },
+    {
+      // The 09:00 and 17:40 rows each hold one whole interview: 09:10 and 17:40.
+      which: "rows partly inside that hold a whole short interview",
+      cell: 20,
+      hours: { startTime: "09:10", endTime: "17:50", slotMinutes: 10 },
+      first: 540,
+      last: 1060,
+    },
+  ])("follows $which", ({ cell, first, hours, last }) => {
+    const starts = rowStarts(cell, false, hours);
+
+    expect([starts[0], starts.at(-1)]).toEqual([first, last]);
+    expect(starts).toHaveLength((last - first) / cell + 1);
+  });
+
+  it.each([
+    { startTime: "09:15", endTime: "10:00", slotMinutes: 60 },
+    // Already past the 20:00 an empty end falls back to.
+    { startTime: "21:00", endTime: null, slotMinutes: 60 },
+  ])("covers the whole day when no interview fits: %o", (hours) => {
+    expect(rowStarts(60, false, hours)).toEqual(rowStarts(60, true));
+  });
 });
 
 describe("pageDays", () => {

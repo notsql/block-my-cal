@@ -2,6 +2,8 @@ import type { Calendar } from "@bmc/ui/components/calendar";
 import type { ComponentProps, KeyboardEvent } from "react";
 import { createContext, use } from "react";
 
+export const MONTHS_PER_YEAR = 12;
+
 export type CalendarComponents = NonNullable<
   ComponentProps<typeof Calendar>["components"]
 >;
@@ -12,8 +14,14 @@ export const CalendarUnit = {
 } as const;
 export type CalendarUnit = (typeof CalendarUnit)[keyof typeof CalendarUnit];
 
+// A list, and the month on show whose heading opened it.
+export interface CalendarListing {
+  index: number;
+  unit: CalendarUnit;
+}
+
 export interface CalendarView {
-  // Shows the days of this month, putting the list away.
+  // Shows the days of this month where the list was, putting the list away.
   choose: (month: Date) => void;
   // Escape puts an open list away, and goes no further to the popover or dialog around it.
   closeOnEscape: (event: KeyboardEvent) => void;
@@ -22,11 +30,15 @@ export interface CalendarView {
   large: boolean;
   last: Date;
   // The list open in place of the days, if any.
-  listed: CalendarUnit | null;
-  // The month on show.
-  shown: Date;
-  // Opens a unit's list, or puts it away if it is open already.
-  toggle: (unit: CalendarUnit, opener: HTMLElement) => void;
+  listed: CalendarListing | null;
+  // Opens a list, or puts it away if it is open already.
+  toggle: (listing: CalendarListing, opener: HTMLElement) => void;
+}
+
+export interface ShownMonth {
+  // Its place among the months on show, from the left.
+  index: number;
+  month: Date;
 }
 
 const CalendarViewContext = createContext<CalendarView | null>(null);
@@ -43,6 +55,20 @@ export const useCalendarView = (): CalendarView => {
   return view;
 };
 
+const CalendarMonthContext = createContext<ShownMonth | null>(null);
+
+export const CalendarMonthProvider = CalendarMonthContext.Provider;
+
+export const useCalendarMonth = (): ShownMonth => {
+  const shown = use(CalendarMonthContext);
+
+  if (shown === null) {
+    throw new Error("[calendar] used outside a month");
+  }
+
+  return shown;
+};
+
 const monthFormat = new Intl.DateTimeFormat("en-GB", { month: "long" });
 
 export const monthName = (month: Date): string => monthFormat.format(month);
@@ -53,6 +79,16 @@ export const shortMonthName = (month: Date): string =>
 
 export const startOfMonth = (date: Date): Date =>
   new Date(date.getFullYear(), date.getMonth(), 1);
+
+export const addMonths = (month: Date, months: number): Date =>
+  new Date(month.getFullYear(), month.getMonth() + months, 1);
+
+// Counting both the first and the last.
+export const monthsFrom = (first: Date, last: Date): number =>
+  (last.getFullYear() - first.getFullYear()) * MONTHS_PER_YEAR +
+  last.getMonth() -
+  first.getMonth() +
+  1;
 
 // The month itself, or the nearest one from first to last.
 export const nearestMonth = (month: Date, first: Date, last: Date): Date => {

@@ -1,5 +1,5 @@
 import { cellMinutes, pageDays } from "@/components/timetable/grid-geometry";
-import { fromZonedClockTime } from "@/lib/zoned-clock-time";
+import { fromZonedClockTime, minutesOfDay } from "@/lib/zoned-clock-time";
 
 import type { EventDetail } from "../../-components/event-detail";
 
@@ -17,19 +17,33 @@ const FREE_PARTS = [
   { from: 0, until: 0.3 },
 ];
 
+type Hours = Pick<EventDetail, "endTime" | "startTime">;
+
 // Starts of a length of time, counted from midnight as the server cuts slots, that fit the
-// hours above. When it is too long for that, those that share any time with them.
-const startsInHours = (minutes: number): number[] => {
+// hours above and the event's own. Failing that, any that fit the event's own; and when it is
+// too long for those too, those that share any time with the hours above.
+const startsInHours = (
+  minutes: number,
+  { endTime, startTime }: Hours
+): number[] => {
   const starts: number[] = [];
 
   for (let at = 0; at + minutes <= MINUTES_PER_DAY; at += minutes) {
     starts.push(at);
   }
 
-  const fitting = starts.filter((at) => at >= OPENS && at + minutes <= CLOSES);
+  const from = startTime === null ? 0 : minutesOfDay(startTime);
+  const until = endTime === null ? MINUTES_PER_DAY : minutesOfDay(endTime);
+  const working = starts.filter((at) => at >= from && at + minutes <= until);
+  const fitting = working.filter((at) => at >= OPENS && at + minutes <= CLOSES);
 
   if (fitting.length > 0) {
     return fitting;
+  }
+
+  // Hours that rule nothing out leave the choice below, nearer the middle of the day.
+  if (working.length > 0 && working.length < starts.length) {
+    return working;
   }
 
   return starts.filter((at) => at < CLOSES && at + minutes > OPENS);
@@ -39,17 +53,20 @@ const startsInHours = (minutes: number): number[] => {
 // see. Short slots come in runs that fill the calendar's cells, or none would show.
 export const exampleTimes = ({
   endsOn,
+  endTime,
   slotMinutes,
   startsOn,
+  startTime,
   timeZone,
-}: Pick<EventDetail, "endsOn" | "slotMinutes" | "startsOn" | "timeZone">): {
+}: Pick<EventDetail, "endsOn" | "slotMinutes" | "startsOn" | "timeZone"> &
+  Hours): {
   days: string[];
   offered: Date[];
   picked: Date[];
 } => {
   const days = pageDays(startsOn, endsOn, 0, MAX_DAYS);
   const cell = cellMinutes(slotMinutes);
-  const cells = startsInHours(cell);
+  const cells = startsInHours(cell, { endTime, startTime });
 
   const slotsIn = (day: string, cellStart: number): Date[] =>
     Array.from({ length: cell / slotMinutes }, (_slot, index) =>

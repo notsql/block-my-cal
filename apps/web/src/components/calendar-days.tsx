@@ -3,14 +3,16 @@ import type { ComponentProps } from "react";
 
 import { CalendarList } from "./calendar-list";
 import type { CalendarComponents } from "./calendar-view";
-import { useCalendarView } from "./calendar-view";
+import { useCalendarMonth, useCalendarView } from "./calendar-view";
 
-// The days, or a list over them. The days then keep their space, out of sight and reach.
+// A month's days, or a list over them. While any list is open, every month's days keep their
+// space, out of sight and reach.
 export const CalendarDays = ({
   className,
   ...props
 }: ComponentProps<NonNullable<CalendarComponents["MonthGrid"]>>) => {
-  const { listed, shown } = useCalendarView();
+  const { listed } = useCalendarView();
+  const { index, month } = useCalendarMonth();
   const covered = listed !== null;
 
   return (
@@ -21,8 +23,8 @@ export const CalendarDays = ({
         className={cn(className, covered && "invisible")}
         inert={covered}
       />
-      {covered ? (
-        <CalendarList key={listed} shown={shown} unit={listed} />
+      {listed?.index === index ? (
+        <CalendarList key={listed.unit} shown={month} unit={listed.unit} />
       ) : null}
     </div>
   );

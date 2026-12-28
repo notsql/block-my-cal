@@ -340,6 +340,34 @@ describe("MeetingCalendar", () => {
     ).toEqual({ day: "Sat 9", time: "6 am" });
   });
 
+  it("shows the event's own hours, or every hour once a meeting falls outside them", async () => {
+    const event = eventFixture({ startTime: "10:00", endTime: "18:00" });
+    const { unmount } = renderCalendar([meetingFixture()], event);
+
+    await findGrid();
+    expect(timesShown()).toHaveLength(16);
+    expect(timesShown()[0]).toBe("10:00");
+    expect(timesShown().at(-1)).toBe("17:30");
+    unmount();
+
+    // 09:00 in Singapore, before the event's hours but within the usual ones.
+    const early = meetingFixture({
+      startsAt: new Date("2027-01-09T01:00:00Z"),
+      endsAt: new Date("2027-01-09T01:30:00Z"),
+    });
+    renderCalendar([early], event);
+
+    await findGrid();
+    expect(timesShown()).toHaveLength(48);
+    expect(
+      placeOf(
+        screen.getByRole("button", {
+          name: "Grace Hopper, Sat 09/01 09:00–09:30",
+        })
+      )
+    ).toEqual({ day: "Sat 9", time: "09:00" });
+  });
+
   // Paging starts on the event's first day, a Saturday here, whatever day weeks start on.
   it("pages by the event's days, not the person's week", async () => {
     renderWithPreferences(

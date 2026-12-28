@@ -8,9 +8,11 @@ import type { RoomEvent } from "./room-types";
 // Asked for as a row, it closes a phone's list of rooms instead of heading it.
 export const AddRoomDialog = ({
   asRow = false,
+  disabled = false,
   event,
 }: {
   asRow?: boolean;
+  disabled?: boolean;
   event: RoomEvent;
 }) => {
   const [open, setOpen] = useState(false);
@@ -26,6 +28,7 @@ export const AddRoomDialog = ({
     <>
       <Button
         className={asRow ? "h-12 w-full justify-start rounded-none px-5" : ""}
+        disabled={disabled}
         onClick={show}
         variant={asRow ? "ghost" : "default"}
       >

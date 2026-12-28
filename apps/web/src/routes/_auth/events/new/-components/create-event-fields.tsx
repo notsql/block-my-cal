@@ -7,13 +7,15 @@ import {
 
 import { AccessField } from "@/components/event-settings/access-field";
 import { DraftingFields } from "@/components/event-settings/drafting-fields";
+import { EventDatesFields } from "@/components/event-settings/event-dates-fields";
 import { eventDefaults } from "@/components/event-settings/event-form-options";
+import { EventNameField } from "@/components/event-settings/event-name-field";
 import { EventTimeZoneField } from "@/components/event-settings/event-time-zone-field";
 import { LengthAndFormatFields } from "@/components/event-settings/length-and-format-fields";
 import { MaxTeamsField } from "@/components/event-settings/max-teams-field";
-import { NameAndDatesFields } from "@/components/event-settings/name-and-dates-fields";
 import { PanelRulesFields } from "@/components/event-settings/panel-rules-fields";
 import { PanelSizeFields } from "@/components/event-settings/panel-size-fields";
+import { WorkingHoursFields } from "@/components/event-settings/working-hours-fields";
 import { withForm } from "@/components/form/use-app-form";
 
 import { MoreSettings } from "./more-settings";
@@ -26,7 +28,9 @@ export const CreateEventFields = withForm({
       <FieldSet>
         <FieldLegend className="text-lg font-semibold">Event</FieldLegend>
         <FieldGroup className="gap-6">
-          <NameAndDatesFields form={form} />
+          <EventNameField form={form} />
+          <EventDatesFields form={form} />
+          <WorkingHoursFields form={form} />
         </FieldGroup>
       </FieldSet>
 

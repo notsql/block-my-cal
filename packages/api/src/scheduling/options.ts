@@ -1,5 +1,6 @@
 import { MeetingFormat } from "@bmc/models/meeting";
 
+import { isDuringEvent } from "./event-bounds";
 import { formPanel } from "./panel";
 import { freeRooms } from "./rooms";
 import { freeHosts, gridSlots, isGridStart } from "./slots";
@@ -103,8 +104,9 @@ export const meetingOptions = (
 };
 
 // Every grid start from an instant on where the meeting could be held instead, its own
-// time included: a panel and, when one is required, a room are free. Candidates come from
-// the availability of hosts serving its teams, as in feasibleStarts.
+// time included: a panel and, when one is required, a room are free. Only its own time may
+// lie outside the event's working hours. Candidates come from the availability of hosts
+// serving its teams, as in feasibleStarts.
 export const availableStarts = (
   snapshot: Snapshot,
   meetingId: string,
@@ -142,7 +144,11 @@ export const availableStarts = (
 
   return [...candidates]
     .sort((a, b) => a - b)
-    .filter((startsAt) =>
-      canHold(others, meeting, { startsAt, endsAt: startsAt + length })
-    );
+    .filter((startsAt) => {
+      const slot = { startsAt, endsAt: startsAt + length };
+      const allowed =
+        startsAt === meeting.startsAt || isDuringEvent(others.event, slot);
+
+      return allowed && canHold(others, meeting, slot);
+    });
 };

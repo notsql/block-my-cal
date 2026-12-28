@@ -66,13 +66,15 @@ describe("SettingsMenu", () => {
     expect(within(list).queryByRole("link", { name: CONNECTORS })).toBeNull();
   });
 
-  it("leaves rooms out of an online event", async () => {
+  it("still lists rooms for an online event", async () => {
     renderWithRouter(
       <SettingsMenu event={eventFixture({ format: "online" })} />
     );
 
     const list = await screen.findByRole("list", { name: "Settings" });
 
-    expect(within(list).queryByRole("link", { name: ROOMS })).toBeNull();
+    expect(
+      within(list).getByRole("link", { name: ROOMS }).getAttribute("href")
+    ).toBe(`/events/${EVENT_ID}/settings/rooms`);
   });
 });

@@ -20,6 +20,7 @@ import {
   pressEnter,
   typeClock,
 } from "../../../../../../../clock-combobox";
+import { isDisabled } from "../../../../../../../is-disabled";
 import { renderWithPreferences } from "../../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../../stub-phone";
@@ -62,6 +63,12 @@ vi.mock("@/utils/orpc", () => {
 
 const EVENT_ID = "evt_01jh0000000000000000000000";
 const ROOM_REQUIRED = /only offered times when a room is free/u;
+const ONLINE_ONLY =
+  "This event is online, so it doesn't use rooms. Change the format to In person or Hybrid to use them.";
+
+const inPersonEvent = (overrides: Partial<EventDetail> = {}): EventDetail =>
+  eventFixture({ format: "in_person", ...overrides });
+
 const room = {
   eventId: EVENT_ID,
   id: "room_01jh0000000000000000000001",
@@ -72,7 +79,7 @@ const renderSection = (
   rooms = [room],
   requireRoom = false,
   queryClient = cachedList(["room", "list"], rooms).queryClient,
-  event: EventDetail = eventFixture()
+  event: EventDetail = inPersonEvent()
 ) =>
   renderWithRouter(
     <RoomsSection event={event} requireRoom={requireRoom} rooms={rooms} />,
@@ -207,6 +214,32 @@ describe("RoomsSection", () => {
       within(dialog).getByText(NOTE);
     });
 
+    it.each([
+      {
+        hours: { startTime: "10:30", endTime: "18:15" },
+        shown: "10:30 to 18:15",
+      },
+      { hours: { startTime: null, endTime: "16:00" }, shown: "09:00 to 16:00" },
+      // Only quarter hours are on offer.
+      {
+        hours: { startTime: "10:20", endTime: "18:00" },
+        shown: "09:00 to 18:00",
+      },
+      // Not 17:30 to 17:00.
+      { hours: { startTime: "17:30", endTime: null }, shown: "09:00 to 17:00" },
+    ])(
+      "starts as $shown for an event with working hours of $hours.startTime to $hours.endTime",
+      async ({ hours, shown }) => {
+        renderSection([], false, undefined, inPersonEvent(hours));
+
+        await openAddRoom();
+
+        const from = `${await clockValue("From hour")}:${await clockValue("From minute")}`;
+        const to = `${await clockValue("To hour")}:${await clockValue("To minute")}`;
+        expect(`${from} to ${to}`).toBe(shown);
+      }
+    );
+
     it("saves those hours on each chosen day of the event", async () => {
       renderSection([]);
 
@@ -325,7 +358,7 @@ describe("RoomsSection", () => {
       async ({ hours, timeFormat }) => {
         renderWithPreferences(
           <RoomsSection
-            event={eventFixture()}
+            event={inPersonEvent()}
             requireRoom={false}
             rooms={[]}
           />,
@@ -347,7 +380,7 @@ describe("RoomsSection", () => {
       const openInTwelveHour = async () => {
         renderWithPreferences(
           <RoomsSection
-            event={eventFixture()}
+            event={inPersonEvent()}
             requireRoom={false}
             rooms={[]}
           />,
@@ -408,7 +441,7 @@ describe("RoomsSection", () => {
         [],
         false,
         undefined,
-        eventFixture({ endsOn: "2027-01-11" })
+        inPersonEvent({ endsOn: "2027-01-11" })
       );
 
       const dialog = await openAddRoom();
@@ -428,7 +461,7 @@ describe("RoomsSection", () => {
         [],
         false,
         undefined,
-        eventFixture({ endsOn: "2027-01-10" })
+        inPersonEvent({ endsOn: "2027-01-10" })
       );
 
       const dialog = await openAddRoom();
@@ -439,7 +472,7 @@ describe("RoomsSection", () => {
 
     it("follows the person's week order and 12-hour time", async () => {
       renderWithPreferences(
-        <RoomsSection event={eventFixture()} requireRoom={false} rooms={[]} />,
+        <RoomsSection event={inPersonEvent()} requireRoom={false} rooms={[]} />,
         { timeFormat: "12h", weekStart: "sunday" }
       );
 
@@ -451,7 +484,7 @@ describe("RoomsSection", () => {
     });
 
     it("covers 28 days of an event with no end date", async () => {
-      renderSection([], false, undefined, eventFixture({ endsOn: null }));
+      renderSection([], false, undefined, inPersonEvent({ endsOn: null }));
 
       const dialog = await openAddRoom();
       pressDays(dialog, ["Saturday", "Sunday"]);
@@ -467,7 +500,7 @@ describe("RoomsSection", () => {
         [],
         false,
         undefined,
-        eventFixture({ endsOn: "2029-01-09" })
+        inPersonEvent({ endsOn: "2029-01-09" })
       );
 
       const dialog = await openAddRoom();
@@ -708,6 +741,66 @@ describe("RoomsSection", () => {
     server.refuse();
     await waitFor(() => {
       expect(list()).toEqual([room]);
+    });
+  });
+
+  describe("for an online event", () => {
+    const renderOnline = async () => {
+      renderSection(
+        [room],
+        false,
+        undefined,
+        eventFixture({ format: "online" })
+      );
+      await screen.findByText(room.name);
+    };
+
+    const expectDisabled = (names: string[]) => {
+      for (const name of names) {
+        expect(isDisabled(screen.getByRole("button", { name })), name).toBe(
+          true
+        );
+      }
+    };
+
+    const roomLinks = () =>
+      screen
+        .queryAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+        .filter((href) => href?.includes("/settings/rooms/"));
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("says why rooms are not used, and where to change that", async () => {
+      await renderOnline();
+
+      const link = screen.getByRole("link", { name: "Change the format" });
+
+      expect(link.getAttribute("href")).toBe(
+        `/events/${EVENT_ID}/settings/interviews`
+      );
+      expect(link.parentElement?.textContent).toBe(ONLINE_ONLY);
+    });
+
+    it("lists the rooms, with nothing about them to change", async () => {
+      await renderOnline();
+
+      expectDisabled([
+        "Add room",
+        "Rename Seminar Room 1",
+        "Delete Seminar Room 1",
+      ]);
+      expect(roomLinks()).toEqual([]);
+    });
+
+    it("lists them the same way on a phone", async () => {
+      stubPhone();
+      await renderOnline();
+
+      expectDisabled(["Add room", "Room actions, Seminar Room 1"]);
+      expect(roomLinks()).toEqual([]);
     });
   });
 

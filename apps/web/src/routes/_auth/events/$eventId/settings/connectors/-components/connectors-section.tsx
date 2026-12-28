@@ -15,7 +15,10 @@ export const ConnectorsSection = ({ event }: { event: EventDetail }) => (
     >
       <SettingsBack eventId={event.id} />
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold" id="connectors-heading">
+        <h2
+          className="text-2xl font-semibold tracking-tight"
+          id="connectors-heading"
+        >
           Connectors
         </h2>
         <p className="text-muted-foreground text-sm">

@@ -1,19 +1,30 @@
-import type { EventSettings } from "@bmc/models/event";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import { ShareDialog } from "@/routes/_auth/events/$eventId/-components/share-dialog";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, refusal, resetApi } from "../../../../../api-fake";
+import { click } from "../../../../../click";
 import {
-  CLOSES,
+  clearClosingDate,
   closingDate,
   closingTime,
   typeClosingTime,
 } from "../../../../../components/event-settings/deadline-queries";
-import { renderWithRouter } from "../../../../../render-with-router";
-import { eventFixture } from "./event-fixture";
+import { isDisabled } from "../../../../../is-disabled";
+import {
+  AFTER_CLOSING,
+  BEFORE_CLOSING,
+  button,
+  CHANGE_DATE,
+  CLOSES_AT,
+  findView,
+  openClosingDate,
+  pressSave,
+  renderShare,
+  SET_DATE,
+  saves,
+  sent,
+} from "./share-page";
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
@@ -23,52 +34,6 @@ vi.mock(
   "@/utils/orpc",
   async () => (await import("../../../../../api-fake")).apiFake
 );
-
-// No setting is at its default, so one that is dropped or reset shows in what is saved.
-const SETTINGS: EventSettings = {
-  access: "open",
-  allowChanges: false,
-  allowLateChanges: true,
-  allowedEmails: ["@example.com"],
-  autoReassign: true,
-  // In the event's own time zone.
-  bulkDeadline: "2027-01-20T18:00",
-  endTime: "17:00",
-  endsOn: "2027-01-23",
-  format: "hybrid",
-  groupCap: 3,
-  hostsPerTeam: 2,
-  maxTeams: 2,
-  mode: "bulk",
-  name: "Robotics Society Recruitment",
-  requireRoom: true,
-  slotMinutes: 45,
-  startTime: "09:00",
-  startsOn: "2027-01-09",
-  thankYouMessage: "See you there.",
-  timeZone: "Asia/Singapore",
-  verifyEmail: true,
-};
-
-const EVENT = eventFixture({
-  ...SETTINGS,
-  bulkDeadline: new Date("2027-01-20T10:00:00Z"),
-  status: "open",
-});
-
-const openShare = async (event = EVENT) => {
-  api("event.update").mockResolvedValue(event);
-  renderWithRouter(<ShareDialog event={event} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Share" }));
-
-  return await screen.findByRole("dialog", { name: "Share" });
-};
-
-const querySave = () => screen.queryByRole("button", { name: "Save" });
-
-const pressSave = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: "Save" }));
-};
 
 const pickDay = async (day: number) => {
   fireEvent.click(closingDate());
@@ -83,58 +48,122 @@ const pickDay = async (day: number) => {
   });
 };
 
-// Said in the dialog or in a toast.
-const hasSaid = (text: string): boolean =>
-  screen.queryByText(text) !== null ||
-  vi.mocked(toast.error).mock.calls.some(([said]) => said === text);
-
 describe("when bookings close, in Share", () => {
   beforeEach(() => {
     resetApi();
-    vi.mocked(toast.error).mockReset();
+    vi.mocked(toast.success).mockReset();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(BEFORE_CLOSING);
   });
 
-  it("shows the date and time, with Save only once they are changed", async () => {
-    const dialog = await openShare();
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-    within(dialog).getByRole("button", { name: CLOSES });
+  it("says when bookings close, in the organiser's own format", async () => {
+    const usual = await renderShare();
+
+    screen.getByText(CLOSES_AT);
+    screen.getByText("Guests can book now.");
+    expect(button(CHANGE_DATE).textContent).toBe("Change");
+    usual.unmount();
+
+    await renderShare({}, { dateFormat: "mdy", timeFormat: "12h" });
+
+    screen.getByText("Closes 01/20/2027, 6:00 pm (Singapore Standard Time)");
+  });
+
+  it("tells organisers of an open event that its closing date has passed", async () => {
+    vi.setSystemTime(AFTER_CLOSING);
+    const organiser = await renderShare();
+
+    screen.getByText("Closed 20/01/2027, 18:00 (Singapore Standard Time)");
+    screen.getByText(
+      "The closing date has passed. Change it to take bookings again."
+    );
+    expect(screen.queryByText("Guests can book now.")).toBeNull();
+    organiser.unmount();
+
+    await renderShare({ role: "host" });
+
+    screen.getByText("Guests can book now.");
+  });
+
+  it("saves a new date and time, then shows it on the overview", async () => {
+    const { saved } = await renderShare();
+    const view = await openClosingDate();
+    await waitFor(() => {
+      expect(view.contains(document.activeElement)).toBe(true);
+    });
     expect(closingDate().textContent).toBe("20/01/2027");
     expect(closingTime().value).toBe("18:00");
-    expect(querySave()).toBeNull();
-
-    typeClosingTime("09:30");
-
-    await screen.findByRole("button", { name: "Save" });
-    expect(api("event.update")).not.toHaveBeenCalled();
-  });
-
-  it("saves the new date and time, and every other setting as it is", async () => {
-    await openShare();
+    expect(isDisabled(button("Save"))).toBe(true);
 
     await pickDay(21);
     typeClosingTime("23:59");
+    expect(saves()).toEqual([]);
     await pressSave();
 
+    const overview = await findView("Share");
+    await within(overview).findByText(
+      "Closes 21/01/2027, 23:59 (Singapore Standard Time)"
+    );
+    await saved(1);
+    expect(saves()).toEqual([sent({ bulkDeadline: "2027-01-21T23:59" })]);
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Changes saved");
     await waitFor(() => {
-      expect(api("event.update")).toHaveBeenCalled();
+      expect(document.activeElement).toBe(button(CHANGE_DATE));
     });
-    expect(api("event.update").mock.calls).toEqual([
-      [{ ...SETTINGS, bulkDeadline: "2027-01-21T23:59", eventId: EVENT.id }],
-    ]);
   });
 
+  it("offers to set a date once there is none", async () => {
+    const { saved } = await renderShare();
+    await openClosingDate();
+
+    await clearClosingDate();
+    await pressSave();
+
+    const overview = await findView("Share");
+    await within(overview).findByText("No closing date");
+    await saved(1);
+    expect(saves()).toEqual([sent({ bulkDeadline: null })]);
+    expect(button(SET_DATE).textContent).toBe("Set");
+  });
+
+  it.each(["Back", "Cancel"])(
+    "drops unsaved edits on %s, returning focus to the button that opened the view",
+    async (leave) => {
+      await renderShare();
+      await openClosingDate();
+      typeClosingTime("09:30");
+
+      click(button(leave));
+
+      const overview = await findView("Share");
+      within(overview).getByText(CLOSES_AT);
+      await waitFor(() => {
+        expect(document.activeElement).toBe(button(CHANGE_DATE));
+      });
+      await openClosingDate();
+      expect(closingTime().value).toBe("18:00");
+      expect(saves()).toEqual([]);
+    }
+  );
+
   it("refuses a time that has been emptied", async () => {
-    await openShare();
+    await renderShare();
+    const view = await openClosingDate();
 
     typeClosingTime("");
     await pressSave();
 
-    await screen.findByText("Choose a date and time");
-    expect(api("event.update")).not.toHaveBeenCalled();
+    await within(view).findByText("Choose a date and time");
+    expect(saves()).toEqual([]);
   });
 
-  it("says why a save failed, keeping what was typed", async () => {
-    await openShare();
+  it("says why a save failed in the view, keeping what was typed", async () => {
+    await renderShare();
+    await openClosingDate();
     api("event.update").mockRejectedValueOnce(
       refusal("NOT_FOUND", "[event] Event not found")
     );
@@ -142,17 +171,9 @@ describe("when bookings close, in Share", () => {
     typeClosingTime("09:30");
     await pressSave();
 
-    await waitFor(() => {
-      expect(hasSaid("Event not found")).toBe(true);
-    });
+    const view = await findView("Closing date");
+    await within(view).findByText("Event not found");
     expect(closingTime().value).toBe("09:30");
-    expect(querySave()).not.toBeNull();
-  });
-
-  it("is only for organisers", async () => {
-    const dialog = await openShare({ ...EVENT, role: "host" });
-
-    within(dialog).getByRole("button", { name: "Copy link" });
-    expect(within(dialog).queryByRole("button", { name: CLOSES })).toBeNull();
+    expect(isDisabled(button("Save"))).toBe(false);
   });
 });

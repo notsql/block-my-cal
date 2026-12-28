@@ -164,11 +164,9 @@ export const lockEvent = async (
   );
 };
 
-// Settings arrive as typed; the deadline becomes an exact moment in the event's zone, and an
-// end time means nothing without an end date.
+// Settings arrive as typed; the deadline becomes an exact moment in the event's zone.
 const toColumns = (settings: EventSettings) => ({
   ...settings,
-  endTime: settings.endsOn === null ? null : settings.endTime,
   bulkDeadline:
     settings.bulkDeadline === null
       ? null

@@ -1,16 +1,30 @@
-import { FieldGroup } from "@bmc/ui/components/field";
-
+import { DeadlineField } from "@/components/event-settings/deadline-field";
+import { EventDatesFields } from "@/components/event-settings/event-dates-fields";
 import { eventDefaults } from "@/components/event-settings/event-form-options";
+import { EventNameField } from "@/components/event-settings/event-name-field";
 import { EventTimeZoneField } from "@/components/event-settings/event-time-zone-field";
-import { NameAndDatesFields } from "@/components/event-settings/name-and-dates-fields";
+import { WorkingHoursFields } from "@/components/event-settings/working-hours-fields";
 import { withForm } from "@/components/form/use-app-form";
+
+import { SettingsSection } from "./settings-section";
 
 export const GeneralFields = withForm({
   defaultValues: eventDefaults(""),
   render: ({ form }) => (
-    <FieldGroup className="gap-6">
-      <NameAndDatesFields form={form} />
-      <EventTimeZoneField form={form} />
-    </FieldGroup>
+    <>
+      <SettingsSection title="Details">
+        <EventNameField form={form} />
+      </SettingsSection>
+      <SettingsSection title="Dates and times">
+        <EventDatesFields form={form} />
+        <WorkingHoursFields form={form} />
+        <EventTimeZoneField form={form} />
+      </SettingsSection>
+      <SettingsSection title="Bookings">
+        <form.AppField name="bulkDeadline">
+          {() => <DeadlineField />}
+        </form.AppField>
+      </SettingsSection>
+    </>
   ),
 });

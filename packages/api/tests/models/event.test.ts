@@ -49,13 +49,12 @@ describe("eventSettingsSchema booking deadline", () => {
   });
 });
 
-describe("eventSettingsSchema start and end times", () => {
+describe("eventSettingsSchema working hours", () => {
   const issuesWith = (rules: object) =>
     (parse(rules).error?.issues ?? []).map(({ message, path }) => ({
       message,
       path,
     }));
-  const oneDay = { startsOn: "2027-01-11", endsOn: "2027-01-11" };
 
   it("takes a time or none", () => {
     expect(parse({ startTime: "09:30", endTime: null }).data).toMatchObject({
@@ -76,20 +75,25 @@ describe("eventSettingsSchema start and end times", () => {
     }
   );
 
-  it.each(["09:30", "09:00"])(
-    "refuses a one-day event from 09:30 to %s",
-    (endTime) => {
-      expect(issuesWith({ ...oneDay, startTime: "09:30", endTime })).toEqual([
-        { message: "End after the start time", path: ["endTime"] },
-      ]);
-    }
-  );
+  it.each([
+    ["one day", "2027-01-11"],
+    ["several days", "2027-01-15"],
+    ["no end date", null],
+  ])("must end after they start, with %s", (_case, endsOn) => {
+    const refused = [
+      { message: "End after the start time", path: ["endTime"] },
+    ];
+    const issuesUntil = (endTime: string) =>
+      issuesWith({
+        startsOn: "2027-01-11",
+        endsOn,
+        startTime: "09:30",
+        endTime,
+      });
 
-  it("takes an earlier end time on a later day", () => {
-    expect(parse({ startTime: "18:00", endTime: "09:00" }).data).toMatchObject({
-      startTime: "18:00",
-      endTime: "09:00",
-    });
+    expect(issuesUntil("09:00")).toEqual(refused);
+    expect(issuesUntil("09:30")).toEqual(refused);
+    expect(issuesUntil("09:31")).toEqual([]);
   });
 });
 

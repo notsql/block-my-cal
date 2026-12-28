@@ -34,35 +34,55 @@ const lengthText = (minutes: number): string => {
     .join(" ");
 };
 
-// "between 12/01/2027, 09:00 and 20/01/2027, 17:00".
-const whenText = (
-  { endsOn, endTime, startsOn, startTime }: PublicEvent,
-  { formatDate, formatTime }: Format
+// "between 12/01/2027 and 20/01/2027".
+const datesText = (
+  { endsOn, startsOn }: PublicEvent,
+  { formatDate }: Format
 ): string => {
-  const start = startTime === null ? null : formatTime(minutesOfDay(startTime));
-  const end = endTime === null ? null : formatTime(minutesOfDay(endTime));
   const firstDay = formatDate(startsOn);
-  const from = start === null ? firstDay : `${firstDay}, ${start}`;
 
   if (endsOn === null) {
-    return `from ${from}`;
+    return `from ${firstDay}`;
   }
 
-  if (endsOn !== startsOn) {
-    const lastDay = formatDate(endsOn);
-
-    return `between ${from} and ${end === null ? lastDay : `${lastDay}, ${end}`}`;
+  if (endsOn === startsOn) {
+    return `on ${firstDay}`;
   }
+
+  return `between ${firstDay} and ${formatDate(endsOn)}`;
+};
+
+// "between 09:00 and 17:00", or null when neither time is set.
+const hoursText = (
+  { endTime, startTime }: PublicEvent,
+  { formatTime }: Format
+): string | null => {
+  const start = startTime === null ? null : formatTime(minutesOfDay(startTime));
+  const end = endTime === null ? null : formatTime(minutesOfDay(endTime));
 
   if (start !== null && end !== null) {
-    return `on ${firstDay}, between ${start} and ${end}`;
+    return `between ${start} and ${end}`;
   }
 
   if (start !== null) {
-    return `on ${firstDay}, from ${start}`;
+    return `from ${start}`;
   }
 
-  return end === null ? `on ${firstDay}` : `on ${firstDay}, until ${end}`;
+  return end === null ? null : `until ${end}`;
+};
+
+// "between 12/01/2027 and 20/01/2027, between 09:00 and 17:00 each day".
+const whenText = (event: PublicEvent, format: Format): string => {
+  const dates = datesText(event, format);
+  const hours = hoursText(event, format);
+
+  if (hours === null) {
+    return dates;
+  }
+
+  return event.endsOn === event.startsOn
+    ? `${dates}, ${hours}`
+    : `${dates}, ${hours} each day`;
 };
 
 // When the event's interviews are, where and for how long, in a sentence. The times are the
@@ -72,8 +92,7 @@ export const interviewText = (
   guestTimeZone: string,
   format: Format
 ): string => {
-  const endTime = event.endsOn === null ? null : event.endTime;
-  const hasTime = event.startTime !== null || endTime !== null;
+  const hasTime = event.startTime !== null || event.endTime !== null;
   const zone =
     hasTime && guestTimeZone !== event.timeZone
       ? ` (${zoneName(event.timeZone)})`

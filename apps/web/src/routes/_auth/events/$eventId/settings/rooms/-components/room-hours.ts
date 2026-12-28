@@ -1,6 +1,8 @@
 import { roomNameSchema } from "@bmc/models/room";
 import { z } from "zod";
 
+import { minutesOfDay } from "@/lib/zoned-clock-time";
+
 import { eventDays } from "../../../-components/event-days";
 import type { RoomEvent } from "./room-types";
 
@@ -24,6 +26,7 @@ export interface RoomHours {
 const MINUTES_PER_DAY = 1440;
 const NINE = 540;
 const FIVE = 1020;
+const QUARTER = 15;
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
 const SATURDAY = 6;
 // A Sunday, which the names of the week count from.
@@ -62,14 +65,31 @@ export const eventWeekdays = (
   );
 };
 
+// The form only offers quarter hours, so any other time gives way to the usual one.
+const quarterHour = (time: string | null, usual: number): number => {
+  const minutes = time === null ? usual : minutesOfDay(time);
+
+  return minutes % QUARTER === 0 ? minutes : usual;
+};
+
+// The event's working hours, as near as the form can show them.
+const workingHours = ({
+  endTime,
+  startTime,
+}: RoomEvent): Pick<RoomHours, "from" | "to"> => {
+  const from = quarterHour(startTime, NINE);
+  const to = quarterHour(endTime, FIVE);
+
+  return to > from ? { from, to } : { from: NINE, to: FIVE };
+};
+
 export const defaultRoomHours = (event: RoomEvent): RoomHours => {
   const weekdays = eventWeekdays(event, 0);
   const working = weekdays.filter((weekday) => weekday % SATURDAY !== 0);
 
   return {
     choice: HoursChoice.Daily,
-    from: NINE,
-    to: FIVE,
+    ...workingHours(event),
     weekdays: working.length === 0 ? weekdays : working,
   };
 };

@@ -1,6 +1,7 @@
 import { cellMinutes, rowStarts } from "@/components/timetable/grid-geometry";
 import { toZonedClockTime } from "@/lib/zoned-clock-time";
 
+import type { EventDetail } from "../event-detail";
 import type { Meeting } from "./meeting-types";
 
 const MINUTES_PER_HOUR = 60;
@@ -31,24 +32,23 @@ export interface CalendarCells {
   rows: number[];
 }
 
-// Working hours, unless a meeting falls outside them.
+// The event's working hours, unless a meeting falls outside them.
 export const calendarCells = (
   meetings: Meeting[],
-  timeZone: string,
-  slotMinutes: number
+  event: Pick<EventDetail, "endTime" | "slotMinutes" | "startTime" | "timeZone">
 ): CalendarCells => {
-  const cell = cellMinutes(slotMinutes);
+  const cell = cellMinutes(event.slotMinutes);
   const byCell = new Map<string, Meeting[]>();
   const starts = new Set<number>();
 
   for (const meeting of meetings) {
-    const { day, start } = cellOf(meeting, timeZone, cell);
+    const { day, start } = cellOf(meeting, event.timeZone, cell);
     const key = cellKey(day, start);
     byCell.set(key, [...(byCell.get(key) ?? []), meeting]);
     starts.add(start);
   }
 
-  const working = rowStarts(cell, false);
+  const working = rowStarts(cell, false, event);
   const fits = [...starts].every((start) => working.includes(start));
 
   return { byCell, cell, rows: fits ? working : rowStarts(cell, true) };

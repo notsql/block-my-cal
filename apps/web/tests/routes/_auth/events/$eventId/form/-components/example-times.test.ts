@@ -8,13 +8,19 @@ const FOUR_PM = 960;
 
 const EVENT = {
   endsOn: "2027-01-23",
+  endTime: null,
   slotMinutes: 30,
   startsOn: "2027-01-09",
+  startTime: null,
   timeZone: "Asia/Singapore",
 };
 
 type Overrides = Partial<
-  Omit<typeof EVENT, "endsOn"> & { endsOn: string | null }
+  Omit<typeof EVENT, "endsOn" | "endTime" | "startTime"> & {
+    endsOn: string | null;
+    endTime: string | null;
+    startTime: string | null;
+  }
 >;
 
 const eventWith = (overrides: Overrides) => ({ ...EVENT, ...overrides });
@@ -89,6 +95,40 @@ describe("exampleTimes", () => {
       expect(until).toBeLessThanOrEqual(FOUR_PM);
     }
   });
+
+  it.each([
+    {
+      which: "10:00 to 16:00 cut to the event's hours",
+      overrides: { startTime: "13:00", endTime: "18:00" },
+      opens: 780,
+      closes: FOUR_PM,
+    },
+    {
+      which: "the event's hours, for short slots",
+      overrides: { slotMinutes: 10, startTime: "10:10", endTime: "15:50" },
+      opens: 610,
+      closes: 950,
+    },
+    {
+      which: "the event's hours when they miss 10:00 to 16:00",
+      overrides: { startTime: "17:00", endTime: "21:00" },
+      opens: 1020,
+      closes: 1260,
+    },
+  ])(
+    "has free times every day within $which",
+    ({ closes, opens, overrides }) => {
+      const slots = clocks(overrides);
+
+      expect([...new Set(slots.map(({ day }) => day))]).toEqual(
+        exampleTimes(eventWith(overrides)).days
+      );
+      for (const { from, until } of slots) {
+        expect(from).toBeGreaterThanOrEqual(opens);
+        expect(until).toBeLessThanOrEqual(closes);
+      }
+    }
+  );
 
   // Too long to be sure of fitting between 10:00 and 16:00.
   it.each([360, 480])(

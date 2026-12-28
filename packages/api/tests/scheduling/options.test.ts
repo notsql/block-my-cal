@@ -178,6 +178,25 @@ describe("availableStarts", () => {
     ]);
   });
 
+  it("leaves out times outside the event's working hours, but not the meeting's own", () => {
+    const starts = availableStarts(
+      withHosts({
+        event: { ...baseEvent, startTime: "10:00", endTime: "12:00" },
+        meetings: [booked(range("16:00", "16:30"))],
+      }),
+      "m1",
+      at("00:00")
+    );
+
+    expect(starts).toEqual([
+      at("10:00"),
+      at("10:30"),
+      at("11:00"),
+      at("11:30"),
+      at("16:00"),
+    ]);
+  });
+
   it("leaves out times with no free room when one is required", () => {
     const starts = availableStarts(
       withHosts({

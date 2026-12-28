@@ -4,7 +4,7 @@ import { ChevronDownIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 
 import type { CalendarUnit } from "./calendar-view";
-import { useCalendarView } from "./calendar-view";
+import { useCalendarMonth, useCalendarView } from "./calendar-view";
 
 // The shown month or year, which opens the list of the others.
 export const CalendarHeadingButton = ({
@@ -17,9 +17,10 @@ export const CalendarHeadingButton = ({
   unit: CalendarUnit;
 }) => {
   const { closeOnEscape, large, listed, toggle } = useCalendarView();
-  const expanded = listed === unit;
+  const { index } = useCalendarMonth();
+  const expanded = listed?.index === index && listed.unit === unit;
   const press = (event: MouseEvent<HTMLButtonElement>) => {
-    toggle(unit, event.currentTarget);
+    toggle({ index, unit }, event.currentTarget);
   };
 
   return (

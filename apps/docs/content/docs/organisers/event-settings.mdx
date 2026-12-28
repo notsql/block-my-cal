@@ -11,11 +11,13 @@ Set these when you create an event, or later under **Settings**, in **General**,
 | Setting    | What it does                                                             |
 | ---------- | ------------------------------------------------------------------------ |
 | Event name | Guests see it on the booking page and in emails.                         |
-| Start and end | The first and last day. Add a time to start partway through the first day or finish partway through the last; leave it blank for the whole day. Tick **No end date** for an ongoing event. |
+| Start and end date | The first and last day. Tick **No end date** for an ongoing event. |
+| Working hours | When interviews can happen each day, 09:00 to 18:00 unless you change it. Leave a time blank for no limit. |
+| Bookings close on | The last date and time guests can book. It is also under **Booking**. |
 
 **Time zone** applies to every date and time in the event. Guests see times in their own time zone and can switch to the event's.
 
-The times are for the event as a whole, not for each day. Guests are never offered an interview outside them.
+Guests are never offered an interview outside the working hours, even when a host is free. You can still move a meeting outside them yourself.
 
 ## Interviews
 
@@ -33,7 +35,7 @@ When you create an event, the settings below and **Teams a guest can pick** are 
 | -------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Hosts per team             | How many hosts from each chosen team sit on a panel.                                                      |
 | Guests per meeting         | More than one makes a group interview. Guests share a meeting only if they picked exactly the same teams. |
-| Every meeting needs a room | Times with no free room are not offered. Not shown for online events.                                     |
+| Every meeting needs a room | Times with no free room are not offered. Greyed out for online events.                                     |
 | Fix meetings automatically | Finds a replacement when a host or room drops out. See [when something changes](/docs/organisers/how-scheduling-works#when-something-changes). |
 
 ## Booking
@@ -42,6 +44,8 @@ When you create an event, the settings below and **Teams a guest can pick** are 
 
 - **Anyone with the link**: you share one public link.
 - **Only people I invite**: each guest gets a personal link by email.
+
+You can also change this, **Allowed emails** and **Verify emails** under **Share**.
 
 **Allowed emails** limits who can use the public link. Enter one address or domain per line, such as `name@example.com` or `@example.com`. A domain does not include its subdomains. People you invite can always book.
 
@@ -62,7 +66,7 @@ When you create an event, the settings below and **Teams a guest can pick** are 
   **Schedule**.
 </Callout>
 
-**Bookings close on** is optional and works with either choice. After it, nobody new can book and guests cannot change their times, but they can still accept or cancel. Guests always see this date on the booking page. You can also set it under **Share**. Move or clear the date to take bookings again.
+**Bookings close on** is optional and works with either choice. After it, nobody new can book and guests cannot change their times, but they can still accept or cancel. Guests always see this date on the booking page. You can also set it under **General** or **Share**. Move or clear the date to take bookings again.
 
 **Let guests change their times after bookings close** appears once you set a date, if guests can change their booking. Turn it on to let guests who have already booked pick new times until you send their meeting. Nobody new can sign up, including people you invited who have not picked times yet.
 

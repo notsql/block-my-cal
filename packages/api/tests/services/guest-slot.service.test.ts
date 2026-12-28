@@ -109,12 +109,21 @@ describe("guest slot service", () => {
     });
   });
 
-  describe("listSlots on an event with start and end times", () => {
-    const list = async () =>
-      await listSlots(db, { slug, teamIds: [techId], now: NOW });
+  describe("listSlots on an event with working hours", () => {
+    const list = async (now = NOW) =>
+      await listSlots(db, { slug, teamIds: [techId], now });
+
+    const freeOn = async (day: string, from: string, to: string) => {
+      await insertBlock(db, {
+        eventId,
+        memberId: host.id,
+        startsAt: `${day}T${from}:00Z`,
+        endsAt: `${day}T${to}:00Z`,
+      });
+    };
 
     // 09:30 and 10:45 in Singapore are 01:30Z and 02:45Z.
-    it("lists only interviews that start and finish while it is on", async () => {
+    it("lists only interviews that start and finish within them", async () => {
       await setUp({
         startsOn: "2027-01-11",
         endsOn: "2027-01-11",
@@ -125,34 +134,69 @@ describe("guest slot service", () => {
       expect(await list()).toEqual([slot("01:30"), slot("02:00")]);
     });
 
-    it("bounds the whole event, not each of its days", async () => {
-      const last = "2027-01-12";
+    it("limits every day to them, and offers nothing before the first or after the last", async () => {
       await setUp({
         startsOn: "2027-01-11",
-        endsOn: last,
+        endsOn: "2027-01-12",
         startTime: "09:30",
-        endTime: "10:00",
+        endTime: "10:30",
       });
-      await insertBlock(db, {
-        eventId,
-        memberId: host.id,
-        startsAt: `${last}T01:00:00Z`,
-        endsAt: `${last}T03:00:00Z`,
-      });
+      await freeOn("2027-01-10", "01:00", "03:00");
+      await freeOn("2027-01-12", "01:00", "03:00");
+      await freeOn("2027-01-13", "01:00", "03:00");
 
       expect(await list()).toEqual([
         slot("01:30"),
         slot("02:00"),
-        slot("02:30"),
-        slot("01:00", last),
-        slot("01:30", last),
+        slot("01:30", "2027-01-12"),
+        slot("02:00", "2027-01-12"),
       ]);
     });
 
-    it("opens at its start time when it has no end date", async () => {
+    it("opens at the start time each day when only that is set", async () => {
       await setUp({ endsOn: null, startTime: "10:00" });
+      await freeOn("2027-01-12", "01:00", "03:00");
 
-      expect(await list()).toEqual([slot("02:00"), slot("02:30")]);
+      expect(await list()).toEqual([
+        slot("02:00"),
+        slot("02:30"),
+        slot("02:00", "2027-01-12"),
+        slot("02:30", "2027-01-12"),
+      ]);
+    });
+
+    it("offers nothing running into the next day when only an end time is set", async () => {
+      await setUp({ endsOn: null, endTime: "09:30" });
+      // 23:00 to 01:00 in Singapore.
+      await freeOn("2027-01-11", "15:00", "17:00");
+
+      expect(await list()).toEqual([
+        slot("01:00"),
+        slot("16:00"),
+        slot("16:30"),
+      ]);
+    });
+
+    it("keeps to the same local hours across a clock change", async () => {
+      const before = "2027-03-27";
+      const after = "2027-03-28";
+      await setUp({
+        timeZone: "Europe/London",
+        startsOn: before,
+        endsOn: after,
+        startTime: "09:00",
+        endTime: "10:00",
+      });
+      await freeOn(before, "07:00", "11:00");
+      await freeOn(after, "07:00", "11:00");
+
+      // London is on UTC until 28 March, then an hour ahead of it.
+      expect(await list(slot("00:00", "2027-03-26"))).toEqual([
+        slot("09:00", before),
+        slot("09:30", before),
+        slot("08:00", after),
+        slot("08:30", after),
+      ]);
     });
 
     it("offers no group meeting an organiser put outside it", async () => {
@@ -521,7 +565,7 @@ describe("guest slot service", () => {
       }
     );
 
-    it("does not place a guest at a time now outside the event", async () => {
+    it("does not place a guest at a time now outside the working hours", async () => {
       const gina = await submit("gina@example.com", [slot("01:00")]);
       const hal = await submit("hal@example.com", [
         slot("01:00"),

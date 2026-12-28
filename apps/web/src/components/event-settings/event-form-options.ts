@@ -5,6 +5,8 @@ import type { Choice } from "@/components/form/choice-field";
 
 export const SLOT_PRESETS = [15, 20, 30, 45, 60];
 export const DEFAULT_DEADLINE_TIME = "18:00";
+const DEFAULT_START_TIME = "09:00";
+const DEFAULT_END_TIME = "18:00";
 
 export const FORMAT_CHOICES: Choice<EventFormat>[] = [
   { value: EventFormat.Online, label: "Online" },
@@ -45,8 +47,8 @@ export const eventDefaults = (timeZone: string): EventSettings => ({
   name: "",
   startsOn: "",
   endsOn: "",
-  startTime: null,
-  endTime: null,
+  startTime: DEFAULT_START_TIME,
+  endTime: DEFAULT_END_TIME,
   slotMinutes: 30,
   format: EventFormat.Online,
   access: EventAccess.Open,

@@ -31,7 +31,7 @@ export const settingsToSave = (settings: EventSettings): EventSettings =>
     : settings;
 
 // The event's own rules, but what is wrong with an entry is said of the whole list, by name.
-const allowedEmailsRule = z
+export const allowedEmailsRule = z
   .array(z.string())
   .superRefine((entries, context) => {
     const issue =

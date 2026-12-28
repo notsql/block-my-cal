@@ -167,6 +167,68 @@ describe("AvailabilityEditor", () => {
     await screen.findByRole("rowheader", { name: "06:00" });
   });
 
+  describe("for an event with working hours", () => {
+    const renderWithHours = () =>
+      renderWithRouter(
+        <AvailabilityEditor
+          event={eventFixture({ startTime: "10:00", endTime: "18:00" })}
+          label="Your availability"
+          owner={{ memberId: MEMBER_ID }}
+        />
+      );
+    const rowTimes = () =>
+      screen.getAllByRole("rowheader").map((row) => row.textContent);
+
+    it("shows those hours, says so, and reveals the rest when asked", async () => {
+      renderWithHours();
+
+      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" });
+      screen.getByRole("button", { name: "Sat 09/01, 17:30 to 18:00" });
+      expect(rowTimes()).toHaveLength(16);
+      screen.getByText(
+        "Times are in Asia/Singapore. Guests are offered 10:00 to 18:00."
+      );
+
+      fireEvent.click(screen.getByRole("switch", { name: "Show all hours" }));
+
+      await screen.findByRole("button", { name: "Sat 09/01, 00:00 to 00:30" });
+      expect(rowTimes()).toHaveLength(48);
+    });
+
+    it("keeps time saved outside them when the hours shown are marked", async () => {
+      const early = { startsAt: at("07:00"), endsAt: at("07:30") };
+      const late = { startsAt: at("20:00"), endsAt: at("21:00") };
+      calls.list.mockResolvedValue([
+        early,
+        { startsAt: at("10:00"), endsAt: at("10:30") },
+        late,
+      ]);
+      renderWithHours();
+      const marked = await screen.findByRole("button", {
+        name: "Sat 09/01, 10:00 to 10:30",
+      });
+      await waitFor(() => {
+        expect(marked.getAttribute("aria-pressed")).toBe("true");
+      });
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Sat 09/01, mark all day" })
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Save availability" })
+      );
+
+      await waitFor(() => {
+        expect(calls.set).toHaveBeenCalledOnce();
+      });
+      expect(calls.set.mock.calls[0]?.[0].blocks).toEqual([
+        early,
+        { startsAt: at("10:00"), endsAt: at("18:00") },
+        late,
+      ]);
+    });
+  });
+
   it.each(["host", "organiser"] as const)(
     "shows only your own availability to an %s",
     async (role) => {

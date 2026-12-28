@@ -91,13 +91,15 @@ describe("SettingsNav", () => {
     ).toBeNull();
   });
 
-  it.each([
-    ["an online event", eventFixture({ format: "online" })],
-    ["a host", eventFixture({ format: "hybrid", role: "host" })],
-  ])("hides rooms from %s", async (_case, event) => {
-    renderWithRouter(<SettingsNav event={event} />);
+  it("still links to rooms for an online event", async () => {
+    renderWithRouter(
+      <SettingsNav event={eventFixture({ format: "online" })} />
+    );
 
-    await screen.findByRole("link", { name: "Teams" });
-    expect(screen.queryByRole("link", { name: "Rooms" })).toBeNull();
+    const rooms = await screen.findByRole("link", { name: "Rooms" });
+
+    expect(rooms.getAttribute("href")).toBe(
+      `/events/${EVENT_ID}/settings/rooms`
+    );
   });
 });

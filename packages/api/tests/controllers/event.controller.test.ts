@@ -265,7 +265,7 @@ describe("event controller", () => {
       expect(await get(id)).toMatchObject(cleared);
     });
 
-    it("keep no end time without an end date", async () => {
+    it("keep the end time without an end date", async () => {
       const created = await create({ ...SETTINGS, endsOn: null });
       const updated = await create(SETTINGS);
       await update(updated.id, { ...SETTINGS, endsOn: null });
@@ -273,18 +273,18 @@ describe("event controller", () => {
       for (const { id } of [created, updated]) {
         // biome-ignore lint/performance/noAwaitInLoops: one event after another.
         expect(await get(id)).toMatchObject({
+          endsOn: null,
           startTime: "09:30",
-          endTime: null,
+          endTime: "17:00",
         });
       }
     });
 
-    it("refuse an update that ends a one-day event before it starts", async () => {
+    it("refuse an update whose hours end before they start, over several days", async () => {
       const { id } = await create();
 
       await expect(
         update(id, {
-          endsOn: eventSettings.startsOn,
           startTime: "17:00",
           endTime: "09:30",
         })

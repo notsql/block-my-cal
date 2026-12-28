@@ -117,8 +117,8 @@ export const eventSettingsShape = {
   verifyEmail: z.boolean(),
   // Whether guests who have booked can change their times after the deadline.
   allowLateChanges: z.boolean(),
-  // When the event opens on its first day and ends on its last; null for the whole day. They
-  // bound the whole event, not each of its days.
+  // The working hours guests can book within, the same on every day; null for no limit on that
+  // side.
   startTime: clockTimeSchema.nullable(),
   endTime: clockTimeSchema.nullable(),
   // What guests read once they have booked. Empty for no message.
@@ -134,14 +134,8 @@ interface EventSpan {
   startTime: string | null;
 }
 
-// Only a one-day event can have its times the wrong way round.
-const endsAfterItStarts = ({
-  endsOn,
-  endTime,
-  startsOn,
-  startTime,
-}: EventSpan): boolean =>
-  endsOn !== startsOn || !startTime || !endTime || endTime > startTime;
+const endsAfterItStarts = ({ endTime, startTime }: EventSpan): boolean =>
+  !(startTime && endTime) || endTime > startTime;
 
 // The rules that span fields; the update input reuses them around its own shape.
 export const withEventRules = <Schema extends z.ZodType<EventSpan>>(
@@ -171,7 +165,7 @@ export interface PublicEvent {
   allowLateChanges: boolean;
   bulkDeadline: Date | null;
   endsOn: string | null;
-  // "HH:mm" on the last day; null for the whole day.
+  // "HH:mm", when each day's working hours end; null for no limit.
   endTime: string | null;
   // In order.
   form: FormItem[];
@@ -184,7 +178,7 @@ export interface PublicEvent {
   publicSlug: string;
   slotMinutes: number;
   startsOn: string;
-  // "HH:mm" on the first day; null for the whole day.
+  // "HH:mm", when each day's working hours start; null for no limit.
   startTime: string | null;
   status: EventStatus;
   teams: { id: string; name: string }[];

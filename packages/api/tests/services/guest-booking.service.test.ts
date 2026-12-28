@@ -486,7 +486,7 @@ describe("guest booking service", () => {
   );
 
   describe.each(["immediate", "bulk"] as const)(
-    "on an event with start and end times in %s mode",
+    "on an event of several days with working hours in %s mode",
     (mode) => {
       // 09:30 and 10:45 in Singapore are 01:30Z and 02:45Z.
       const OUTSIDE = [slot("01:00"), slot("02:30")];
@@ -494,14 +494,14 @@ describe("guest booking service", () => {
       beforeEach(async () => {
         await setUp({
           mode,
-          startsOn: "2027-01-11",
-          endsOn: "2027-01-11",
+          startsOn: "2027-01-10",
+          endsOn: "2027-01-12",
           startTime: "09:30",
           endTime: "10:45",
         });
       });
 
-      it("books no interview that starts before it opens or finishes after it ends", async () => {
+      it("books no interview that starts before them or finishes after them", async () => {
         for (const start of OUTSIDE) {
           // biome-ignore lint/performance/noAwaitInLoops: one time after another.
           await expect(

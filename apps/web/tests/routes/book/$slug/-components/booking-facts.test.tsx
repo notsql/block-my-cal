@@ -124,7 +124,7 @@ describe("the interviews, in words, on the times step", () => {
       {},
     ],
     [
-      "Interviews are held between 12/01/2027, 09:00 and 20/01/2027, 17:00. In person, and last 1 hour.",
+      "Interviews are held between 12/01/2027 and 20/01/2027, between 09:00 and 17:00 each day. In person, and last 1 hour.",
       {
         endTime: "17:00",
         format: "in_person",
@@ -150,6 +150,18 @@ describe("the interviews, in words, on the times step", () => {
       "Interviews are held from 12/01/2027. Online, and last 30 minutes.",
       { endsOn: null },
     ],
+    [
+      "Interviews are held from 12/01/2027, between 09:00 and 17:00 each day. Online, and last 30 minutes.",
+      { endsOn: null, endTime: "17:00", startTime: "09:00" },
+    ],
+    [
+      "Interviews are held between 12/01/2027 and 20/01/2027, from 09:00 each day. Online, and last 30 minutes.",
+      { startTime: "09:00" },
+    ],
+    [
+      "Interviews are held between 12/01/2027 and 20/01/2027, until 17:00 each day. Online, and last 30 minutes.",
+      { endTime: "17:00" },
+    ],
   ])("%s", async (sentence, overrides) => {
     await toTimes(
       publicEventFixture({
@@ -167,12 +179,12 @@ describe("the interviews, in words, on the times step", () => {
     guest.zone = "Europe/London";
 
     await toTimes(
-      publicEventFixture({ endTime: "17:00", startTime: "09:00", teams: [] })
+      publicEventFixture({ endsOn: null, endTime: "17:00", teams: [] })
     );
 
-    expect(interviewSentence()).toContain("09/01/2027, 09:00");
-    expect(interviewSentence()).toContain("23/01/2027, 17:00");
-    expect(interviewSentence()).toContain("Singapore Standard Time");
+    expect(interviewSentence()).toContain(
+      "from 09/01/2027, until 17:00 each day (Singapore Standard Time)."
+    );
   });
 });
 

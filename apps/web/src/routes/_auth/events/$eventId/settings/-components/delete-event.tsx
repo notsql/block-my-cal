@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import type { EventDetail } from "../../-components/event-detail";
 import { DeleteEventDialog } from "./delete-event-dialog";
+import { SettingsSection } from "./settings-section";
 
 // Organisers only: the API refuses hosts, so they never see the button.
 export const DeleteEvent = ({ event }: { event: EventDetail }) => {
@@ -24,7 +25,7 @@ export const DeleteEvent = ({ event }: { event: EventDetail }) => {
   };
 
   return (
-    <>
+    <SettingsSection title="Delete event">
       <Item className="border-destructive/30" variant="outline">
         <ItemContent className="basis-full sm:basis-0">
           <ItemTitle>Delete this event for everyone</ItemTitle>
@@ -44,6 +45,6 @@ export const DeleteEvent = ({ event }: { event: EventDetail }) => {
         onOpenChange={setConfirming}
         open={confirming}
       />
-    </>
+    </SettingsSection>
   );
 };

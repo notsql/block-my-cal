@@ -10,17 +10,28 @@ export const dateButton = (name: DateField) =>
 export const isCalendarOpen = (name: DateField): boolean =>
   dateButton(name).getAttribute("aria-expanded") === "true";
 
-// The calendar of this field, once it is the only one open.
-export const calendarOf = async (name: DateField): Promise<HTMLElement> =>
+// The months on show in this field's calendar, once it is the only one open.
+export const monthsOf = async (name: DateField): Promise<HTMLElement[]> =>
   await waitFor(() => {
     expect(isCalendarOpen(name)).toBe(true);
 
-    return screen.getByRole("grid");
+    return within(screen.getByRole("dialog")).getAllByRole("grid");
   });
+
+// The first, or only, month on show in this field's calendar.
+export const calendarOf = async (name: DateField): Promise<HTMLElement> => {
+  const [month] = await monthsOf(name);
+
+  if (month === undefined) {
+    throw new Error(`No month in the calendar of ${name}`);
+  }
+
+  return month;
+};
 
 export const waitForNoCalendar = async () => {
   await waitFor(() => {
-    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.queryAllByRole("grid")).toHaveLength(0);
   });
 };
 
@@ -46,6 +57,13 @@ export const dayIn = (calendar: HTMLElement, day: number): HTMLElement => {
 
 export const pickDate = async (name: DateField, day: number) => {
   fireEvent.click(dayIn(await openCalendar(name), day));
+};
+
+// The start and then the end, both in the one calendar that Start date opens.
+export const pickDates = async (start: number, end: number) => {
+  await pickDate("Start date", start);
+  fireEvent.click(dayIn(await calendarOf("Start date"), end));
+  await waitForNoCalendar();
 };
 
 export const closeWithEscape = async () => {

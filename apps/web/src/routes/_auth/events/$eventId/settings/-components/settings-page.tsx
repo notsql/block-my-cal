@@ -17,7 +17,7 @@ export const SettingsPage = ({
     <div className="flex flex-col gap-4">
       <SettingsBack eventId={event.id} />
       <div className="mb-4 flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
         <p className="text-muted-foreground text-sm">{description}</p>
       </div>
       <SettingsForm event={event} page={page} />

@@ -6,6 +6,7 @@ import {
 } from "@bmc/ui/components/field";
 import { Switch } from "@bmc/ui/components/switch";
 import { cn } from "@bmc/ui/lib/utils";
+import { useId } from "react";
 
 import { useFieldContext } from "./form-context";
 
@@ -25,6 +26,8 @@ export const SwitchField = ({
   lockedTo,
 }: SwitchFieldProps) => {
   const field = useFieldContext<boolean>();
+  // Its own, as Share can show it over a page that has one too.
+  const id = useId();
   const isLocked = lockedTo !== undefined;
   const handleChange = (checked: boolean) => {
     field.handleChange(checked);
@@ -37,7 +40,7 @@ export const SwitchField = ({
       orientation="horizontal"
     >
       <FieldContent className={cn(isCompact && "flex-none")}>
-        <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {description === undefined ? null : (
           <FieldDescription>{description}</FieldDescription>
         )}
@@ -45,7 +48,7 @@ export const SwitchField = ({
       <Switch
         checked={lockedTo ?? field.state.value}
         disabled={isLocked}
-        id={field.name}
+        id={id}
         name={field.name}
         onCheckedChange={handleChange}
       />

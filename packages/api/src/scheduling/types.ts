@@ -10,7 +10,7 @@ export interface Range {
 
 export interface EngineEvent {
   autoReassign: boolean;
-  // The event's dates and the times it opens and ends on them, in its own zone. Without a time
+  // The event's dates and its working hours on each of them, in its own zone. Without a time
   // the engine leaves that side unbounded.
   endsOn?: string | null;
   endTime?: string | null;

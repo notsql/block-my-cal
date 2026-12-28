@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsForm } from "@/routes/_auth/events/$eventId/settings/-components/settings-form";
@@ -6,6 +12,7 @@ import { SettingsForm } from "@/routes/_auth/events/$eventId/settings/-component
 import { follows } from "../../../../../../components/booking/question-queries";
 import {
   dateButton,
+  dayIn,
   isInvalid,
   noEndDate,
   timeInput,
@@ -14,6 +21,7 @@ import {
 import {
   clearClosingDate,
   closingDate,
+  closingTime,
   isTimeDisabled,
   LATE_CHANGES,
   LATE_CHANGES_HELP,
@@ -21,7 +29,9 @@ import {
   MANUALLY,
   queryClear,
   queryLateChanges,
+  typeClosingTime,
 } from "../../../../../../components/event-settings/deadline-queries";
+import { isDisabled } from "../../../../../../is-disabled";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { eventFixture } from "../../-components/event-fixture";
 
@@ -157,15 +167,17 @@ const PAGES = [
     settings: [
       "Event name",
       "Start date",
-      "Start time",
       "End date",
+      "Start time",
       "End time",
       "Time zone",
+      "Bookings close on",
       "Delete event",
     ],
     helps: [
       "Guests see this on the booking page.",
       "Every date and time in this event uses it.",
+      "Optional. In the event's time zone.",
       "Delete this event for everyone",
     ],
     edit: () => {
@@ -221,6 +233,9 @@ const PAGES = [
     edited: { maxTeams: 2 },
   },
 ];
+
+const needsRoom = (checked: boolean) =>
+  screen.getByRole("switch", { name: "Every meeting needs a room", checked });
 
 const settingsOn = (page: string) =>
   PAGES.find((each) => each.page === page)?.settings;
@@ -288,22 +303,65 @@ describe("SettingsForm", () => {
     });
   });
 
-  it("drops the end date and time when the event no longer ends", async () => {
+  it("drops only the end date when the event no longer ends", async () => {
     renderWithRouter(<SettingsForm event={meetsInPerson()} page="general" />);
     const save = await saveButton();
 
     fireEvent.click(noEndDate());
     fireEvent.click(save);
 
-    expect(await saved()).toEqual({ ...SAVED, endTime: null, endsOn: null });
+    expect(await saved()).toEqual({ ...SAVED, endsOn: null });
   });
 
-  it("refuses an end before the start on a one-day event, beside the end time", async () => {
+  it("keeps when bookings close in a section of its own, between the dates and deleting", async () => {
+    renderWithRouter(<SettingsForm event={meetsInPerson()} page="general" />);
+    await saveButton();
+
+    const dates = screen.getByRole("region", { name: "Dates and times" });
+    const bookings = screen.getByRole("region", { name: "Bookings" });
+
+    expect(bookings.contains(closingDate())).toBe(true);
+    expect(bookings.contains(closingTime())).toBe(true);
+    expect(within(bookings).queryByLabelText("Time zone")).toBeNull();
+    within(dates).getByRole("combobox", { name: "Time zone" });
+    expect(dates.nextElementSibling).toBe(bookings);
+    expect(bookings.nextElementSibling).toBe(
+      screen.getByRole("region", { name: "Delete event" })
+    );
+  });
+
+  it("changes when bookings close from the general page", async () => {
+    renderWithRouter(<SettingsForm event={meetsInPerson()} page="general" />);
+    const save = await saveButton();
+    expect(closingDate().textContent).toBe("08/01/2027");
+    expect(closingTime().value).toBe("18:00");
+
+    fireEvent.click(closingDate());
+    fireEvent.click(dayIn(await screen.findByRole("grid"), 7));
+    typeClosingTime("12:30");
+    fireEvent.click(save);
+
+    expect(await saved()).toEqual({
+      ...SAVED,
+      bulkDeadline: "2027-01-07T12:30",
+    });
+  });
+
+  it("clears when bookings close from the general page", async () => {
+    renderWithRouter(<SettingsForm event={meetsInPerson()} page="general" />);
+    const save = await saveButton();
+
+    await clearClosingDate();
+    fireEvent.click(save);
+
+    expect(await saved()).toEqual({ ...SAVED, bulkDeadline: null });
+  });
+
+  it("refuses hours that end before they start on a longer event, beside the end time", async () => {
     renderWithRouter(
       <SettingsForm
         event={eventFixture({
           endTime: "17:00",
-          endsOn: "2027-01-09",
           startTime: "09:00",
         })}
         page="general"
@@ -426,15 +484,16 @@ describe("SettingsForm", () => {
     expect(shownSettings()).toEqual([
       "Event name",
       "Start date",
-      "Start time",
       "End date",
+      "Start time",
       "End time",
       "Time zone",
+      "Bookings close on",
     ]);
     expect(screen.queryByText("Delete this event for everyone")).toBeNull();
   });
 
-  it("leaves the room setting out for an online event", async () => {
+  it("greys out the room setting for an online event, saying why", async () => {
     renderWithRouter(
       <SettingsForm
         event={eventFixture({ format: "online" })}
@@ -443,13 +502,9 @@ describe("SettingsForm", () => {
     );
     await saveButton();
 
-    expect(shownSettings()).toEqual([
-      "Interview length",
-      "Format",
-      "Hosts per team",
-      "Guests per meeting",
-      "Fix meetings automatically",
-    ]);
+    expect(shownSettings()).toEqual(settingsOn("interviews"));
+    expect(isDisabled(needsRoom(false))).toBe(true);
+    screen.getByText("Online events don't use rooms.");
   });
 
   it("turns the room setting off when the format becomes online", async () => {
@@ -457,11 +512,11 @@ describe("SettingsForm", () => {
       <SettingsForm event={meetsInPerson()} page="interviews" />
     );
     await saveButton();
-    expect(shownSettings()).not.toContain("Event name");
+    expect(isDisabled(needsRoom(true))).toBe(false);
 
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
     await waitFor(() => {
-      expect(shownSettings()).not.toContain("Every meeting needs a room");
+      expect(isDisabled(needsRoom(false))).toBe(true);
     });
     fireEvent.click(await saveButton());
 

@@ -1,4 +1,3 @@
-import { EventFormat } from "@bmc/models/event";
 import { MemberRole } from "@bmc/models/event-member";
 import {
   Item,
@@ -60,14 +59,10 @@ const CONNECTORS: SettingsPage = {
   to: "/events/$eventId/settings/connectors",
 };
 
-// Rooms matter only when people meet in person; organisers alone set up rooms and connectors.
+// Organisers alone set up rooms and connectors.
 const pagesFor = (event: EventDetail): SettingsPage[] => {
   if (event.role !== MemberRole.Organiser) {
     return [GENERAL, INTERVIEWS, BOOKING, TEAMS];
-  }
-
-  if (event.format === EventFormat.Online) {
-    return [GENERAL, INTERVIEWS, BOOKING, TEAMS, CONNECTORS];
   }
 
   return [GENERAL, INTERVIEWS, BOOKING, TEAMS, ROOMS, CONNECTORS];

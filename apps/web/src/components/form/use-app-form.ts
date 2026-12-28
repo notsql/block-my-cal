@@ -9,10 +9,11 @@ import { SubmitButton } from "./submit-button";
 import { SwitchField } from "./switch-field";
 import { TextAreaField } from "./text-area-field";
 import { TextField } from "./text-field";
+import { TimeField } from "./time-field";
 import { TimeZoneField } from "./time-zone-field";
 
 // Every form in the app: fields come from here, so they all look and behave alike.
-export const { useAppForm, withForm } = createFormHook({
+export const { useAppForm, withFieldGroup, withForm } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: {
@@ -23,6 +24,7 @@ export const { useAppForm, withForm } = createFormHook({
     SwitchField,
     TextAreaField,
     TextField,
+    TimeField,
     TimeZoneField,
   },
   formComponents: { SubmitButton },
