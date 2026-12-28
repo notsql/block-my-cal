@@ -1,6 +1,7 @@
 import { createFormHook } from "@tanstack/react-form";
 
 import { ChoiceField } from "./choice-field";
+import { CodeField } from "./code-field";
 import { DateField } from "./date-field";
 import { fieldContext, formContext } from "./form-context";
 import { NumberField } from "./number-field";
@@ -18,6 +19,7 @@ export const { useAppForm, withFieldGroup, withForm } = createFormHook({
   formContext,
   fieldComponents: {
     ChoiceField,
+    CodeField,
     DateField,
     NumberField,
     RichTextField,

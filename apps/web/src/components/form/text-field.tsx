@@ -22,6 +22,7 @@ interface TextFieldProps {
   description?: string;
   inputClassName?: string;
   inputMode?: "email" | "numeric" | "url";
+  isDisabled?: boolean;
   // Reads as text edited in place: no box, and a placeholder seen instead of the label.
   isInline?: boolean;
   // Larger label text.
@@ -40,6 +41,7 @@ export const TextField = ({
   description,
   inputClassName,
   inputMode,
+  isDisabled = false,
   isInline = false,
   isLarge = false,
   label,
@@ -76,6 +78,7 @@ export const TextField = ({
       autoComplete={autoComplete}
       autoFocus={autoFocus}
       className={cn(isInline && INLINE_INPUT, inputClassName)}
+      disabled={isDisabled}
       id={id}
       inputMode={inputMode}
       name={field.name}

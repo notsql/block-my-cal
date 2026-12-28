@@ -7,7 +7,12 @@ import type { Meeting } from "@/routes/_auth/events/$eventId/-components/schedul
 import { renderWithPreferences } from "../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../stub-phone";
-import { fakeSidewaysScroll, slidePages, swipe } from "../../../../../../swipe";
+import {
+  fakeSidewaysScroll,
+  scrollSideways,
+  slidePages,
+  swipe,
+} from "../../../../../../swipe";
 import { eventFixture } from "../event-fixture";
 import { meetingFixture, teams } from "./meeting-fixture";
 
@@ -128,6 +133,16 @@ const isDisabled = (name: string) =>
   screen.getByRole<HTMLButtonElement>("button", { name }).disabled;
 
 describe("MeetingCalendar", () => {
+  // Before the event, so it opens on its first days unless a test says otherwise.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-28T04:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("puts each meeting in its day's column on its time's row", async () => {
     renderCalendar();
 
@@ -225,12 +240,7 @@ describe("MeetingCalendar", () => {
 
   describe("on a known day", () => {
     beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2027-01-09T17:00:00Z"));
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
     });
 
     // One moment, two dates: whatever zone the tests run in, one of these differs from it.
@@ -256,6 +266,72 @@ describe("MeetingCalendar", () => {
         expect(todays()).toEqual([]);
       }
     );
+  });
+
+  describe("opening on today", () => {
+    it("opens on the week with today in it, and pages on from there", async () => {
+      vi.setSystemTime(new Date("2027-01-18T04:00:00Z"));
+      renderCalendar();
+
+      await findGrid();
+      expect(daysShown()).toEqual(SECOND_WEEK);
+
+      press("Previous days");
+      expect(daysShown()).toEqual(FIRST_WEEK);
+
+      press("Next days");
+      press("Next days");
+      expect(daysShown()).toEqual(LAST_WEEK);
+    });
+
+    // One moment, two dates: the 16th in Singapore but still the 15th in New York.
+    it("goes by the date in the event's time zone", async () => {
+      vi.setSystemTime(new Date("2027-01-15T17:00:00Z"));
+      const { unmount } = renderCalendar(
+        [],
+        eventFixture({ timeZone: "Asia/Singapore" })
+      );
+
+      await findGrid();
+      expect(daysShown()).toEqual(SECOND_WEEK);
+      unmount();
+
+      renderCalendar([], eventFixture({ timeZone: "America/New_York" }));
+
+      await findGrid();
+      expect(daysShown()).toEqual(FIRST_WEEK);
+    });
+
+    it("opens on the event's last day, but on its first week once it is over", async () => {
+      vi.setSystemTime(new Date("2027-01-23T04:00:00Z"));
+      const { unmount } = renderCalendar();
+
+      await findGrid();
+      expect(daysShown()).toEqual(LAST_WEEK);
+      unmount();
+
+      vi.setSystemTime(new Date("2027-01-24T04:00:00Z"));
+      renderCalendar();
+
+      await findGrid();
+      expect(daysShown()).toEqual(FIRST_WEEK);
+    });
+
+    it("opens on today however long ago an event with no end date began", async () => {
+      vi.setSystemTime(new Date("2027-03-01T04:00:00Z"));
+      renderCalendar([], eventFixture({ endsOn: null }));
+
+      await findGrid();
+      expect(daysShown()).toEqual([
+        "Sat 27",
+        "Sun 28",
+        "Mon 1",
+        "Tue 2",
+        "Wed 3",
+        "Thu 4",
+        "Fri 5",
+      ]);
+    });
   });
 
   it("opens a meeting's details and actions", async () => {
@@ -490,6 +566,79 @@ describe("MeetingCalendar", () => {
       } finally {
         layout.restore();
       }
+    });
+
+    describe("opening on today", () => {
+      // Seven days, two on screen: 400px of scrolling takes five steps of 80px.
+      const LAST_DAYS = 400;
+      let layout: ReturnType<typeof fakeSidewaysScroll>;
+
+      const findScroller = async () =>
+        (await findGrid()).parentElement as HTMLElement;
+      const daysOnScreen = () =>
+        within(dayRow())
+          .getAllByRole("button")
+          .filter((button) => button.getAttribute("aria-current") === "true")
+          .map((button) => button.getAttribute("aria-label"));
+
+      beforeEach(() => {
+        layout = fakeSidewaysScroll(300, 700);
+      });
+
+      afterEach(() => {
+        layout.restore();
+      });
+
+      it.each([
+        {
+          now: "2027-01-12T04:00:00Z",
+          where: "first of the two, in the first week",
+          left: 240,
+          onScreen: ["Show Tue 12/01", "Show Wed 13/01"],
+        },
+        {
+          now: "2027-01-20T04:00:00Z",
+          where: "first of the two, in a later week",
+          left: 320,
+          onScreen: ["Show Wed 20/01", "Show Thu 21/01"],
+        },
+        {
+          now: "2027-01-22T04:00:00Z",
+          where: "second of the two, on the week's last day",
+          left: LAST_DAYS,
+          onScreen: ["Show Thu 21/01", "Show Fri 22/01"],
+        },
+      ])("shows today $where", async ({ left, now, onScreen }) => {
+        vi.setSystemTime(new Date(now));
+        renderCalendar();
+
+        const scroller = await findScroller();
+        expect(daysOnScreen()).toEqual(onScreen);
+        expect(scroller.scrollLeft).toBe(left);
+      });
+
+      it("opens today's week at its first or last days when moved back to", async () => {
+        vi.setSystemTime(new Date("2027-01-19T04:00:00Z"));
+        renderCalendar();
+
+        const opened = await findScroller();
+        expect(daysOnScreen()).toEqual(["Show Tue 19/01", "Show Wed 20/01"]);
+
+        scrollSideways(opened, LAST_DAYS);
+        swipeGrid(LEFT);
+        expect(daysShown()).toEqual(LAST_WEEK);
+
+        swipeGrid(RIGHT);
+        expect(daysShown()).toEqual(SECOND_WEEK);
+        expect(daysOnScreen()).toEqual(["Show Thu 21/01", "Show Fri 22/01"]);
+        expect((await findScroller()).scrollLeft).toBe(LAST_DAYS);
+
+        press("Previous days");
+        press("Next days");
+        expect(daysShown()).toEqual(SECOND_WEEK);
+        expect(daysOnScreen()).toEqual(["Show Sat 16/01", "Show Sun 17/01"]);
+        expect((await findScroller()).scrollLeft).toBe(0);
+      });
     });
   });
 });

@@ -1,26 +1,30 @@
-import { Button } from "@bmc/ui/components/button";
+import { FieldError } from "@bmc/ui/components/field";
 
-import { FormAlert } from "@/components/form/form-alert";
+import { StepHeading } from "@/components/booking/step-heading";
 import { useCodeEntry } from "@/components/form/use-code-entry";
 import type { AuthFailure } from "@/lib/auth-answer";
 import { errorMessage } from "@/lib/error-message";
 import { isRefusal } from "@/lib/is-refusal";
 
 import { COULD_NOT_CHECK, COULD_NOT_SEND } from "./booking-copy";
+import { ChangeEmailButton } from "./change-email-button";
+import { LinkButton } from "./link-button";
 import type { EmailCode } from "./use-email-code";
 
-// Asks for the code just emailed, within the booking's form: it is no form itself, as a browser
-// drops one inside another.
+// The details step while a code is awaited, asking for that alone. It is no form itself, as a
+// browser drops one inside the booking's.
 export const CodeBox = ({
   email,
   emailCode,
   onAlreadyBooked,
+  onChangeEmail,
   onVerified,
 }: {
   // Where the code was sent.
   email: string;
   emailCode: EmailCode;
   onAlreadyBooked: (message: string) => void;
+  onChangeEmail: () => void;
   onVerified: () => void;
 }) => {
   const sendAgain = async (): Promise<string | null> => {
@@ -35,8 +39,9 @@ export const CodeBox = ({
 
   const check = async (code: string): Promise<AuthFailure | null> => {
     try {
-      await emailCode.verify(email, code);
-      onVerified();
+      if (await emailCode.verify(email, code)) {
+        onVerified();
+      }
 
       return null;
     } catch (failure) {
@@ -46,6 +51,9 @@ export const CodeBox = ({
         onAlreadyBooked(message);
         return null;
       }
+
+      // Ready for another code.
+      form.setFieldValue("code", "");
 
       return { message };
     }
@@ -62,49 +70,50 @@ export const CodeBox = ({
     }
   };
 
+  const startOver = () => {
+    form.setFieldValue("code", "");
+    resend();
+  };
+
   return (
-    <section
-      aria-label="Verify your email"
-      className="flex flex-col gap-4 rounded-xl border p-4"
-    >
-      <p className="text-muted-foreground text-sm text-pretty">
-        We sent a code to{" "}
-        <span className="text-foreground font-medium break-all">{email}</span>.
-        It lasts 10 minutes.
-      </p>
-      <div className="w-full max-w-sm">
+    <section aria-labelledby="details-heading" className="flex flex-col gap-8">
+      <div className="flex flex-col gap-1">
+        <StepHeading focusable id="details-heading" step={1}>
+          Check your email
+        </StepHeading>
+        <p className="text-muted-foreground text-sm wrap-anywhere">
+          We sent a code to{" "}
+          <span className="text-foreground font-medium">{email}</span>{" "}
+          <ChangeEmailButton onClick={onChangeEmail} />
+        </p>
+      </div>
+      <div className="flex flex-col gap-4">
         <form.AppField name="code">
           {(field) => (
-            <field.TextField
-              autoComplete="one-time-code"
-              autoFocus
-              // Clear of the bar at the foot of the times.
-              inputClassName="scroll-mb-40"
-              inputMode="numeric"
+            <field.CodeField
+              isDisabled={busy}
               label="Code"
-              onEnter={verify}
+              onComplete={verify}
             />
           )}
         </form.AppField>
+        <FieldError>{error}</FieldError>
       </div>
-      <FormAlert message={error} />
-      <div className="flex flex-wrap gap-3">
-        <Button disabled={busy} onClick={verify} type="button">
-          {isSubmitting ? "Checking…" : "Verify and continue"}
-        </Button>
-        <Button
-          disabled={busy}
-          onClick={resend}
-          type="button"
-          variant="outline"
-        >
-          Send a new code
-        </Button>
+      <div className="text-muted-foreground flex flex-col gap-1 text-sm">
+        <p>
+          Didn't get it?{" "}
+          <LinkButton
+            disabled={busy}
+            label="Send a new code"
+            onClick={startOver}
+          />
+        </p>
+        <p>Each code lasts 10 minutes.</p>
+        {/* Always on the page, so screen readers announce the text when it arrives. */}
+        <p className="empty:sr-only" role="status">
+          {resent ? "We sent a new code." : null}
+        </p>
       </div>
-      {/* Always on the page, so screen readers announce the text when it arrives. */}
-      <p className="text-muted-foreground text-sm empty:sr-only" role="status">
-        {resent ? "We sent a new code." : null}
-      </p>
     </section>
   );
 };

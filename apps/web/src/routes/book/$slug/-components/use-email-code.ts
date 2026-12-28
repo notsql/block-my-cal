@@ -1,5 +1,5 @@
 import type { GuestDraft } from "@bmc/models/guest";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { client } from "@/utils/orpc";
 
@@ -21,8 +21,10 @@ export const isSameAddress = (one: string, other: string): boolean =>
 
 // Proving addresses with emailed codes. Each one proven is kept, with its proof.
 export const useEmailCode = (slug: string) => {
-  // The address whose code is being asked for, once it has been sent.
-  const [request, setRequest] = useState<string | null>(null);
+  // The address gone on with, from its code being sent until the guest wants another.
+  const [locked, setLocked] = useState<string | null>(null);
+  // Tells an answer to an earlier check from one still wanted, even for the same address.
+  const unlocks = useRef(0);
   const [addresses, setAddresses] = useState<Record<string, Address>>({});
 
   const update = (email: string, change: (address: Address) => Address) => {
@@ -43,29 +45,44 @@ export const useEmailCode = (slug: string) => {
     forgetProof(email);
   };
 
-  const verify = async (email: string, code: string): Promise<void> => {
-    const { draft, proof } = await client.guestBooking.verifyCode({
-      slug,
-      email,
-      code,
-    });
-    update(email, ({ isSettled }) => ({
-      draft: isSettled ? null : draft,
-      isSettled,
-      proof,
-    }));
-    setRequest((current) =>
-      current !== null && isSameAddress(current, email) ? null : current
-    );
+  // Says whether the address is now verified. Any answer is ignored once the guest has gone back
+  // to the email.
+  const verify = async (email: string, code: string): Promise<boolean> => {
+    const askedAt = unlocks.current;
+
+    try {
+      const { draft, proof } = await client.guestBooking.verifyCode({
+        slug,
+        email,
+        code,
+      });
+
+      if (unlocks.current !== askedAt) {
+        return false;
+      }
+
+      update(email, ({ isSettled }) => ({
+        draft: isSettled ? null : draft,
+        isSettled,
+        proof,
+      }));
+
+      return true;
+    } catch (error) {
+      if (unlocks.current !== askedAt) {
+        return false;
+      }
+
+      throw error;
+    }
   };
 
   return {
     addressOf: (email: string): Address =>
       addresses[addressKey(email)] ?? NEW_ADDRESS,
-    close: () => setRequest(null),
     forgetProof,
-    open: setRequest,
-    request,
+    lock: setLocked,
+    locked,
     send,
     // The address's saved draft needs no more asking about.
     settle: (email: string) => {
@@ -74,6 +91,10 @@ export const useEmailCode = (slug: string) => {
         draft: null,
         isSettled: true,
       }));
+    },
+    unlock: () => {
+      unlocks.current += 1;
+      setLocked(null);
     },
     verify,
   };

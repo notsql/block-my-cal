@@ -33,12 +33,15 @@ import {
   queryQuestion,
   question,
 } from "../../../../components/booking/question-queries";
+import { isDisabled } from "../../../../is-disabled";
 import {
   atStep,
   backTo,
   book,
+  changeEmail,
   emailField,
   expectEmailRefused,
+  expectVerified,
   fillDetails,
   nextTo,
   pickTen,
@@ -154,6 +157,10 @@ it("has no drafts where emails are not verified", async () => {
   expect(screen.queryByRole("button", { name: ANY_DRAFT })).toBeNull();
   type(question("textbox", "Student number"), "A0123456X");
   fillDetails();
+  expect(isDisabled(emailField())).toBe(false);
+  expect(screen.queryByRole("button", { name: "Get code" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Change email" })).toBeNull();
+  expect(screen.queryByText("Verified")).toBeNull();
 
   await nextTo(WHEN);
   await screen.findByText("No times are free right now", { exact: false });
@@ -170,7 +177,7 @@ it("has no drafts where emails are not verified", async () => {
 describe("coming back to a saved draft", () => {
   const verifyToOffer = async () => {
     type(emailField(), GRACE);
-    press("Continue");
+    press("Get code");
     await verifyCode();
 
     return await waitForOffer();
@@ -183,6 +190,7 @@ describe("coming back to a saved draft", () => {
     const offer = await verifyToOffer();
 
     within(offer).getByRole("button", { name: START_NEW });
+    await expectVerified();
     expect(screen.queryByLabelText("Name")).toBeNull();
     expect(queryQuestion("textbox", "Student number")).toBeNull();
     await pass(LONG_AFTER);
@@ -190,6 +198,10 @@ describe("coming back to a saved draft", () => {
     setVisibility("visible");
     expect(calls.saveDraft).not.toHaveBeenCalled();
 
+    await changeEmail();
+    expect(screen.queryByRole("region", { name: OFFER })).toBeNull();
+    press("Get code");
+    await waitForOffer();
     press(RESUME);
 
     await atStep(WHEN);
@@ -274,6 +286,40 @@ describe("coming back to a saved draft", () => {
 });
 
 describe("saving a draft by itself", () => {
+  // The line that says a draft is saved comes before the step; the code has news of its own.
+  const queryDraftLine = (heading: string) => {
+    const start = screen.getByRole("heading", { name: heading });
+
+    return screen
+      .queryAllByRole("status")
+      .find(
+        (line) =>
+          start.compareDocumentPosition(line) ===
+          Node.DOCUMENT_POSITION_PRECEDING
+      );
+  };
+
+  it("has a line for the news once the email is verified, before the first save", async () => {
+    await renderBooking(eventWith());
+    expect(queryDraftLine(DETAILS)).toBeUndefined();
+    type(emailField(), GRACE);
+    press("Get code");
+    await atStep("Check your email");
+    expect(queryDraftLine("Check your email")).toBeUndefined();
+
+    await verifyCode();
+    await screen.findByLabelText("Name");
+
+    const line = queryDraftLine(DETAILS);
+    expect(line?.textContent).toBe("");
+    typeName();
+    await pass(SETTLED);
+    // The same element, as screen readers only announce a change to one already there.
+    expect((await screen.findByText(SAVED)).closest("[role=status]")).toBe(
+      line
+    );
+  });
+
   it("saves each change from any step, spaced out, and says so", async () => {
     await renderBooking(eventWith());
     await verifyEmail();
@@ -437,13 +483,14 @@ describe("saving a draft by itself", () => {
 
       expect(calls.saveDraft).toHaveBeenCalledOnce();
       expect(screen.queryByText("Not this address")).toBeNull();
-      expect(emailField().getAttribute("aria-invalid")).not.toBe("true");
+      await expectVerified();
       await nextTo(WHEN);
       await pickTen();
       calls.submit.mockRejectedValueOnce(refusal(code, "Not this address"));
       await book();
       await atStep(DETAILS);
       await expectEmailRefused("Not this address");
+      screen.getByRole("button", { name: "Get code" });
     }
   );
 
@@ -461,7 +508,7 @@ describe("saving a draft by itself", () => {
     await expectEmailRefused(VERIFY_FIRST);
     answerDraft(draftFixture({ answers: [], slotStarts: [] }), "proof-2");
 
-    press("Continue");
+    press("Get code");
     await verifyCode();
 
     expect(await screen.findByLabelText("Name")).toHaveProperty(
@@ -483,6 +530,7 @@ describe("saving a draft by itself", () => {
     await verifyEmail();
     typeName();
 
+    await changeEmail();
     type(emailField(), ADA);
     await pass(LONG_AFTER);
     setVisibility("hidden");

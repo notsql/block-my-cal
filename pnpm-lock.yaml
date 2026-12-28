@@ -327,6 +327,9 @@ catalogs:
     hono:
       specifier: ^5.0.4
       version: 5.0.6
+    input-otp:
+      specifier: ^1.5.0
+      version: 1.5.0
     jsdom:
       specifier: ^31.3.0
       version: 31.3.0
@@ -806,6 +809,9 @@ importers:
       cn:
         specifier: 'catalog:'
         version: 0.5.2
+      input-otp:
+        specifier: 'catalog:'
+        version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: 'catalog:'
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
@@ -3812,6 +3818,12 @@ packages:
 
   inline-style-parser@0.2.10:
     resolution: {integrity: sha512-gotpeNUsfSJRZghUyeKSzzPDb4h4dbJlwyq5Obno2TkojUzJ0V83U8n9XJrApd1EBRmeE/2vVTfeT1sBJvJ2Pg==}
+
+  input-otp@1.5.0:
+    resolution: {integrity: sha512-3AcfdW1sNG0FmSA5hHMBXG7jNW5CdcdKs8ln8JOmn6S2SRkoXoJx+2UwC+ZvjflfnOdHJx0SfQ9/YjlxVYLtGQ==}
+    peerDependencies:
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0.0 || ^19.0.0-rc
 
   ip-address@10.7.8:
     resolution: {integrity: sha512-+8FnKCMojco38ZaIPeXH3tuGvPugGeu9qn3047/yst8m7wfd4B9H4rXTi9rD3hRTIQqYEj8EAea0MpBHR0m6Lg==}
@@ -8054,6 +8066,11 @@ snapshots:
   ignore@5.3.2: {}
 
   inline-style-parser@0.2.10: {}
+
+  input-otp@1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   ip-address@10.7.8: {}
 

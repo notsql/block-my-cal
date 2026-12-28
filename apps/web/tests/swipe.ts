@@ -71,12 +71,25 @@ export const cancelledSwipe = (target: Element, x: number): void => {
   fireEvent.touchCancel(target, { touches: [], changedTouches: [finger] });
 };
 
-const LAYOUT_KEYS = ["clientWidth", "scrollLeft", "scrollTo"] as const;
+const LAYOUT_KEYS = [
+  "clientWidth",
+  "scrollLeft",
+  "scrollTo",
+  "scrollWidth",
+] as const;
 
-// jsdom has no layout. This makes every element `width` wide and lets it scroll sideways.
-export const fakeSidewaysScroll = (initialWidth: number) => {
+// jsdom has no layout. This makes every element `width` wide and lets it scroll sideways,
+// as far as `contentWidth` allows when given.
+export const fakeSidewaysScroll = (
+  initialWidth: number,
+  contentWidth?: number
+) => {
   const lefts = new WeakMap<object, number>();
   let width = initialWidth;
+  const furthest = (left: number): number =>
+    contentWidth === undefined
+      ? left
+      : Math.min(Math.max(left, 0), contentWidth - width);
   const originals = LAYOUT_KEYS.map(
     (key) =>
       [key, Object.getOwnPropertyDescriptor(Element.prototype, key)] as const
@@ -92,10 +105,13 @@ export const fakeSidewaysScroll = (initialWidth: number) => {
         return lefts.get(this) ?? 0;
       },
       set scrollLeft(left: number) {
-        lefts.set(this, left);
+        lefts.set(this, furthest(left));
       },
       scrollTo(options: ScrollToOptions): void {
-        lefts.set(this, options.left ?? 0);
+        lefts.set(this, furthest(options.left ?? 0));
+      },
+      get scrollWidth(): number {
+        return contentWidth ?? 0;
       },
     })
   );

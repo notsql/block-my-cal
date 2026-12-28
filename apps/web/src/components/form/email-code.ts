@@ -3,6 +3,9 @@ import { z } from "zod";
 import type { AuthFailure } from "@/lib/auth-answer";
 import { authErrorMessage } from "@/lib/auth-answer";
 
+export const CODE_LENGTH = 6;
+export const ONLY_DIGITS = String.raw`^\d+$`;
+
 const SIX_DIGITS = /^\d{6}$/u;
 
 // A pasted code can bring spaces with it.

@@ -54,7 +54,6 @@ export const useBooking = (event: PublicEvent) => {
 
   // What is said on a step is out of date once the guest has left it.
   const clearNews = () => {
-    emailCode.close();
     setTeamError(null);
     setDetailsError(null);
     submission.clearError();
@@ -114,17 +113,16 @@ export const useBooking = (event: PublicEvent) => {
     teamIds: choices.teamIds,
   };
   const address = emailCode.addressOf(typed.email);
-  const offeredDraft = verifiesEmail ? address.draft : null;
+  // The event may have stopped verifying emails for a while, and the email been edited then.
+  const isLocked =
+    verifiesEmail &&
+    emailCode.locked !== null &&
+    isSameAddress(emailCode.locked, typed.email);
+  const isVerified = isLocked && address.proof !== undefined;
+  const askedEmail = isLocked && !isVerified ? emailCode.locked : null;
+  const offeredDraft = isVerified ? address.draft : null;
   // Where codes are asked for, the email comes before everything else.
-  const isUnlocked =
-    !verifiesEmail || (address.proof !== undefined && offeredDraft === null);
-  // A code is for the address it went to, whatever the field says now.
-  const askedEmail =
-    !isUnlocked &&
-    emailCode.request !== null &&
-    isSameAddress(emailCode.request, typed.email)
-      ? emailCode.request
-      : null;
+  const isUnlocked = !verifiesEmail || (isVerified && offeredDraft === null);
 
   const autosave = useAutosave({
     draft: {
@@ -157,6 +155,7 @@ export const useBooking = (event: PublicEvent) => {
 
   // The email is the thing to change: back to it, with the reason beside it.
   const refuseEmail = (message: string) => {
+    emailCode.unlock();
     setEmailError(message);
     goTo(StepId.Details, EMAIL_INPUT);
   };
@@ -174,6 +173,8 @@ export const useBooking = (event: PublicEvent) => {
     }
 
     setDetailsError(message);
+    // It was disabled while the code was being sent, which takes the keyboard from it.
+    requestFocus(EMAIL_INPUT);
 
     if (isRefusal(error, "BAD_REQUEST")) {
       await refetchEvent();
@@ -188,7 +189,7 @@ export const useBooking = (event: PublicEvent) => {
       setIsSending(false);
 
       if (isStillTyped(email)) {
-        emailCode.open(email);
+        emailCode.lock(email);
       }
     } catch (error) {
       setIsSending(false);
@@ -230,6 +231,12 @@ export const useBooking = (event: PublicEvent) => {
     requestFocus(AFTER_CODE);
   };
 
+  const changeEmail = () => {
+    emailCode.unlock();
+    setDetailsError(null);
+    requestFocus(EMAIL_INPUT);
+  };
+
   const submission = useSubmitBooking({
     onUnproven: emailCode.forgetProof,
     refetchEvent,
@@ -258,6 +265,13 @@ export const useBooking = (event: PublicEvent) => {
 
     if (problem !== undefined) {
       requestFocus(EMAIL_INPUT);
+      return;
+    }
+
+    // Verified earlier on this page, so there is nothing to prove again.
+    if (emailCode.addressOf(email).proof !== undefined) {
+      emailCode.lock(email);
+      requestFocus(AFTER_CODE);
       return;
     }
 
@@ -356,6 +370,7 @@ export const useBooking = (event: PublicEvent) => {
   return {
     answers,
     askedEmail,
+    changeEmail,
     chooseTeams: (teamIds: string[]) => {
       setTeamError(null);
       choices.chooseTeams(teamIds);
@@ -378,6 +393,7 @@ export const useBooking = (event: PublicEvent) => {
     isDraftSaved: autosave.isSaved,
     isSending,
     isUnlocked,
+    isVerified,
     offeredDraft,
     part,
     refuseCode: (email: string, message: string) => {

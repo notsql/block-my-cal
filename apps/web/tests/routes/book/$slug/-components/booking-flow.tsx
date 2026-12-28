@@ -11,6 +11,7 @@ import {
   orpcMock,
 } from "../../../../components/booking/guest-orpc-mock";
 import { SLUG } from "../../../../components/booking/public-event-fixture";
+import { isDisabled } from "../../../../is-disabled";
 import { renderWithRouter } from "../../../../render-with-router";
 
 export const TEN = new Date("2027-01-09T02:00:00Z");
@@ -114,16 +115,63 @@ export const waitForSent = async (times = 1) => {
 export const codeField = async () =>
   await screen.findByRole<HTMLInputElement>("textbox", { name: "Code" });
 
+// The last digit checks the code by itself.
 export const verifyCode = async (code = "123456") => {
   type(await codeField(), code);
-  press("Verify and continue");
+};
+
+// The email is only text once its code is sent, so this is the way back to editing it.
+export const changeEmail = async () => {
+  press("Change email");
+  await waitFor(() => {
+    expect(document.activeElement).toBe(emailField());
+  });
+  expect(isDisabled(emailField())).toBe(false);
+};
+
+export const queryPrivacyNote = () =>
+  screen.queryByText("The organisers and hosts of", { exact: false });
+
+// The code has taken the email's place, and is all the step asks for.
+export const expectCodeAwaited = async (email = "grace@example.com") => {
+  const code = await codeField();
+  screen.getByRole("heading", { name: "Check your email" });
+  expect(screen.queryByRole("heading", { name: "Your details" })).toBeNull();
+  expect(
+    screen.getByText("We sent a code to", { exact: false }).textContent
+  ).toContain(`We sent a code to ${email}`);
+  screen.getByRole("button", { name: "Change email" });
+  screen.getByRole("button", { name: "Send a new code" });
+  expect(screen.getAllByRole("textbox")).toEqual([code]);
+  expect(screen.queryByRole("button", { name: "Get code" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Verify your email" })
+  ).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "You have a saved draft" })
+  ).toBeNull();
+  expect(screen.queryByText("Verified")).toBeNull();
+  expect(queryPrivacyNote()).toBeNull();
+};
+
+export const expectVerified = async (email = "grace@example.com") => {
+  await screen.findByText("Verified");
+  screen.getByRole("heading", { name: "Your details" });
+  screen.getByText("Email");
+  screen.getByText(email);
+  screen.getByRole("button", { name: "Change email" });
+  expect(screen.queryByRole("textbox", { name: "Email" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Code" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Get code" })).toBeNull();
+  expect(queryPrivacyNote()).not.toBeNull();
 };
 
 // Where codes are asked for, the details open with the email alone. This sends its code, enters
 // it, and waits for the name, which a saved draft would come before.
 export const verifyEmail = async (email = "grace@example.com") => {
   type(emailField(), email);
-  press("Continue");
+  press("Get code");
   await verifyCode();
   await screen.findByLabelText("Name");
 };
@@ -133,11 +181,12 @@ export const currentStep = () =>
     .getAllByRole("listitem")
     .find((item) => item.getAttribute("aria-current") === "step")?.textContent;
 
-// The email field holds focus, marked invalid, with the reason shown.
+// The email can be edited and holds focus, marked invalid, with the reason shown.
 export const expectEmailRefused = async (message: string) => {
   await screen.findByText(message);
   await waitFor(() => {
     expect(document.activeElement).toBe(emailField());
   });
   expect(emailField().getAttribute("aria-invalid")).toBe("true");
+  expect(isDisabled(emailField())).toBe(false);
 };

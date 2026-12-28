@@ -101,3 +101,24 @@ export const hasNextPage = (
   perPage: number
 ): boolean =>
   endsOn === null || addDays(startsOn, (page + 1) * perPage) <= endsOn;
+
+// The page a day is on, or the first when it is outside the event.
+export const pageWithDay = (
+  startsOn: string,
+  endsOn: string | null,
+  day: string,
+  perPage: number
+): number => {
+  if (day < startsOn) {
+    return 0;
+  }
+
+  if (endsOn !== null && day > endsOn) {
+    return 0;
+  }
+
+  const daysIn =
+    (new Date(day).getTime() - new Date(startsOn).getTime()) / MS_PER_DAY;
+
+  return Math.floor(daysIn / perPage);
+};

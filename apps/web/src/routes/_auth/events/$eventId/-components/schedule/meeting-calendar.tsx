@@ -15,9 +15,11 @@ import {
   DAYS_PER_PAGE,
   hasNextPage,
   pageDays,
+  pageWithDay,
 } from "@/components/timetable/grid-geometry";
 import { useFormat } from "@/components/use-format";
 import { isLocalTimeZone } from "@/lib/is-local-time-zone";
+import { toZonedClockTime } from "@/lib/zoned-clock-time";
 
 import type { EventDetail } from "../event-detail";
 import type { Team } from "../people-types";
@@ -44,7 +46,10 @@ export const MeetingCalendar = ({
   teams: Team[];
 }) => {
   const format = useFormat();
-  const [page, setPage] = useState(0);
+  const today = toZonedClockTime(new Date(), event.timeZone).slice(0, 10);
+  const [page, setPage] = useState(() =>
+    pageWithDay(event.startsOn, event.endsOn, today, DAYS_PER_PAGE)
+  );
   const daysOn = (at: number): string[] =>
     pageDays(event.startsOn, event.endsOn, at, DAYS_PER_PAGE);
   const days = daysOn(page);
@@ -106,6 +111,7 @@ export const MeetingCalendar = ({
         nextDays={hasNext ? daysOn(page + 1) : undefined}
         onNextDays={hasNext ? showNext : undefined}
         onPreviousDays={hasPrevious ? showPrevious : undefined}
+        opensOn={today}
         previousDays={hasPrevious ? daysOn(page - 1) : undefined}
         renderCell={renderCell}
         renderDay={renderDay}

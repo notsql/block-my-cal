@@ -1601,15 +1601,23 @@ describe("ScheduleSection", () => {
   });
 
   it("shows the meetings of the guests shown on the calendar", async () => {
-    renderSection({ view: "calendar" });
+    // The calendar opens on today, so keep today in these meetings' week.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-09T04:00:00Z"));
 
-    await searchFor("ada");
+    try {
+      renderSection({ view: "calendar" });
 
-    await screen.findByRole("table", { name: "Meetings by day and time" });
-    screen.getByRole("button", { name: `Ada Lovelace, ${SENT_NAME}` });
-    expect(
-      screen.queryByRole("button", { name: `Grace Hopper, ${DRAFT_NAME}` })
-    ).toBeNull();
+      await searchFor("ada");
+
+      await screen.findByRole("table", { name: "Meetings by day and time" });
+      screen.getByRole("button", { name: `Ada Lovelace, ${SENT_NAME}` });
+      expect(
+        screen.queryByRole("button", { name: `Grace Hopper, ${DRAFT_NAME}` })
+      ).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("swaps an interviewer on a draft straight away", async () => {

@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -19,18 +19,23 @@ import {
   queryQuestion,
   question,
 } from "../../../../components/booking/question-queries";
+import { isDisabled } from "../../../../is-disabled";
 import { pressEnter } from "../../../../press-enter";
 import {
   atStep,
   backTo,
   book,
+  changeEmail,
   codeField,
   currentStep,
   emailField,
+  expectCodeAwaited,
   expectEmailRefused,
+  expectVerified,
   nextTo,
   pickTen,
   press,
+  queryPrivacyNote,
   renderBooking,
   TEN,
   type,
@@ -64,7 +69,7 @@ const verifiedEvent = publicEventFixture({
 
 const toCode = async (email = GRACE) => {
   type(emailField(), email);
-  press("Continue");
+  press("Get code");
   await codeField();
 };
 
@@ -74,9 +79,23 @@ const nameField = () => screen.getByLabelText("Name");
 const expectEmailAlone = () => {
   screen.getByRole("heading", { name: DETAILS });
   emailField();
+  expect(queryPrivacyNote()).not.toBeNull();
   expect(screen.queryByLabelText("Name")).toBeNull();
   expect(queryQuestion("textbox", "Student number")).toBeNull();
   expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+};
+
+const queryGetCode = () => screen.queryByRole("button", { name: "Get code" });
+
+// No code is awaited for the address in the field, so one can be asked for.
+const expectCodeOffered = () => {
+  expectEmailAlone();
+  screen.getByRole("button", { name: "Get code" });
+  expect(isDisabled(emailField())).toBe(false);
+  expect(screen.queryByRole("textbox", { name: "Code" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Change email" })).toBeNull();
+  expect(screen.queryByText("Verified")).toBeNull();
 };
 
 describe("verifying a guest's email", () => {
@@ -88,13 +107,18 @@ describe("verifying a guest's email", () => {
 
   it("asks for the email alone, then its code, then everything else", async () => {
     await renderBooking(verifiedEvent);
-    expectEmailAlone();
+    expectCodeOffered();
     expect(currentStep()).toBe("Details");
 
     await toCode();
 
     expect(calls.sendCode.mock.calls).toEqual([[{ slug: SLUG, email: GRACE }]]);
-    expectEmailAlone();
+    await expectCodeAwaited();
+    expect(document.activeElement).toBe(await codeField());
+    expect(currentStep()).toBe("Details");
+    expect(
+      screen.getByRole("heading", { name: "Check your email" }).textContent
+    ).toContain("1");
 
     await verifyCode();
 
@@ -104,8 +128,7 @@ describe("verifying a guest's email", () => {
     expect(calls.verifyCode.mock.calls).toEqual([
       [{ slug: SLUG, email: GRACE, code: "123456" }],
     ]);
-    screen.getByRole("heading", { name: DETAILS });
-    expect(emailField()).toHaveProperty("value", GRACE);
+    await expectVerified();
     type(nameField(), "Grace Hopper");
     type(question("textbox", "Student number"), "A0123456X");
     await nextTo("About you");
@@ -130,26 +153,78 @@ describe("verifying a guest's email", () => {
     await renderBooking(verifiedEvent);
     type(emailField(), "grace@");
 
-    press("Continue");
+    press("Get code");
 
     await waitFor(() => {
       expect(emailField().getAttribute("aria-invalid")).toBe("true");
     });
     expect(calls.sendCode).not.toHaveBeenCalled();
-    expectEmailAlone();
+    expectCodeOffered();
   });
 
-  it("verifies on Enter in the code, sending no other code", async () => {
+  it("sends the code on Enter in the email, and only one while it is sending", async () => {
+    const sending = Promise.withResolvers<undefined>();
+    calls.sendCode.mockReturnValueOnce(sending.promise);
+    await renderBooking(verifiedEvent);
+    expectCodeOffered();
+    type(emailField(), GRACE);
+
+    pressEnter(
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Email" })
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Sending code…" })
+    ).toHaveProperty("disabled", true);
+    expect(queryGetCode()).toBeNull();
+    expect(isDisabled(emailField())).toBe(true);
+
+    sending.resolve(undefined);
+    await codeField();
+    expect(calls.sendCode.mock.calls).toEqual([[{ slug: SLUG, email: GRACE }]]);
+    expect(screen.queryByRole("button", { name: "Sending code…" })).toBeNull();
+    expect(queryGetCode()).toBeNull();
+  });
+
+  it("checks a code once, at its sixth digit, whatever Enter does", async () => {
+    const checking = Promise.withResolvers<unknown>();
+    calls.verifyCode.mockReturnValueOnce(checking.promise);
     await renderBooking(verifiedEvent);
     await toCode();
     const code = await codeField();
-    type(code, "123456");
 
+    type(code, "12345");
+    pressEnter(code);
+    type(code, "123456");
     pressEnter(code);
 
+    await waitFor(async () => {
+      expect(isDisabled(await codeField())).toBe(true);
+    });
+    pressEnter(await codeField());
+    await act(async () => {
+      checking.resolve({ draft: null, proof: "proof-1" });
+      await checking.promise;
+    });
     await screen.findByLabelText("Name");
-    expect(calls.verifyCode).toHaveBeenCalledOnce();
+    expect(calls.verifyCode.mock.calls).toEqual([
+      [{ slug: SLUG, email: GRACE, code: "123456" }],
+    ]);
     expect(calls.sendCode).toHaveBeenCalledOnce();
+  });
+
+  it("checks a pasted code, without its spaces", async () => {
+    await renderBooking(verifiedEvent);
+    await toCode();
+
+    fireEvent.paste(await codeField(), {
+      clipboardData: { getData: () => "123 456" },
+    });
+
+    await screen.findByLabelText("Name");
+    expect(calls.verifyCode.mock.calls).toEqual([
+      [{ slug: SLUG, email: GRACE, code: "123456" }],
+    ]);
   });
 
   it("does not go on without a name", async () => {
@@ -163,16 +238,27 @@ describe("verifying a guest's email", () => {
   });
 
   it("says when a code is wrong, and takes another", async () => {
-    calls.verifyCode.mockRejectedValueOnce(
-      refusal("BAD_REQUEST", "That code is not right")
-    );
+    const checking = Promise.withResolvers<unknown>();
+    calls.verifyCode.mockReturnValueOnce(checking.promise);
     await renderBooking(verifiedEvent);
     await toCode();
 
     await verifyCode("000000");
+    await waitFor(async () => {
+      expect(isDisabled(await codeField())).toBe(true);
+    });
+    // A browser takes the keyboard from a field once it is disabled; jsdom leaves it there.
+    act(() => {
+      screen.getByRole("textbox", { name: "Code" }).blur();
+    });
+    checking.reject(refusal("BAD_REQUEST", "That code is not right"));
 
     await screen.findByText("That code is not right");
-    expectEmailAlone();
+    await waitFor(async () => {
+      expect(document.activeElement).toBe(await codeField());
+    });
+    expect(await codeField()).toHaveProperty("value", "");
+    await expectCodeAwaited();
 
     await verifyCode();
     await screen.findByLabelText("Name");
@@ -181,10 +267,16 @@ describe("verifying a guest's email", () => {
   it("sends a new code when asked", async () => {
     await renderBooking(verifiedEvent);
     await toCode();
+    type(await codeField(), "123");
 
     press("Send a new code");
 
     await screen.findByText("We sent a new code.");
+    await waitFor(async () => {
+      expect(document.activeElement).toBe(await codeField());
+    });
+    expect(await codeField()).toHaveProperty("value", "");
+    expect(calls.verifyCode).not.toHaveBeenCalled();
     expect(calls.sendCode.mock.calls).toEqual([
       [{ slug: SLUG, email: GRACE }],
       [{ slug: SLUG, email: GRACE }],
@@ -198,12 +290,13 @@ describe("verifying a guest's email", () => {
     await renderBooking(verifiedEvent);
     type(emailField(), GRACE);
 
-    press("Continue");
+    press("Get code");
 
     await expectEmailRefused(message);
-    expectEmailAlone();
+    expectCodeOffered();
 
     await toCode(ADA);
+    await expectCodeAwaited(ADA);
   });
 
   it("says beside the email that its address has booked", async () => {
@@ -215,7 +308,7 @@ describe("verifying a guest's email", () => {
     await verifyCode();
 
     await expectEmailRefused(message);
-    expectEmailAlone();
+    expectCodeOffered();
 
     await toCode(ADA);
     expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
@@ -228,17 +321,18 @@ describe("verifying a guest's email", () => {
     await renderBooking(verifiedEvent);
     type(emailField(), GRACE);
 
-    press("Continue");
+    press("Get code");
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe(TOO_MANY);
     expect(emailField().getAttribute("aria-invalid")).not.toBe("true");
+    expectCodeOffered();
 
-    press("Continue");
+    press("Get code");
     await codeField();
   });
 
-  it("ignores the answer to a code once its address has been edited", async () => {
+  it("ignores the answer to a code once another email is asked for", async () => {
     const checking = Promise.withResolvers<unknown>();
     calls.verifyCode.mockReturnValueOnce(checking.promise);
     await renderBooking(verifiedEvent);
@@ -248,7 +342,7 @@ describe("verifying a guest's email", () => {
       expect(calls.verifyCode).toHaveBeenCalledOnce();
     });
 
-    type(emailField(), ADA);
+    await changeEmail();
     await act(async () => {
       checking.resolve({
         draft: { answers: [], name: "Grace", slotStarts: [], teamIds: [] },
@@ -257,12 +351,26 @@ describe("verifying a guest's email", () => {
       await checking.promise;
     });
 
-    expectEmailAlone();
+    expectCodeOffered();
     expect(screen.queryByRole("region", { name: DRAFT_OFFER })).toBeNull();
-    expect(emailField()).toHaveProperty("value", ADA);
+    expect(emailField()).toHaveProperty("value", GRACE);
 
     await toCode(ADA);
     expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
+  });
+
+  it("sends another code to an address whose code was awaited", async () => {
+    await renderBooking(verifiedEvent);
+    await toCode();
+
+    await changeEmail();
+
+    expectCodeOffered();
+    expect(emailField()).toHaveProperty("value", GRACE);
+    await toCode();
+    expect(calls.sendCode).toHaveBeenCalledTimes(2);
+    await verifyCode();
+    await screen.findByLabelText("Name");
   });
 
   it("hides the rest while the email is another, and keeps what was typed", async () => {
@@ -272,17 +380,23 @@ describe("verifying a guest's email", () => {
     type(question("textbox", "Student number"), "A0123456X");
     await nextTo("About you");
     await backTo(DETAILS);
+    await expectVerified();
 
+    await changeEmail();
+
+    expectCodeOffered();
+    expect(emailField()).toHaveProperty("value", GRACE);
     type(emailField(), ADA);
-
-    await waitFor(expectEmailAlone);
-
     type(emailField(), GRACE);
+    expectCodeOffered();
+
+    press("Get code");
 
     expect(await screen.findByLabelText("Name")).toHaveProperty(
       "value",
       "Grace Hopper"
     );
+    await expectVerified();
     expect(question("textbox", "Student number")).toHaveProperty(
       "value",
       "A0123456X"
@@ -291,8 +405,10 @@ describe("verifying a guest's email", () => {
     expect(calls.sendCode).toHaveBeenCalledOnce();
 
     await backTo(DETAILS);
+    await changeEmail();
     calls.verifyCode.mockResolvedValue({ draft: null, proof: "proof-2" });
     await verifyEmail(ADA);
+    await expectVerified(ADA);
     await nextTo("About you");
     await nextTo(WHEN);
     await pickTen();
@@ -322,10 +438,10 @@ describe("verifying a guest's email", () => {
 
     await atStep(DETAILS);
     await expectEmailRefused(VERIFY_FIRST);
-    expectEmailAlone();
+    expectCodeOffered();
 
     calls.verifyCode.mockResolvedValue({ draft: null, proof: "proof-2" });
-    press("Continue");
+    press("Get code");
     await verifyCode();
     await screen.findByLabelText("Name");
     expect(calls.sendCode).toHaveBeenCalledTimes(2);

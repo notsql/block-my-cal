@@ -1,5 +1,6 @@
 import { Button } from "@bmc/ui/components/button";
 import { FieldGroup } from "@bmc/ui/components/field";
+import { cn } from "@bmc/ui/lib/utils";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { hasQuestions } from "@/components/booking/form-answers";
@@ -12,6 +13,7 @@ import { CodeBox } from "./code-box";
 import { DraftOffer } from "./draft-offer";
 import { StepActions } from "./step-actions";
 import type { Booking } from "./use-booking";
+import { VerifiedEmail } from "./verified-email";
 
 export const DetailsStep = ({
   booking,
@@ -20,8 +22,32 @@ export const DetailsStep = ({
   booking: Booking;
   event: PublicEvent;
 }) => {
-  const { answers, askedEmail, details, emailCode, form, isUnlocked } = booking;
-  const isWaiting = askedEmail !== null || booking.offeredDraft !== null;
+  const {
+    answers,
+    askedEmail,
+    details,
+    emailCode,
+    form,
+    isSending,
+    isUnlocked,
+  } = booking;
+
+  if (askedEmail !== null) {
+    return (
+      <CodeBox
+        email={askedEmail}
+        emailCode={emailCode}
+        onAlreadyBooked={(message) => {
+          booking.refuseCode(askedEmail, message);
+        }}
+        onChangeEmail={booking.changeEmail}
+        onVerified={() => {
+          booking.focusAfterCode(askedEmail);
+        }}
+      />
+    );
+  }
+
   const nameField = (
     <form.AppField name="name">
       {(field) => <field.TextField autoComplete="name" isLarge label="Name" />}
@@ -30,6 +56,13 @@ export const DetailsStep = ({
   // Around the email, which stays in place as the name appears.
   const nameFirst = event.verifyEmail ? null : nameField;
   const nameAfter = event.verifyEmail && isUnlocked ? nameField : null;
+  // Null, not undefined, without it: the field keeps its row, so the input keeps the keyboard if
+  // the organiser starts or stops verifying emails meanwhile.
+  const getCode = event.verifyEmail ? (
+    <Button disabled={isSending} type="submit">
+      {isSending ? "Sending code…" : "Get code"}
+    </Button>
+  ) : null;
 
   return (
     <section aria-labelledby="details-heading" className="flex flex-col gap-6">
@@ -43,34 +76,35 @@ export const DetailsStep = ({
             : "We email you a link to your booking."}
         </p>
       </div>
-      <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
+      <FieldGroup
+        className={cn(
+          event.verifyEmail ? "gap-6" : "gap-4 sm:grid sm:grid-cols-2"
+        )}
+      >
         {nameFirst}
-        <form.AppField name="email">
-          {(field) => (
-            <field.TextField
-              autoComplete="email"
-              inputMode="email"
-              isLarge
-              label="Email"
-              placeholder="name@example.com"
-              type="email"
-            />
-          )}
-        </form.AppField>
+        {booking.isVerified ? (
+          <VerifiedEmail
+            email={booking.typed.email.trim()}
+            onChangeEmail={booking.changeEmail}
+          />
+        ) : (
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField
+                action={getCode}
+                autoComplete="email"
+                inputMode="email"
+                isDisabled={event.verifyEmail && isSending}
+                isLarge
+                label="Email"
+                placeholder="name@example.com"
+                type="email"
+              />
+            )}
+          </form.AppField>
+        )}
         {nameAfter}
       </FieldGroup>
-      {askedEmail === null ? null : (
-        <CodeBox
-          email={askedEmail}
-          emailCode={emailCode}
-          onAlreadyBooked={(message) => {
-            booking.refuseCode(askedEmail, message);
-          }}
-          onVerified={() => {
-            booking.focusAfterCode(askedEmail);
-          }}
-        />
-      )}
       {booking.offeredDraft === null ? null : (
         <DraftOffer
           onContinue={booking.continueDraft}
@@ -90,17 +124,11 @@ export const DetailsStep = ({
         hasQuestions={hasQuestions(booking.formItems)}
       />
       <FormAlert message={booking.detailsError} />
-      {isWaiting ? null : (
+      {isUnlocked ? (
         <StepActions>
-          {isUnlocked ? (
-            <Button type="submit">Next</Button>
-          ) : (
-            <Button disabled={booking.isSending} type="submit">
-              {booking.isSending ? "Sending code…" : "Continue"}
-            </Button>
-          )}
+          <Button type="submit">Next</Button>
         </StepActions>
-      )}
+      ) : null}
     </section>
   );
 };

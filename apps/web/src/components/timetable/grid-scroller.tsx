@@ -20,7 +20,7 @@ export const GridScroller = ({
   nextDays,
   onNextDays,
   onPreviousDays,
-  opensAtEnd,
+  opensAt,
   previousDays,
   widths,
 }: {
@@ -33,15 +33,15 @@ export const GridScroller = ({
   nextDays?: string[];
   onNextDays?: () => void;
   onPreviousDays?: () => void;
-  // Starts at the last days instead of the first.
-  opensAtEnd: boolean;
+  // Which of the days it starts at.
+  opensAt: number;
   previousDays?: string[];
   // The grid's own, so the pinned copy lines up with it.
   widths: ColumnWidths;
 }) => {
   const { edges, firstShown, grid, headings, onScroll, showDay } = useShownDays(
     days.length,
-    opensAtEnd
+    opensAt
   );
   const pinned = useRef<HTMLDivElement>(null);
   // Swipes are for phones, the only place the pinned days show.

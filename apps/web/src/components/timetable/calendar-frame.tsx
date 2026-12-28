@@ -12,7 +12,7 @@ import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
 import { gridHours } from "./grid-hours";
 import { GridScroller } from "./grid-scroller";
 import { TimeLabel } from "./time-label";
-import { useOpensAtEnd } from "./use-opens-at-end";
+import { useOpeningDay } from "./use-opening-day";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -57,6 +57,7 @@ export const CalendarFrame = ({
   nextDays,
   onNextDays,
   onPreviousDays,
+  opensOn,
   previousDays,
   renderCell,
   renderDay,
@@ -77,6 +78,8 @@ export const CalendarFrame = ({
   // the last or first day does so.
   onNextDays?: () => void;
   onPreviousDays?: () => void;
+  // The day a phone scrolls to when the calendar first appears, if it is one of `days`.
+  opensOn?: string;
   previousDays?: string[];
   // Draws the whole table cell, with `cellLinesClass` for its lines.
   renderCell: (place: FrameCell) => ReactNode;
@@ -86,7 +89,7 @@ export const CalendarFrame = ({
   timeZone: string;
 }) => {
   const { formatRowTime, timeFormat } = useFormat();
-  const { opensAtEnd, swipeBack } = useOpensAtEnd(days[0]);
+  const { opensAt, swipeBack } = useOpeningDay(days, opensOn);
 
   const [today] = toZonedClockTime(new Date(), timeZone).split("T");
   // Short cells label the hours only; the rest keep their time for screen readers.
@@ -118,7 +121,7 @@ export const CalendarFrame = ({
       nextDays={nextDays}
       onNextDays={onNextDays}
       onPreviousDays={showPreviousDays}
-      opensAtEnd={opensAtEnd}
+      opensAt={opensAt}
       previousDays={previousDays}
       widths={widths}
     >

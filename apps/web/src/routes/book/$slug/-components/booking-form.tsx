@@ -38,9 +38,9 @@ export const BookingForm = ({
               current={stepIndex}
               labels={steps.map(({ label }) => label)}
             />
-            {event.verifyEmail ? (
-              // Always on the page and as tall, so screen readers announce the text when it
-              // arrives and nothing below moves.
+            {booking.isVerified ? (
+              // On the page before there is a draft, and as tall, so screen readers announce the
+              // text when it arrives and nothing below moves.
               <p
                 className="text-muted-foreground min-h-4 text-xs text-pretty"
                 role="status"

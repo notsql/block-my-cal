@@ -10,27 +10,31 @@ const prefersReducedMotion = (): boolean =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Which days a sideways-scrolling grid has on screen, with its pinned headings kept in step.
-export const useShownDays = (dayCount: number, opensAtEnd: boolean) => {
+export const useShownDays = (dayCount: number, opensAt: number) => {
   const grid = useRef<HTMLDivElement>(null);
   const headings = useRef<HTMLDivElement>(null);
   const lastStart = Math.max(dayCount - DAYS_ON_SCREEN, 0);
-  const [firstShown, setFirstShown] = useState(opensAtEnd ? lastStart : 0);
-
-  // Before the first paint, so days swiped back to never flash up at their start.
-  useLayoutEffect(() => {
-    if (!opensAtEnd || grid.current === null || headings.current === null) {
-      return;
-    }
-
-    grid.current.scrollLeft = grid.current.scrollWidth;
-    headings.current.scrollLeft = grid.current.scrollLeft;
-  }, [opensAtEnd]);
+  const [firstShown, setFirstShown] = useState(Math.min(opensAt, lastStart));
 
   // How far the grid scrolls to move on by one day.
   const dayStep = (scroller: HTMLDivElement): number =>
     lastStart === 0
       ? 0
       : (scroller.scrollWidth - scroller.clientWidth) / lastStart;
+
+  // Before the first paint, so days opened part way never flash up at their start.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the opening places the days, not a later change in how many there are.
+  useLayoutEffect(() => {
+    if (opensAt === 0 || grid.current === null || headings.current === null) {
+      return;
+    }
+
+    grid.current.scrollLeft =
+      opensAt >= lastStart
+        ? grid.current.scrollWidth
+        : opensAt * dayStep(grid.current);
+    headings.current.scrollLeft = grid.current.scrollLeft;
+  }, [opensAt]);
 
   const onScroll = () => {
     if (grid.current === null) {
