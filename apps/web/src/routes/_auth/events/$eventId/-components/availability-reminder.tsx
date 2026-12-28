@@ -1,13 +1,9 @@
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@bmc/ui/components/alert";
 import { buttonVariants } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { TriangleAlertIcon } from "lucide-react";
+
+import { Banner } from "@/components/banner";
+import { BANNER_BUTTON_CLASS, BannerTone } from "@/components/banner-tones";
 
 import type { EventDetail } from "./event-detail";
 import { useAvailabilityUnset } from "./use-availability-unset";
@@ -15,9 +11,12 @@ import { useAvailabilityUnset } from "./use-availability-unset";
 // Guests can book any member, organisers included, but one who has not marked any time free is never offered.
 export const AvailabilityReminder = ({
   event,
+  isNarrow = false,
   userId,
 }: {
   event: EventDetail;
+  // Over a page in the form's narrower column.
+  isNarrow?: boolean;
   userId: string;
 }) => {
   const isUnset = useAvailabilityUnset(event, userId);
@@ -28,24 +27,29 @@ export const AvailabilityReminder = ({
 
   return (
     // A standing reminder, not an interruption, so screen readers hear it politely.
-    <Alert
-      className="border-warning/50 bg-warning-tint mb-6 max-sm:has-data-[slot=alert-action]:pr-4 sm:has-data-[slot=alert-action]:pr-40"
-      role="status"
-    >
-      <TriangleAlertIcon aria-hidden="true" />
-      <AlertTitle>Set your availability</AlertTitle>
-      <AlertDescription>
-        Guests can't book time with you until you mark when you're free.
-      </AlertDescription>
-      <AlertAction className="max-sm:static max-sm:col-start-2 max-sm:mt-2 sm:inset-y-0 sm:flex sm:items-center">
+    <Banner
+      action={
         <Link
-          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+          className={cn(
+            buttonVariants(),
+            BANNER_BUTTON_CLASS[BannerTone.Warning]
+          )}
           params={{ eventId: event.id }}
           to="/events/$eventId/availability"
         >
           Set availability
         </Link>
-      </AlertAction>
-    </Alert>
+      }
+      // On a phone it runs edge to edge, right under the event bar.
+      className={cn(
+        "mb-6 max-md:-mx-5 max-md:-mt-6 max-md:w-auto max-md:rounded-none max-md:border-x-0 max-md:border-t-0 max-md:px-5 sm:max-md:-mx-8 sm:max-md:px-8",
+        isNarrow && "md:mx-auto md:max-w-2xl"
+      )}
+      role="status"
+      title="Set your availability"
+      tone={BannerTone.Warning}
+    >
+      Guests can't book time with you until you mark when you're free.
+    </Banner>
   );
 };

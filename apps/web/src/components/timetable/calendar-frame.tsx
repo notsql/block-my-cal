@@ -5,9 +5,11 @@ import { Fragment } from "react";
 import { useFormat } from "@/components/use-format";
 import { toZonedClockTime } from "@/lib/zoned-clock-time";
 
+import { CalendarFoot } from "./calendar-foot";
 import type { CellLines } from "./cell-lines";
 import type { DayStates } from "./day-state";
 import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
+import { gridHours } from "./grid-hours";
 import { GridScroller } from "./grid-scroller";
 import { TimeLabel } from "./time-label";
 import { useOpensAtEnd } from "./use-opens-at-end";
@@ -95,6 +97,8 @@ export const CalendarFrame = ({
   const pinnedDay = (day: string, col: number) =>
     renderDay({ col, day, isPinnedCopy: true, isToday: day === today });
 
+  const endsAt = (rows.at(-1) ?? 0) + cell;
+
   const showPreviousDays =
     onPreviousDays === undefined
       ? undefined
@@ -120,7 +124,9 @@ export const CalendarFrame = ({
     >
       <table
         aria-label={label}
-        className="w-full table-fixed border-collapse select-none"
+        className="grid-hours w-full table-fixed border-collapse select-none"
+        // The hours set the height of a cell, which no utility can know beforehand.
+        style={gridHours(cell, rows.length)}
       >
         <thead>
           <tr>
@@ -189,7 +195,6 @@ export const CalendarFrame = ({
                       day,
                       lines: {
                         lastCol: col === days.length - 1,
-                        lastRow: row === rows.length - 1,
                         onHour,
                         pansSideways,
                       },
@@ -202,6 +207,10 @@ export const CalendarFrame = ({
             );
           })}
         </tbody>
+        <CalendarFoot
+          days={days}
+          time={!hourly || endsAt % MINUTES_PER_HOUR === 0 ? endsAt : undefined}
+        />
       </table>
     </GridScroller>
   );

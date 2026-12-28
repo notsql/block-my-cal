@@ -58,8 +58,7 @@ const StateBadge = ({
   return null;
 };
 
-// One service this event can hand its meetings to: a line of the list on a phone, its own
-// card from md up. It says what the service is, whether it is linked, and what to do next.
+// One service this event can hand its meetings to: a line of the list. It says what the service is, whether it is linked, and what to do next.
 // Rarer and destructive actions wait in the options menu.
 export const ConnectorRow = ({
   actions,
@@ -80,7 +79,7 @@ export const ConnectorRow = ({
 
   return (
     <Item
-      className="rounded-none border-x-0 border-t-0 px-5 py-4 last:border-b-0 md:rounded-xl md:border md:last:border-b"
+      className="rounded-none border-x-0 border-t-0 px-5 py-4 last:border-b-0 sm:px-8"
       render={<li />}
       variant="outline"
     >

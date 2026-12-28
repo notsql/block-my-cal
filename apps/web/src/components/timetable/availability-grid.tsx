@@ -21,6 +21,7 @@ import { useDragPaint } from "./use-drag-paint";
 import { useWideTimetable } from "./use-wide-timetable";
 
 const PAINT_ACTIONS = { clear: "clear all day", fill: "mark all day" };
+const MIN_TIMED_CELL = 30;
 const PICK_ACTIONS = { clear: "clear", fill: "pick all" };
 
 const pointKey = (point: Point): string => `${point.col}:${point.row}`;
@@ -128,9 +129,16 @@ export const AvailabilityGrid = ({
       return null;
     }
 
+    const oneCell = run.firstRow === run.lastRow;
+
+    // Too short to hold any text.
+    if (oneCell && cell < MIN_TIMED_CELL) {
+      return null;
+    }
+
     return (
       <BlockTime
-        oneCell={run.firstRow === run.lastRow}
+        oneCell={oneCell}
         time={`${formatTime(startsAt)} – ${formatTime(lastStartsAt + cell)}`}
       />
     );

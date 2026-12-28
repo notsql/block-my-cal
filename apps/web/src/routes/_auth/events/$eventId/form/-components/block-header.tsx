@@ -32,7 +32,7 @@ export const BlockHeader = ({
 
   if (builder.openEditor === editorId) {
     return (
-      <div className="bg-muted/50 px-5 py-4 sm:px-8 md:px-6">
+      <div className="bg-muted/50 px-5 py-4 sm:px-8">
         <ItemForm
           builder={builder}
           isSection
@@ -46,7 +46,7 @@ export const BlockHeader = ({
   return (
     <div
       className={cn(
-        "group/item relative flex items-start gap-3 px-5 py-4 sm:px-8 md:px-6",
+        "group/item relative flex items-start gap-3 px-5 py-4 sm:px-8 md:pt-6",
         drag.dragged === section.id && "opacity-50"
       )}
       {...drag.rowProps(section.id)}

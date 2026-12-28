@@ -3,6 +3,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { orpc } from "@/utils/orpc";
 
+import { SheetCard } from "../-components/sheet-card";
 import { SettingsNav } from "./-components/settings-nav";
 import { useWideSettings } from "./-components/use-wide-settings";
 
@@ -23,14 +24,19 @@ const SettingsLayout = () => {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
-      <aside className="md:col-span-3">
-        <SettingsNav event={event} />
-      </aside>
-      <div className="min-w-0 md:col-span-9">
-        <Outlet />
+    <SheetCard className="flex-1 overflow-visible">
+      <div className="grid flex-1 grid-cols-12">
+        <aside className="col-span-3 border-r p-4">
+          {/* Stays under the event bar while a long page scrolls. */}
+          <div className="sticky top-18">
+            <SettingsNav event={event} />
+          </div>
+        </aside>
+        <div className="col-span-9 flex min-w-0 flex-col">
+          <Outlet />
+        </div>
       </div>
-    </div>
+    </SheetCard>
   );
 };
 

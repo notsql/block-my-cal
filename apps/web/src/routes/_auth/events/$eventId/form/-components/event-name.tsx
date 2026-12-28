@@ -17,14 +17,14 @@ export const EventName = ({
 }) => {
   if (builder.openEditor === EVENT_NAME_ID) {
     return (
-      <div className="bg-muted/50 px-5 py-4 sm:px-8 md:px-6">
+      <div className="bg-muted/50 px-5 py-4 sm:px-8">
         <NameForm builder={builder} event={event} />
       </div>
     );
   }
 
   return (
-    <div className="relative px-5 pt-5 pb-1 sm:px-8 md:px-6">
+    <div className="relative px-5 pt-5 pb-1 sm:px-8 md:pt-8">
       {/* The top of the card, so it is as round. */}
       <EditButton
         builder={builder}

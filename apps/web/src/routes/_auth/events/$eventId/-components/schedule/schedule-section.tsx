@@ -7,16 +7,18 @@ import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../event-detail";
 import type { Member, Team } from "../people-types";
+import { CalendarNote } from "./calendar-note";
 import { sendableIds } from "./filter-meetings";
 import type { Guest } from "./guest-types";
 import { MeetingCalendar } from "./meeting-calendar";
 import type { Meeting } from "./meeting-types";
+import { NoMatches } from "./no-matches";
+import { NoResponses } from "./no-responses";
 import { PhoneActions } from "./phone-actions";
 import type { Room } from "./room-types";
 import { ScheduleActions } from "./schedule-actions";
 import { ScheduleFilters } from "./schedule-filters";
 import { ScheduleGuests } from "./schedule-guests";
-import { ScheduleNote } from "./schedule-note";
 import type { RowSort, SortColumn } from "./schedule-rows";
 import {
   filterCounts,
@@ -28,15 +30,13 @@ import {
   scheduleRows,
   sortRows,
 } from "./schedule-rows";
+import { ScheduleSheet } from "./schedule-sheet";
 import { ScheduleToolbar } from "./schedule-toolbar";
 import { ScheduleTools } from "./schedule-tools";
 import { ScheduleView } from "./schedule-view";
 import { useGuestSelection } from "./use-guest-selection";
 import { usePageSize } from "./use-page-size";
 import { useWideSchedule } from "./use-wide-schedule";
-
-const EMPTY_CLASS =
-  "text-muted-foreground rounded-xl border border-dashed px-4 py-6 text-center text-sm";
 
 // Each guest and their meeting as one row: the whole round in a table or on a calendar.
 export const ScheduleSection = ({
@@ -79,6 +79,8 @@ export const ScheduleSection = ({
     canManage && !wide && view === ScheduleView.Table && rows.length > 0
   );
   const shown = sortRows(filterRows(rows, query, filter), sort);
+  const isCalendar = view === ScheduleView.Calendar;
+  const isUnmatched = rows.length > 0 && shown.length === 0;
   const pages = pageCount(shown, pageSize.size);
   // A page past the end, after rows went away, shows the last one instead.
   const shownPage = Math.min(page, pages);
@@ -106,6 +108,10 @@ export const ScheduleSection = ({
     setFilter(next);
     setPage(1);
   };
+  const clearFilters = () => {
+    search("");
+    changeFilter(RowFilter.All);
+  };
   const changeSize = (next: number) => {
     pageSize.change(next);
     setPage(1);
@@ -122,24 +128,18 @@ export const ScheduleSection = ({
   };
 
   return (
-    <section aria-labelledby="schedule-heading" className="flex flex-col gap-4">
-      {/* The tab already names the page, so the heading is left to screen readers. */}
-      <h2 className="sr-only" id="schedule-heading">
-        Schedule
-      </h2>
-      {wide && (canManage || rows.length > 0) ? (
+    <ScheduleSheet wide={wide}>
+      {wide ? (
         <ScheduleToolbar>
-          {rows.length > 0 ? (
-            <ScheduleFilters
-              counts={filterCounts(rows)}
-              filter={filter}
-              onFilterChange={changeFilter}
-              onQueryChange={search}
-              onViewChange={onViewChange}
-              query={query}
-              view={view}
-            />
-          ) : null}
+          <ScheduleFilters
+            counts={filterCounts(rows)}
+            filter={filter}
+            onFilterChange={changeFilter}
+            onQueryChange={search}
+            onViewChange={onViewChange}
+            query={query}
+            view={view}
+          />
           {canManage ? (
             <ScheduleActions
               eventId={event.id}
@@ -154,7 +154,6 @@ export const ScheduleSection = ({
         <ScheduleTools
           counts={filterCounts(rows)}
           filter={filter}
-          hasGuests={rows.length > 0}
           onFilterChange={changeFilter}
           onQueryChange={search}
           onSortChange={changeSort}
@@ -166,49 +165,43 @@ export const ScheduleSection = ({
           view={view}
         />
       )}
-      {rows.length === 0 ? (
-        <p className={EMPTY_CLASS}>No guests yet.</p>
-      ) : (
+      {rows.length === 0 && !isCalendar ? <NoResponses event={event} /> : null}
+      {isUnmatched ? <NoMatches onClear={clearFilters} /> : null}
+      {isCalendar && !isUnmatched ? (
         <>
-          {shown.length === 0 ? (
-            <p className={EMPTY_CLASS}>No guests match.</p>
-          ) : null}
-          {shown.length > 0 && view === ScheduleView.Calendar ? (
-            <>
-              <MeetingCalendar
-                event={event}
-                meetings={rowMeetings(shown)}
-                teams={teams}
-              />
-              <ScheduleNote timeZone={event.timeZone} />
-            </>
-          ) : null}
-          {shown.length > 0 && view === ScheduleView.Table ? (
-            <ScheduleGuests
-              canManage={canManage}
-              event={event}
-              members={members}
-              onPageChange={setPage}
-              onPageSizeChange={changeSize}
-              onSelect={selectOne}
-              onSelectedChange={selection.change}
-              onSelectPage={selection.changeMany}
-              onSort={sortBy}
-              options={optionsByMeeting}
-              page={shownPage}
-              pageSize={pageSize.size}
-              rooms={rooms}
-              selected={selection.selected}
-              selecting={selection.selecting}
-              shown={shown}
-              showRoom={event.format !== EventFormat.Online}
-              sort={sort}
-              teams={teams}
-              wide={wide}
-            />
-          ) : null}
+          <MeetingCalendar
+            event={event}
+            isFlat={wide}
+            meetings={rowMeetings(shown)}
+            teams={teams}
+          />
+          <CalendarNote hasPhoneBar={canManage} timeZone={event.timeZone} />
         </>
-      )}
+      ) : null}
+      {shown.length > 0 && !isCalendar ? (
+        <ScheduleGuests
+          canManage={canManage}
+          event={event}
+          members={members}
+          onPageChange={setPage}
+          onPageSizeChange={changeSize}
+          onSelect={selectOne}
+          onSelectedChange={selection.change}
+          onSelectPage={selection.changeMany}
+          onSort={sortBy}
+          options={optionsByMeeting}
+          page={shownPage}
+          pageSize={pageSize.size}
+          rooms={rooms}
+          selected={selection.selected}
+          selecting={selection.selecting}
+          shown={shown}
+          showRoom={event.format !== EventFormat.Online}
+          sort={sort}
+          teams={teams}
+          wide={wide}
+        />
+      ) : null}
       <PhoneActions
         canManage={canManage}
         eventId={event.id}
@@ -216,6 +209,6 @@ export const ScheduleSection = ({
         selection={selection}
         sendable={sendableIds(meetings)}
       />
-    </section>
+    </ScheduleSheet>
   );
 };

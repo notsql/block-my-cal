@@ -14,13 +14,15 @@ export const SettingsBack = ({ eventId }: { eventId: string }) => {
   }
 
   return (
-    <Link
-      className={BACK_LINK_CLASS}
-      params={{ eventId }}
-      to="/events/$eventId/settings"
-    >
-      <ChevronLeftIcon aria-hidden="true" />
-      Settings
-    </Link>
+    <div className="flex border-b px-5 py-2 sm:px-8">
+      <Link
+        className={BACK_LINK_CLASS}
+        params={{ eventId }}
+        to="/events/$eventId/settings"
+      >
+        <ChevronLeftIcon aria-hidden="true" />
+        Settings
+      </Link>
+    </div>
   );
 };

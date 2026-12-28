@@ -13,8 +13,8 @@ export const BlockTime = ({
   <span aria-hidden="true" className="pointer-events-none relative z-15 block">
     <span
       className={cn(
-        "text-primary-foreground absolute inset-x-0 top-0 px-0.5 pt-1 text-left text-xs font-medium tabular-nums",
-        oneCell && "truncate"
+        "text-primary-foreground absolute inset-x-0 top-0 px-0.5 text-left text-xs font-medium tabular-nums",
+        oneCell ? "truncate pt-0.5" : "pt-1"
       )}
     >
       {time}

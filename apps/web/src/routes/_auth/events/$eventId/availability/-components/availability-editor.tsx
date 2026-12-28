@@ -3,6 +3,7 @@ import { Alert, AlertDescription } from "@bmc/ui/components/alert";
 import { cn } from "@bmc/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
@@ -35,14 +36,20 @@ const doNothing = () => undefined;
 
 export const AvailabilityEditor = ({
   event,
+  heading,
+  isFlat,
   label,
   owner,
   underHeading = false,
 }: {
   event: EventDetail;
+  // The page's title, at the top of the panel.
+  heading?: ReactNode;
+  // Part of a sheet, rather than a card of its own.
+  isFlat?: boolean;
   label: string;
   owner: Owner;
-  // The page has a heading of its own above, which leaves the panel less room.
+  // The page has a heading of its own above, which a phone's toolbar is ruled off from.
   underHeading?: boolean;
 }) => {
   const format = useFormat();
@@ -106,13 +113,13 @@ export const AvailabilityEditor = ({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-1 flex-col">
       <CalendarPanel
         footer={
           <>
             {save.isError ? (
               <Alert
-                className="sm:mx-6 sm:mb-4 sm:w-auto"
+                className="max-sm:my-4 sm:mx-6 sm:mb-4 sm:w-auto"
                 variant="destructive"
               >
                 <AlertDescription>
@@ -133,6 +140,8 @@ export const AvailabilityEditor = ({
             />
           </>
         }
+        heading={heading}
+        isFlat={isFlat}
         toolbar={
           <CalendarToolbar
             className={cn(underHeading && "max-sm:border-t")}
@@ -143,7 +152,6 @@ export const AvailabilityEditor = ({
             onPrevious={showPrevious}
           />
         }
-        underHeading={underHeading}
       >
         <AvailabilityGrid
           blocks={draft ?? savedBlocks}

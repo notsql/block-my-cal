@@ -1,13 +1,14 @@
-import { cn } from "@bmc/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 
-import { answerText } from "@/components/booking/form-answers";
 import { ListFailed } from "@/components/list-failed";
 import { ListLoading } from "@/components/list-loading";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
 
-// Every question on the form with what one guest answered.
+import { AnswerRows } from "./answer-rows";
+import { groupAnswers } from "./group-answers";
+
+// Every question on the form with what one guest answered, under the form's sections.
 export const AnswersList = ({
   eventId,
   guestId,
@@ -21,6 +22,9 @@ export const AnswersList = ({
     staleTime: 0,
     meta: { showsOwnError: true },
   });
+  const { data: form } = useQuery(
+    orpc.form.get.queryOptions({ input: { eventId } })
+  );
 
   const retry = () => {
     answers.refetch();
@@ -36,25 +40,23 @@ export const AnswersList = ({
     );
   }
 
-  if (answers.data === undefined) {
+  if (answers.data === undefined || form === undefined) {
     return <ListLoading />;
   }
 
+  const { groups, loose } = groupAnswers(form, answers.data);
+
   return (
-    <dl className="flex flex-col gap-4">
-      {answers.data.map(({ itemId, label, value }) => (
-        <div className="flex flex-col gap-0.5" key={itemId}>
-          <dt className="font-medium wrap-break-word">{label}</dt>
-          <dd
-            className={cn(
-              "wrap-break-word whitespace-pre-line",
-              value === null && "text-muted-foreground"
-            )}
-          >
-            {value === null ? "No answer" : answerText(value)}
-          </dd>
+    <div className="flex flex-col gap-10">
+      {loose.length === 0 ? null : <AnswerRows answers={loose} />}
+      {groups.map((group) => (
+        <div className="flex flex-col gap-5" key={group.id}>
+          <h4 className="text-base font-semibold wrap-break-word">
+            {group.label}
+          </h4>
+          <AnswerRows answers={group.answers} />
         </div>
       ))}
-    </dl>
+    </div>
   );
 };

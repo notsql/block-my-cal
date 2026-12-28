@@ -115,8 +115,21 @@ vi.mock("@/utils/orpc", () => {
   };
 });
 
-const ORGANISER_INTRO = "Drafts stay private until you send them.";
-const HOST_INTRO = "The guests on your meetings.";
+const OPEN_BOOKINGS = "Open bookings from Share to start taking responses.";
+const REOPEN_BOOKINGS =
+  "Bookings are closed. Reopen them from Share to take responses.";
+const INVITE_A_GUEST = "Invite a guest and they show up here.";
+const AWAIT_INVITES = "Guests show up here once they are invited.";
+const NO_GUEST_COUNTS = [
+  "All (0)",
+  "Invited (0)",
+  "Waiting for a meeting (0)",
+  "Scheduled (0)",
+  "Contacted (0)",
+  "Confirmed (0)",
+  "No slot found (0)",
+  "Cancelled (0)",
+];
 const TIME_ZONE_NOTE = "Times in Asia/Singapore";
 const DIALOG_TIME_ZONE_NOTE = "Times are in Asia/Singapore.";
 // Either wording, so a leftover note counts as a second one.
@@ -511,12 +524,6 @@ const scheduleFromMenu = async (guest: Guest) => {
   );
 };
 
-// No text introduces the schedule, for organisers or hosts.
-const expectNoIntro = () => {
-  expect(screen.queryByText(ORGANISER_INTRO)).toBeNull();
-  expect(screen.queryByText(HOST_INTRO)).toBeNull();
-};
-
 const expectInOrder = (elements: HTMLElement[]) => {
   const inPage = elements.toSorted((a, b) =>
     a.compareDocumentPosition(b) === Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
@@ -763,13 +770,6 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it("says there are no guests yet", async () => {
-    renderSection({ guests: [], meetings: [] });
-
-    await screen.findByText("No guests yet.");
-    expect(screen.queryByRole("searchbox")).toBeNull();
-  });
-
   it("finds guests by name or email", async () => {
     renderSection();
 
@@ -803,13 +803,31 @@ describe("ScheduleSection", () => {
     screen.getByText("Alan Turing");
   });
 
-  it("says when nothing matches", async () => {
-    renderSection();
+  it.each(["table", "calendar"] as const)(
+    "offers to clear the search and status when no guests match in the %s view",
+    async (view) => {
+      renderSection({ view });
 
-    await searchFor("nobody");
+      fireEvent.click(await screen.findByRole("combobox", { name: "Status" }));
+      press(await screen.findByRole("option", { name: "Scheduled (2)" }));
+      await searchFor("nobody");
+      await screen.findByText("No guests match");
+      screen.getByText("Try another name, email or status.");
+      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
 
-    screen.getByText("No guests match.");
-  });
+      await waitFor(() => {
+        expect(screen.queryByText("No guests match")).toBeNull();
+      });
+      within(screen.getByRole("combobox", { name: "Status" })).getByText(
+        "All (4)"
+      );
+      expect(screen.queryByDisplayValue("nobody")).toBeNull();
+      // Ada is not Scheduled, so she is back only once the status is cleared too.
+      screen.getByText("Ada Lovelace");
+      screen.getByText("Grace Hopper");
+    }
+  );
 
   it("sends the drafts that are ready, after a warning about emails", async () => {
     renderSection();
@@ -1096,18 +1114,29 @@ describe("ScheduleSection", () => {
       expect(screen.queryByRole("button", { name: "Invite guest" })).toBeNull();
     });
 
-    it("holds only Invite guest when there are no guests", async () => {
-      renderSection({ guests: [], meetings: [] });
+    it.each([
+      ["organiser", ["Search guests", "Invite guest"]],
+      ["host", ["Search guests"]],
+    ] as const)(
+      "keeps every control for the %s when there are no guests",
+      async (role, buttons) => {
+        renderSection({
+          event: eventFixture({ role }),
+          guests: [],
+          meetings: [],
+        });
 
-      const toolbar = within(await findToolbar());
-      expect(toolbar.getAllByRole("button")).toEqual([
-        toolbar.getByRole("button", { name: "Invite guest" }),
-      ]);
-      expect(screen.queryByRole("searchbox")).toBeNull();
-      expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
-      expect(screen.queryByRole("tablist", { name: "View" })).toBeNull();
-      screen.getByText("No guests yet.");
-    });
+        const toolbar = within(await findToolbar());
+        expect(toolbar.getAllByRole("button")).toEqual(
+          buttons.map((name) => toolbar.getByRole("button", { name }))
+        );
+        toolbar.getByRole("tablist", { name: "View" });
+        fireEvent.click(toolbar.getByRole("combobox", { name: "Status" }));
+        expect(optionsOf(await screen.findByRole("listbox"))).toEqual(
+          NO_GUEST_COUNTS
+        );
+      }
+    );
 
     it("stays complete above the message when nothing matches", async () => {
       renderSection();
@@ -1121,7 +1150,7 @@ describe("ScheduleSection", () => {
       toolbar.getByRole("button", { name: "Invite guest" });
       expect(screen.queryByRole("button", { name: SCHEDULE })).toBeNull();
       toolbar.getByRole("tablist", { name: "View" });
-      expectInOrder([row, screen.getByText("No guests match.")]);
+      expectInOrder([row, screen.getByText("No guests match")]);
     });
 
     it("gives hosts search, status and the view, but no actions or ticks", async () => {
@@ -1392,7 +1421,7 @@ describe("ScheduleSection", () => {
   it("offers hosts no invites", async () => {
     renderSection({ event: eventFixture({ role: "host" }) });
 
-    await screen.findByRole("heading", { name: "Schedule" });
+    await screen.findByRole("heading", { name: "Responses" });
     expect(screen.queryByRole("button", { name: "Invite guest" })).toBeNull();
   });
 
@@ -1427,21 +1456,82 @@ describe("ScheduleSection", () => {
     });
   });
 
-  it.each(["organiser", "host"] as const)(
-    "shows the %s only that there are no guests, leaving out the time zone",
-    async (role) => {
-      renderSection({
-        event: eventFixture({ role }),
-        guests: [],
-        meetings: [],
-      });
+  describe("when there are no guests", () => {
+    const writeText = vi.fn();
 
-      await screen.findByText("No guests yet.");
-      expectNoIntro();
-      expect(screen.queryByRole("tablist", { name: "View" })).toBeNull();
-      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
-    }
-  );
+    beforeEach(() => {
+      writeText.mockReset().mockResolvedValue(undefined);
+      Object.assign(navigator, { clipboard: { writeText } });
+    });
+
+    it.each([
+      ["organiser", "open", "draft", OPEN_BOOKINGS],
+      ["host", "open", "draft", OPEN_BOOKINGS],
+      ["organiser", "open", "closed", REOPEN_BOOKINGS],
+      ["host", "open", "closed", REOPEN_BOOKINGS],
+      ["organiser", "invite_only", "draft", INVITE_A_GUEST],
+      ["organiser", "invite_only", "open", INVITE_A_GUEST],
+      ["organiser", "invite_only", "closed", INVITE_A_GUEST],
+      ["host", "invite_only", "open", AWAIT_INVITES],
+    ] as const)(
+      "tells the %s of an event with %s access and %s status how guests arrive, with no link to copy",
+      async (role, access, status, hint) => {
+        renderSection({
+          event: eventFixture({ access, role, status }),
+          guests: [],
+          meetings: [],
+        });
+
+        await screen.findByText("No responses yet");
+        screen.getByText(hint);
+        expect(
+          screen.queryByRole("button", { name: "Copy booking link" })
+        ).toBeNull();
+        expect(screen.queryByRole("table")).toBeNull();
+        expect(
+          screen.queryByRole("combobox", { name: "Rows per page" })
+        ).toBeNull();
+        expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
+      }
+    );
+
+    it.each(["organiser", "host"] as const)(
+      "gives the %s the booking link to copy while bookings are open",
+      async (role) => {
+        renderSection({
+          event: eventFixture({ access: "open", role, status: "open" }),
+          guests: [],
+          meetings: [],
+        });
+
+        await screen.findByText("No responses yet");
+        screen.getByText(
+          "Share your booking link. Guests show up here once they book."
+        );
+        fireEvent.click(
+          screen.getByRole("button", { name: "Copy booking link" })
+        );
+
+        await waitFor(() => {
+          expect(toast.success).toHaveBeenCalledExactlyOnceWith("Link copied");
+        });
+        expect(writeText).toHaveBeenCalledExactlyOnceWith(
+          `${window.location.origin}/book/robotics-2027`
+        );
+      }
+    );
+
+    it("shows the event's empty calendar in the calendar view", async () => {
+      renderSection({ guests: [], meetings: [], view: "calendar" });
+
+      const calendar = await screen.findByRole("table", {
+        name: "Meetings by day and time",
+      });
+      expect(within(calendar).queryByRole("button")).toBeNull();
+      expectInOrder([calendar, onlyZoneNote()]);
+      expect(screen.queryByText("No responses yet")).toBeNull();
+    });
+  });
 
   it("notes the time zone once, below the table with the page controls", async () => {
     const many = Array.from({ length: 30 }, (_, index) => waitingGuest(index));
@@ -1458,18 +1548,6 @@ describe("ScheduleSection", () => {
 
     await screen.findByText("Times in Europe/London");
   });
-
-  it.each(["table", "calendar"] as const)(
-    "leaves out the time zone when no guests match in the %s view",
-    async (view) => {
-      renderSection({ view });
-
-      await searchFor("nobody");
-
-      screen.getByText("No guests match.");
-      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
-    }
-  );
 
   it("switches between the table and the calendar", async () => {
     const onViewChange = vi.fn();
@@ -2696,7 +2774,7 @@ describe("ScheduleSection", () => {
         { target: { value: "nobody" } }
       );
 
-      const message = await screen.findByText("No guests match.");
+      const message = await screen.findByText("No guests match");
       expectInOrder([message, await expectActions(["Select", "Invite guest"])]);
     });
 
@@ -2782,16 +2860,63 @@ describe("ScheduleSection", () => {
       expectInOrder([list, screen.getByText("Showing 25 of 30")]);
     });
 
-    it("has only Invite guest, with no intro or time zone, when there are no guests", async () => {
-      renderSection({ guests: [], meetings: [] });
+    it.each(["organiser", "host"] as const)(
+      "keeps the %s's search, menus and view, without Select, when there are no guests",
+      async (role) => {
+        renderSection({
+          event: eventFixture({ role }),
+          guests: [],
+          meetings: [],
+        });
 
-      const message = await screen.findByText("No guests yet.");
-      expect(screen.getAllByRole("button")).toEqual([
-        screen.getByRole("button", { name: "Invite guest" }),
-      ]);
-      expectInOrder([message, await expectActions(["Invite guest"])]);
-      expectNoIntro();
-      expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
+        const message = await screen.findByText("No responses yet");
+        expectInOrder([
+          screen.getByRole("searchbox", { name: "Search guests" }),
+          screen.getByRole("button", { name: "Filter" }),
+          screen.getByRole("button", { name: "Sort" }),
+          screen.getByRole("tablist", { name: "View" }),
+          message,
+        ]);
+        expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+        expect(
+          screen.queryAllByRole("button", { name: "Invite guest" })
+        ).toHaveLength(role === "organiser" ? 1 : 0);
+        expect(menuItems(await openMenu("Filter"))).toEqual(NO_GUEST_COUNTS);
+      }
+    );
+
+    it("shows the event's empty calendar when there are no guests", async () => {
+      renderSection({ guests: [], meetings: [], view: "calendar" });
+
+      await screen.findByRole("table", { name: "Meetings by day and time" });
+      onlyZoneNote();
+      screen.getByRole("searchbox", { name: "Search guests" });
+      screen.getByRole("button", { name: "Filter" });
+      screen.getByRole("tablist", { name: "View" });
+      await expectActions(["Invite guest"]);
+      expect(screen.queryByText("No responses yet")).toBeNull();
+    });
+
+    it("clears the search and status when no guests match", async () => {
+      renderSection();
+
+      press(
+        within(await openMenu("Filter")).getByRole("menuitemradio", {
+          name: "Scheduled (2)",
+        })
+      );
+      const search = screen.getByRole<HTMLInputElement>("searchbox", {
+        name: "Search guests",
+      });
+      fireEvent.change(search, { target: { value: "nobody" } });
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clear filters" })
+      );
+
+      await itemOf("Ada Lovelace");
+      expect(guestNames()).toHaveLength(4);
+      expect(search.value).toBe("");
+      screen.getByRole("button", { name: "Filter" });
     });
 
     it("leaves out the time zone when no guests match", async () => {
@@ -2803,7 +2928,7 @@ describe("ScheduleSection", () => {
         { target: { value: "nobody" } }
       );
 
-      await screen.findByText("No guests match.");
+      await screen.findByText("No guests match");
       expect(screen.queryByText(ANY_TIME_ZONE_NOTE)).toBeNull();
     });
 
@@ -3247,7 +3372,7 @@ describe("ScheduleSection", () => {
           await tick(ada);
 
           searchList("nobody");
-          const message = await screen.findByText("No guests match.");
+          const message = await screen.findByText("No guests match");
           await expectStatus("2 selected");
           expectInOrder([message, selectionBar()]);
           fireEvent.click(

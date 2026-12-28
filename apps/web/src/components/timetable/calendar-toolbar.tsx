@@ -30,7 +30,7 @@ export const CalendarToolbar = ({
       )}
     >
       {firstDay && lastDay ? (
-        <p className="text-base font-semibold tracking-tight sm:text-xl">
+        <p className="text-base font-semibold tracking-tight sm:text-lg">
           {monthRange(firstDay, lastDay)}
         </p>
       ) : null}

@@ -27,7 +27,9 @@ export const AddRoomDialog = ({
   return (
     <>
       <Button
-        className={asRow ? "h-12 w-full justify-start rounded-none px-5" : ""}
+        className={
+          asRow ? "h-12 w-full justify-start rounded-none px-5 sm:px-8" : ""
+        }
         disabled={disabled}
         onClick={show}
         variant={asRow ? "ghost" : "default"}

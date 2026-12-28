@@ -11,9 +11,9 @@ import { ViewToggle } from "./view-toggle";
 // Under the event bar, which is taller below md, where its tabs have a row of their own. The
 // padding is taken back by the margins, so the row sits where it did before it stuck.
 const STUCK_ROW =
-  "bg-background sticky top-23.25 z-25 -mx-5 -mt-4 -mb-2 px-5 py-2 sm:-mx-8 sm:px-8 md:top-14.25";
+  "bg-ground sticky top-23.25 z-25 -mx-5 -mt-4 -mb-2 px-5 py-2 sm:-mx-8 sm:px-8 md:top-14.25";
 
-// The narrow schedule's controls, once there are guests: search across the width, then
+// The narrow schedule's controls: search across the width, then
 // filter and sort menus with the view on the right. Sorting orders the list, so the calendar
 // does without it, and leaving the list ends any selecting. While selecting, the second row
 // counts the selected guests and stays in sight. The rows are the section's own children, so
@@ -21,7 +21,6 @@ const STUCK_ROW =
 export const ScheduleTools = ({
   counts,
   filter,
-  hasGuests,
   onFilterChange,
   onQueryChange,
   onSortChange,
@@ -34,7 +33,6 @@ export const ScheduleTools = ({
 }: {
   counts: Map<RowFilter, number>;
   filter: RowFilter;
-  hasGuests: boolean;
   onFilterChange: (filter: RowFilter) => void;
   onQueryChange: (query: string) => void;
   onSortChange: (sort: RowSort | null) => void;
@@ -52,10 +50,6 @@ export const ScheduleTools = ({
 
     onViewChange(next);
   };
-
-  if (!hasGuests) {
-    return null;
-  }
 
   return (
     <>

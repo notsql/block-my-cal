@@ -1,13 +1,10 @@
 import { MemberRole } from "@bmc/models/event-member";
 import { Button } from "@bmc/ui/components/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@bmc/ui/components/item";
 import { useState } from "react";
+
+import { Banner } from "@/components/banner";
+import { BANNER_BUTTON_CLASS, BannerTone } from "@/components/banner-tones";
+
 import type { EventDetail } from "../../-components/event-detail";
 import { DeleteEventDialog } from "./delete-event-dialog";
 import { SettingsSection } from "./settings-section";
@@ -26,20 +23,22 @@ export const DeleteEvent = ({ event }: { event: EventDetail }) => {
 
   return (
     <SettingsSection title="Delete event">
-      <Item className="border-destructive/30" variant="outline">
-        <ItemContent className="basis-full sm:basis-0">
-          <ItemTitle>Delete this event for everyone</ItemTitle>
-          <ItemDescription className="line-clamp-none">
-            Everyone with a sent meeting still to come is told it is cancelled.
-            This cannot be undone.
-          </ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <Button onClick={ask} type="button" variant="destructive">
+      <Banner
+        action={
+          <Button
+            className={BANNER_BUTTON_CLASS[BannerTone.Destructive]}
+            onClick={ask}
+            type="button"
+          >
             Delete event
           </Button>
-        </ItemActions>
-      </Item>
+        }
+        title="Delete this event for everyone"
+        tone={BannerTone.Destructive}
+      >
+        Everyone with a sent meeting still to come is told it is cancelled. This
+        cannot be undone.
+      </Banner>
       <DeleteEventDialog
         event={event}
         onOpenChange={setConfirming}

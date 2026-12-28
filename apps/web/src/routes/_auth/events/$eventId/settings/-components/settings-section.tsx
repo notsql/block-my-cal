@@ -15,7 +15,7 @@ export const SettingsSection = ({
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-6 px-5 py-6 sm:px-8 md:px-0 md:py-8"
+      className="flex flex-col gap-6 px-5 py-6 sm:px-8 md:py-8"
     >
       <h3 className="text-lg font-semibold" id={id}>
         {title}

@@ -1,6 +1,6 @@
 import type { EventDetail } from "../../-components/event-detail";
+import { SheetCard } from "../../-components/sheet-card";
 import { THANK_YOU_ID } from "./element-ids";
-import { FormCard } from "./form-card";
 import { MessageBlock } from "./message-block";
 import { ThankYouForm } from "./thank-you-form";
 import type { Builder } from "./use-form-builder";
@@ -13,7 +13,7 @@ export const ThankYouCard = ({
   builder: Builder;
   event: EventDetail;
 }) => (
-  <FormCard>
+  <SheetCard>
     <MessageBlock
       addLabel="Add thank-you message"
       builder={builder}
@@ -25,5 +25,5 @@ export const ThankYouCard = ({
     >
       <ThankYouForm builder={builder} event={event} />
     </MessageBlock>
-  </FormCard>
+  </SheetCard>
 );

@@ -31,7 +31,7 @@ export const RoomRow = ({
 
   if (renaming && !disabled) {
     return (
-      <li className="px-5 py-3 md:px-4">
+      <li className="px-5 py-3 sm:px-8">
         <RenameRoomForm onDone={stopRenaming} room={room} />
       </li>
     );
@@ -39,7 +39,7 @@ export const RoomRow = ({
 
   if (disabled && !wide) {
     return (
-      <li className="flex min-h-12 items-center justify-between gap-3 pr-3 pl-5">
+      <li className="flex min-h-12 items-center justify-between gap-3 pr-3 pl-5 sm:pr-6 sm:pl-8">
         <span className="text-muted-foreground truncate text-sm font-medium">
           {room.name}
         </span>
@@ -51,9 +51,9 @@ export const RoomRow = ({
   // On a phone the row itself opens the room's availability.
   if (!wide) {
     return (
-      <li className="flex items-center gap-1 pr-3">
+      <li className="flex items-center gap-1 pr-3 sm:pr-6">
         <Link
-          className="hover:bg-muted flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 py-2 pl-5 transition-colors"
+          className="hover:bg-muted flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 py-2 pl-5 transition-colors sm:pl-8"
           params={{ eventId: room.eventId, roomId: room.id }}
           to="/events/$eventId/settings/rooms/$roomId"
         >
@@ -73,7 +73,7 @@ export const RoomRow = ({
   }
 
   return (
-    <li className="flex items-center justify-between gap-3 py-2 pr-2 pl-4">
+    <li className="flex items-center justify-between gap-3 py-3 pr-6 pl-8">
       <span
         className={cn(
           "truncate text-sm font-medium",

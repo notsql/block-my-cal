@@ -44,7 +44,7 @@ export const GuestSearch = ({
 
   if (showSearch) {
     return (
-      <InputGroup className="flex-1 sm:max-w-sm">
+      <InputGroup className="bg-card flex-1 sm:max-w-sm">
         <InputGroupAddon>
           <SearchIcon aria-hidden="true" />
         </InputGroupAddon>

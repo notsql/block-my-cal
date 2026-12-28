@@ -110,12 +110,12 @@ export const isTakingChoices = (
   return event.bulkDeadline === null || now < event.bulkDeadline;
 };
 
-// Joined-up picks by the day they start on: "Sat 09/01" → "10:00–11:00, 14:00–14:30".
-export const rangesByDay = (
+// Joined-up picks by the day they start on: "Sat 09/01" → ["10:00–11:00", "14:00–14:30"].
+export const timesByDay = (
   ranges: Range[],
   timeZone: string,
   format: Format
-): { day: string; label: string; times: string }[] => {
+): { day: string; label: string; times: string[] }[] => {
   const days = new Map<string, string[]>();
 
   for (const range of ranges) {
@@ -134,6 +134,17 @@ export const rangesByDay = (
   return [...days].map(([day, times]) => ({
     day,
     label: format.formatDayHeading(day),
-    times: times.join(", "),
+    times,
   }));
 };
+
+// The same, with each day's times as one line: "10:00–11:00, 14:00–14:30".
+export const rangesByDay = (
+  ranges: Range[],
+  timeZone: string,
+  format: Format
+): { day: string; label: string; times: string }[] =>
+  timesByDay(ranges, timeZone, format).map((day) => ({
+    ...day,
+    times: day.times.join(", "),
+  }));

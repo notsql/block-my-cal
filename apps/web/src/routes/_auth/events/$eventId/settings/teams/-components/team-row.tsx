@@ -22,7 +22,7 @@ export const TeamRow = ({ index, team }: { index: number; team: Team }) => {
 
   if (renaming) {
     return (
-      <li className="px-5 py-3 md:px-4">
+      <li className="px-5 py-3 sm:px-8">
         <RenameTeamForm onDone={stopRenaming} team={team} />
       </li>
     );
@@ -30,7 +30,7 @@ export const TeamRow = ({ index, team }: { index: number; team: Team }) => {
 
   if (!wide) {
     return (
-      <li className="flex items-center justify-between gap-3 py-2 pr-3 pl-5">
+      <li className="flex items-center justify-between gap-3 py-2 pr-3 pl-5 sm:pr-6 sm:pl-8">
         <span className="flex min-w-0 items-center gap-3">
           <TeamSwatch index={index} />
           <span className="truncate text-sm font-medium">{team.name}</span>
@@ -41,7 +41,7 @@ export const TeamRow = ({ index, team }: { index: number; team: Team }) => {
   }
 
   return (
-    <li className="flex items-center justify-between gap-3 py-2 pr-2 pl-4">
+    <li className="flex items-center justify-between gap-3 py-3 pr-6 pl-8">
       <span className="flex min-w-0 items-center gap-3">
         <TeamSwatch index={index} />
         <span className="truncate text-sm font-medium">{team.name}</span>

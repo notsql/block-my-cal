@@ -37,7 +37,7 @@ export const SchedulePagination = ({
   const atEnd = page >= pages;
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3 border-t px-6 py-4 lg:mt-auto">
       <ScheduleNote
         count={
           <span className="tabular-nums">

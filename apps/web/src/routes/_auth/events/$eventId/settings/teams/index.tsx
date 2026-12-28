@@ -11,14 +11,10 @@ const TeamsPage = () => {
   const teams = useQuery(orpc.team.list.queryOptions({ input: { eventId } }));
 
   if (teams.data === undefined) {
-    return <Skeleton className="h-64 w-full" />;
+    return <Skeleton className="h-64 md:m-8" />;
   }
 
-  return (
-    <div>
-      <TeamsSection eventId={eventId} teams={teams.data} />
-    </div>
-  );
+  return <TeamsSection eventId={eventId} teams={teams.data} />;
 };
 
 export const Route = createFileRoute("/_auth/events/$eventId/settings/teams/")({

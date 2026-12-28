@@ -29,11 +29,11 @@ export const EventDeadline = ({
   return (
     <ul aria-label="Event details" className="flex flex-col pt-1 pb-2">
       {builder.openEditor === DEADLINE_ID ? (
-        <li className="bg-muted/50 px-5 py-4 sm:px-8 md:px-6">
+        <li className="bg-muted/50 px-5 py-4 sm:px-8">
           <DeadlineForm builder={builder} event={event} />
         </li>
       ) : (
-        <li className="relative px-5 py-2 sm:px-8 md:px-6">
+        <li className="relative px-5 py-2 sm:px-8">
           <EditButton
             builder={builder}
             editorId={DEADLINE_ID}

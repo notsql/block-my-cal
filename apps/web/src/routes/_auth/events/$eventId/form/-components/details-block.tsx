@@ -19,7 +19,7 @@ export const DetailsBlock = ({
   return (
     <section aria-label={block.heading}>
       <div
-        className="relative flex flex-col gap-4 px-5 py-4 sm:px-8 md:px-6"
+        className="relative flex flex-col gap-4 px-5 py-4 sm:px-8"
         {...drag.placeProps(null)}
       >
         <div className="flex flex-col gap-1">

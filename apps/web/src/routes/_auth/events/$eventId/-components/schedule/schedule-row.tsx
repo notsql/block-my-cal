@@ -95,7 +95,7 @@ export const ScheduleRow = ({
 
   return (
     <TableRow
-      className="cursor-pointer *:first:pl-4 *:last:pr-4"
+      className="cursor-pointer *:first:pl-6 *:last:pr-6"
       data-meeting={meeting?.id}
       data-state={rowState(selected)}
       onClick={openGuest}

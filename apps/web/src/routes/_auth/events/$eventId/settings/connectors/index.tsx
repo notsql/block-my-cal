@@ -13,7 +13,7 @@ const ConnectorsPage = () => {
   );
 
   if (event === undefined) {
-    return <Skeleton className="h-64 w-full" />;
+    return <Skeleton className="h-64 md:m-8" />;
   }
 
   return <ConnectorsSection event={event} />;

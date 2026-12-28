@@ -12,7 +12,7 @@ const RoomsPage = () => {
   const rooms = useQuery(orpc.room.list.queryOptions({ input: { eventId } }));
 
   if (event.data === undefined || rooms.data === undefined) {
-    return <Skeleton className="h-64 w-full" />;
+    return <Skeleton className="h-64 md:m-8" />;
   }
 
   return (

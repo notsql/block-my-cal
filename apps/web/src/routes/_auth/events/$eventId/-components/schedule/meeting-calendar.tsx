@@ -32,10 +32,13 @@ const renderDay = ({ day, isToday }: FrameDay) => (
 // The event's days across, its hours down, each meeting in the cell it starts in.
 export const MeetingCalendar = ({
   event,
+  isFlat = false,
   meetings,
   teams,
 }: {
   event: EventDetail;
+  // Part of the schedule's sheet, rather than a card of its own.
+  isFlat?: boolean;
   meetings: Meeting[];
   teams: Team[];
 }) => {
@@ -62,8 +65,9 @@ export const MeetingCalendar = ({
   };
 
   const renderCell = ({ day, lines, start }: FrameCell) => (
-    <td className={cn(cellLinesClass(lines), "h-9 p-0.5 align-top sm:h-12")}>
-      <div className="flex flex-col gap-0.5">
+    <td className={cn(cellLinesClass(lines), "p-0 align-top")}>
+      {/* The height is the box's, as a cell's own would count its lines in. */}
+      <div className="min-h-grid-cell flex flex-col gap-px p-px">
         {(byCell.get(cellKey(day, start)) ?? []).map((meeting) => (
           <MeetingBlock
             canManage={canManage}
@@ -79,6 +83,7 @@ export const MeetingCalendar = ({
 
   return (
     <CalendarPanel
+      isFlat={isFlat}
       toolbar={
         <CalendarToolbar
           className="max-sm:border-t"
@@ -89,7 +94,6 @@ export const MeetingCalendar = ({
           onPrevious={showPrevious}
         />
       }
-      underHeading
     >
       <CalendarFrame
         cell={cell}

@@ -24,7 +24,9 @@ export const AddTeamDialog = ({
   return (
     <>
       <Button
-        className={asRow ? "h-12 w-full justify-start rounded-none px-5" : ""}
+        className={
+          asRow ? "h-12 w-full justify-start rounded-none px-5 sm:px-8" : ""
+        }
         onClick={show}
         variant={asRow ? "ghost" : "default"}
       >

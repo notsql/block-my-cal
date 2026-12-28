@@ -1,9 +1,8 @@
 import type { FormItemView } from "@bmc/models/form-item";
-
+import { SheetCard } from "../../-components/sheet-card";
 import { BlockHeader } from "./block-header";
 import { BlockQuestions } from "./block-questions";
 import type { FormBlock } from "./form-blocks";
-import { FormCard } from "./form-card";
 import { LandingLine } from "./landing-line";
 import type { Builder } from "./use-form-builder";
 
@@ -18,10 +17,10 @@ export const FormBlockCard = ({
   section: FormItemView;
 }) => (
   <section aria-label={block.heading} className="relative">
-    <FormCard>
+    <SheetCard>
       <BlockHeader block={block} builder={builder} section={section} />
       <BlockQuestions block={block} builder={builder} />
-    </FormCard>
+    </SheetCard>
     {builder.drag.landsAfterBlock(block) ? (
       <LandingLine className="-bottom-3" />
     ) : null}

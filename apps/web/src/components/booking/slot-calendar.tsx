@@ -107,24 +107,26 @@ export const SlotCalendar = ({
             onPrevious={showPrevious}
           />
         </div>
-        <AvailabilityGrid
-          blocks={blocks}
-          cell={cell}
-          dayStates={dayStates}
-          days={days}
-          // Right under the toolbar: its 36px buttons, 24px padding and 1px rule.
-          headerTop="top-0 sm:top-15.25"
-          label="Times you can meet"
-          nextDays={hasNext ? daysOn(shownPage + 1) : undefined}
-          offered={offered}
-          onChange={onChange}
-          onNextDays={hasNext ? showNext : undefined}
-          onPreviousDays={hasPrevious ? showPrevious : undefined}
-          previousDays={hasPrevious ? daysOn(shownPage - 1) : undefined}
-          rows={rows}
-          timeZone={timeZone}
-          tint={tint}
-        />
+        <div className="grid-room-guest">
+          <AvailabilityGrid
+            blocks={blocks}
+            cell={cell}
+            dayStates={dayStates}
+            days={days}
+            // Right under the toolbar: its 36px buttons, 24px padding and 1px rule.
+            headerTop="top-0 sm:top-15.25"
+            label="Times you can meet"
+            nextDays={hasNext ? daysOn(shownPage + 1) : undefined}
+            offered={offered}
+            onChange={onChange}
+            onNextDays={hasNext ? showNext : undefined}
+            onPreviousDays={hasPrevious ? showPrevious : undefined}
+            previousDays={hasPrevious ? daysOn(shownPage - 1) : undefined}
+            rows={rows}
+            timeZone={timeZone}
+            tint={tint}
+          />
+        </div>
       </CalendarBox>
     </>
   );

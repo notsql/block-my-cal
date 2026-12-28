@@ -10,6 +10,7 @@
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.2 0.012 265);
+  --ground: oklch(0.9825 0.002 260);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.2 0.012 265);
   --popover: oklch(1 0 0);
@@ -24,7 +25,9 @@
   --accent-foreground: oklch(0.2 0.012 265);
   --destructive: oklch(0.55 0.21 27);
   --warning: oklch(0.67 0.14 92);
-  --warning-tint: oklch(0.965 0.06 98);
+  --warning-fill: oklch(0.86 0.17 92);
+  --warning-ink: oklch(0.48 0.1 85);
+  --warning-tint: oklch(0.975 0.045 98);
   --border: oklch(0.91 0.006 260);
   --input: oklch(0.87 0.008 260);
   --ring: oklch(0.5 0.19 258);
@@ -66,6 +69,7 @@
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
+  --ground: oklch(0.145 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
@@ -104,9 +108,6 @@
   /* Half of its container's width, less a w-10 or w-15 column beside it. */
   --spacing-half-beside-10: calc((100cqi - var(--spacing) * 10) / 2);
   --spacing-half-beside-15: calc((100cqi - var(--spacing) * 15) / 2);
-  /* The screen, less an event page's bar and the space around its content. */
-  --spacing-panel: calc(100svh - var(--spacing) * 32);
-  --spacing-panel-under-heading: calc(100svh - var(--spacing) * 60);
   /* Under a bar at the bottom of the screen: its padding, clear of the iPhone home indicator. */
   --spacing-bar-bottom: calc(
     var(--spacing) *
@@ -142,6 +143,8 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
+  --color-warning-fill: var(--warning-fill);
+  --color-warning-ink: var(--warning-ink);
   --color-warning-tint: var(--warning-tint);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -155,6 +158,7 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-ground: var(--ground);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) * 0.6);
@@ -194,6 +198,62 @@
 }
 
 /* Circles and pills stay truly round; a squircle would flatten them. */
+/* A calendar's hours. Its table sets how many hours it holds (--grid-total-hours), how many
+   show at once, at most 12 (--grid-hours), and how much of one a cell is (--cell-hours). A
+   grid-room-* utility around it says how tall the hours on show are together; without one an
+   hour is 72px. */
+@utility grid-hours {
+  --grid-hour: clamp(
+    var(--spacing) *
+    6,
+    var(--grid-room, calc(var(--spacing) * 18 * var(--grid-hours))) /
+    var(--grid-hours),
+    var(--grid-hour-max, calc(var(--spacing) * 18))
+  );
+}
+
+/* One cell, less 1px for its line. */
+@utility h-grid-cell {
+  height: calc(var(--grid-hour) * var(--cell-hours) - 1px);
+}
+
+@utility min-h-grid-cell {
+  min-height: calc(var(--grid-hour) * var(--cell-hours) - 1px);
+}
+
+/* The space after the last hour. */
+@utility h-grid-foot {
+  height: calc(
+    var(--spacing) *
+    4 +
+    var(--grid-fill, 0) *
+    max(0px, var(--grid-room, 0px) - var(--grid-hour) * var(--grid-total-hours))
+  );
+}
+
+/* How tall a calendar's hours are together: what holds them, less its day headings and the
+   space above the first hour and below the last. */
+
+/* A panel its hours scroll inside, whose lines run on to its foot. */
+@utility grid-room-panel {
+  --grid-fill: 1;
+  --grid-hour-max: calc(var(--spacing) * 28);
+  --grid-room: calc(100cqh - var(--spacing) * 17 - 2px);
+  container-type: size;
+}
+
+/* A phone's event page, under its bar, week row and headings and above its bottom bar. A short
+   day's lines run on down to that bar. */
+@utility grid-room-phone {
+  --grid-fill: 1;
+  --grid-room: calc(100svh - var(--spacing) * 74);
+}
+
+/* A guest's page, between its pinned toolbar or week row and the bar of picked times. */
+@utility grid-room-guest {
+  --grid-room: calc(100svh - var(--spacing) * 52);
+}
+
 @utility rounded-full {
   @supports (corner-shape: round) {
     corner-shape: round;

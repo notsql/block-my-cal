@@ -83,9 +83,9 @@ export const SettingsForm = ({
   };
 
   return (
-    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+    <form className="flex flex-1 flex-col" noValidate onSubmit={handleSubmit}>
       <form.AppForm>
-        <div className="-mx-5 divide-y border-t sm:-mx-8 md:mx-0">
+        <div className="divide-y border-t">
           {page === "general" ? (
             <>
               <GeneralFields form={form} />
@@ -97,15 +97,18 @@ export const SettingsForm = ({
         </div>
 
         {updateEvent.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {errorMessage(updateEvent.error, COULD_NOT_SAVE)}
-            </AlertDescription>
-          </Alert>
+          <div className="px-5 pb-6 sm:px-8">
+            <Alert variant="destructive">
+              <AlertDescription>
+                {errorMessage(updateEvent.error, COULD_NOT_SAVE)}
+              </AlertDescription>
+            </Alert>
+          </div>
         ) : null}
 
-        {/* Reaches into the page's bottom padding, so it ends flush with the screen. */}
-        <ActionBar className="-mb-10">
+        {/* The foot of the card. On a phone it reaches into the page's bottom padding, to end
+            flush with the screen. */}
+        <ActionBar className="mx-0 max-md:-mb-10 sm:mx-0 md:mt-auto md:rounded-br-xl">
           <Button
             disabled={!hasChanges}
             onClick={discard}

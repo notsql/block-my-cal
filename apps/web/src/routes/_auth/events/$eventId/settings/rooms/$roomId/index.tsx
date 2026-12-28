@@ -13,12 +13,12 @@ const RoomPage = () => {
   const room = rooms.data?.find((candidate) => candidate.id === roomId);
 
   if (event.data === undefined || rooms.data === undefined) {
-    return <Skeleton className="h-96 w-full" />;
+    return <Skeleton className="h-96 md:m-8" />;
   }
 
   if (room === undefined) {
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-sm md:p-8">
         This room has been deleted.{" "}
         <Link
           className="text-foreground font-medium underline underline-offset-4"

@@ -12,6 +12,8 @@ import {
   aboutYou,
   diet,
   driver,
+  experience,
+  logistics,
   motivation,
   studentNumber,
 } from "../../../../../../components/booking/form-fixture";
@@ -45,6 +47,42 @@ const grace = guestFixture({
     new Date("2027-01-09T23:30:00Z"),
   ],
 });
+
+// Grace meets first, then Ada; Alan and Zoe wait. The API lists them in another order.
+const graceMeeting = meetingFixture();
+const adaMeeting = meetingFixture({
+  endsAt: new Date("2027-01-12T06:30:00Z"),
+  guests: [],
+  id: "mtg_01jh0000000000000000000002",
+  startsAt: new Date("2027-01-12T06:00:00Z"),
+});
+const metGrace: Guest = {
+  ...grace,
+  meetingId: graceMeeting.id,
+  status: "drafted",
+};
+const ada = guestFixture({
+  email: "ada@example.com",
+  id: "gst_01jh0000000000000000000002",
+  meetingId: adaMeeting.id,
+  name: "Ada Lovelace",
+  slotStarts: [new Date("2027-01-12T06:00:00Z")],
+  status: "drafted",
+});
+const alan = guestFixture({
+  email: "alan@example.com",
+  id: "gst_01jh0000000000000000000003",
+  name: "Alan Turing",
+});
+const zoe = guestFixture({
+  email: "zoe@example.com",
+  id: "gst_01jh0000000000000000000004",
+  name: "Zoe Zhang",
+});
+const everyone = {
+  guests: [zoe, ada, alan, metGrace],
+  meetings: [graceMeeting, adaMeeting],
+};
 
 const answer = (
   { id, kind, label }: ReturnType<typeof studentNumber>,
@@ -100,6 +138,19 @@ const openGuest = async ({
 const section = async (name: "Answers" | "Times") =>
   await screen.findByRole("region", { name });
 
+const guestNavigation = async () =>
+  await screen.findByRole("navigation", { name: "Guests" });
+
+const guestLink = (
+  navigation: HTMLElement,
+  name: "Next guest" | "Previous guest"
+) => within(navigation).getByRole("link", { name });
+
+const expectDisabled = (link: HTMLElement) => {
+  expect(link.getAttribute("aria-disabled")).toBe("true");
+  expect(link.hasAttribute("href")).toBe(false);
+};
+
 // Whether each comes after the one before it.
 const expectInOrder = (text: string, parts: string[]) => {
   let from = 0;
@@ -128,6 +179,8 @@ describe("a guest's response", () => {
     await screen.findByRole("heading", { name: "Grace Hopper" });
     screen.getByText("grace@example.com");
     screen.getAllByText("Waiting for a meeting");
+    // With nobody else to move to.
+    expect(screen.queryByRole("navigation", { name: "Guests" })).toBeNull();
   });
 
   it("is headed by their email, once, when they gave no name", async () => {
@@ -145,6 +198,83 @@ describe("a guest's response", () => {
 
     const back = await screen.findByRole("link", { name: "Responses" });
     expect(back.getAttribute("href")).toBe(href);
+  });
+
+  describe("moving between guests", () => {
+    it.each([
+      ["first", metGrace, "1 of 4", null, ada],
+      ["second", ada, "2 of 4", metGrace, alan],
+      ["third", alan, "3 of 4", ada, zoe],
+      ["last", zoe, "4 of 4", alan, null],
+    ])(
+      "goes by meeting time, then by name, from the %s",
+      async (_case, guest, place, previous, next) => {
+        await openGuest({ ...everyone, guestId: guest.id });
+
+        const navigation = await guestNavigation();
+        expect(navigation.textContent).toContain(place);
+
+        for (const [name, other] of [
+          ["Previous guest", previous],
+          ["Next guest", next],
+        ] as const) {
+          const link = guestLink(navigation, name);
+
+          if (other === null) {
+            expectDisabled(link);
+          } else {
+            expect(link.getAttribute("href")).toBe(`${RESPONSES}/${other.id}`);
+          }
+        }
+      }
+    );
+
+    it("shows the next guest's response, never the last one's answers", async () => {
+      const adaAnswers = Promise.withResolvers<GuestAnswer[]>();
+      api("guest.answers").mockImplementation(
+        async ({ guestId }: { guestId: string }) =>
+          guestId === ada.id
+            ? await adaAnswers.promise
+            : [answer(studentNumber(), "Grace's answer")]
+      );
+      await openGuest({ ...everyone, view: "?view=calendar" });
+      await screen.findByText("Grace's answer");
+
+      const next = guestLink(await guestNavigation(), "Next guest");
+      expect(next.getAttribute("href")).toBe(
+        `${RESPONSES}/${ada.id}?view=calendar`
+      );
+      fireEvent.click(next);
+
+      await screen.findByRole("heading", { name: "Ada Lovelace" });
+      expect(
+        screen.queryByRole("heading", { name: "Grace Hopper" })
+      ).toBeNull();
+      expect(screen.queryByText("Grace's answer")).toBeNull();
+      const times = await section("Times");
+      expect(times.textContent).toContain("12/01");
+      expect(times.textContent).not.toContain("09/01");
+      expect((await guestNavigation()).textContent).toContain("2 of 4");
+
+      adaAnswers.resolve([answer(studentNumber(), "Ada's answer")]);
+      await screen.findByText("Ada's answer");
+      expect(screen.queryByText("Grace's answer")).toBeNull();
+    });
+
+    it("keeps a host to the guests on their own meetings", async () => {
+      await openGuest({
+        ...everyone,
+        event: { role: "host" },
+        guestId: ada.id,
+      });
+
+      const navigation = await guestNavigation();
+      expect(navigation.textContent).toContain("2 of 2");
+      expect(guestLink(navigation, "Previous guest").getAttribute("href")).toBe(
+        `${RESPONSES}/${grace.id}`
+      );
+      expectDisabled(guestLink(navigation, "Next guest"));
+    });
   });
 
   describe("times", () => {
@@ -229,6 +359,64 @@ describe("a guest's response", () => {
         "No answer",
       ]);
       expect((await section("Times")).textContent).not.toContain("A0123456X");
+      // The form has no sections.
+      expect(within(answers).queryAllByRole("heading", { level: 4 })).toEqual(
+        []
+      );
+    });
+
+    it("are grouped under the form's sections", async () => {
+      api("guest.answers").mockResolvedValue([
+        answer(studentNumber(), "A0123456X"),
+        answer(motivation(), "I like robots"),
+        answer(diet(), ["Vegan"]),
+        answer(driver(), true),
+        // Asked by a question the loaded form doesn't have.
+        answer(
+          studentNumber({ id: "itm_unknown", label: "Nickname" }),
+          "Amazing Grace"
+        ),
+      ]);
+      await openGuest({
+        form: [
+          studentNumber(),
+          aboutYou(),
+          motivation(),
+          diet(),
+          // Has no questions.
+          experience(),
+          logistics(),
+          driver(),
+        ],
+      });
+
+      const answers = await section("Answers");
+      await within(answers).findByRole("heading", {
+        level: 4,
+        name: "About you",
+      });
+      expect(
+        within(answers)
+          .getAllByRole("heading", { level: 4 })
+          .map(({ textContent }) => textContent)
+      ).toEqual(["About you", "Logistics"]);
+      expectInOrder(answers.textContent, [
+        "Student number",
+        "A0123456X",
+        "About you",
+        "Why robotics?",
+        "I like robots",
+        "Dietary needs",
+        "Vegan",
+        "Logistics",
+        "Can you drive?",
+        "Yes",
+      ]);
+      expectInOrder(answers.textContent, [
+        "Nickname",
+        "Amazing Grace",
+        "About you",
+      ]);
     });
 
     it("are asked for again, even when they were just seen", async () => {
@@ -288,11 +476,15 @@ describe("a guest's response", () => {
   });
 
   it("says when there is no such guest, with the way back", async () => {
-    await openGuest({ guestId: "gst_01jh0000000000000000000099" });
+    await openGuest({
+      ...everyone,
+      guestId: "gst_01jh0000000000000000000099",
+    });
 
     await screen.findByText(NOT_FOUND);
     screen.getByRole("link", { name: "Responses" });
     expect(screen.queryByText("Grace Hopper")).toBeNull();
     expect(screen.queryByRole("region")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Guests" })).toBeNull();
   });
 });

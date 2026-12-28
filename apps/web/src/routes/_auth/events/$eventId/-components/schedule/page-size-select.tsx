@@ -35,7 +35,7 @@ export const PageSizeSelect = ({
         Rows per page
       </Label>
       <Select items={ITEMS} onValueChange={handleChange} value={value}>
-        <SelectTrigger className="w-20 tabular-nums" id={id}>
+        <SelectTrigger className="bg-card w-20 tabular-nums" id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="min-w-20 tabular-nums">

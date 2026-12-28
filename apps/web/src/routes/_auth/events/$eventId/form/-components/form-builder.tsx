@@ -5,13 +5,12 @@ import { Link } from "@tanstack/react-router";
 import { BetweenHorizontalStartIcon, FileInputIcon } from "lucide-react";
 
 import type { EventDetail } from "../../-components/event-detail";
+import { SheetCard } from "../../-components/sheet-card";
 import { ADD_SECTION_ID } from "./element-ids";
 import { FirstStepCard } from "./first-step-card";
 import { FormBlockCard } from "./form-block-card";
-import { FormCard } from "./form-card";
 import { ImportSource } from "./import/import-source";
 import { ItemForm } from "./item-form";
-import { PhoneBackdrop } from "./phone-backdrop";
 import { ThankYouCard } from "./thank-you-card";
 import { TimesCard } from "./times-card";
 import { useFormBuilder } from "./use-form-builder";
@@ -31,8 +30,7 @@ export const FormBuilder = ({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <PhoneBackdrop />
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       {/* The tab already names the page for those who can see it. */}
       <h2 className="sr-only">Form</h2>
 
@@ -57,29 +55,29 @@ export const FormBuilder = ({
       </div>
 
       {builder.openEditor === ADD_SECTION_ID ? (
-        <FormCard>
-          <div className="px-5 py-4 sm:px-8 md:px-6">
+        <SheetCard>
+          <div className="px-5 py-4 sm:px-8">
             <ItemForm builder={builder} isSection openerId={ADD_SECTION_ID} />
           </div>
-        </FormCard>
+        </SheetCard>
       ) : (
         // A block like the others on a phone, and bare on a wider screen.
-        <div className="max-md:bg-card flex flex-col gap-4 py-4 max-md:-mx-5 max-md:border-y max-md:px-5 sm:max-md:-mx-8 sm:max-md:px-8">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="max-md:bg-card flex flex-col gap-2 max-md:-mx-5 max-md:border-y max-md:px-5 max-md:py-4 sm:max-md:-mx-8 sm:max-md:px-8">
+          <div className="flex flex-wrap justify-center gap-2">
             <Button
-              className="h-12 w-full rounded-xl"
+              className="max-md:h-11"
               id={ADD_SECTION_ID}
               onClick={addSection}
               type="button"
-              variant="outline"
+              variant="ghost"
             >
               <BetweenHorizontalStartIcon aria-hidden="true" />
               Add section
             </Button>
             <Link
               className={cn(
-                buttonVariants({ variant: "outline" }),
-                "h-12 w-full rounded-xl"
+                buttonVariants({ variant: "ghost" }),
+                "max-md:h-11"
               )}
               params={{ eventId: event.id }}
               resetScroll={false}

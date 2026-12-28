@@ -36,7 +36,7 @@ export const QuestionRow = ({
 
   if (builder.openEditor === editorId) {
     return (
-      <li className="bg-muted/50 px-5 py-4 sm:px-8 md:px-6">
+      <li className="bg-muted/50 px-5 py-4 sm:px-8">
         <ItemForm builder={builder} item={item} openerId={editorId} />
       </li>
     );
@@ -45,7 +45,7 @@ export const QuestionRow = ({
   return (
     <li
       className={cn(
-        "group/item relative flex items-start gap-3 px-5 py-4 sm:px-8 md:px-6",
+        "group/item relative flex items-start gap-3 px-5 py-4 sm:px-8",
         drag.dragged === item.id && "opacity-50"
       )}
       {...drag.rowProps(item.id)}

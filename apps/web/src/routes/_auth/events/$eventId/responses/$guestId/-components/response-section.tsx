@@ -1,12 +1,15 @@
 import type { ReactNode } from "react";
 import { useId } from "react";
 
-// One part of a guest's response. Its rule reaches a phone's edges, as in the lists.
+// One part of a guest's response, under a rule across the card.
 export const ResponseSection = ({
   children,
+  note,
   title,
 }: {
   children: ReactNode;
+  // Small print that goes for the whole part.
+  note?: ReactNode;
   title: string;
 }) => {
   const titleId = useId();
@@ -14,11 +17,14 @@ export const ResponseSection = ({
   return (
     <section
       aria-labelledby={titleId}
-      className="mt-2 flex flex-col gap-4 border-t pt-6 max-md:-mx-5 max-md:px-5 sm:max-md:-mx-8 sm:max-md:px-8"
+      className="flex flex-col gap-5 border-t px-5 py-6 sm:px-8"
     >
-      <h3 className="text-lg font-semibold" id={titleId}>
-        {title}
-      </h3>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-lg font-semibold" id={titleId}>
+          {title}
+        </h3>
+        {note}
+      </div>
       {children}
     </section>
   );

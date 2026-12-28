@@ -46,7 +46,7 @@ export const ScheduleFilters = ({
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <GuestSearch onQueryChange={onQueryChange} query={query} />
       <Select items={items} onValueChange={handleFilter} value={filter}>
-        <SelectTrigger aria-label="Status" className="w-44 shrink-0">
+        <SelectTrigger aria-label="Status" className="bg-card w-44 shrink-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="w-56">

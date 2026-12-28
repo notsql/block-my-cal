@@ -38,8 +38,7 @@ export const BlockQuestions = ({
       <div
         className={cn(
           "border-t",
-          builder.openEditor === addId &&
-            "bg-muted/50 px-5 py-4 sm:px-8 md:px-6"
+          builder.openEditor === addId && "bg-muted/50 px-5 py-4 sm:px-8"
         )}
         {...builder.drag.placeProps(lastId)}
       >

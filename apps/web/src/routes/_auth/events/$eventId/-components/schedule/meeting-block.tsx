@@ -57,7 +57,7 @@ export const MeetingBlock = ({
         aria-label={`${guestNames || "No guests"}, ${name}`}
         className={cn(
           // The margin keeps a focused meeting clear of the headings a phone pins.
-          "focus-visible:ring-ring/50 flex w-full min-w-0 flex-col gap-1 rounded-sm px-1.5 py-1 text-left text-xs transition-colors outline-none focus-visible:ring-3 max-sm:scroll-mt-48",
+          "focus-visible:ring-ring/50 flex w-full min-w-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-left text-xs transition-colors outline-none focus-visible:ring-3 max-sm:scroll-mt-48",
           LOOK[meeting.status]
         )}
       >
@@ -76,7 +76,7 @@ export const MeetingBlock = ({
           ) : null}
         </span>
         {teamIndexes.length > 0 ? (
-          <span className="flex gap-0.5">
+          <span className="ml-auto flex shrink-0 gap-0.5">
             {teamIndexes.map(({ id, index }) => (
               <TeamSwatch index={index} key={id} />
             ))}

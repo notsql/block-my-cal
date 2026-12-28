@@ -78,11 +78,14 @@ export const SettingsMenu = ({ event }: { event: EventDetail }) => {
       <h2 className="sr-only" id="settings-heading">
         Settings
       </h2>
-      <ul aria-label="Settings" className="-mx-5 -mt-6 divide-y border-b">
+      <ul
+        aria-label="Settings"
+        className="bg-card -mx-5 -mt-6 divide-y border-b sm:-mx-8"
+      >
         {pages.map((page) => (
           <li key={page.to}>
             <Item
-              className="rounded-none px-5"
+              className="rounded-none px-5 sm:px-8"
               render={<Link params={{ eventId: event.id }} to={page.to} />}
             >
               <ItemContent>

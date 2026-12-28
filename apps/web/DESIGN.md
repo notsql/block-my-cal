@@ -8,13 +8,16 @@ colors:
   paper: "oklch(1 0 0)"
   mist: "oklch(0.965 0.004 260)"
   slate-muted: "oklch(0.48 0.012 265)"
+  ground: "oklch(0.9825 0.002 260)"
   hairline: "oklch(0.91 0.006 260)"
   input-stroke: "oklch(0.87 0.008 260)"
   grid-line: "oklch(0.94 0.005 260)"
   selection: "oklch(0.9 0.06 258)"
   destructive: "oklch(0.55 0.21 27)"
   warning: "oklch(0.67 0.14 92)"
-  warning-tint: "oklch(0.965 0.06 98)"
+  warning-fill: "oklch(0.86 0.17 92)"
+  warning-ink: "oklch(0.48 0.1 85)"
+  warning-tint: "oklch(0.975 0.045 98)"
   team-1: "oklch(0.58 0.15 145)"
   team-1-tint: "oklch(0.95 0.045 145)"
   team-2: "oklch(0.66 0.15 60)"
@@ -72,8 +75,6 @@ rounded:
 spacing:
   gutter-mobile: "20px"
   gutter: "32px"
-  hour-row-mobile: "36px"
-  hour-row: "48px"
   section-mobile: "96px"
   section: "128px"
 components:
@@ -180,12 +181,13 @@ A cool ink-on-paper palette with one cobalt for action, and four team hues held 
 - **Paper** (`paper`): page, card and input background.
 - **Mist** (`mist`): secondary and muted surfaces, hover fills, secondary badges.
 - **Muted Slate** (`slate-muted`): secondary text, ledes, hour labels, footers.
+- **Ground** (`ground`): the page behind an event's white cards, a solid colour so sticky bars can match it.
 - **Hairline** (`hairline`): every border and divider.
 - **Input Stroke** (`input-stroke`): input and outline-toggle borders, a step darker than hairline.
 - **Grid Line** (`grid-line`): the hour ruling inside timetable figures (the availability and booking grids). Never a page background.
 - **Selection** (`selection`): text selection fill, and selected guests in the phone's schedule list.
 - **Destructive Red** (`destructive`): form errors and destructive alerts only, applied at 10% fill with red text.
-- **Warning Yellow** (`warning`, `warning-tint`): something the person still has to set up, such as a member's missing availability. The tint fills the banner behind ink text; the full colour is only its border and the 8px dot on the matching tab. It is yellower than Amber Lane so it never reads as a team.
+- **Warning Yellow** (`warning`, with `warning-tint`, `warning-ink` and `warning-fill`): something the person still has to set up, such as a member's missing availability. It colours that banner and the 8px dot on the matching tab. It is yellower than Amber Lane so it never reads as a team.
 
 ### Named Rules
 
@@ -223,11 +225,13 @@ Marketing surfaces use a 72rem centred column; signed-in app surfaces use a 56re
 
 The landing hero is centred: the headline (two lines from sm), lede, Start an event and How it works, and the who-pays line, then a large preview of the guest booking page (max 64rem) below them. Sections are separated by 96px (128px from sm) of space or by hairline rules; the "how it works" list is a definition list of three ruled columns from lg, each role headed by a tiny role mark.
 
-The working availability grid keeps its own geometry. From sm it sits in a panel: one card in the usual column, with a mist toolbar (month and year, week arrows) on top, a mist save bar (hours switch over the time zone, Discard, Save) at the foot, and the hours scrolling between them under pinned day headings, their lines running to the panel's edges and up through the headings, which a full-width rule closes. Headings read as a calendar's ("Mon 11"), weekends muted and today's date in an ink circle. The panel is never taller than the screen. On phones the same toolbar, headings, grid and save bar run edge to edge with no panel around them: the page scrolls, and two days show at a time under a swipeable week row. Hour labels follow the person's clock ("09:00" or "9 am"), and each marked block carries its times.
+The working availability grid keeps its own geometry. From sm it sits in a panel: one card in the usual column, headed by the tab's title and one line of instruction, then a mist toolbar (month and year, week arrows) on top, a mist save bar (hours switch over the time zone, Discard, Save) at the foot, and the hours scrolling between them under pinned day headings, their lines running to the panel's edges and up through the headings, which a full-width rule closes. Headings read as a calendar's ("Mon 11"), weekends muted and today's date in an ink circle. The panel is never taller than the screen. On phones the same toolbar, headings, grid and save bar run edge to edge with no panel around them: the page scrolls, and two days show at a time under a swipeable week row. Hour labels follow the person's clock ("09:00" or "9 am"), and each marked block carries its times.
 
-The schedule's calendar view is the same panel, toolbar, headings and phone layout with no save bar, and taller rows that hold each meeting as a block in the cell it starts in.
+Every calendar, on phones too, sizes its hours to the screen: all of them at once, or 12 when there are more, with space above the first and below the last. The closing time is labelled and the day lines run on to the foot. An hour is never under 24px, nor over 72px (112px in a panel), so a short window scrolls and a short day leaves lined space.
 
-From lg the schedule has one toolbar row, stuck under the event bar on plain paper: search, status and the view on the left, actions on the right. No intro line sits above it, and the time zone goes in the footer beside the guest count, or below the calendar. Ticking guests swaps only the actions, for the count, a clear button, Remove, and either Schedule, when every ticked guest is waiting, or Send, when every one has a draft ready. The search box gives way first, and the row never wraps or changes height.
+The schedule's calendar view is the same toolbar, headings and phone layout, flat inside the Responses sheet with no box or save bar of its own, with each meeting a one-line block in the cell it starts in.
+
+From lg the schedule has one toolbar row, inside the Responses sheet under its title, white and stuck under the event bar as the guests scroll: search, status and the view on the left, actions on the right. No intro line sits above it, and the time zone goes in the footer beside the guest count, which sits at the sheet's foot, or below the calendar. Ticking guests swaps only the actions, for the count, a clear button, Remove, and either Schedule, when every ticked guest is waiting, or Send, when every one has a draft ready. The search box gives way first, and the row never wraps or changes height.
 
 Below lg, search sits above the list, with Filter and Sort as icon buttons and the view beneath it. Organisers' buttons sit in one plain paper bar with a top hairline, fixed to the bottom of the screen: Select (outline, list only) and Invite guest (primary). Select, or a guest's own menu, starts a mode where the whole row is the control: no checkbox shows, a selected row is filled edge to edge with `selection`, its fields become plain text, and nothing on it moves. The bottom bar then holds Cancel at the far left and, once someone is selected, Remove with Schedule or Send at the right, while the Filter row shows the count and sticks under the event bar. Toasts sit 12px above the bottom bar wherever it shows.
 
@@ -274,6 +278,8 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 - **Corner Style:** 14px.
 - **Background:** paper with a 1px ink-at-10% ring and extra-small shadow.
 - **Internal Padding:** 24px default; header and footer separated by hairlines where the card holds a grid.
+- **Banners** (`Banner`): one colour throughout, with the cards' radius: a light tint behind, the outline and words in the colour, and a solid button. Warning yellow for setup still to do, destructive red for deleting an event. The availability reminder is as wide as the page under it, and on phones runs edge to edge under the tabs.
+- **Sheets on grey:** every event tab sits on `ground`, and its content is a white sheet, never controls or a small box loose on the grey. Responses and settings are each one sheet in the usual column, growing to fill the screen under the event bar and any banner, however little is in it. Responses is headed by its title, with its toolbar, table or calendar and footer inside; settings holds its nav on the left behind a hairline and the page on the right, headed by its title, its sections split by hairlines and its save buttons at the foot. Availability is its panel, just as tall. With no guests, Responses keeps every control and centres an icon, a line on what to do next and at most one button in the space left. The Form tab's sections and a guest's response are 42rem sheets with 32px sides, the guest card's own measure. Tables and calendars inside a sheet are flat and run to its edges: never a card inside a card. Phones run the sheets edge to edge, with the responses tools on the grey above the list. No rails or pluses: those stay on public pages.
 - **Quiet containers:** the login page, the empty events state and the closing band sit on mist (40–50%), never on a grid pattern.
 
 ### Inputs / Fields
@@ -291,8 +297,9 @@ All components are shadcn Vega (base-ui) from `packages/ui`; app code composes a
 - **Event rows:** from md up, outline Items (8px radius, hairline border, 16px padding) in a 12px-gap group; title at 600, a tabular meta line joined by middots, badges at the end.
 - **Connector rows:** the service's own full-colour logo in a small white hairline tile, its name and description, then one outline button on the right ("Connect"). Brand logos keep their own colours; this is the one exception to the Team Colour Rule on app screens. The "Where people join" options carry the same tile and Connect button inside the option, beside its label.
 - **Data table (responses, from lg):** a 14px-cornered hairline box with a mist heading row, hairlines between rows and ticked rows filled with mist. Below it, the count and time zone sit on the left; rows per page, "Page 1 of 3" and first, previous, next and last buttons on the right.
+- **A guest's response:** one card on the grey page, split by hairlines into a bar (the way back, and previous and next guest), who they are, Times and Answers, which are grouped under the form's section titles. Labels and questions sit muted in the left third with what the guest gave in ink beside them; phones stack the two.
 - **Loading:** skeleton rows in the same Item shape.
-- **Phone lists are line items, not cards.** Below md (768px), a list of things (events, guests, settings pages, connectors) runs edge to edge: full-bleed past the gutter, a hairline above and below, hairlines between rows, no rounded box, no card around each row, and row icons hidden, to give the content the whole width. Connector rows are the exception: their logos stay, because they are how people recognise the service. From md up the same rows may become separate outline cards in a 12px-gap stack. The switch is styling only; desktop does not change when a phone layout does.
+- **Phone lists are line items, not cards.** Below md (768px), a list of things (events, guests, settings pages, connectors) runs edge to edge: full-bleed past the gutter, a hairline above and below, hairlines between rows, no rounded box, no card around each row, and row icons hidden, to give the content the whole width. Connector rows are the exception: their logos stay, because they are how people recognise the service. From md up the same rows may become separate outline cards in a 12px-gap stack; inside a settings card they stay hairline rows. The switch is styling only; desktop does not change when a phone layout does.
 
 ### Booking Preview (hero)
 

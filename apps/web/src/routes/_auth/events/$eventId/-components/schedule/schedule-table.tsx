@@ -57,10 +57,10 @@ export const ScheduleTable = ({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border">
+    <div className="-mb-px overflow-hidden border-y">
       <Table>
         <TableHeader className="bg-muted">
-          <TableRow className="*:first:pl-4 *:last:pr-4">
+          <TableRow className="*:first:pl-6 *:last:pr-6">
             {canManage ? (
               <TableHead className="w-8">
                 <Checkbox

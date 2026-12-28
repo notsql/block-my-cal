@@ -16,7 +16,6 @@ export const MessageBlock = ({
   builder,
   buttonClassName,
   children,
-  className,
   editorId,
   label,
   message,
@@ -24,12 +23,10 @@ export const MessageBlock = ({
 }: {
   addLabel: string;
   builder: Builder;
-  // For the button that adds or edits it, which covers the whole block.
+  // For the button that edits it, which covers the whole block.
   buttonClassName?: string;
   // Its editor.
   children: ReactNode;
-  // For the block while there is no message.
-  className?: string;
   editorId: string;
   label: string;
   message: string;
@@ -42,19 +39,14 @@ export const MessageBlock = ({
   };
 
   if (builder.openEditor === editorId) {
-    return (
-      <div className="bg-muted/50 px-5 py-4 sm:px-8 md:px-6">{children}</div>
-    );
+    return <div className="bg-muted/50 px-5 py-4 sm:px-8">{children}</div>;
   }
 
   if (message === "") {
     return (
-      <div className={className}>
+      <div className="px-5 py-2 sm:px-8">
         <Button
-          className={cn(
-            "text-muted-foreground h-12 w-full rounded-none focus-visible:ring-inset",
-            buttonClassName
-          )}
+          className="text-muted-foreground -ml-2.5 max-md:h-11"
           id={editorId}
           onClick={add}
           type="button"
@@ -68,7 +60,7 @@ export const MessageBlock = ({
   }
 
   return (
-    <section aria-label={label} className="relative px-5 py-4 sm:px-8 md:px-6">
+    <section aria-label={label} className="relative px-5 py-4 sm:px-8">
       <EditButton
         builder={builder}
         className={buttonClassName}

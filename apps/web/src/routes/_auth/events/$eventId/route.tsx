@@ -7,6 +7,7 @@ import { AvailabilityReminder } from "./-components/availability-reminder";
 import { EventBar } from "./-components/event-bar";
 import { EventLoading } from "./-components/event-loading";
 import { EventNotFound } from "./-components/event-not-found";
+import { PageBackdrop } from "./-components/page-backdrop";
 
 const EventLayout = () => {
   const { eventId } = Route.useParams();
@@ -19,6 +20,16 @@ const EventLayout = () => {
     from: "/_auth/events/$eventId/availability/",
     shouldThrow: false,
   });
+  // These pages are a narrower column, which the reminder lines up with.
+  const onForm = useMatch({
+    from: "/_auth/events/$eventId/form/",
+    shouldThrow: false,
+  });
+  const onResponse = useMatch({
+    from: "/_auth/events/$eventId/responses/$guestId/",
+    shouldThrow: false,
+  });
+  const isNarrow = onForm !== undefined || onResponse !== undefined;
   const userId = session.data?.user.id ?? "";
 
   if (event === undefined) {
@@ -34,10 +45,17 @@ const EventLayout = () => {
 
   return (
     <>
+      <PageBackdrop />
       <EventBar event={event} userId={userId} />
-      <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-10 sm:px-8">
+      {/* A column as tall as the screen, so a page's sheet can grow to fill what is left of
+          it, reminder or not. */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pt-6 pb-10 sm:px-8 md:pb-6">
         {onAvailability === undefined ? (
-          <AvailabilityReminder event={event} userId={userId} />
+          <AvailabilityReminder
+            event={event}
+            isNarrow={isNarrow}
+            userId={userId}
+          />
         ) : null}
         <Outlet />
       </main>

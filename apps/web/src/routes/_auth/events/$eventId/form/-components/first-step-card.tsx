@@ -1,10 +1,10 @@
 import type { EventDetail } from "../../-components/event-detail";
+import { SheetCard } from "../../-components/sheet-card";
 import { DetailsBlock } from "./details-block";
 import { MESSAGE_ID } from "./element-ids";
 import { EventDeadline } from "./event-deadline";
 import { EventName } from "./event-name";
 import type { FormBlock } from "./form-blocks";
-import { FormCard } from "./form-card";
 import { LandingLine } from "./landing-line";
 import { MessageBlock } from "./message-block";
 import { MessageForm } from "./message-form";
@@ -22,13 +22,12 @@ export const FirstStepCard = ({
   event: EventDetail;
 }) => (
   <div className="relative">
-    <FormCard>
+    <SheetCard>
       <EventName builder={builder} event={event} />
       <EventDeadline builder={builder} event={event} />
       <MessageBlock
         addLabel="Add a message"
         builder={builder}
-        className="border-y"
         editorId={MESSAGE_ID}
         label="Message"
         message={event.formMessage}
@@ -37,7 +36,7 @@ export const FirstStepCard = ({
         <MessageForm builder={builder} message={event.formMessage} />
       </MessageBlock>
       <DetailsBlock block={block} builder={builder} />
-    </FormCard>
+    </SheetCard>
     {/* Outside the card, which clips. */}
     {builder.drag.landsAfterBlock(block) ? (
       <LandingLine className="-bottom-3" />
