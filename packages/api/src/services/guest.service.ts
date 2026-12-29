@@ -416,29 +416,6 @@ export const replaceGuestChoices = async (
   ]);
 };
 
-// The times each guest chose, keyed by guest ID.
-export const listSlotChoices = async (
-  db: Database,
-  guestIds: string[]
-): Promise<Map<string, Date[]>> => {
-  const choices = new Map<string, Date[]>();
-
-  if (guestIds.length === 0) {
-    return choices;
-  }
-
-  const rows = await db.query.guestSlotChoice.findMany({
-    where: { guestId: { in: guestIds } },
-    columns: { guestId: true, startsAt: true },
-  });
-
-  for (const { guestId, startsAt } of rows) {
-    choices.set(guestId, [...(choices.get(guestId) ?? []), startsAt]);
-  }
-
-  return choices;
-};
-
 export const deleteGuestRow = async (
   db: Database,
   guestId: string

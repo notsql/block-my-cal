@@ -1,4 +1,11 @@
-import { integer, pgTable, text, timestamp, unique } from "drizzle-orm/pg-core";
+import {
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
 import { foreignId, primaryId, timestamps } from "../lib/columns";
 import { event } from "./event";
 
@@ -24,6 +31,8 @@ export const guestEmailCode = pgTable(
       table.eventId,
       table.email
     ),
+    // Every guest link opened is looked up here too.
+    index("guest_email_code_proof_hash_idx").on(table.proofHash),
   ]
 );
 

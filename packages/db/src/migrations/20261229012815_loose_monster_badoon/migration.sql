@@ -1,0 +1,1 @@
+CREATE INDEX "guest_email_code_proof_hash_idx" ON "guest_email_code" ("proof_hash");

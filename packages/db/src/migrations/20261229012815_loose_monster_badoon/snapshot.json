@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dac40cd5-a18c-4fae-942c-1a5208e214ac",
+  "prevIds": [
+    "008eb903-7ff6-4929-8566-07f4daace557"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "guest_email_code",
+        "guest_email_code_proof_hash_idx"
+      ],
+      "writes": [
+        "s|idx|public.guest_email_code_proof_hash_idx",
+        "n|idx|public.guest_email_code_proof_hash_idx",
+        "e|idx|public.guest_email_code_proof_hash_idx",
+        "n|rel|public.guest_email_code_proof_hash_idx"
+      ],
+      "reads": [
+        "n|tbl|public.guest_email_code",
+        "n|sch|public",
+        "n|col|public.guest_email_code.proof_hash"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_email_code",
+        "name": "guest_email_code_proof_hash_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "proof_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

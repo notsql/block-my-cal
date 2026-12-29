@@ -24,17 +24,13 @@ import { repairMeeting } from "../scheduling/repair";
 import type { Snapshot } from "../scheduling/types";
 import { enqueueCalendarSync } from "./connection.service";
 import { eventNotFound, findEvent, isWithinEventDates } from "./event.service";
-import {
-  guestLink,
-  listSlotChoices,
-  rotateGuestTokens,
-  setGuestsStatus,
-} from "./guest.service";
+import { guestLink, rotateGuestTokens, setGuestsStatus } from "./guest.service";
 import type { QueuedEmail, Recipient } from "./job.service";
 import { enqueueEmails } from "./job.service";
 import {
   addMeetingHosts,
   clearAcceptance,
+  listChosenTimes,
   listMeetings,
   removeMeetingHosts,
   retimeMeetingHosts,
@@ -579,22 +575,12 @@ export const listMeetingOptions = async (
   db: Database,
   request: { eventId: string; now: Date }
 ): Promise<MeetingOptions[]> => {
-  const [snapshot, meetings] = await Promise.all([
+  const [snapshot, choices] = await Promise.all([
     loadSnapshot(db, request.eventId),
-    listMeetings(db, request.eventId),
+    listChosenTimes(db, request.eventId),
   ]);
-  const live = meetings.filter(
-    ({ status }) => status !== MeetingStatus.Cancelled
-  );
-  const choices = await listSlotChoices(
-    db,
-    live.flatMap(({ guests }) => guests.map(({ id }) => id))
-  );
   const chosen = new Map(
-    live.map((found) => [
-      found.id,
-      sharedTimes(found.guests.map(({ id }) => choices.get(id) ?? [])),
-    ])
+    [...choices].map(([meetingId, times]) => [meetingId, sharedTimes(times)])
   );
 
   return meetingOptions(snapshot, chosen, request.now.getTime()).map(

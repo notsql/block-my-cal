@@ -78,6 +78,37 @@ export const listLiveMeetings = async (db: Database, eventId: string) => {
   }));
 };
 
+// The times each guest of each draft or sent meeting chose, keyed by meeting ID.
+export const listChosenTimes = async (
+  db: Database,
+  eventId: string
+): Promise<Map<string, Date[][]>> => {
+  const meetings = await db.query.meeting.findMany({
+    where: { eventId, status: { ne: MeetingStatus.Cancelled } },
+    columns: { id: true },
+    with: {
+      meetingGuests: {
+        columns: {},
+        with: {
+          guest: {
+            columns: {},
+            with: { slotChoices: { columns: { startsAt: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  return new Map(
+    meetings.map(({ id, meetingGuests }) => [
+      id,
+      meetingGuests.map(({ guest }) =>
+        guest.slotChoices.map(({ startsAt }) => startsAt)
+      ),
+    ])
+  );
+};
+
 // Ends after now, or after the event's earliest live meeting if that is sooner. Raw SQL:
 // a filter cannot compare a column with the least of a value and another table's minimum.
 const endsAfterEarliestNeeded =
