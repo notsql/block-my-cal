@@ -1,7 +1,7 @@
-import { Avatar, AvatarImage } from "@bmc/ui/components/avatar";
-import { useMemo } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "@bmc/ui/components/avatar";
+import { useEffect, useMemo, useState } from "react";
 
-import { avatarFor } from "@/lib/avatar";
+import { loadAvatar, loadedAvatar } from "./load-avatar";
 
 export const UserAvatar = ({
   size = "default",
@@ -10,12 +10,31 @@ export const UserAvatar = ({
   size?: "sm" | "default" | "lg";
   userId: string;
 }) => {
-  const src = useMemo(() => avatarFor(userId), [userId]);
+  const [avatarFor, setAvatarFor] = useState(loadedAvatar);
+  const src = useMemo(() => avatarFor?.(userId), [avatarFor, userId]);
+
+  useEffect(() => {
+    if (avatarFor !== undefined) {
+      return;
+    }
+
+    const showFace = async () => {
+      const arrived = await loadAvatar();
+      // In a function, because React would call a bare one to get the state.
+      setAvatarFor(() => arrived);
+    };
+
+    showFace();
+  }, [avatarFor]);
 
   // Without keepMounted, the image is only added once a load event has fired.
   return (
     <Avatar size={size}>
-      <AvatarImage alt="" keepMounted src={src} />
+      {src === undefined ? (
+        <AvatarFallback />
+      ) : (
+        <AvatarImage alt="" keepMounted src={src} />
+      )}
     </Avatar>
   );
 };

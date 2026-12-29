@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { z } from "zod";
 
+import { loadRichText } from "@/components/form/load-rich-text";
 import { ListFailed } from "@/components/list-failed";
 import { errorMessage } from "@/lib/error-message";
+import { loadEarly } from "@/lib/load-early";
 import { orpc } from "@/utils/orpc";
 
 import { FormBuilder } from "./-components/form-builder";
@@ -20,6 +23,11 @@ const FormPage = () => {
     ...orpc.form.get.queryOptions({ input: { eventId } }),
     meta: { showsOwnError: true },
   });
+
+  // Normally there before anyone opens an editor.
+  useEffect(() => {
+    loadRichText();
+  }, []);
 
   const retry = () => {
     form.refetch();
@@ -54,5 +62,10 @@ export const Route = createFileRoute("/_auth/events/$eventId/form/")({
   validateSearch: z.object({
     import: z.enum(ImportSource).optional().catch(undefined),
   }),
+  loader: (visit) => {
+    const { eventId } = visit.params;
+
+    loadEarly(visit, orpc.form.get.queryOptions({ input: { eventId } }));
+  },
   component: FormPage,
 });

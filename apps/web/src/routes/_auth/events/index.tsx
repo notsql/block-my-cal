@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageBackdrop } from "@/components/page-backdrop";
+import { loadEarly } from "@/lib/load-early";
+import { orpc } from "@/utils/orpc";
 
 import { EventsSheet } from "./-components/events-sheet";
 
@@ -15,5 +17,8 @@ const EventsPage = () => (
 
 export const Route = createFileRoute("/_auth/events/")({
   head: () => ({ meta: [{ title: "My events · notcal" }] }),
+  loader: (visit) => {
+    loadEarly(visit, orpc.event.list.queryOptions());
+  },
   component: EventsPage,
 });

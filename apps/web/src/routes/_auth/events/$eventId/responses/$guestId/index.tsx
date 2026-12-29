@@ -6,6 +6,7 @@ import { ChevronLeftIcon } from "lucide-react";
 import { BACK_LINK_CLASS } from "@/components/back-link-class";
 import { SheetCard } from "@/components/sheet-card";
 import { orpc } from "@/utils/orpc";
+import { loadResponses } from "../../-components/schedule/load-responses";
 import { scheduleRows } from "../../-components/schedule/schedule-rows";
 import {
   keepView,
@@ -70,5 +71,8 @@ export const Route = createFileRoute(
   "/_auth/events/$eventId/responses/$guestId/"
 )({
   validateSearch: viewSearchSchema,
+  loader: (visit) => {
+    loadResponses(visit, visit.params.eventId);
+  },
   component: GuestPage,
 });

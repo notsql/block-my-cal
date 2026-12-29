@@ -122,7 +122,7 @@ describe("UserMenu", () => {
     renderWithRouter(<UserMenu />);
 
     const trigger = await screen.findByRole("button", { name: "Ada" });
-    const avatar = within(trigger).getByAltText("");
+    const avatar = await within(trigger).findByAltText("");
 
     expect(avatar.getAttribute("src")).toBe(avatarFor("user-ada"));
     expect(avatar.closest("[data-size]")?.getAttribute("data-size")).toBe("sm");
@@ -139,7 +139,7 @@ describe("UserMenu", () => {
     const compact = await screen.findByRole("button", { name: "Ada" });
 
     expect(showsText(compact, "Ada")).toBe(false);
-    within(compact).getByAltText("");
+    await within(compact).findByAltText("");
 
     fireEvent.click(compact);
     const menu = await screen.findByRole("menu");
@@ -155,14 +155,13 @@ describe("UserMenu", () => {
 
   it("opens with who is signed in, above the items", async () => {
     const { menu } = await openMenu();
+    const face = await within(menu).findByAltText("");
     const [firstItem] = within(menu).getAllByRole("menuitem");
     const inOrder = [...menu.querySelectorAll("*")];
 
-    expect(within(menu).getByAltText("").getAttribute("src")).toBe(
-      avatarFor("user-ada")
-    );
+    expect(face.getAttribute("src")).toBe(avatarFor("user-ada"));
     for (const part of [
-      within(menu).getByAltText(""),
+      face,
       within(menu).getByText("Ada"),
       within(menu).getByText("ada@example.com"),
     ]) {

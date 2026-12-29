@@ -7,6 +7,8 @@ import { EventBar } from "./-components/event-bar";
 import { EventFrame } from "./-components/event-frame";
 import { EventLoading } from "./-components/event-loading";
 import { EventNotFound } from "./-components/event-not-found";
+import { loadEvent } from "./-components/load-event";
+import { loadOwnAvailability } from "./-components/load-own-availability";
 
 const EventPending = () => (
   <EventFrame>
@@ -65,12 +67,13 @@ const EventLayout = () => {
 
 export const Route = createFileRoute("/_auth/events/$eventId")({
   // Loaded up front so the tab title can name the event; a failure shows in the page.
-  loader: async ({ context, params }) =>
-    await context.queryClient
-      .ensureQueryData(
-        orpc.event.get.queryOptions({ input: { eventId: params.eventId } })
-      )
-      .catch(() => null),
+  loader: async (visit) => {
+    const { eventId } = visit.params;
+
+    loadOwnAvailability(visit, eventId, visit.context.session.data?.user.id);
+
+    return await loadEvent(visit.context.queryClient, eventId);
+  },
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.name ?? "Event"} · notcal` }],
   }),

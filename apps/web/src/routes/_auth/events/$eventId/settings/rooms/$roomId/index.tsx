@@ -2,6 +2,7 @@ import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { loadEarly } from "@/lib/load-early";
 import { orpc } from "@/utils/orpc";
 
 import { RoomAvailability } from "./-components/room-availability";
@@ -37,5 +38,16 @@ const RoomPage = () => {
 export const Route = createFileRoute(
   "/_auth/events/$eventId/settings/rooms/$roomId/"
 )({
+  loader: (visit) => {
+    const { eventId, roomId } = visit.params;
+
+    loadEarly(visit, orpc.room.list.queryOptions({ input: { eventId } }));
+    loadEarly(
+      visit,
+      orpc.availabilityBlock.list.queryOptions({
+        input: { eventId, owner: { roomId } },
+      })
+    );
+  },
   component: RoomPage,
 });

@@ -1,8 +1,10 @@
 import { act, render, screen } from "@testing-library/react";
-import type { SubmitEvent } from "react";
+import type { ReactNode, SubmitEvent } from "react";
 import { vi } from "vitest";
 
 import { useAppForm } from "@/components/form/use-app-form";
+
+import { waitForLoadedCode } from "../../loaded-code";
 
 export const LABEL = "Notes";
 export const PLACEHOLDER = "Notes (optional)";
@@ -14,11 +16,14 @@ interface Shown {
 
 const NotesForm = ({
   autoFocus,
+  children,
   onShow,
   onSubmit,
   text,
 }: {
   autoFocus?: boolean;
+  // Goes above the field, in the same form.
+  children?: ReactNode;
   onShow: (shown: Shown) => void;
   onSubmit: () => void;
   text: string;
@@ -31,6 +36,7 @@ const NotesForm = ({
 
   return (
     <form onSubmit={submit}>
+      {children}
       <form.AppField name="text">
         {(field) => (
           <field.RichTextField
@@ -59,12 +65,15 @@ const NotesForm = ({
 
 export const notes = () => screen.getByRole("textbox", { name: LABEL });
 
-// A form with only the field in it, holding the Markdown given.
-export const openNotes = async (text = "", autoFocus?: boolean) => {
+// A form with the field in it, holding the Markdown given, as it first appears.
+export const renderNotes = (
+  text = "",
+  { autoFocus, children }: { autoFocus?: boolean; children?: ReactNode } = {}
+) => {
   let shown: Shown = { isChanged: false, text };
   const onSubmit = vi.fn();
 
-  render(
+  const { unmount } = render(
     <NotesForm
       autoFocus={autoFocus}
       onShow={(next) => {
@@ -72,8 +81,24 @@ export const openNotes = async (text = "", autoFocus?: boolean) => {
       }}
       onSubmit={onSubmit}
       text={text}
-    />
+    >
+      {children}
+    </NotesForm>
   );
+
+  return {
+    isChanged: () => shown.isChanged,
+    onSubmit,
+    unmount,
+    // The Markdown the form holds.
+    value: () => shown.text,
+  };
+};
+
+// The same once the editor, which is loaded on demand, has arrived.
+export const openNotes = async (text = "", autoFocus?: boolean) => {
+  const form = renderNotes(text, { autoFocus });
+  await waitForLoadedCode();
   const box = await screen.findByRole("textbox", { name: LABEL });
   // It may take focus a moment after it appears.
   await act(async () => {
@@ -82,11 +107,5 @@ export const openNotes = async (text = "", autoFocus?: boolean) => {
     });
   });
 
-  return {
-    box,
-    isChanged: () => shown.isChanged,
-    onSubmit,
-    // The Markdown the form holds.
-    value: () => shown.text,
-  };
+  return { box, ...form };
 };

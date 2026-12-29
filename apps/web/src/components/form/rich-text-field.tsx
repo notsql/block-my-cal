@@ -1,99 +1,71 @@
-import { RichTextEditor } from "@bmc/ui/components/editor/rich-text-editor";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldTitle,
-} from "@bmc/ui/components/field";
 import { cn } from "@bmc/ui/lib/utils";
-import { useId } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { MESSAGE_CLASS } from "@/components/booking/message-classes";
+import { editorCode, loadRichText } from "./load-rich-text";
+import type { RichTextFieldProps } from "./rich-text-props";
+import { RichTextWaiting } from "./rich-text-waiting";
+import { TextAreaField } from "./text-area-field";
 
-import { fieldMessages } from "./field-messages";
-import { useFieldContext } from "./form-context";
-import { INLINE_INPUT } from "./inline-input";
-import { InlineShade } from "./inline-shade";
-import { useRichText } from "./use-rich-text";
-
-const LABELS = {
-  bulletListControlLabel: "Bulleted list",
-  linkEditorInputPlaceholder: "example.com",
-  linkEditorInvalidUrl: "Enter a web address, like example.com",
-  orderedListControlLabel: "Numbered list",
-};
-
-// Text with bold, italics, lists and links, edited in place and kept as Markdown.
+// Text with bold, italics, lists and links, edited in place and kept as Markdown. Its editor is
+// loaded on demand, with a plain box for the Markdown instead if it can't be.
 export const RichTextField = ({
   autoFocus,
-  description,
   inputClassName,
-  label,
-  placeholder,
-}: {
-  // Takes the keyboard as it appears, at the end of its text.
-  autoFocus?: boolean;
-  description?: string;
-  inputClassName?: string;
-  label: string;
-  placeholder?: string;
-}) => {
-  const field = useFieldContext<string>();
-  const labelId = useId();
-  const messages = fieldMessages(field.state.meta.errors);
-  const invalid = messages.length > 0;
-  const editor = useRichText({
-    attributes: {
-      "aria-invalid": String(invalid),
-      "aria-labelledby": labelId,
-      "aria-multiline": "true",
-      // The editor's own styles are outside any layer, so only important ones win.
-      class: cn(
-        "aria-invalid:border-destructive min-h-9! border px-0! py-1.75! text-base outline-none",
-        INLINE_INPUT,
-        MESSAGE_CLASS,
-        inputClassName
-      ),
-      role: "textbox",
-      spellcheck: "true",
-    },
-    autoFocus,
-    onBlur: field.handleBlur,
-    onChange: field.handleChange,
-    placeholder,
-    value: field.state.value,
-  });
+  ...props
+}: RichTextFieldProps) => {
+  const [Editor, setEditor] = useState(editorCode.loaded);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [takesFocus, setTakesFocus] = useState(autoFocus);
+  const busyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (Editor !== undefined) {
+      return;
+    }
+
+    const showEditor = async () => {
+      const arrived = await loadRichText();
+      const form = busyRef.current?.closest("form");
+
+      // The person has gone to another field meanwhile.
+      if (form?.contains(document.activeElement)) {
+        setTakesFocus(false);
+      }
+
+      // In a function, because React would call a bare one to get the state.
+      setEditor(() => arrived);
+      setHasFailed(arrived === undefined);
+    };
+
+    showEditor();
+  }, [Editor]);
+
+  if (Editor !== undefined) {
+    return (
+      <Editor
+        {...props}
+        autoFocus={takesFocus}
+        inputClassName={inputClassName}
+      />
+    );
+  }
+
+  if (hasFailed) {
+    return (
+      <TextAreaField
+        {...props}
+        autoFocus={takesFocus}
+        inputClassName={cn("leading-6 md:text-base", inputClassName)}
+        isInline
+      />
+    );
+  }
 
   return (
-    <Field data-invalid={invalid}>
-      <FieldTitle className="sr-only" id={labelId}>
-        {label}
-      </FieldTitle>
-      {/* Not its "document" look: the text looks as FormMessage shows it. */}
-      <RichTextEditor
-        className="rounded-none border-0 bg-transparent"
-        editor={editor}
-        labels={LABELS}
-        preset="message"
-        variant="compact"
-      >
-        <RichTextEditor.Toolbar className="-ml-1.5 justify-start border-b-0 bg-transparent p-0">
-          <RichTextEditor.ControlsGroup>
-            <RichTextEditor.Bold />
-            <RichTextEditor.Italic />
-            <RichTextEditor.BulletList />
-            <RichTextEditor.OrderedList />
-            <RichTextEditor.Link />
-          </RichTextEditor.ControlsGroup>
-        </RichTextEditor.Toolbar>
-        <InlineShade startsShaded={autoFocus}>
-          <RichTextEditor.Content />
-        </InlineShade>
-      </RichTextEditor>
-      {description === undefined ? null : (
-        <FieldDescription>{description}</FieldDescription>
-      )}
-      <FieldError errors={messages} />
-    </Field>
+    <RichTextWaiting
+      {...props}
+      busyRef={busyRef}
+      inputClassName={inputClassName}
+    />
   );
 };

@@ -18,6 +18,7 @@ import {
   queryMessage,
   visibleText,
 } from "../../../../../../components/booking/message-queries";
+import { waitForLoadedCode } from "../../../../../../loaded-code";
 import { openRoute } from "../../../../../../open-routes";
 import { pressEnter } from "../../../../../../press-enter";
 import { isCaretAtEnd, replaceText } from "../../../../../../rich-text";
@@ -166,6 +167,8 @@ export const openForm = async (
   const form = serveForm(items);
   const page = await openFormPage(event);
   await screen.findByRole("region", { name: DETAILS });
+  // The page fetches the rich text editor by itself, normally before anyone opens one.
+  await waitForLoadedCode();
 
   return { ...page, ...form };
 };

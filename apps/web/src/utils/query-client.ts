@@ -14,6 +14,11 @@ export const createQueryClient = (): QueryClient =>
           return;
         }
 
+        // No page shows it yet. One that opens asks again, and reports that failure instead.
+        if (query.meta?.isEarly === true && !query.isActive()) {
+          return;
+        }
+
         toast.error(errorMessage(error, COULD_NOT_LOAD), {
           action: {
             label: "Try again",
@@ -29,7 +34,11 @@ export const createQueryClient = (): QueryClient =>
 
 declare module "@tanstack/react-query" {
   interface Register {
-    // Set on a query whose screen explains its own failure, so no toast repeats it.
-    queryMeta: { showsOwnError?: boolean };
+    queryMeta: {
+      // Set by a loader that asks before the page does (see lib/load-early).
+      isEarly?: boolean;
+      // Set on a query whose screen explains its own failure, so no toast repeats it.
+      showsOwnError?: boolean;
+    };
   }
 }

@@ -117,7 +117,7 @@ describe("the account page", () => {
     await openAccount();
 
     const picture = await screen.findByRole("region", { name: "Picture" });
-    const image = within(picture).getByAltText("");
+    const image = await within(picture).findByAltText("");
 
     expect(screen.getAllByRole("region")[0]).toBe(picture);
     // Not the picture Google gave.

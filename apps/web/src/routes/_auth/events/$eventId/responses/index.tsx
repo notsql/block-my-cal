@@ -6,6 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { orpc } from "@/utils/orpc";
 
+import { loadSchedule } from "../-components/schedule/load-schedule";
 import { ScheduleSection } from "../-components/schedule/schedule-section";
 import {
   ScheduleView,
@@ -67,5 +68,8 @@ const ResponsesPage = () => {
 
 export const Route = createFileRoute("/_auth/events/$eventId/responses/")({
   validateSearch: viewSearchSchema,
+  loader: (visit) => {
+    loadSchedule(visit, visit.params.eventId);
+  },
   component: ResponsesPage,
 });

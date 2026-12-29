@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { orpc } from "@/utils/orpc";
 
 import { ConnectorsSection } from "./-components/connectors-section";
+import { loadConnections } from "./-components/load-connections";
 
 const ConnectorsPage = () => {
   const { eventId } = Route.useParams();
@@ -22,5 +23,8 @@ const ConnectorsPage = () => {
 export const Route = createFileRoute(
   "/_auth/events/$eventId/settings/connectors/"
 )({
+  loader: (visit) => {
+    loadConnections(visit, visit.params.eventId);
+  },
   component: ConnectorsPage,
 });
