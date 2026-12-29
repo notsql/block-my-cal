@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CollaboratorsDialog } from "@/routes/_auth/events/$eventId/-components/collaborators/collaborators-dialog";
 import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
 
+import { waitForLoadedCode } from "../../../../../../loaded-code";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { calls, resetCalls } from "../people-orpc-mock";
 
@@ -108,6 +109,7 @@ const findRow = async (
 
 const openDialog = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Collaborators" }));
+  await waitForLoadedCode();
 
   return await screen.findByRole("dialog", { name: "Collaborators" });
 };
@@ -167,6 +169,7 @@ describe("CollaboratorsDialog", () => {
     fireEvent.click(
       await screen.findByRole("menuitem", { name: "Add new team…" })
     );
+    await waitForLoadedCode();
     const addTeam = await screen.findByRole("dialog", { name: "Add a team" });
     fireEvent.change(within(addTeam).getByLabelText("Team name"), {
       target: { value: "Design" },

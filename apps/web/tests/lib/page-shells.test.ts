@@ -46,7 +46,7 @@ describe("PRERENDERED_PAGES", () => {
       PRERENDERED_PAGES.map((page) => [page.path, page.outputPath])
     );
 
-    expect(PRERENDERED_PAGES).toHaveLength(10);
+    expect(PRERENDERED_PAGES).toHaveLength(16);
     expect(pages).toEqual({
       "/": "/",
       "/privacy": "/privacy",
@@ -56,7 +56,13 @@ describe("PRERENDERED_PAGES", () => {
       "/book/_": "/shells/book",
       "/g/_": "/shells/g",
       "/invite/_": "/shells/invite",
-      "/events": "/shells/app",
+      "/events": "/shells/events",
+      "/events/_/form": "/shells/event-form",
+      "/events/_/responses": "/shells/event-responses",
+      "/events/_/responses/_": "/shells/event-response",
+      "/events/_/availability": "/shells/event-availability",
+      "/events/_/settings": "/shells/event-settings",
+      "/account": "/shells/app",
       "/not-found": "/shells/not-found",
     });
   });
@@ -70,9 +76,18 @@ describe("pageShellFor", () => {
     ["/g/token123", "/shells/g"],
     ["/g/token123/answers", "/shells/g"],
     ["/invite/token123", "/shells/invite"],
-    ["/events", "/shells/app"],
+    ["/events", "/shells/events"],
     ["/events/new", "/shells/app"],
-    ["/events/abc123/settings/connectors/calendar", "/shells/app"],
+    ["/events/abc123", "/shells/event-form"],
+    ["/events/abc123/form", "/shells/event-form"],
+    ["/events/abc123/responses", "/shells/event-responses"],
+    ["/events/abc123/responses/guest123", "/shells/event-response"],
+    ["/events/abc123/availability", "/shells/event-availability"],
+    ["/events/abc123/settings", "/shells/event-settings"],
+    ["/events/abc123/settings/connectors/calendar", "/shells/event-settings"],
+    ["/events/abc123/nope", "/shells/app"],
+    ["/events/abc123/form/extra", "/shells/app"],
+    ["/events/abc123/responses/guest123/extra", "/shells/app"],
     ["/connect/onedrive", "/shells/app"],
     ["/account", "/shells/app"],
     ["/settings", "/shells/app"],

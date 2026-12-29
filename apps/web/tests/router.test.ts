@@ -6,10 +6,16 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { toast } from "sonner";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
 import { forgetAccount } from "@/lib/session";
+import { Route as AccountPage } from "@/routes/_auth/account/index";
+import { Route as ResponsesPage } from "@/routes/_auth/events/$eventId/responses/index";
+import { Route as EventLayout } from "@/routes/_auth/events/$eventId/route";
+import { Route as NewEventPage } from "@/routes/_auth/events/new/index";
+import { Route as AuthLayout } from "@/routes/_auth/route";
+import { Route as SettingsPage } from "@/routes/_auth/settings/index";
 
 import { api, refusal, resetApi } from "./api-fake";
 import { openApp } from "./open-app";
@@ -448,5 +454,107 @@ describe("opening a signed-in page before the session is known", () => {
     expect(screen.queryByRole("link", { name: gracesEvent.name })).not.toBe(
       null
     );
+  });
+});
+
+describe("the code of a signed-in page opened before the session is known", () => {
+  const signedOut = { data: null, error: null } as never;
+  const nameless = signedInAs("ada@example.com", "");
+
+  const holdSession = () => {
+    const session = held();
+    vi.mocked(authClient.getSession).mockReturnValueOnce(
+      session.promise as never
+    );
+
+    return session;
+  };
+
+  // The build splits each route's component off, and the router fetches it with `preload`. Tests
+  // run unsplit, so this stands in for that fetch.
+  const splitOff = (
+    route: { options: object },
+    fetchCode: () => Promise<unknown> = () => Promise.resolve()
+  ) => {
+    const options = route.options as { component: object };
+    const { component } = options;
+    const Page = component as (props: object) => unknown;
+    const preload = vi.fn(fetchCode);
+    const Split = Object.assign((props: object) => Page(props), {
+      // As the router's own, it has nothing left to fetch once the code is there.
+      preload: (): Promise<void> | undefined =>
+        isThere
+          ? undefined
+          : preload().then(() => {
+              isThere = true;
+            }),
+    });
+    let isThere = false;
+    options.component = Split;
+    onTestFinished(() => {
+      options.component = component;
+    });
+
+    return preload;
+  };
+
+  it.each([
+    { address: "/events/new", routes: [AuthLayout, NewEventPage] },
+    { address: "/account", routes: [AuthLayout, AccountPage] },
+    { address: "/settings", routes: [AuthLayout, SettingsPage] },
+    { address: RESPONSES, routes: [AuthLayout, EventLayout, ResponsesPage] },
+  ])(
+    "is asked for alongside the check, layouts included: $address",
+    async ({ address, routes }) => {
+      const fetches = routes.map((route) => splitOff(route));
+      holdSession();
+
+      openApp(address);
+
+      await waitFor(() => {
+        expect(authClient.getSession).toHaveBeenCalledOnce();
+        for (const fetchCode of fetches) {
+          expect(fetchCode).toHaveBeenCalled();
+        }
+      });
+    }
+  );
+
+  it.each([
+    { who: "somebody signed out", answer: signedOut, goesTo: "/login" },
+    { who: "somebody without a name", answer: nameless, goesTo: "/welcome" },
+  ])("never holds up sending $who to $goesTo", async ({ answer, goesTo }) => {
+    const fetchCode = splitOff(NewEventPage, () => held().promise);
+    const session = holdSession();
+    vi.mocked(authClient.getSession).mockResolvedValue(answer);
+    const { router } = openApp("/events/new");
+    await waitFor(() => {
+      expect(fetchCode).toHaveBeenCalled();
+    });
+
+    session.resolve(answer);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(goesTo);
+      expect(router.state.status).toBe("idle");
+    });
+  });
+
+  // An unhandled rejection fails the whole run.
+  it("fails early in silence, and is asked for again to show the page", async () => {
+    const fetchCode = splitOff(AccountPage);
+    fetchCode.mockRejectedValueOnce(new Error("Failed to fetch"));
+    const session = holdSession();
+    openApp("/account");
+    await waitFor(() => {
+      expect(fetchCode).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    session.resolve(ada);
+
+    await screen.findByRole("heading", { level: 1, name: "Account" });
+    expect(fetchCode.mock.calls.length).toBeGreaterThan(1);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

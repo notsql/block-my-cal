@@ -1,6 +1,5 @@
 import { EventFormat } from "@bmc/models/event";
 import { MemberRole } from "@bmc/models/event-member";
-import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -13,6 +12,7 @@ import {
   viewSearchSchema,
 } from "../-components/schedule/schedule-view";
 import { useMeetings } from "../-components/schedule/use-meetings";
+import { ResponsesOutline } from "./-components/responses-outline";
 
 const ResponsesPage = () => {
   const { eventId } = Route.useParams();
@@ -49,7 +49,7 @@ const ResponsesPage = () => {
     meetings === undefined ||
     (needsRooms && rooms.data === undefined)
   ) {
-    return <Skeleton className="h-64 w-full" />;
+    return <ResponsesOutline />;
   }
 
   return (
@@ -71,5 +71,6 @@ export const Route = createFileRoute("/_auth/events/$eventId/responses/")({
   loader: (visit) => {
     loadSchedule(visit, visit.params.eventId);
   },
+  pendingComponent: ResponsesOutline,
   component: ResponsesPage,
 });

@@ -10,13 +10,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 
 import { DrivePicker } from "@/components/drive-picker/drive-picker";
+import { LoadedPart } from "@/components/loaded-part";
 import { MODAL_WIDTH } from "@/components/modal-width";
 import { orpc } from "@/utils/orpc";
 
-import { ImportQuestions } from "./google/import-questions";
 import { useGoogleImport } from "./google/use-google-import";
-import { ImportLink } from "./import-link";
 import { ImportSource } from "./import-source";
+import { importContentCode } from "./load-import-content";
 
 const GOOGLE_FORM_TYPE = "application/vnd.google-apps.form";
 
@@ -74,11 +74,16 @@ export const ImportDialog = ({
         <DialogHeader>
           <DialogTitle>Import questions</DialogTitle>
         </DialogHeader>
-        {source === ImportSource.Link ? (
-          <ImportLink eventId={eventId} onClose={close} />
-        ) : (
-          <ImportQuestions eventId={eventId} google={google} onClose={close} />
-        )}
+        <LoadedPart code={importContentCode} skeletonClass="h-80 w-full">
+          {(ImportContent) => (
+            <ImportContent
+              eventId={eventId}
+              google={google}
+              onClose={close}
+              source={source}
+            />
+          )}
+        </LoadedPart>
       </DialogContent>
     </Dialog>
   );

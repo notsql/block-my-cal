@@ -10,14 +10,10 @@ export const EventsLoading = () => (
     aria-busy="true"
     aria-label="Loading events"
     className={EVENT_LIST_CLASS}
+    role="status"
   >
     {LOADING_ROWS.map((row) => (
-      <Item
-        className={EVENT_ROW_CLASS}
-        key={row}
-        role="listitem"
-        variant="outline"
-      >
+      <Item className={EVENT_ROW_CLASS} key={row} variant="outline">
         <ItemContent className="gap-2">
           <Skeleton className="h-5 w-2/5" />
           <Skeleton className="h-4 w-3/5" />

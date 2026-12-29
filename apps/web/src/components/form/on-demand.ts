@@ -14,3 +14,5 @@ export const onDemand = <Code>(fetchCode: () => Promise<Code>) => {
 
   return { load, loaded: () => loaded };
 };
+
+export type OnDemand<Code> = ReturnType<typeof onDemand<Code>>;

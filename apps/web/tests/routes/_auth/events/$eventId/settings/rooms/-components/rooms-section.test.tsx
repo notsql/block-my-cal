@@ -22,6 +22,7 @@ import {
   typeClock,
 } from "../../../../../../../clock-combobox";
 import { follows } from "../../../../../../../components/booking/question-queries";
+import { waitForLoadedCode } from "../../../../../../../loaded-code";
 import { renderWithPreferences } from "../../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../../stub-phone";
@@ -125,6 +126,7 @@ const RoomsPage = ({ load }: { load: () => (typeof lab)[] }) => {
 
 const openAddRoom = async (): Promise<HTMLElement> => {
   fireEvent.click(await screen.findByRole("button", { name: "Add room" }));
+  await waitForLoadedCode();
 
   return await screen.findByRole("dialog", { name: "Add a room" });
 };
@@ -261,6 +263,7 @@ describe("RoomsSection", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Add room" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a room" });
+    await waitForLoadedCode();
     fireEvent.change(within(dialog).getByLabelText("Room name"), {
       target: { value: "Lab 2" },
     });

@@ -13,6 +13,7 @@ import { orpc } from "@/utils/orpc";
 import { api } from "../../../../../api-fake";
 import { click } from "../../../../../click";
 import { isDisabled } from "../../../../../is-disabled";
+import { waitForLoadedCode } from "../../../../../loaded-code";
 import { renderWithRouter } from "../../../../../render-with-router";
 import { eventFixture } from "./event-fixture";
 
@@ -78,18 +79,21 @@ export const queryButton = (name: string): HTMLElement | null =>
 
 export const openShare = async (): Promise<HTMLElement> => {
   click(await screen.findByRole("button", { name: "Share" }));
+  await waitForLoadedCode();
 
   return await findView("Share");
 };
 
 export const openClosingDate = async (): Promise<HTMLElement> => {
   click(button(CHANGE_DATE));
+  await waitForLoadedCode();
 
   return await findView("Closing date");
 };
 
 export const openAllowedEmails = async (): Promise<HTMLElement> => {
   click(button(MANAGE));
+  await waitForLoadedCode();
 
   return await findView("Allowed emails");
 };

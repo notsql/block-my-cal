@@ -4,6 +4,7 @@ import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query
 import { ErrorPage } from "./components/error-page";
 import { NotFound } from "./components/not-found";
 import { PageLoading } from "./components/page-loading";
+import { loadCodeEarly } from "./lib/load-code-early";
 import { routeTree } from "./routeTree.gen";
 import { orpc } from "./utils/orpc";
 import { createQueryClient } from "./utils/query-client";
@@ -26,6 +27,8 @@ export const getRouter = () => {
     router,
     queryClient,
   });
+
+  loadCodeEarly(router, queryClient);
 
   return router;
 };

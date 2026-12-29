@@ -1,9 +1,9 @@
-import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { orpc } from "@/utils/orpc";
 
+import { AvailabilityOutline } from "./-components/availability-outline";
 import { AvailabilitySection } from "./-components/availability-section";
 
 const AvailabilityPage = () => {
@@ -18,7 +18,7 @@ const AvailabilityPage = () => {
   );
 
   if (event.data === undefined || members.data === undefined) {
-    return <Skeleton className="h-96 w-full" />;
+    return <AvailabilityOutline />;
   }
 
   if (own === undefined) {
@@ -29,5 +29,6 @@ const AvailabilityPage = () => {
 };
 
 export const Route = createFileRoute("/_auth/events/$eventId/availability/")({
+  pendingComponent: AvailabilityOutline,
   component: AvailabilityPage,
 });

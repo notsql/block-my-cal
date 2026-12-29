@@ -19,6 +19,7 @@ import {
   refusedLater,
 } from "../../../../../../cached-list";
 import { openClock, pickClock } from "../../../../../../clock-combobox";
+import { waitForLoadedCode } from "../../../../../../loaded-code";
 import { pressSpace } from "../../../../../../press-space";
 import { renderWithRouter } from "../../../../../../render-with-router";
 
@@ -710,6 +711,7 @@ describe("ScheduleSection", () => {
     const list = await openSelect(`Room, ${DRAFT_NAME}`);
     press(within(list).getByRole("option", { name: "Add new room…" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a room" });
+    await waitForLoadedCode();
     fireEvent.change(within(dialog).getByLabelText("Room name"), {
       target: { value: "Studio" },
     });
@@ -1449,6 +1451,7 @@ describe("ScheduleSection", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Invite a guest",
     });
+    await waitForLoadedCode();
     expect(within(dialog).getAllByRole("textbox")).toEqual([
       within(dialog).getByLabelText("Email"),
     ]);

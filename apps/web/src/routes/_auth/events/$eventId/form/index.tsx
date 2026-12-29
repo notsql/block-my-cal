@@ -13,6 +13,7 @@ import { FormBuilder } from "./-components/form-builder";
 import { FormLoading } from "./-components/form-loading";
 import { ImportDialog } from "./-components/import/import-dialog";
 import { ImportSource } from "./-components/import/import-source";
+import { importContentCode } from "./-components/import/load-import-content";
 
 // Everyone running the event can edit its form, hosts included.
 const FormPage = () => {
@@ -24,9 +25,10 @@ const FormPage = () => {
     meta: { showsOwnError: true },
   });
 
-  // Normally there before anyone opens an editor.
+  // Normally there before anyone opens an editor or the import dialog.
   useEffect(() => {
     loadRichText();
+    importContentCode.load();
   }, []);
 
   const retry = () => {
@@ -67,5 +69,6 @@ export const Route = createFileRoute("/_auth/events/$eventId/form/")({
 
     loadEarly(visit, orpc.form.get.queryOptions({ input: { eventId } }));
   },
+  pendingComponent: FormLoading,
   component: FormPage,
 });

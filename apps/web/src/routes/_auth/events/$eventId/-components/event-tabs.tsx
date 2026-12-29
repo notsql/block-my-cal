@@ -3,7 +3,7 @@ import { Link, useMatchRoute } from "@tanstack/react-router";
 
 import { AvailabilityUnsetLabel } from "./availability-unset-label";
 import type { EventDetail } from "./event-detail";
-import { EVENT_TABS } from "./event-tab-list";
+import { EVENT_TAB_LIST_CLASS, EVENT_TABS } from "./event-tab-list";
 import { useAvailabilityUnset } from "./use-availability-unset";
 
 // Each tab is a link, so every view has its own URL.
@@ -22,10 +22,7 @@ export const EventTabs = ({
 
   return (
     <Tabs value={current}>
-      <TabsList
-        className="h-11 w-full justify-start overflow-x-auto md:h-14 md:w-auto"
-        variant="line"
-      >
+      <TabsList className={EVENT_TAB_LIST_CLASS} variant="line">
         {EVENT_TABS.map((tab) => (
           <TabsTrigger
             className="flex-none"

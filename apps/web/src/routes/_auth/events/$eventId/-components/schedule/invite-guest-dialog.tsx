@@ -6,15 +6,21 @@ import {
   DialogTrigger,
 } from "@bmc/ui/components/dialog";
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { LoadedPart } from "@/components/loaded-part";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { ResponsiveDialogContent } from "@/components/responsive-dialog-content";
 
-import { InviteGuestForm } from "./invite-guest-form";
+import { inviteGuestFormCode } from "./load-invite-guest-form";
 
 export const InviteGuestDialog = ({ eventId }: { eventId: string }) => {
   const [open, setOpen] = useState(false);
+
+  // Normally there before anyone opens the dialog.
+  useEffect(() => {
+    inviteGuestFormCode.load();
+  }, []);
 
   const close = () => {
     setOpen(false);
@@ -33,7 +39,11 @@ export const InviteGuestDialog = ({ eventId }: { eventId: string }) => {
             We email them a private link to pick their teams and times.
           </DialogDescription>
         </DialogHeader>
-        <InviteGuestForm eventId={eventId} onSent={close} />
+        <LoadedPart code={inviteGuestFormCode} skeletonClass="h-28 w-full">
+          {(InviteGuestForm) => (
+            <InviteGuestForm eventId={eventId} onSent={close} />
+          )}
+        </LoadedPart>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

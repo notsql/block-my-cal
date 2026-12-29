@@ -5,8 +5,12 @@ import { createElement } from "react";
 import { getRouter } from "@/router";
 
 // The whole app at an address, with its own router and query client. Failed queries are tried
-// again as often as in the app, but without the wait between tries.
-export const openApp = (address: string) => {
+// again as often as in the app, but without the wait between tries. With `showsPendingAtOnce`,
+// what stands in for a loading page shows without the router's usual wait before it.
+export const openApp = (
+  address: string,
+  { showsPendingAtOnce = false }: { showsPendingAtOnce?: boolean } = {}
+) => {
   window.history.replaceState(null, "", address);
   const router = getRouter();
   const { queryClient } = router.options.context;
@@ -15,6 +19,14 @@ export const openApp = (address: string) => {
     ...defaults,
     queries: { ...defaults.queries, retryDelay: 0 },
   });
+
+  if (showsPendingAtOnce) {
+    router.update({
+      ...router.options,
+      defaultPendingMinMs: 0,
+      defaultPendingMs: 0,
+    });
+  }
 
   render(createElement(RouterProvider, { router }));
 

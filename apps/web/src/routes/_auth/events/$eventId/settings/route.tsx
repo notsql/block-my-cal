@@ -3,6 +3,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { SheetCard } from "@/components/sheet-card";
 import { orpc } from "@/utils/orpc";
 import { SettingsNav } from "./-components/settings-nav";
+import { SettingsOutline } from "./-components/settings-outline";
 import { useWideSettings } from "./-components/use-wide-settings";
 
 const SettingsLayout = () => {
@@ -39,5 +40,6 @@ const SettingsLayout = () => {
 };
 
 export const Route = createFileRoute("/_auth/events/$eventId/settings")({
+  pendingComponent: SettingsOutline,
   component: SettingsLayout,
 });

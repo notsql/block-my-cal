@@ -8,7 +8,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@bmc/ui/components/dropdown-menu";
-import { Skeleton } from "@bmc/ui/components/skeleton";
 import { cn } from "@bmc/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -20,6 +19,7 @@ import {
 
 import { useSignOut } from "@/components/use-sign-out";
 import { UserAvatar } from "@/components/user-avatar";
+import { UserMenuOutline } from "@/components/user-menu-outline";
 import { authClient } from "@/lib/auth-client";
 
 // `compact` leaves only the avatar on a phone, for a bar too tight for the name.
@@ -31,7 +31,7 @@ const UserMenu = ({ compact = false }: { compact?: boolean }) => {
   });
 
   if (isPending || !session) {
-    return <Skeleton className={cn("h-9 w-28", compact && "max-sm:w-9")} />;
+    return <UserMenuOutline compact={compact} />;
   }
 
   const { user } = session;

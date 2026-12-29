@@ -16,6 +16,7 @@ import { useMeetings } from "../../-components/schedule/use-meetings";
 import { GuestNav } from "./-components/guest-nav";
 import { GuestResponse } from "./-components/guest-response";
 import { ResponseLoading } from "./-components/response-loading";
+import { ResponseOutline } from "./-components/response-outline";
 
 const GuestPage = () => {
   const { eventId, guestId } = Route.useParams();
@@ -74,5 +75,6 @@ export const Route = createFileRoute(
   loader: (visit) => {
     loadResponses(visit, visit.params.eventId);
   },
+  pendingComponent: ResponseOutline,
   component: GuestPage,
 });

@@ -1,4 +1,3 @@
-import { MemberRole } from "@bmc/models/event-member";
 import { Button } from "@bmc/ui/components/button";
 import {
   DialogDescription,
@@ -6,19 +5,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@bmc/ui/components/dialog";
-import { Separator } from "@bmc/ui/components/separator";
-import { Skeleton } from "@bmc/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { UserPlusIcon } from "lucide-react";
+import { useEffect } from "react";
 
+import { LoadedPart } from "@/components/loaded-part";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { ResponsiveDialogContent } from "@/components/responsive-dialog-content";
 import { WithTooltip } from "@/components/with-tooltip";
 import { orpc } from "@/utils/orpc";
 
-import { canRemoveMember, isOrganiser } from "../member-access";
-import { InviteForm } from "./invite-form";
-import { MemberRow } from "./member-row";
+import { collaboratorsContentCode } from "./load-collaborators-content";
 
 // Everyone running the event, and a way to bring more people in.
 export const CollaboratorsDialog = ({
@@ -32,7 +29,11 @@ export const CollaboratorsDialog = ({
   const members = useQuery(
     orpc.eventMember.list.queryOptions({ input: { eventId } })
   );
-  const youOrganise = isOrganiser(members.data, userId);
+
+  // Normally there before anyone opens the dialog.
+  useEffect(() => {
+    collaboratorsContentCode.load();
+  }, []);
 
   return (
     <ResponsiveDialog>
@@ -53,28 +54,16 @@ export const CollaboratorsDialog = ({
             they are free and sit on the teams you pick for them.
           </DialogDescription>
         </DialogHeader>
-        <InviteForm canInviteOrganisers={youOrganise} eventId={eventId} />
-        <Separator />
-        {teams.data === undefined || members.data === undefined ? (
-          <Skeleton className="h-32 w-full" />
-        ) : (
-          <ul className="-mx-4 divide-y sm:max-h-80 sm:overflow-y-auto">
-            {members.data.map((member) => (
-              <MemberRow
-                canChangeRole={youOrganise}
-                canDemote={canRemoveMember(members.data, member)}
-                canRemove={
-                  (youOrganise || member.role === MemberRole.Host) &&
-                  canRemoveMember(members.data, member)
-                }
-                isYou={member.userId === userId}
-                key={member.id}
-                member={member}
-                teams={teams.data}
-              />
-            ))}
-          </ul>
-        )}
+        <LoadedPart code={collaboratorsContentCode} skeletonClass="h-80 w-full">
+          {(CollaboratorsContent) => (
+            <CollaboratorsContent
+              eventId={eventId}
+              members={members.data}
+              teams={teams.data}
+              userId={userId}
+            />
+          )}
+        </LoadedPart>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

@@ -4,6 +4,7 @@ import { expect } from "vitest";
 import { Route } from "@/routes/_auth/events/$eventId/form/index";
 
 import { api } from "../../../../../../../api-fake";
+import { waitForLoadedCode } from "../../../../../../../loaded-code";
 import { openRoute } from "../../../../../../../open-routes";
 import { queryClientWithoutRetries } from "../../../../../../../settings-fixtures";
 import { EVENT_ID, serveForm, settle, view } from "../form-page";
@@ -26,8 +27,12 @@ export const openAddress = async (address: string) =>
 
 export type Page = Awaited<ReturnType<typeof openAddress>>;
 
-export const findDialog = async () =>
-  await screen.findByRole("dialog", { name: IMPORT });
+export const findDialog = async () => {
+  const found = await screen.findByRole("dialog", { name: IMPORT });
+  await waitForLoadedCode();
+
+  return found;
+};
 
 export const dialog = () => screen.getByRole("dialog", { name: IMPORT });
 

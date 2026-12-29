@@ -1,20 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
-import { PageBackdrop } from "@/components/page-backdrop";
 import { orpc } from "@/utils/orpc";
+import { PageOutline } from "../../-components/page-outline";
 import { AvailabilityReminder } from "./-components/availability-reminder";
 import { EventBar } from "./-components/event-bar";
 import { EventFrame } from "./-components/event-frame";
-import { EventLoading } from "./-components/event-loading";
 import { EventNotFound } from "./-components/event-not-found";
+import { EventPage } from "./-components/event-page";
 import { loadEvent } from "./-components/load-event";
 import { loadOwnAvailability } from "./-components/load-own-availability";
-
-const EventPending = () => (
-  <EventFrame>
-    <EventLoading />
-  </EventFrame>
-);
 
 const EventLayout = () => {
   const { eventId } = Route.useParams();
@@ -39,29 +33,29 @@ const EventLayout = () => {
   const isNarrow = onForm !== undefined || onResponse !== undefined;
   const userId = session.data?.user.id ?? "";
 
-  if (event === undefined) {
+  if (event === undefined && isError) {
     return (
-      <EventFrame>{isError ? <EventNotFound /> : <EventLoading />}</EventFrame>
+      <EventFrame>
+        <EventNotFound />
+      </EventFrame>
     );
   }
 
+  if (event === undefined) {
+    return <PageOutline />;
+  }
+
   return (
-    <>
-      <PageBackdrop />
-      <EventBar event={event} userId={userId} />
-      {/* A column as tall as the screen, so a page's sheet can grow to fill what is left of
-          it, reminder or not. */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pt-6 pb-10 sm:px-8 md:pb-6">
-        {onAvailability === undefined ? (
-          <AvailabilityReminder
-            event={event}
-            isNarrow={isNarrow}
-            userId={userId}
-          />
-        ) : null}
-        <Outlet />
-      </main>
-    </>
+    <EventPage bar={<EventBar event={event} userId={userId} />}>
+      {onAvailability === undefined ? (
+        <AvailabilityReminder
+          event={event}
+          isNarrow={isNarrow}
+          userId={userId}
+        />
+      ) : null}
+      <Outlet />
+    </EventPage>
   );
 };
 
@@ -77,6 +71,6 @@ export const Route = createFileRoute("/_auth/events/$eventId")({
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.name ?? "Event"} · notcal` }],
   }),
-  pendingComponent: EventPending,
+  pendingComponent: PageOutline,
   component: EventLayout,
 });

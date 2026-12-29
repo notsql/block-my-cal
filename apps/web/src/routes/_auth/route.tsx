@@ -7,12 +7,14 @@ import {
 
 import { AppHeader } from "@/components/app-header";
 import { FormatProvider } from "@/components/format-provider";
-import { PageLoading } from "@/components/page-loading";
+import UserMenu from "@/components/user-menu";
+import { authClient } from "@/lib/auth-client";
 import { hasName } from "@/lib/has-name";
 import { preferencesOf } from "@/lib/preferences";
 import { currentSession, isSessionKnown } from "@/lib/session";
 
 import { loadFirstData } from "./-components/load-first-data";
+import { PageOutline } from "./-components/page-outline";
 
 const AuthLayout = () => {
   const { session } = Route.useRouteContext();
@@ -25,7 +27,11 @@ const AuthLayout = () => {
   return (
     <FormatProvider preferences={preferencesOf(session.data?.user ?? {})}>
       <div className="flex min-h-svh flex-col">
-        {inEvent === undefined ? <AppHeader /> : null}
+        {inEvent === undefined ? (
+          <AppHeader>
+            <UserMenu />
+          </AppHeader>
+        ) : null}
         <Outlet />
       </div>
     </FormatProvider>
@@ -33,12 +39,16 @@ const AuthLayout = () => {
 };
 
 // Shown while the session is checked.
-const AuthPending = () => (
-  <>
-    <AppHeader />
-    <PageLoading />
-  </>
-);
+const AuthPending = () => {
+  // Starts the account menu's own request, so that its answer is there as early as the menu.
+  authClient.useSession();
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <PageOutline />
+    </div>
+  );
+};
 
 export const Route = createFileRoute("/_auth")({
   ssr: false,

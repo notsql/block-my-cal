@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, refusal, resetApi } from "../../../../../../api-fake";
 import { click } from "../../../../../../click";
 import { studentNumber } from "../../../../../../components/booking/form-fixture";
+import { waitForLoadedCode } from "../../../../../../loaded-code";
 import {
   button,
   EVENT_ID,
@@ -33,8 +34,12 @@ const UNSAVED = "Leave without saving?";
 
 const link = () => screen.getByRole("link", { name: NAME });
 
-const findDialog = async () =>
-  await screen.findByRole("dialog", { name: NAME });
+const findDialog = async () => {
+  const dialog = await screen.findByRole("dialog", { name: NAME });
+  await waitForLoadedCode();
+
+  return dialog;
+};
 
 const linkField = () =>
   screen.getByRole<HTMLInputElement>("textbox", { name: "Form link" });

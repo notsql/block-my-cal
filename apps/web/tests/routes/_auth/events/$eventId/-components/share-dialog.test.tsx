@@ -10,6 +10,7 @@ import {
   neverSettles,
   refusedLater,
 } from "../../../../../cached-list";
+import { waitForLoadedCode } from "../../../../../loaded-code";
 import { renderWithRouter } from "../../../../../render-with-router";
 import { eventFixture } from "./event-fixture";
 
@@ -58,6 +59,7 @@ vi.mock("@/utils/orpc", () => ({
 
 const openShare = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+  await waitForLoadedCode();
 
   return await screen.findByRole("dialog", { name: "Share" });
 };
