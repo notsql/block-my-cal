@@ -24,17 +24,14 @@ export const meetingEditController = {
         now: new Date(),
       })
   ),
-  times: eventProcedure
-    .use(syncsEventSheet)
-    .input(meetingInput)
-    .handler(
-      async ({ context, input }) =>
-        await listAvailableStarts(context.db, {
-          eventId: context.member.eventId,
-          meetingId: input.meetingId,
-          now: new Date(),
-        })
-    ),
+  times: eventProcedure.input(meetingInput).handler(
+    async ({ context, input }) =>
+      await listAvailableStarts(context.db, {
+        eventId: context.member.eventId,
+        meetingId: input.meetingId,
+        now: new Date(),
+      })
+  ),
   swapHost: eventProcedure
     .use(syncsEventSheet)
     .input(

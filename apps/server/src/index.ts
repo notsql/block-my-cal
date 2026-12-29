@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { batchedReads } from "@bmc/api/lib/batch";
 import { csrfProtection } from "@bmc/api/lib/csrf";
 import { logUnexpectedError } from "@bmc/api/lib/errors";
 import { trackQueuedJobs } from "@bmc/api/lib/queued-jobs";
@@ -25,7 +26,7 @@ interface AppEnv {
 }
 
 const rpcHandler = new RPCHandler(appRouter, {
-  plugins: [csrfProtection()],
+  plugins: [batchedReads(), csrfProtection()],
   interceptors: [onError(logUnexpectedError)],
 });
 
@@ -41,7 +42,12 @@ app.use(
   cors({
     origin: env.CORS_ORIGIN,
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization", "x-csrf-token"],
+    allowHeaders: [
+      "Content-Type",
+      "Authorization",
+      "x-csrf-token",
+      "x-orpc-batch",
+    ],
     credentials: true,
     // Two hours, the longest Chrome allows, so most calls skip the preflight request.
     maxAge: 7200,

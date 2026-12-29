@@ -7,15 +7,19 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { appRouter } from "../../src/router";
 import type { TestUser } from "../helpers/db";
 import {
+  addToTeams,
   contextFor,
   createTestDb,
+  createUser,
   insertAccount,
   insertGuest,
+  insertMember,
 } from "../helpers/db";
 import { addItem } from "../helpers/form";
 import type { BookableEvent } from "../helpers/guest";
 import {
   lastEmailedToken,
+  meetingsOf,
   requireVerifiedEmails,
   setUpBookableEvent,
   slot,
@@ -45,6 +49,22 @@ describe("an event's linked Google Sheet", () => {
       accountId,
       settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
     });
+  };
+
+  const bookMeeting = async () => {
+    await submitAs(db, {
+      email: "gina@example.com",
+      slotStarts: [slot("01:00", DAY)],
+      slug: setUp.slug,
+      teamIds: [setUp.techId],
+    });
+    const [booked] = await meetingsOf(db, eventId);
+
+    if (!booked) {
+      throw new Error("Expected the guest to have a meeting");
+    }
+
+    return booked.id;
   };
 
   beforeEach(async () => {
@@ -149,6 +169,76 @@ describe("an event's linked Google Sheet", () => {
       await call(appRouter.team.list, { eventId }, asAlice());
 
       expect(await sheetJobs()).toHaveLength(0);
+    });
+
+    it("queues nothing for listing when a meeting could be held instead", async () => {
+      const meetingId = await bookMeeting();
+      await linkDirectly();
+
+      const times = await call(
+        appRouter.meetingEdit.times,
+        { eventId, meetingId },
+        asAlice()
+      );
+
+      expect(times[0]).toEqual(slot("01:00", DAY));
+      expect(await sheetJobs()).toHaveLength(0);
+    });
+
+    it("queues a sync after every edit to a meeting", async () => {
+      const meetingId = await bookMeeting();
+      const bobHost = await insertMember(db, {
+        eventId,
+        user: await createUser(db, "bob"),
+        role: "host",
+        status: "active",
+      });
+      await addToTeams(db, bobHost.id, [setUp.techId]);
+      const meeting = { eventId, meetingId };
+      await linkDirectly();
+
+      const edits = {
+        swapHost: () =>
+          call(
+            appRouter.meetingEdit.swapHost,
+            {
+              ...meeting,
+              fromMemberId: setUp.host.id,
+              toMemberId: bobHost.id,
+            },
+            asAlice()
+          ),
+        clearHost: () =>
+          call(
+            appRouter.meetingEdit.clearHost,
+            { ...meeting, memberId: bobHost.id },
+            asAlice()
+          ),
+        reassign: () =>
+          call(appRouter.meetingEdit.reassign, meeting, asAlice()),
+        move: () =>
+          call(
+            appRouter.meetingEdit.move,
+            { ...meeting, startsAt: slot("02:00", DAY), roomId: null },
+            asAlice()
+          ),
+      };
+      const queued: Record<string, number> = {};
+
+      for (const [name, edit] of Object.entries(edits)) {
+        // As if the sync before had run, so each edit must queue its own.
+        // biome-ignore lint/performance/noAwaitInLoops: one edit at a time.
+        await db.delete(job);
+        await edit();
+        queued[name] = (await sheetJobs()).length;
+      }
+
+      expect(queued).toEqual({
+        swapHost: 1,
+        clearHost: 1,
+        reassign: 1,
+        move: 1,
+      });
     });
 
     it("queues nothing while the event has no sheet", async () => {
