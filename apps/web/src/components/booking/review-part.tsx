@@ -1,6 +1,7 @@
-import { Button } from "@bmc/ui/components/button";
 import type { ReactNode } from "react";
 import { useId } from "react";
+
+import { LinkButton } from "./link-button";
 
 // One step's worth of what was given, with the way to change it.
 export const ReviewPart = ({
@@ -21,22 +22,18 @@ export const ReviewPart = ({
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-2 border-t pt-4 first:border-t-0 first:pt-0"
+      className="flex flex-col gap-3 border-t pt-4 first:border-t-0 first:pt-0"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="min-w-0 font-semibold wrap-break-word" id={id}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="min-w-0 text-base font-semibold wrap-break-word" id={id}>
           {title}
         </h3>
         {onEdit === undefined ? null : (
-          <Button
-            aria-label={`Edit ${editName}`}
+          <LinkButton
+            accessibleName={`Edit ${editName}`}
+            label="Edit"
             onClick={onEdit}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Edit
-          </Button>
+          />
         )}
       </div>
       {children}

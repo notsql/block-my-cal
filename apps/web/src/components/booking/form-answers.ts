@@ -1,5 +1,10 @@
 import { matchesPattern, patternMessage } from "@bmc/models/answer-pattern";
-import type { AnswerValue, FormAnswer, FormItem } from "@bmc/models/form-item";
+import type {
+  AnswerValue,
+  FormAnswer,
+  FormItem,
+  GuestAnswer,
+} from "@bmc/models/form-item";
 import {
   FormItemKind,
   MAX_LONG_TEXT_LENGTH,
@@ -181,3 +186,23 @@ export const toFormAnswers = (
 
     return value === undefined || isBlank(value) ? [] : [{ itemId: id, value }];
   });
+
+// Every question, answered or not.
+export const toGuestAnswers = (
+  questions: FormItem[],
+  answers: Answers
+): GuestAnswer[] => {
+  const given = new Map(
+    toFormAnswers(questions, answers).map(({ itemId, value }) => [
+      itemId,
+      value,
+    ])
+  );
+
+  return questions.map(({ id, kind, label }) => ({
+    itemId: id,
+    kind,
+    label,
+    value: given.get(id) ?? null,
+  }));
+};

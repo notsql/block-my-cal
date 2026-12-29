@@ -31,7 +31,7 @@ export const AnswersLink = ({
         params={{ token }}
         to="/g/$token/answers"
       >
-        <span className="font-semibold">Your answers</span>{" "}
+        <span className="text-base font-semibold">Your answers</span>{" "}
         <span className="text-muted-foreground flex items-center gap-1.5 text-sm tabular-nums">
           {length === 0 ? "No answers" : counted(length, "answer")}
           <ChevronRightIcon aria-hidden="true" className="size-4" />

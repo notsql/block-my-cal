@@ -1,10 +1,10 @@
-import { Button } from "@bmc/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
 import { useState } from "react";
 
 import { BACK_LINK_CLASS } from "@/components/back-link-class";
 import type { PublicEvent } from "@/components/booking/booking-types";
+import { LinkButton } from "@/components/booking/link-button";
 import { StepHeading } from "@/components/booking/step-heading";
 import { useFocusRequest } from "@/components/booking/use-focus-request";
 
@@ -15,7 +15,7 @@ import { EditAnswersForm } from "./edit-answers-form";
 
 const HEADING_ID = "answers-heading";
 const HEADING = `#${HEADING_ID}`;
-const EDIT_ID = "edit-answers";
+const EDIT_NAME = "Edit answers";
 
 export const GuestAnswers = ({
   booking,
@@ -37,7 +37,7 @@ export const GuestAnswers = ({
   };
   const close = () => {
     setEditing(false);
-    requestFocus(`#${EDIT_ID}`);
+    requestFocus(`button[aria-label="${EDIT_NAME}"]`);
   };
 
   return (
@@ -49,20 +49,16 @@ export const GuestAnswers = ({
             Back to your booking
           </Link>
         )}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-3">
           <StepHeading focusable id={HEADING_ID}>
             Your answers
           </StepHeading>
           {canChange && !isEditing ? (
-            <Button
-              aria-label="Edit answers"
-              id={EDIT_ID}
+            <LinkButton
+              accessibleName={EDIT_NAME}
+              label="Edit"
               onClick={edit}
-              size="sm"
-              variant="outline"
-            >
-              Edit
-            </Button>
+            />
           ) : null}
         </div>
       </div>

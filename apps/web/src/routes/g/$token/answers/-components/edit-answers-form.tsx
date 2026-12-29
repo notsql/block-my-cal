@@ -53,12 +53,16 @@ export const EditAnswersForm = ({
         />
       )}
       {sections.map((part) => (
-        <SectionFields
-          answers={answers}
-          headingId={part.section.id}
+        <div
+          className="border-t pt-8 first:border-t-0 first:pt-0"
           key={part.section.id}
-          part={part}
-        />
+        >
+          <SectionFields
+            answers={answers}
+            headingId={part.section.id}
+            part={part}
+          />
+        </div>
       ))}
       <StepActions onBack={onClose}>
         <SaveButton isSaving={save.isPending} />

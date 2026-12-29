@@ -1,6 +1,7 @@
 import { FieldError } from "@bmc/ui/components/field";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
+import { ResponseRow } from "@/components/booking/response-row";
 import { ReviewAnswers } from "@/components/booking/review-answers";
 import { ReviewPart } from "@/components/booking/review-part";
 import { ReviewTeams } from "@/components/booking/review-teams";
@@ -11,7 +12,7 @@ import { StepHeading } from "@/components/booking/step-heading";
 import { StepId } from "./form-steps";
 import type { Booking } from "./use-booking";
 
-const LIST_CLASS = "flex flex-col gap-3 text-sm";
+const LIST_CLASS = "flex flex-col gap-5 text-sm";
 
 // Everything about to be sent, to check before it is.
 export const ReviewStep = ({
@@ -43,14 +44,12 @@ export const ReviewStep = ({
           title="Details"
         >
           <dl className={LIST_CLASS}>
-            <div className="flex flex-col gap-0.5">
-              <dt className="text-muted-foreground">Name</dt>
-              <dd className="wrap-break-word">{typed.name.trim()}</dd>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <dt className="text-muted-foreground">Email</dt>
-              <dd className="break-all">{typed.email.trim()}</dd>
-            </div>
+            <ResponseRow label="Name">
+              <span className="wrap-break-word">{typed.name.trim()}</span>
+            </ResponseRow>
+            <ResponseRow label="Email">
+              <span className="break-all">{typed.email.trim()}</span>
+            </ResponseRow>
             <ReviewAnswers answers={answers.answers} questions={details} />
           </dl>
         </ReviewPart>

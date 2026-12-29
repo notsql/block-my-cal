@@ -1,3 +1,4 @@
+import { ResponseRow } from "@/components/booking/response-row";
 import { slotRanges, timesByDay } from "@/components/booking/slot-days";
 import { useFormat } from "@/components/use-format";
 
@@ -9,7 +10,6 @@ import { MeetingPlace } from "../../../-components/schedule/meeting-place";
 import { MeetingSlot } from "../../../-components/schedule/meeting-slot";
 import type { Meeting } from "../../../-components/schedule/meeting-types";
 import { TeamNames } from "../../../-components/team-names";
-import { ResponseRow } from "./response-row";
 
 // The guest's meeting, if they have one, then every time they said they could make.
 export const GuestTimes = ({

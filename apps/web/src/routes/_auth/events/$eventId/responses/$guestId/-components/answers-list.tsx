@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { AnswerGroups } from "@/components/booking/answer-groups";
 import { ListFailed } from "@/components/list-failed";
 import { ListLoading } from "@/components/list-loading";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
-
-import { AnswerRows } from "./answer-rows";
-import { groupAnswers } from "./group-answers";
 
 // Every question on the form with what one guest answered, under the form's sections.
 export const AnswersList = ({
@@ -44,19 +42,5 @@ export const AnswersList = ({
     return <ListLoading />;
   }
 
-  const { groups, loose } = groupAnswers(form, answers.data);
-
-  return (
-    <div className="flex flex-col gap-10">
-      {loose.length === 0 ? null : <AnswerRows answers={loose} />}
-      {groups.map((group) => (
-        <div className="flex flex-col gap-5" key={group.id}>
-          <h4 className="text-base font-semibold wrap-break-word">
-            {group.label}
-          </h4>
-          <AnswerRows answers={group.answers} />
-        </div>
-      ))}
-    </div>
-  );
+  return <AnswerGroups answers={answers.data} form={form} />;
 };

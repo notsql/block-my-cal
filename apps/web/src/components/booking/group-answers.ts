@@ -1,6 +1,6 @@
 import type { FormItem, GuestAnswer } from "@bmc/models/form-item";
 
-import { formSections } from "@/components/booking/form-answers";
+import { formSections } from "./form-answers";
 
 export interface AnswerGroup {
   answers: GuestAnswer[];

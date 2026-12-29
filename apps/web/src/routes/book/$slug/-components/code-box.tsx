@@ -1,15 +1,13 @@
 import { FieldError } from "@bmc/ui/components/field";
 import { useNavigate } from "@tanstack/react-router";
-
+import { LinkButton } from "@/components/booking/link-button";
 import { StepHeading } from "@/components/booking/step-heading";
 import { useCodeEntry } from "@/components/form/use-code-entry";
 import type { AuthFailure } from "@/lib/auth-answer";
 import { errorMessage } from "@/lib/error-message";
 import { isRefusal } from "@/lib/is-refusal";
-
 import { COULD_NOT_CHECK, COULD_NOT_SEND } from "./booking-copy";
 import { ChangeEmailButton } from "./change-email-button";
-import { LinkButton } from "./link-button";
 import type { EmailCode } from "./use-email-code";
 
 // The details step while a code is awaited, asking for that alone. It is no form itself, as a

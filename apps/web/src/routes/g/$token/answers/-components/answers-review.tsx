@@ -1,15 +1,13 @@
 import type { FormItem } from "@bmc/models/form-item";
+import { FormItemKind } from "@bmc/models/form-item";
 
-import { formSections } from "@/components/booking/form-answers";
-import { ReviewAnswers } from "@/components/booking/review-answers";
-import { ReviewPart } from "@/components/booking/review-part";
+import { AnswerGroups } from "@/components/booking/answer-groups";
+import { toGuestAnswers } from "@/components/booking/form-answers";
 
 import type { GuestBooking } from "../../-components/guest-booking-types";
 import { storedAnswers } from "../../-components/stored-answers";
 
-const LIST_CLASS = "flex flex-col gap-3 text-sm";
-
-// What the guest answered, under the form's own sections.
+// What the guest answered, laid out as the organisers see it.
 export const AnswersReview = ({
   booking,
   form,
@@ -17,25 +15,14 @@ export const AnswersReview = ({
   booking: GuestBooking;
   form: FormItem[];
 }) => {
-  const { details, sections } = formSections(form);
-  const answers = storedAnswers(booking);
+  const questions = form.filter(({ kind }) => kind !== FormItemKind.Section);
 
   return (
-    <div className="flex flex-col gap-4">
-      {details.length === 0 ? null : (
-        <dl className={LIST_CLASS}>
-          <ReviewAnswers answers={answers} questions={details} />
-        </dl>
-      )}
-      {sections.map(({ questions, section }) =>
-        questions.length === 0 ? null : (
-          <ReviewPart key={section.id} title={section.label}>
-            <dl className={LIST_CLASS}>
-              <ReviewAnswers answers={answers} questions={questions} />
-            </dl>
-          </ReviewPart>
-        )
-      )}
+    <div className="text-sm">
+      <AnswerGroups
+        answers={toGuestAnswers(questions, storedAnswers(booking))}
+        form={form}
+      />
     </div>
   );
 };
