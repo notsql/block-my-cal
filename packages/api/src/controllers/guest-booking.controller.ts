@@ -73,7 +73,7 @@ const limitSubmits = async (
 
 export const guestBookingController = {
   sendCode: publicProcedure
-    .input(emailInput.extend({ forDraft: z.boolean().optional() }))
+    .input(emailInput)
     .handler(async ({ context, input }) => {
       await limitSubmits(context, input, "code:");
 

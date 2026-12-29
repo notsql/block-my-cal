@@ -23,7 +23,6 @@ import {
   openEvent,
   requiresVerification,
 } from "../services/event.service";
-import { getDashboard } from "../services/event-dashboard.service";
 import { updateEventWithRepairs } from "../services/meeting-repair.service";
 import { deleteEventAndMeetings } from "../services/meeting-status.service";
 
@@ -95,12 +94,6 @@ export const eventController = {
         now: new Date(),
       });
     }),
-  dashboard: eventProcedure
-    .input(eventIdInput)
-    .handler(
-      async ({ context }) =>
-        await getDashboard(context.db, context.member.eventId)
-    ),
   getPublic: publicProcedure
     .input(z.object({ slug: z.string().min(1) }))
     .handler(

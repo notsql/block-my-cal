@@ -33,7 +33,7 @@ const UNREACHABLE =
 const LEGAL =
   "By continuing you agree to the Terms of service and Privacy policy.";
 const BAD_EMAIL = "Enter an email address like name@example.com";
-const BAD_CODE = "Enter the 6-digit code";
+const BAD_CODE = "Enter the full code from the email";
 const NO_CODE_CAME = /explains how to sign in/iu;
 
 const sendCode = vi.mocked(authClient.emailOtp.sendVerificationOtp);
@@ -224,26 +224,28 @@ describe("the code step", () => {
     expect(code.getAttribute("inputmode")).toBe("numeric");
   });
 
-  it.each(["123456", " 123456 ", "123 456", " 12 34 56 "])(
-    "signs in with the code typed as '%s'",
-    async (typed) => {
-      const { router } = renderWithRouter(<LoginPanel />, "/login");
-      await reachCodeStep();
+  it.each([
+    ["123456", "123456"],
+    [" 12 34 56 ", "123456"],
+    ["12345678", "12345678"],
+    [" 1234 56 78 ", "12345678"],
+  ])("signs in with the code typed as '%s'", async (typed, otp) => {
+    const { router } = renderWithRouter(<LoginPanel />, "/login");
+    await reachCodeStep();
 
-      enterCode(typed);
+    enterCode(typed);
 
-      await waitFor(() => {
-        expect(router.state.location.pathname).toBe("/events");
-      });
-      expect(signInWithCode).toHaveBeenCalledOnce();
-      expect(signInWithCode.mock.calls[0]?.[0]).toMatchObject({
-        email: EMAIL,
-        otp: "123456",
-      });
-    }
-  );
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/events");
+    });
+    expect(signInWithCode).toHaveBeenCalledOnce();
+    expect(signInWithCode.mock.calls[0]?.[0]).toMatchObject({
+      email: EMAIL,
+      otp,
+    });
+  });
 
-  it.each(["", "12345", "1234567", "12a456", "abcdef"])(
+  it.each(["", "12345", "1234567", "123456789", "12a456", "1234567a"])(
     "sends nothing for '%s'",
     async (typed) => {
       renderWithRouter(<LoginPanel />);

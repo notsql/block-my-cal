@@ -30,19 +30,6 @@ export const meetingController = {
         hostMemberId: context.member.id,
       })
   ),
-  // Kept for the deployed web app, which still calls it; newer ones use scheduleGuests.
-  scheduleAll: organiserProcedure
-    .use(syncsEventSheet)
-    .input(eventIdInput)
-    .handler(
-      async ({ context }) =>
-        await scheduleWaitingGuests(context.db, {
-          eventId: context.member.eventId,
-          now: new Date(),
-          replyToId: context.member.id,
-          webUrl: context.webUrl,
-        })
-    ),
   scheduleGuests: organiserProcedure
     .use(syncsEventSheet)
     .input(

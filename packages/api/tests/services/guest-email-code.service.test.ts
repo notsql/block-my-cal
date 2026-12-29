@@ -446,9 +446,10 @@ describe("guest email codes", () => {
       await expect(submit({ proof })).rejects.toMatchObject(UNVERIFIED);
     });
 
-    it("takes a proof for 24 hours", async () => {
+    it("takes a proof for 24 hours, whatever codes are asked for meanwhile", async () => {
       await setUp();
       const proof = await proofFor();
+      await send(GINA, later(23 * HOUR));
 
       await expect(
         submit({ proof, now: later(24 * HOUR + MINUTE) })

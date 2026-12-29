@@ -180,30 +180,32 @@ describe("the verification code", () => {
   });
 
   // The props stay as they were, as they do until the session is next checked.
-  it.each(["123456", " 12 34 56 "])(
-    "verifies the address when typed as '%s'",
-    async (typed) => {
-      renderWithRouter(unverified);
-      await reachCode();
+  it.each([
+    ["123456", "123456"],
+    [" 12 34 56 ", "123456"],
+    ["12345678", "12345678"],
+    [" 1234 56 78 ", "12345678"],
+  ])("verifies the address when typed as '%s'", async (typed, otp) => {
+    renderWithRouter(unverified);
+    await reachCode();
 
-      enterCode(typed);
+    enterCode(typed);
 
-      await screen.findByText("Verified");
-      expect(verifyEmail).toHaveBeenCalledOnce();
-      expect(verifyEmail.mock.calls[0]?.[0]).toMatchObject({
-        email: EMAIL,
-        otp: "123456",
-      });
-      expect(toastSuccess.mock.calls.map(([message]) => message)).toEqual([
-        "Email verified",
-      ]);
-      screen.getByText(EMAIL);
-      expect(screen.queryByText("Not verified")).toBeNull();
-      expect(screen.queryByText(WHY_VERIFY)).toBeNull();
-      expect(screen.queryByRole("textbox")).toBeNull();
-      expect(buttonNames()).toEqual([]);
-    }
-  );
+    await screen.findByText("Verified");
+    expect(verifyEmail).toHaveBeenCalledOnce();
+    expect(verifyEmail.mock.calls[0]?.[0]).toMatchObject({
+      email: EMAIL,
+      otp,
+    });
+    expect(toastSuccess.mock.calls.map(([message]) => message)).toEqual([
+      "Email verified",
+    ]);
+    screen.getByText(EMAIL);
+    expect(screen.queryByText("Not verified")).toBeNull();
+    expect(screen.queryByText(WHY_VERIFY)).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(buttonNames()).toEqual([]);
+  });
 
   it("makes the next session check say verified", async () => {
     const queryClient = createQueryClient();
@@ -220,7 +222,7 @@ describe("the verification code", () => {
     });
   });
 
-  it.each(["", "12345", "1234567", "12a456"])(
+  it.each(["", "12345", "1234567", "123456789", "12a456", "1234567a"])(
     "is not sent when it is '%s'",
     async (typed) => {
       renderWithRouter(unverified);
@@ -228,7 +230,7 @@ describe("the verification code", () => {
 
       enterCode(typed);
 
-      await screen.findByText("Enter the 6-digit code");
+      await screen.findByText("Enter the full code from the email");
       expect(verifyEmail).not.toHaveBeenCalled();
     }
   );

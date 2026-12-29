@@ -130,16 +130,6 @@ describe("who replies go to", () => {
       told: () => [toAlice(), toGina()],
     },
     {
-      name: "meeting.scheduleAll",
-      act: async () => {
-        // Waiting with no times chosen, so no meeting can be made for her.
-        await db.delete(meeting);
-        await db.update(guest).set({ status: "submitted" });
-        await call(appRouter.meeting.scheduleAll, { eventId }, context);
-      },
-      told: () => [toGina()],
-    },
-    {
       name: "meeting.scheduleGuests",
       act: async () => {
         // Waiting with no times chosen, so no meeting can be made for her.

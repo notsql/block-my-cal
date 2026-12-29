@@ -117,52 +117,6 @@ describe("meeting controller", () => {
     expect(cancelled.status).toBe("cancelled");
   });
 
-  it("shows the dashboard to members only", async () => {
-    const bob = await createUser(db, "bob");
-
-    await expect(
-      call(
-        appRouter.event.dashboard,
-        { eventId },
-        { context: contextFor(db, bob) }
-      )
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(
-      (
-        await call(
-          appRouter.event.dashboard,
-          { eventId },
-          { context: contextFor(db, alice) }
-        )
-      ).meetingsNeedingAttention
-    ).toEqual([]);
-  });
-
-  it("lets only organisers schedule every waiting guest", async () => {
-    const bob = await createUser(db, "bob");
-    await insertMember(db, {
-      eventId,
-      user: bob,
-      role: "host",
-      status: "active",
-    });
-
-    await expect(
-      call(
-        appRouter.meeting.scheduleAll,
-        { eventId },
-        { context: contextFor(db, bob) }
-      )
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(
-      await call(
-        appRouter.meeting.scheduleAll,
-        { eventId },
-        { context: contextFor(db, alice) }
-      )
-    ).toEqual({ scheduled: 0, unplaced: 0 });
-  });
-
   describe("scheduleGuests", () => {
     it("is only for organisers", async () => {
       const waiting = await insertGuest(db, {

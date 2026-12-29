@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Context, RateLimiter } from "../../src/context";
 import { appRouter } from "../../src/router";
+import { countGuestsByStatus } from "../../src/services/guest.service";
 import type { TestUser } from "../helpers/db";
 import {
   contextFor,
@@ -36,6 +37,16 @@ const GINA = "gina@example.com";
 const HAL = "hal@example.com";
 const PAST = new Date("2020-01-01T00:00:00Z");
 const GUEST_ID = /^gst_/u;
+const NO_CODES = {
+  code: "BAD_REQUEST",
+  message: expect.stringContaining(
+    "This event does not ask for a verification code"
+  ),
+};
+const NO_DRAFTS = {
+  code: "FORBIDDEN",
+  message: expect.stringContaining("This event does not save drafts"),
+};
 const UNVERIFIED = {
   code: "FORBIDDEN",
   message: expect.stringContaining("Verify your email first"),
@@ -64,7 +75,7 @@ describe("a guest's draft", () => {
   const sendCode = async (email = GINA, to = slug) =>
     await call(
       appRouter.guestBooking.sendCode,
-      { slug: to, email, forDraft: true },
+      { slug: to, email },
       publicContext()
     );
 
@@ -156,17 +167,28 @@ describe("a guest's draft", () => {
     ({ client, db } = await createTestDbWithClient());
     ({ alice, eventId, slug, techId } = await setUpBookableEvent(
       db,
-      { startsOn: DAY, endsOn: "2099-01-12" },
+      { startsOn: DAY, endsOn: "2099-01-12", verifyEmail: true },
       DAY
     ));
   });
 
   describe("asking for a code", () => {
-    it("sends one for an event that does not verify emails", async () => {
-      await sendCode();
+    // Pages opened before the change still send `forDraft`.
+    it.each([{}, { forDraft: true }])(
+      "is refused by an event that does not verify emails, when sent with %o",
+      async (extra) => {
+        await setEvent({ verifyEmail: false });
 
-      expect((await emailsSent(db)).map(({ to }) => to)).toEqual([GINA]);
-    });
+        await expect(
+          call(
+            appRouter.guestBooking.sendCode,
+            { slug, email: GINA, ...extra },
+            publicContext()
+          )
+        ).rejects.toMatchObject(NO_CODES);
+        expect(await emailsSent(db)).toEqual([]);
+      }
+    );
 
     it.each<[string, Partial<NewEvent>, object]>([
       [
@@ -256,7 +278,7 @@ describe("a guest's draft", () => {
   });
 
   it("is given only to the address it belongs to, for that event", async () => {
-    const other = await insertEvent(db, { status: "open" });
+    const other = await insertEvent(db, { status: "open", verifyEmail: true });
     const { proof } = await verify();
     await save(proof, { name: "Gina" });
 
@@ -293,8 +315,31 @@ describe("a guest's draft", () => {
   });
 
   describe("saving", () => {
-    it("needs a live proof for that address and event, even when emails are not verified", async () => {
-      const other = await insertEvent(db, { status: "open" });
+    it("is refused by an event that does not verify emails, whatever the proof", async () => {
+      const { proof } = await verify();
+      await setEvent({ verifyEmail: false });
+
+      for (const given of [proof, "wrong"]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one proof after another.
+        await expect(save(given)).rejects.toMatchObject(NO_DRAFTS);
+      }
+      expect(await storedDrafts()).toEqual([]);
+    });
+
+    it("works where only the allowed list asks for verification", async () => {
+      await setEvent({ verifyEmail: false, allowedEmails: [GINA] });
+      const { proof } = await verify();
+
+      await save(proof, { name: "Gina" });
+
+      expect((await verify()).draft).toMatchObject({ name: "Gina" });
+    });
+
+    it("needs a live proof for that address and event", async () => {
+      const other = await insertEvent(db, {
+        status: "open",
+        verifyEmail: true,
+      });
       const hals = await verify(HAL);
       const elsewhere = await verify(GINA, other.publicSlug);
       const expired = await verify();
@@ -316,7 +361,6 @@ describe("a guest's draft", () => {
     });
 
     it("leaves the proof good for saving again and for booking", async () => {
-      await setEvent({ verifyEmail: true });
       const { proof } = await verify();
 
       await save(proof);
@@ -507,6 +551,7 @@ describe("a guest's draft", () => {
   describe("once there is one", () => {
     let itemId: string;
     let designId: string;
+    let proof: string;
     let saved: GuestDraft;
 
     beforeEach(async () => {
@@ -518,8 +563,30 @@ describe("a guest's draft", () => {
         teamIds: [designId],
         slotStarts: [slot("01:30", DAY), slot("02:00", DAY)],
       };
-      const { proof } = await verify();
+      ({ proof } = await verify());
       await save(proof, saved);
+    });
+
+    it("is left as it was by a save after verification is turned off", async () => {
+      await setEvent({ verifyEmail: false });
+
+      await expect(save(proof, { name: "Overwritten" })).rejects.toMatchObject(
+        NO_DRAFTS
+      );
+
+      await setEvent({ verifyEmail: true });
+      expect((await verify()).draft).toEqual(saved);
+    });
+
+    it("gives way to a booking without a proof after verification is turned off", async () => {
+      await setEvent({ verifyEmail: false });
+
+      expect(await submit()).toMatchObject({ status: "drafted" });
+
+      expect(await listGuests()).toMatchObject([
+        { name: "Gina", email: GINA, teamIds: [techId] },
+      ]);
+      expect(await storedDrafts()).toEqual([]);
     });
 
     it("gives way to its address's booking, which keeps nothing of it", async () => {
@@ -527,7 +594,7 @@ describe("a guest's draft", () => {
       await save(hals.proof, { email: HAL });
       expect(await storedDrafts()).toHaveLength(2);
 
-      expect(await submit()).toMatchObject({ status: "drafted" });
+      expect(await submit({ proof })).toMatchObject({ status: "drafted" });
 
       const guests = await listGuests();
       expect(guests).toMatchObject([
@@ -548,6 +615,7 @@ describe("a guest's draft", () => {
       // 05:00Z is outside the only host's hours.
       await expect(
         submit({
+          proof,
           answers: [{ itemId, value: "Final" }],
           slotStarts: [slot("05:00", DAY)],
         })
@@ -585,12 +653,7 @@ describe("a guest's draft", () => {
 
       expect(await listGuests()).toEqual([]);
 
-      const { guestCounts } = await call(
-        appRouter.event.dashboard,
-        { eventId },
-        asAlice()
-      );
-      expect(guestCounts).toEqual({
+      expect(await countGuestsByStatus(db, eventId)).toEqual({
         invited: 0,
         submitted: 0,
         drafted: 0,
@@ -634,6 +697,7 @@ describe("a guest's draft", () => {
 
     it("is never scheduled, and holds no time", async () => {
       const id = await draftId();
+      const hals = await verify(HAL);
 
       expect(
         await call(
@@ -644,7 +708,11 @@ describe("a guest's draft", () => {
       ).toEqual({ scheduled: 0, unplaced: 0 });
       expect(await storedDrafts()).toEqual([{ id, email: GINA }]);
       expect(
-        await submit({ email: HAL, slotStarts: [slot("01:30", DAY)] })
+        await submit({
+          email: HAL,
+          proof: hals.proof,
+          slotStarts: [slot("01:30", DAY)],
+        })
       ).toMatchObject({ status: "drafted" });
     });
   });

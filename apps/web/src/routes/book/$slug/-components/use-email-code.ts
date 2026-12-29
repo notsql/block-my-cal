@@ -47,8 +47,6 @@ export const useEmailCode = (slug: string) => {
 
   const send = async (email: string): Promise<void> => {
     await client.guestBooking.sendCode({ slug, email });
-    // A new code undoes the proof its address already had.
-    forgetProof(email);
   };
 
   // Null once the guest has gone back to the email, as any answer is then ignored. An address

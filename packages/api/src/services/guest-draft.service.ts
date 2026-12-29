@@ -4,8 +4,14 @@ import type { GuestDraft } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { eq } from "drizzle-orm";
 
+import { moduleError } from "../lib/errors";
 import { newToken } from "../lib/token";
-import { eventNotFound, findEvent, lockEvent } from "./event.service";
+import {
+  eventNotFound,
+  findEvent,
+  lockEvent,
+  requiresVerification,
+} from "./event.service";
 import { hasGuestWithEmail, replaceTeamsAndTimes } from "./guest.service";
 import { saveDraftAnswers } from "./guest-answer.service";
 import {
@@ -19,7 +25,9 @@ import { assertTakingChoices, findPublicEvent } from "./guest-slot.service";
 import { listTeams } from "./team.service";
 
 // What somebody filled in on an event's open link and saved for later, reached again by
-// proving their address with an emailed code. It is a guest with the status draft.
+// proving their address with an emailed code, so only events that verify emails have drafts. It
+// is a guest with the status draft.
+const MODULE = "guestBooking";
 
 // Its times are left as saved, for the guest's page to match against those on offer.
 const findDraft = async (
@@ -117,6 +125,11 @@ export const saveDraft = async (
 
     if (!current) {
       throw eventNotFound();
+    }
+
+    // Verification may have been turned off since the proof was given.
+    if (!requiresVerification(current)) {
+      throw moduleError(MODULE, "FORBIDDEN", "This event does not save drafts");
     }
 
     assertOpenAccess(current);

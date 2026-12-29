@@ -31,10 +31,26 @@ const DAY = "2099-01-11";
 const TYPED_EMAIL = " Gina@Example.com ";
 const GINA = "gina@example.com";
 const HAL = "hal@example.com";
+const WRONG_CODE = {
+  code: "BAD_REQUEST",
+  message: expect.stringContaining("That code is not right"),
+};
+const EXPIRED_CODE = {
+  code: "BAD_REQUEST",
+  message: expect.stringContaining("That code has expired; ask for a new one"),
+};
+const UNVERIFIED = {
+  code: "FORBIDDEN",
+  message: expect.stringContaining("Verify your email first"),
+};
 const INVALID_LINK = {
   code: "UNAUTHORIZED",
   message: expect.stringContaining("This link is not valid"),
 };
+
+// A well-formed code that is not this one.
+const notThis = (code: string): string =>
+  code === "000000" ? "111111" : "000000";
 
 // Allows every call, recording the keys it was asked about.
 const recording = (keys: string[]): RateLimiter => ({
@@ -90,6 +106,16 @@ describe("guest booking with email verification", () => {
   const emailedCode = async (): Promise<string> =>
     (await emailsSent(db)).at(-1)?.subject.slice(0, 6) ?? "";
 
+  // Enters a wrong code for the one just emailed, as often as asked.
+  const failCode = async (times: number) => {
+    const wrong = notThis(await emailedCode());
+
+    for (let attempt = 0; attempt < times; attempt += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: one guess after another.
+      await expect(verifyCode(wrong)).rejects.toMatchObject(WRONG_CODE);
+    }
+  };
+
   beforeEach(async () => {
     db = await createTestDb();
   });
@@ -124,20 +150,12 @@ describe("guest booking with email verification", () => {
   it("counts a wrong code even though the call fails", async () => {
     await setUp();
     await sendCode();
-    const code = await emailedCode();
-    const wrong = code === "000000" ? "111111" : "000000";
 
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: one guess after another.
-      await expect(verifyCode(wrong)).rejects.toMatchObject({
-        message: expect.stringContaining("That code is not right"),
-      });
-    }
+    await failCode(5);
 
-    await expect(verifyCode(code)).rejects.toMatchObject({
-      code: "BAD_REQUEST",
-      message: expect.stringContaining("That code has expired"),
-    });
+    await expect(verifyCode(await emailedCode())).rejects.toMatchObject(
+      EXPIRED_CODE
+    );
   });
 
   it("never shows a guest the allowed list", async () => {
@@ -193,6 +211,21 @@ describe("guest booking with email verification", () => {
         anyone()
       );
 
+    const saveDraft = async (proof: string) =>
+      await call(
+        appRouter.guestBooking.saveDraft,
+        {
+          slug,
+          email: GINA,
+          proof,
+          name: "Unfinished",
+          answers: [],
+          teamIds: [techId],
+          slotStarts: [slot("01:00", DAY)],
+        },
+        anyone()
+      );
+
     // Books as Gina, and gives the token of the link emailed to her.
     const book = async (): Promise<string> => {
       await submit((await verify()).proof);
@@ -211,12 +244,7 @@ describe("guest booking with email verification", () => {
         await askForCode();
         const code = await emailedCode();
 
-        await expect(
-          verifyCode(code === "000000" ? "111111" : "000000")
-        ).rejects.toMatchObject({
-          code: "BAD_REQUEST",
-          message: expect.stringContaining("That code is not right"),
-        });
+        await failCode(1);
         const verified = await verifyCode(code);
 
         expect(verified).toEqual({
@@ -268,8 +296,8 @@ describe("guest booking with email verification", () => {
         });
       }
 
-      // The new link outlives the proof.
-      await askForCode();
+      // The new link outlives the proof, which the next one replaces.
+      await verify();
       await expect(getMine(proof)).rejects.toMatchObject(INVALID_LINK);
       expect(await getMine(newLink)).toMatchObject({ email: GINA });
     });
@@ -344,24 +372,101 @@ describe("guest booking with email verification", () => {
       }
     );
 
-    it("opens nothing with a proof that has expired or been replaced", async () => {
+    it("keeps a live proof reading and changing the booking while a new code is asked for and guessed at", async () => {
+      await insertGuest(db, { eventId, email: GINA });
+      const { proof } = await verify();
+
+      await askForCode();
+      expect(await getMine(proof)).toMatchObject({ email: GINA });
+
+      await failCode(1);
+      expect(await getMine(proof)).toMatchObject({ email: GINA });
+
+      await failCode(4);
+      await expect(verifyCode(await emailedCode())).rejects.toMatchObject(
+        EXPIRED_CODE
+      );
+      expect(await changeTo(proof, "02:00")).toMatchObject({
+        slotStarts: [slot("02:00", DAY)],
+      });
+    });
+
+    it("keeps a live proof saving a draft and booking while a new code is asked for and guessed at", async () => {
+      const { proof } = await verify();
+      await askForCode();
+      await failCode(5);
+
+      await saveDraft(proof);
+
+      expect(await submit(proof)).toMatchObject({
+        email: GINA,
+        status: "drafted",
+      });
+    });
+
+    it("replaces the live proof once the new code is entered, and not before", async () => {
       await insertGuest(db, { eventId, email: GINA });
       const first = await verify();
+      await askForCode();
       expect(await getMine(first.proof)).toMatchObject({ email: GINA });
 
-      // A new code ends the proof before it, even while the code is not entered.
-      await askForCode();
-      await expect(getMine(first.proof)).rejects.toMatchObject(INVALID_LINK);
+      const second = await verifyCode(await emailedCode());
 
-      const second = await verify();
+      expect(second.proof).not.toBe(first.proof);
       expect(await getMine(second.proof)).toMatchObject({ email: GINA });
+      await expect(getMine(first.proof)).rejects.toMatchObject(INVALID_LINK);
+      await expect(changeTo(first.proof, "02:00")).rejects.toMatchObject(
+        INVALID_LINK
+      );
+      await expect(saveDraft(first.proof)).rejects.toMatchObject(UNVERIFIED);
+      await expect(submit(first.proof)).rejects.toMatchObject(UNVERIFIED);
+    });
+
+    it("takes each code once, and leaves the proof it gave working", async () => {
+      await insertGuest(db, { eventId, email: GINA });
+      const first = await verify();
+      await askForCode();
+      expect(await getMine(first.proof)).toMatchObject({ email: GINA });
+      const code = await emailedCode();
+      const { proof } = await verifyCode(code);
+
+      await expect(verifyCode(code)).rejects.toMatchObject(EXPIRED_CODE);
+
+      expect(await getMine(proof)).toMatchObject({ email: GINA });
+    });
+
+    it("gives each new code five tries of its own while a proof is live", async () => {
+      await insertGuest(db, { eventId, email: GINA });
+      const { proof } = await verify();
+      await askForCode();
+      await failCode(5);
+
+      await askForCode();
+      await failCode(4);
+      expect(await getMine(proof)).toMatchObject({ email: GINA });
+
+      const renewed = await verifyCode(await emailedCode());
+      expect(await getMine(renewed.proof)).toMatchObject({ email: GINA });
+    });
+
+    it("opens nothing with a proof that has expired, even after a new code is asked for", async () => {
+      await insertGuest(db, { eventId, email: GINA });
+      const { proof } = await verify();
+      await askForCode();
+      expect(await getMine(proof)).toMatchObject({ email: GINA });
       await db.execute(
         sql`update guest_email_code set proof_expires_at = now() - interval '1 minute'`
       );
-      await expect(getMine(second.proof)).rejects.toMatchObject(INVALID_LINK);
-      await expect(changeTo(second.proof, "02:00")).rejects.toMatchObject(
+      await expect(getMine(proof)).rejects.toMatchObject(INVALID_LINK);
+
+      await askForCode();
+      await failCode(1);
+
+      await expect(getMine(proof)).rejects.toMatchObject(INVALID_LINK);
+      await expect(changeTo(proof, "02:00")).rejects.toMatchObject(
         INVALID_LINK
       );
+      await expect(submit(proof)).rejects.toMatchObject(UNVERIFIED);
     });
 
     it("opens only the booking of its own address and event", async () => {
@@ -394,19 +499,7 @@ describe("guest booking with email verification", () => {
 
     it("never opens a draft, only the guest who takes its place", async () => {
       const { proof } = await verify();
-      await call(
-        appRouter.guestBooking.saveDraft,
-        {
-          slug,
-          email: GINA,
-          proof,
-          name: "Unfinished",
-          answers: [],
-          teamIds: [techId],
-          slotStarts: [slot("01:00", DAY)],
-        },
-        anyone()
-      );
+      await saveDraft(proof);
 
       await expect(getMine(proof)).rejects.toMatchObject(INVALID_LINK);
       await expect(changeTo(proof, "01:00")).rejects.toMatchObject(

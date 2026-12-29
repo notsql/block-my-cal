@@ -102,8 +102,7 @@ const deleteExpiredCodes = async (
 // Says nothing of whether the address has already booked: only its owner may learn that.
 export const sendEmailCode = async (
   db: Database,
-  // `forDraft` is for saving a draft, which needs a proven address on any event.
-  request: { email: string; forDraft?: boolean; now: Date; slug: string }
+  request: { email: string; now: Date; slug: string }
 ): Promise<void> => {
   const { email, now } = request;
   const found = await findEventOrThrow(db, request.slug);
@@ -111,7 +110,7 @@ export const sendEmailCode = async (
   assertOpenAccess(found);
   assertTakingChoices(found, now);
 
-  if (!(request.forDraft || requiresVerification(found))) {
+  if (!requiresVerification(found)) {
     throw moduleError(
       MODULE,
       "BAD_REQUEST",
@@ -122,12 +121,12 @@ export const sendEmailCode = async (
   assertAllowed(found, email);
 
   const code = newCode();
+  // Leaves out any proof the address already has: anyone can ask for a code, so only entering
+  // one may replace it.
   const fresh = {
     codeHash: await hashToken(code),
     codeExpiresAt: new Date(now.getTime() + CODE_LIFETIME_MS),
     failedAttempts: 0,
-    proofHash: null,
-    proofExpiresAt: null,
   };
 
   // On its own rather than in the transaction below, so that two requests each holding their
@@ -152,7 +151,8 @@ export const sendEmailCode = async (
 
 // One statement checks the code, counts a wrong one and uses up a right one, so guesses sent
 // together take turns at the row and cannot get past the limit. It is not in a transaction
-// with the refusal, which would undo the count.
+// with the refusal, which would undo the count. A right code is used up by taking all its tries,
+// and only it touches the address's proof.
 export const verifyEmailCode = async (
   db: Database,
   request: { code: string; email: string; now: Date; slug: string }
@@ -170,17 +170,16 @@ export const verifyEmailCode = async (
   const [tried] = await db
     .update(guestEmailCode)
     .set({
-      failedAttempts: sql`${guestEmailCode.failedAttempts} + case when ${isRight} then 0 else 1 end`,
-      proofHash: sql`case when ${isRight} then ${proofHash} end`,
-      proofExpiresAt: sql`case when ${isRight} then ${proofExpiresAt.toISOString()}::timestamptz end`,
+      failedAttempts: sql`case when ${isRight} then ${MAX_FAILED_ATTEMPTS} else ${guestEmailCode.failedAttempts} + 1 end`,
+      proofHash: sql`case when ${isRight} then ${proofHash} else ${guestEmailCode.proofHash} end`,
+      proofExpiresAt: sql`case when ${isRight} then ${proofExpiresAt.toISOString()}::timestamptz else ${guestEmailCode.proofExpiresAt} end`,
     })
     .where(
       and(
         eq(guestEmailCode.eventId, found.id),
         eq(guestEmailCode.email, email),
         gt(guestEmailCode.codeExpiresAt, now),
-        lt(guestEmailCode.failedAttempts, MAX_FAILED_ATTEMPTS),
-        isNull(guestEmailCode.proofHash)
+        lt(guestEmailCode.failedAttempts, MAX_FAILED_ATTEMPTS)
       )
     )
     .returning({ proofHash: guestEmailCode.proofHash });
@@ -193,14 +192,14 @@ export const verifyEmailCode = async (
     );
   }
 
-  if (tried.proofHash === null) {
+  if (tried.proofHash !== proofHash) {
     throw moduleError(MODULE, "BAD_REQUEST", "That code is not right");
   }
 
   return { eventId: found.id, proof };
 };
 
-// Whatever the event asks for: the proof must be live, and for this event and address.
+// The proof must be live, and for this event and address.
 export const assertProven = async (
   db: Database,
   eventId: string,

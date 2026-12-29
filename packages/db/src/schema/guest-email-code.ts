@@ -21,7 +21,7 @@ export const guestEmailCode = pgTable(
       withTimezone: true,
     }).notNull(),
     failedAttempts: integer("failed_attempts").default(0).notNull(),
-    // Set once the code has been entered correctly, which also uses the code up.
+    // From the last code entered correctly. Asking for a newer one leaves it as it is.
     proofHash: text("proof_hash"),
     proofExpiresAt: timestamp("proof_expires_at", { withTimezone: true }),
     ...timestamps,

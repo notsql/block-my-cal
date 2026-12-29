@@ -3,10 +3,12 @@ import { z } from "zod";
 import type { AuthFailure } from "@/lib/auth-answer";
 import { authErrorMessage } from "@/lib/auth-answer";
 
+// Of a guest's booking code.
 export const CODE_LENGTH = 6;
 export const ONLY_DIGITS = String.raw`^\d+$`;
 
-const SIX_DIGITS = /^\d{6}$/u;
+// Sign-in codes are moving from 6 digits to 8, so both are taken.
+const FULL_CODE = /^(?:\d{6}|\d{8})$/u;
 
 // A pasted code can bring spaces with it.
 export const withoutSpaces = (code: string): string =>
@@ -16,8 +18,8 @@ export const codeSchema = z.object({
   code: z
     .string()
     .refine(
-      (code) => SIX_DIGITS.test(withoutSpaces(code)),
-      "Enter the 6-digit code"
+      (code) => FULL_CODE.test(withoutSpaces(code)),
+      "Enter the full code from the email"
     ),
 });
 
