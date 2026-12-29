@@ -10,7 +10,9 @@ import { FormatProvider } from "@/components/format-provider";
 import { PageLoading } from "@/components/page-loading";
 import { hasName } from "@/lib/has-name";
 import { preferencesOf } from "@/lib/preferences";
-import { currentSession } from "@/lib/session";
+import { currentSession, isSessionKnown } from "@/lib/session";
+
+import { loadFirstData } from "./-components/load-first-data";
 
 const AuthLayout = () => {
   const { session } = Route.useRouteContext();
@@ -42,7 +44,18 @@ export const Route = createFileRoute("/_auth")({
   ssr: false,
   pendingComponent: AuthPending,
   component: AuthLayout,
-  beforeLoad: async ({ context, location }) => {
+  beforeLoad: async ({
+    abortController,
+    context,
+    location,
+    matches = [],
+    preload,
+  }) => {
+    // The check can be slow, so the page's data is asked for alongside it.
+    if (!(preload || isSessionKnown(context.queryClient))) {
+      loadFirstData({ abortController, context, preload }, matches);
+    }
+
     const session = await currentSession(context.queryClient);
 
     if (!session.data) {

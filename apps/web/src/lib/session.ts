@@ -16,6 +16,16 @@ export const currentSession = (queryClient: QueryClient) =>
     meta: { showsOwnError: true },
   });
 
+// Whether this tab has already seen somebody signed in, however long ago it checked.
+export const isSessionKnown = (queryClient: QueryClient): boolean => {
+  const session =
+    queryClient.getQueryData<Awaited<ReturnType<typeof currentSession>>>(
+      SESSION_KEY
+    );
+
+  return Boolean(session?.data);
+};
+
 // For a change to the signed-in person, such as their name: the next check asks the server again.
 // Signing in or out needs forgetAccount.
 export const recheckSession = (queryClient: QueryClient): void => {

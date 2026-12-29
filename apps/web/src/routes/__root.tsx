@@ -104,6 +104,13 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       },
     ],
     links: [
+      // Connects while the scripts load. With credentials, as calls to the API are, or the
+      // browser would open a second connection for them.
+      {
+        rel: "preconnect",
+        href: new URL(ENV.VITE_SERVER_URL).origin,
+        crossOrigin: "use-credentials",
+      },
       {
         rel: "icon",
         href: "/favicon.svg",

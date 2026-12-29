@@ -1,8 +1,15 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
+import { forgetAccount } from "@/lib/session";
 
 import { api, refusal, resetApi } from "./api-fake";
 import { openApp } from "./open-app";
@@ -220,6 +227,226 @@ describe("hovering over a link to an event", () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       "Members are down",
       expect.anything()
+    );
+  });
+});
+
+describe("opening a signed-in page before the session is known", () => {
+  const EVENT_PAGE = `/events/${EVENT.id}`;
+  const signedOut = { data: null, error: null } as never;
+  const nameless = signedInAs("ada@example.com", "");
+
+  // The first check waits for the test to answer it.
+  const holdSession = () => {
+    const session = held();
+    vi.mocked(authClient.getSession).mockReturnValueOnce(
+      session.promise as never
+    );
+
+    return session;
+  };
+
+  it.each([
+    {
+      address: "/events",
+      asks: [["event.list", undefined]] as const,
+      leaves: ["event.get", "eventMember.list"],
+      shows: { role: "link" },
+    },
+    {
+      address: RESPONSES,
+      asks: [
+        ["event.get", { eventId: EVENT.id }],
+        ["eventMember.list", { eventId: EVENT.id }],
+      ] as const,
+      leaves: ["event.list", "team.list", "availabilityBlock.list"],
+      shows: { level: 1, role: "heading" },
+    },
+  ])(
+    "asks for the data of $address alongside the check, once, and shows it only after",
+    async ({ address, asks, leaves, shows: { role, ...options } }) => {
+      const session = holdSession();
+
+      const { queryClient } = openApp(address);
+
+      await waitFor(() => {
+        for (const [procedure, input] of asks) {
+          expect(api(procedure), procedure).toHaveBeenCalledWith(input);
+        }
+        // The data is in, and only the check is still out.
+        expect(queryClient.isFetching()).toBe(1);
+      });
+      expect(document.body.textContent).not.toContain(EVENT.name);
+      for (const procedure of leaves) {
+        expect(api(procedure), procedure).not.toHaveBeenCalled();
+      }
+
+      session.resolve(ada);
+
+      await screen.findByRole(role, { ...options, name: EVENT.name });
+      await waitFor(() => {
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      for (const [procedure] of asks) {
+        expect(api(procedure), procedure).toHaveBeenCalledOnce();
+      }
+      expect(authClient.getSession).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("asks early for an event, but not for the page that creates one", async () => {
+    holdSession();
+    openApp("/events/new");
+    await waitFor(() => {
+      expect(authClient.getSession).toHaveBeenCalledOnce();
+    });
+    expect(api("event.get")).not.toHaveBeenCalled();
+    expect(api("eventMember.list")).not.toHaveBeenCalled();
+    cleanup();
+
+    holdSession();
+    openApp(EVENT_PAGE);
+
+    await waitFor(() => {
+      expect(api("event.get")).toHaveBeenCalledExactlyOnceWith({
+        eventId: EVENT.id,
+      });
+    });
+  });
+
+  it.each([
+    {
+      who: "somebody signed out",
+      answer: signedOut,
+      goesTo: "/login",
+      search: {},
+    },
+    {
+      who: "somebody without a name",
+      answer: nameless,
+      goesTo: "/welcome",
+      search: { redirect: EVENT_PAGE },
+    },
+  ])(
+    "sends $who to $goesTo without waiting for the data, and the next visit loads",
+    async ({ answer, goesTo, search }) => {
+      const unauthorized = refusal("UNAUTHORIZED", "[auth] Not signed in");
+      const session = holdSession();
+      vi.mocked(authClient.getSession).mockResolvedValue(answer);
+      const eventAnswer = held();
+      api("event.get").mockReturnValue(eventAnswer.promise);
+      api("eventMember.list").mockRejectedValue(unauthorized);
+      const { queryClient, router } = openApp(EVENT_PAGE);
+      await waitFor(() => {
+        expect(api("event.get")).toHaveBeenCalledOnce();
+        expect(api("eventMember.list")).toHaveBeenCalledOnce();
+      });
+
+      session.resolve(answer);
+
+      // One request has failed already, and the other is still out.
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(goesTo);
+        expect(router.state.status).toBe("idle");
+      });
+      expect(router.state.location.search).toEqual(search);
+
+      await act(async () => {
+        eventAnswer.reject(unauthorized);
+        await eventAnswer.promise.catch(() => undefined);
+      });
+      await waitFor(() => {
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      expect(api("event.get")).toHaveBeenCalledOnce();
+      expect(api("eventMember.list")).toHaveBeenCalledOnce();
+      expect(toast.error).not.toHaveBeenCalled();
+
+      // As signing in, or giving a name, does.
+      forgetAccount(queryClient);
+      vi.mocked(authClient.getSession).mockResolvedValue(ada);
+      api("event.get").mockResolvedValue(EVENT);
+      api("eventMember.list").mockResolvedValue([member]);
+      await act(async () => {
+        await router.navigate({ href: EVENT_PAGE });
+      });
+
+      await screen.findByRole("heading", { level: 1, name: EVENT.name });
+      await waitFor(() => {
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      expect(toast.error).not.toHaveBeenCalled();
+    }
+  );
+
+  it("reports an early failure to somebody signed in once, after the usual tries", async () => {
+    const session = holdSession();
+    api("event.list").mockRejectedValue(
+      refusal("INTERNAL_SERVER_ERROR", "[event] Events are down")
+    );
+    const { queryClient } = openApp("/events");
+    await waitFor(() => {
+      expect(api("event.list")).toHaveBeenCalledOnce();
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+
+    session.resolve(ada);
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalled();
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    expect(api("event.list")).toHaveBeenCalledTimes(TRIES);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      "Events are down",
+      expect.anything()
+    );
+  });
+
+  it("never shows or caches an early answer for an account since forgotten", async () => {
+    const adasEvent = eventFixture({ name: "Ada's event" });
+    const gracesEvent = eventFixture({ name: "Grace's event" });
+    const session = holdSession();
+    const adasAnswer = held();
+    api("event.list")
+      .mockReturnValueOnce(adasAnswer.promise)
+      .mockResolvedValue([gracesEvent]);
+    const { queryClient, router } = openApp("/events");
+    await waitFor(() => {
+      expect(api("event.list")).toHaveBeenCalledOnce();
+    });
+    vi.mocked(authClient.getSession).mockResolvedValue(signedOut);
+    session.resolve(signedOut);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+      expect(router.state.status).toBe("idle");
+    });
+
+    // Grace signs in while Ada's answer is still on its way.
+    forgetAccount(queryClient);
+    vi.mocked(authClient.getSession).mockResolvedValue(
+      signedInAs("grace@example.com", "Grace", true, { id: "user-grace" })
+    );
+    await act(async () => {
+      await router.navigate({ to: "/events" });
+    });
+    await screen.findByRole("link", { name: gracesEvent.name });
+    await act(async () => {
+      adasAnswer.resolve([adasEvent]);
+      await adasAnswer.promise;
+    });
+
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    const cached = queryClient
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.state.data);
+    expect(JSON.stringify(cached)).not.toContain(adasEvent.name);
+    expect(screen.queryByRole("link", { name: adasEvent.name })).toBeNull();
+    expect(screen.queryByRole("link", { name: gracesEvent.name })).not.toBe(
+      null
     );
   });
 });
