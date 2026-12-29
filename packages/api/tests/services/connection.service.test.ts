@@ -24,6 +24,7 @@ import {
   idTokenWith,
   insertAccount,
   insertEvent,
+  insertMember,
 } from "../helpers/db";
 
 const CALENDAR = "https://www.googleapis.com/auth/calendar.events";
@@ -82,11 +83,27 @@ describe("connection service", () => {
       idToken: idTokenWith({ email: `${user.name}.work@gmail.com` }),
     });
 
+  // An event both organise: only an active organiser's login connects anything.
+  const organisedEvent = async (): Promise<string> => {
+    const { id } = await insertEvent(db);
+    for (const user of [alice, bob]) {
+      // biome-ignore lint/performance/noAwaitInLoops: one connection, two rows.
+      await insertMember(db, {
+        eventId: id,
+        user,
+        role: "organiser",
+        status: "active",
+      });
+    }
+
+    return id;
+  };
+
   beforeEach(async () => {
     db = await createTestDb();
     alice = await createUser(db, "alice");
     bob = await createUser(db, "bob");
-    eventId = (await insertEvent(db)).id;
+    eventId = await organisedEvent();
   });
 
   describe("linkConnection", () => {
@@ -196,9 +213,9 @@ describe("connection service", () => {
       userId: alice.id,
       settings: {},
     });
-    const other = await insertEvent(db);
+    const otherId = await organisedEvent();
     await linkConnection(db, {
-      eventId: other.id,
+      eventId: otherId,
       kind: "google-calendar",
       userId: alice.id,
       settings: {},
@@ -249,8 +266,8 @@ describe("connection service", () => {
 
   it("marks every calendar link on a refused account, and clears them all again", async () => {
     await googleAccount(alice, `${CALENDAR},${SHEETS}`);
-    const other = await insertEvent(db);
-    for (const id of [eventId, other.id]) {
+    const otherId = await organisedEvent();
+    for (const id of [eventId, otherId]) {
       // biome-ignore lint/performance/noAwaitInLoops: two links, set up in order.
       await linkConnection(db, {
         eventId: id,
@@ -274,14 +291,14 @@ describe("connection service", () => {
       (await findConnectionRow(db, eventId, "google-calendar"))?.brokenAt
     ).toEqual(BROKEN_AT);
     expect(
-      (await findConnectionRow(db, other.id, "google-calendar"))?.brokenAt
+      (await findConnectionRow(db, otherId, "google-calendar"))?.brokenAt
     ).toEqual(BROKEN_AT);
     expect((await findSheetsConnection(db, eventId))?.brokenAt).toBeNull();
 
     await setAccountBroken(db, "google-calendar", accountId ?? "", null);
 
     expect(
-      (await findConnectionRow(db, other.id, "google-calendar"))?.brokenAt
+      (await findConnectionRow(db, otherId, "google-calendar"))?.brokenAt
     ).toBeNull();
   });
 

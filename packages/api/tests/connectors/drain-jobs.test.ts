@@ -1,7 +1,9 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
+import { eventMember } from "@bmc/db/schema/event-member";
 import { job } from "@bmc/db/schema/job";
 import { call } from "@orpc/server";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobClients } from "../../src/connectors/drain-jobs";
@@ -14,6 +16,7 @@ import { linkEventSheet } from "../../src/connectors/google-sheets/service";
 import type { ExcelClient } from "../../src/connectors/microsoft-excel/client";
 import { linkEventWorkbook } from "../../src/connectors/microsoft-excel/service";
 import type { OutlookClient } from "../../src/connectors/outlook-calendar/client";
+import { linkEventOutlook } from "../../src/connectors/outlook-calendar/service";
 import type { VideoCallClient } from "../../src/connectors/video/client";
 import { linkEventVideo } from "../../src/connectors/video/video.service";
 import type { Email, EmailSender } from "../../src/emails/email";
@@ -22,7 +25,9 @@ import {
   acceptMeeting,
   sendMeetings,
 } from "../../src/services/meeting-status.service";
+import type { TestUser } from "../helpers/db";
 import {
+  contextFor,
   createTestDb,
   createUser,
   findJob,
@@ -502,6 +507,115 @@ describe("drainJobs", () => {
       );
       expect(await jobsLeft()).toEqual([]);
     });
+
+    it.each<{
+      end: (bob: TestUser) => Promise<unknown>;
+      name: string;
+    }>([
+      {
+        name: "is removed",
+        end: async (bob) =>
+          await call(
+            appRouter.eventMember.remove,
+            { eventId: setUp.eventId, memberId: setUp.host.id },
+            { context: contextFor(db, bob) }
+          ),
+      },
+      {
+        name: "is made a host",
+        end: async (bob) =>
+          await call(
+            appRouter.eventMember.setRole,
+            {
+              eventId: setUp.eventId,
+              memberId: setUp.host.id,
+              role: "host",
+            },
+            { context: contextFor(db, bob) }
+          ),
+      },
+      {
+        name: "was removed before connections went too",
+        end: async () =>
+          await db
+            .update(eventMember)
+            .set({ status: "removed" })
+            .where(eq(eventMember.id, setUp.host.id)),
+      },
+    ])(
+      "sends nothing more of the event through an organiser's logins once she $name",
+      async ({ end }) => {
+        const { eventId, techId } = setUp;
+        const bob = await createUser(db, "bob");
+        await insertMember(db, {
+          eventId,
+          user: bob,
+          role: "organiser",
+          status: "active",
+        });
+        await linkEventVideo(db, { ...request(), kind: "google-meet" });
+        await linkEventCalendar(db, request());
+        await linkEventOutlook(db, request());
+        await linkEventSheet(db, request());
+        await linkEventWorkbook(db, request());
+        await clearQueue();
+        for (const one of [
+          { kind: "video.create", payload: { eventId, meetingId } },
+          {
+            kind: "calendar.upsert",
+            payload: { alone: true, eventId, meetingId },
+          },
+          {
+            kind: "outlook.upsert",
+            payload: { alone: true, eventId, meetingId },
+          },
+          { kind: "sheet.sync", payload: { eventId } },
+          { kind: "excel.sync", payload: { eventId } },
+          // Names the login itself, so the entry still comes off.
+          {
+            kind: "calendar.cancel",
+            payload: { accountId: googleAccountId, meetingId: "mtg_gone" },
+          },
+          {
+            kind: "outlook.cancel",
+            payload: { accountId: microsoftAccountId, eventId: "AAMk-9" },
+          },
+        ] as const) {
+          // biome-ignore lint/performance/noAwaitInLoops: queued in this order.
+          await insertJob(db, one);
+        }
+
+        await end(bob);
+        // A later change, which would queue a sync of a sheet still connected.
+        await call(
+          appRouter.team.update,
+          { eventId, teamId: techId, name: "Engineering" },
+          { context: contextFor(db, bob) }
+        );
+        await drainJobs(db, clients, { maxMs: LONG_MS, paceMs: 0 });
+
+        const { calendar, excel, outlook, sheets, video } = clients;
+        const called = Object.entries({
+          "calendar.upsert": calendar.upsert,
+          "excel.create": excel.create,
+          "excel.write": excel.write,
+          "meet.create": video["google-meet"].create,
+          "outlook.upsert": outlook.upsert,
+          "sheets.create": sheets.create,
+          "sheets.write": sheets.write,
+        }).flatMap(([name, fake]) => (fake.mock.calls.length > 0 ? name : []));
+        expect(called).toEqual([]);
+        expect(calendar.remove).toHaveBeenCalledExactlyOnceWith(
+          { id: googleAccountId, userId: setUp.alice.id },
+          calendarEventIdFor("mtg_gone")
+        );
+        expect(outlook.remove).toHaveBeenCalledExactlyOnceWith(
+          { id: microsoftAccountId, userId: setUp.alice.id },
+          "AAMk-9"
+        );
+        expect(await jobsLeft()).toEqual([]);
+      }
+    );
 
     it("ends when only jobs held back by a running one are left", async () => {
       const removalOf = (id: string) => ({

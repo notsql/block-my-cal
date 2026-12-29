@@ -13,6 +13,7 @@ import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { memberInvitationEmail } from "../emails/member-invitation";
 import { moduleError } from "../lib/errors";
 import { hashToken, newToken } from "../lib/token";
+import { unlinkUserConnections } from "./connection.service";
 import { eventNotFound, findEventName, lockEvent } from "./event.service";
 import { enqueueEmail } from "./job.service";
 import { countEventTeams } from "./team.service";
@@ -369,6 +370,23 @@ const findCaller = async (
     where: { id: callerId, eventId, status: MemberStatus.Active },
   });
 
+// Called once somebody stops being an organiser, with their row as it was before. Theirs are
+// the only connections this can end: an invited organiser has linked nothing yet.
+const endConnectionsOf = async (
+  db: Database,
+  member: EventMember
+): Promise<void> => {
+  if (
+    member.role !== MemberRole.Organiser ||
+    member.status !== MemberStatus.Active ||
+    member.userId === null
+  ) {
+    return;
+  }
+
+  await unlinkUserConnections(db, member.eventId, member.userId);
+};
+
 const toView = (member: EventMember, teamIds: string[]): MemberView => ({
   id: member.id,
   eventId: member.eventId,
@@ -615,6 +633,7 @@ export const removeMember = async (
     }
 
     await markMemberRemoved(tx, member.id);
+    await endConnectionsOf(tx, member);
   });
 };
 
@@ -666,6 +685,9 @@ export const setMemberRole = async (
         .where(eq(eventMember.id, member.id))
         .returning(),
       listMemberTeamIds(tx, member.id),
+      change.role === MemberRole.Organiser
+        ? undefined
+        : endConnectionsOf(tx, member),
     ]);
 
     if (!row) {

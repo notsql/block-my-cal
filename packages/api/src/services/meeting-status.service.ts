@@ -19,6 +19,7 @@ import {
   calendarsOf,
   enqueueCalendarSync,
   listConnectionLinks,
+  listLinkedAccounts,
 } from "./connection.service";
 import {
   deleteEvent,
@@ -448,17 +449,17 @@ export const deleteEventAndMeetings = async (
   request: { eventId: string; now: Date; replyTo: string }
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    const [event, meetings, connections, onOutlook] = await Promise.all([
+    const [event, meetings, accounts, onOutlook] = await Promise.all([
       findLockedEvent(tx, request.eventId),
       listMeetings(tx, request.eventId, {
         status: MeetingStatus.Sent,
         endsAfter: request.now,
       }),
-      listConnectionLinks(tx, request.eventId),
+      listLinkedAccounts(tx, request.eventId),
       listOutlookEventIds(tx, request.eventId, request.now),
     ]);
     const accountOf = (kind: ConnectorKind): string | null =>
-      connections.find((link) => link.kind === kind)?.accountId ?? null;
+      accounts.find((link) => link.kind === kind)?.accountId ?? null;
     const told = meetings.flatMap((found) =>
       [...found.guests, ...found.hosts].map(({ email }) => ({
         ...meetingCancelledEmail({

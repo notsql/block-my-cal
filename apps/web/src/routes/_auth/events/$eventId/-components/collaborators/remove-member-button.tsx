@@ -27,13 +27,13 @@ const COPY = {
   you: {
     title: "Leave this event?",
     description:
-      "You will lose access to this event. Meetings you are on are fixed or flagged for the organisers.",
+      "You will lose access to this event. Meetings you are on are fixed or flagged for the organisers. Calendars, spreadsheets and video calls you connected stop.",
     action: "Leave event",
   },
   other: {
     title: "",
     description:
-      "They lose access to this event. Meetings they are on are fixed or flagged for you.",
+      "They lose access to this event. Meetings they are on are fixed or flagged for you. Calendars, spreadsheets and video calls they connected stop.",
     action: "Remove",
   },
 } as const;

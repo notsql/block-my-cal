@@ -43,7 +43,7 @@ describe("guest controller", () => {
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
 
-    it("lists the event's guests for a member", async () => {
+    it("lists the event's guests for an organiser", async () => {
       await submitAs(db, {
         slug,
         email: "gina@example.com",

@@ -22,12 +22,16 @@ import {
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
+  createUser,
   eventSettings,
+  insertAccount,
   insertBlock,
   insertCalendarEvent,
+  insertConnection,
   insertEvent,
   insertGuest,
   insertMeeting,
+  insertMember,
   insertTeam,
   WEB_URL,
 } from "../helpers/db";
@@ -1144,6 +1148,46 @@ describe("guest booking service", () => {
 
       expect((await getBooking(db, guest.id)).meeting).toMatchObject({
         meetUrl: "https://meet.google.com/abc-defg-hij",
+        onOrganiserCalendar: true,
+      });
+    });
+
+    it("ignores a calendar linked by somebody no longer an organiser", async () => {
+      await setUp();
+      const olive = await createUser(db, "olive");
+      await insertMember(db, {
+        eventId,
+        user: olive,
+        role: "organiser",
+        status: "removed",
+      });
+      const hers = await insertAccount(db, {
+        providerId: "microsoft",
+        scope: "Calendars.ReadWrite",
+        user: olive,
+      });
+      await insertConnection(db, {
+        accountId: hers.id,
+        eventId,
+        kind: "outlook-calendar",
+      });
+      const guest = await insertGuest(db, { eventId, status: "accepted" });
+      const sent = await insertMeeting(db, {
+        eventId,
+        startsAt: "2027-01-11T01:00:00Z",
+        endsAt: "2027-01-11T01:30:00Z",
+        status: "sent",
+        hosts: [host],
+        guestIds: [guest.id],
+      });
+      await insertCalendarEvent(db, {
+        meetingId: sent.id,
+        kind: "google-calendar",
+        eventId: "abc123",
+      });
+
+      // As with no calendar linked: the invite already sent still stands.
+      expect((await getBooking(db, guest.id)).meeting).toMatchObject({
         onOrganiserCalendar: true,
       });
     });

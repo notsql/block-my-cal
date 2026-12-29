@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Organisers** run a recruitment event: one round or booking campaign. Often student society committee members; later university offices, graduate recruiters and small organisations without an ATS. They set the event up, watch who has booked, and send drafted meetings. Mostly on a laptop.
-- **Hosts** sit on interview panels. Often volunteers who log in for a week or so a year. They mark their availability, join teams, and see the meetings they are on. Hosts have the same powers as organisers except deleting the event.
+- **Hosts** sit on interview panels. Often volunteers who log in for a week or so a year. They mark their availability, join teams, and see the meetings they are on. Hosts can also edit general settings, teams and the form, open and close bookings, and invite or remove other hosts. Only organisers manage guests, meetings, rooms and connectors, change roles or delete the event.
 - **Guests** are applicants from outside, with no account. They open one public or invite-only link, pick their teams and every slot they can make, then accept the meeting they are sent. Often on a phone, and often seeing the product for the first time.
 
 ## Product Purpose
@@ -25,7 +25,7 @@ Panels form from team pools: each team has a minimum and maximum number of hosts
 ## Operating Context
 
 - An event has teams, hosts, rooms, availability blocks (dated ranges, no weekly recurrence), guests and meetings.
-- Meetings move through draft, sent, accepted and cancelled. The assigner writes drafts (immediately as each guest submits, or in bulk after a deadline); an organiser or host reviews and sends them, one or many at a time; the guest accepts.
+- Meetings move through draft, sent, accepted and cancelled. The assigner writes drafts (immediately as each guest submits, or in bulk after a deadline); an organiser reviews and sends them, one or many at a time; the guest accepts.
 - Meetings that lose a host or room are flagged "needs attention" when auto-reassign is off or no repair exists.
 - One time zone per event, chosen by the organiser and named wherever times appear.
 - Email is the only notification channel; Google Calendar and Meet come in a later phase.

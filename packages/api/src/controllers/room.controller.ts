@@ -1,7 +1,7 @@
 import { roomNameSchema } from "@bmc/models/room";
 import { z } from "zod";
 
-import { eventProcedure, syncsEventSheet } from "../index";
+import { eventProcedure, organiserProcedure, syncsEventSheet } from "../index";
 import { idSchema } from "../lib/id";
 import {
   createRoom,
@@ -23,7 +23,7 @@ export const roomController = {
     .handler(
       async ({ context }) => await listRooms(context.db, context.member.eventId)
     ),
-  create: eventProcedure
+  create: organiserProcedure
     .input(eventIdInput.extend(roomNameSchema.shape))
     .handler(
       async ({ context, input }) =>
@@ -32,7 +32,7 @@ export const roomController = {
           name: input.name,
         })
     ),
-  update: eventProcedure
+  update: organiserProcedure
     .use(syncsEventSheet)
     .input(roomInput.extend(roomNameSchema.shape))
     .handler(
@@ -43,7 +43,7 @@ export const roomController = {
           name: input.name,
         })
     ),
-  delete: eventProcedure
+  delete: organiserProcedure
     .use(syncsEventSheet)
     .input(roomInput)
     .handler(async ({ context, input }) => {

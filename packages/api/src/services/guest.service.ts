@@ -135,13 +135,35 @@ export const listGuestEmails = async (
   return new Map(guests.map(({ id, email }) => [id, email]));
 };
 
+export interface GuestFilter {
+  // Only guests on a meeting this member hosts that is not cancelled.
+  hostMemberId?: string;
+}
+
+// For a relational query's `where` on a guest's meetings.
+const onMeetingOf = ({ hostMemberId }: GuestFilter) =>
+  hostMemberId
+    ? {
+        meeting: {
+          status: { ne: MeetingStatus.Cancelled },
+          meetingHosts: { memberId: hostMemberId },
+        },
+      }
+    : EmptyFilter;
+
 export const findEventGuest = async (
   db: Database,
   eventId: string,
-  guestId: string
+  guestId: string,
+  filter: GuestFilter = {}
 ): Promise<Guest | undefined> =>
   await db.query.guest.findFirst({
-    where: { id: guestId, eventId, ...notDraft },
+    where: {
+      id: guestId,
+      eventId,
+      ...notDraft,
+      meetingGuests: onMeetingOf(filter),
+    },
   });
 
 export const hasGuestWithEmail = async (
@@ -172,10 +194,11 @@ export const findGuestWithEvent = async (
 
 export const listGuests = async (
   db: Database,
-  eventId: string
+  eventId: string,
+  filter: GuestFilter = {}
 ): Promise<GuestView[]> => {
   const guests = await db.query.guest.findMany({
-    where: { eventId, ...notDraft },
+    where: { eventId, ...notDraft, meetingGuests: onMeetingOf(filter) },
     columns: {
       id: true,
       eventId: true,

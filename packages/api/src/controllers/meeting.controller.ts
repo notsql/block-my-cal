@@ -18,7 +18,7 @@ const eventIdInput = z.object({ eventId: idSchema("evt") });
 const meetingInput = eventIdInput.extend({ meetingId: idSchema("mtg") });
 
 export const meetingController = {
-  list: eventProcedure
+  list: organiserProcedure
     .input(eventIdInput)
     .handler(
       async ({ context }) =>
@@ -60,7 +60,7 @@ export const meetingController = {
           webUrl: context.webUrl,
         })
     ),
-  send: eventProcedure
+  send: organiserProcedure
     .use(syncsEventSheet)
     .input(
       eventIdInput.extend({
@@ -80,7 +80,7 @@ export const meetingController = {
           webUrl: context.webUrl,
         })
     ),
-  cancel: eventProcedure
+  cancel: organiserProcedure
     .use(syncsEventSheet)
     .input(meetingInput)
     .handler(
@@ -91,7 +91,7 @@ export const meetingController = {
           replyToId: context.member.id,
         })
     ),
-  release: eventProcedure
+  release: organiserProcedure
     .use(syncsEventSheet)
     .input(meetingInput.extend({ guestId: idSchema("gst") }))
     .handler(async ({ context, input }) => {

@@ -1,4 +1,5 @@
 import type { Database } from "@bmc/db";
+import { eventMember } from "@bmc/db/schema/event-member";
 import { BATCH_PATH, BATCHED_READS } from "@bmc/models/batch";
 import { RPCHandler } from "@orpc/server/fetch";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -144,6 +145,25 @@ describe("batchedReads", () => {
         }))
         .sort((a, b) => a.index - b.index)
     ).toEqual(separate);
+  });
+
+  it("answers a host's batch, refusing only the reads kept for organisers", async () => {
+    await db.update(eventMember).set({ role: "host" });
+
+    const response = await send(
+      batchOf([
+        callTo("meeting/list", { eventId }),
+        callTo("meetingEdit/options", { eventId }),
+        callTo("team/list", { eventId }),
+      ])
+    );
+    const answers = (await response.json()) as Answer[];
+
+    expect(
+      answers
+        .toSorted((a, b) => a.index - b.index)
+        .map(({ status = response.status }) => status)
+    ).toEqual([403, 403, 200]);
   });
 
   it.each([

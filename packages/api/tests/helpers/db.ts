@@ -24,7 +24,7 @@ import type { Room } from "@bmc/db/schema/room";
 import { room } from "@bmc/db/schema/room";
 import type { Team } from "@bmc/db/schema/team";
 import { team } from "@bmc/db/schema/team";
-import type { ConnectorKind } from "@bmc/models/connector";
+import type { ConnectorKind, ConnectorSettings } from "@bmc/models/connector";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -106,7 +106,12 @@ export const insertAccount = async (
 // An event's connection through a login, as if already linked.
 export const insertConnection = async (
   db: Database,
-  values: { accountId: string; eventId: string; kind: ConnectorKind }
+  values: {
+    accountId: string;
+    eventId: string;
+    kind: ConnectorKind;
+    settings?: ConnectorSettings[ConnectorKind];
+  }
 ): Promise<void> => {
   await db.insert(eventConnection).values(values);
 };

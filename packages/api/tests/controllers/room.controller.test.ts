@@ -25,13 +25,13 @@ describe("room controller", () => {
     await insertMember(db, {
       eventId,
       user: alice,
-      role: "host",
+      role: "organiser",
       status: "active",
     });
   });
 
   describe("create", () => {
-    it("lets a host create a room, trimming the name", async () => {
+    it("lets an organiser create a room, trimming the name", async () => {
       const created = await call(
         appRouter.room.create,
         { eventId, name: " Room A " },

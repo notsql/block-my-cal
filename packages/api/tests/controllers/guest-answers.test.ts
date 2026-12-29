@@ -917,24 +917,13 @@ describe("a guest's answers", () => {
       ]);
     });
 
-    it("is open to hosts, and hidden from anyone not on the event", async () => {
-      const [bob, carol] = [
-        await createUser(db, "bob"),
-        await createUser(db, "carol"),
-      ];
-      await insertMember(db, {
-        eventId,
-        user: bob,
-        role: "host",
-        status: "active",
-      });
+    it("is hidden from anyone not on the event", async () => {
+      const carol = await createUser(db, "carol");
       await submit();
-      const guestId = await onlyGuestId();
 
-      expect(await answersOf(guestId, bob)).toEqual([]);
-      await expect(answersOf(guestId, carol)).rejects.toMatchObject({
-        code: "NOT_FOUND",
-      });
+      await expect(answersOf(await onlyGuestId(), carol)).rejects.toMatchObject(
+        { code: "NOT_FOUND" }
+      );
     });
 
     it("refuses a guest of another event", async () => {

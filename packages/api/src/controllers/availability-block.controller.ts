@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { eventProcedure, syncsEventSheet } from "../index";
+import { eventProcedure, guardsOwner, syncsEventSheet } from "../index";
 import { idSchema } from "../lib/id";
 import { listBlocks } from "../services/availability-block.service";
 import { setBlocksWithRepairs } from "../services/meeting-repair.service";
@@ -33,6 +33,7 @@ export const availabilityBlockController = {
   set: eventProcedure
     .use(syncsEventSheet)
     .input(ownerInput.extend({ blocks: z.array(blockSchema).max(MAX_BLOCKS) }))
+    .use(guardsOwner)
     .handler(
       async ({ context, input }) =>
         await setBlocksWithRepairs(context.db, {

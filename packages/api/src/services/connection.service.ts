@@ -1,13 +1,16 @@
 import type { Database } from "@bmc/db";
+import { account } from "@bmc/db/schema/auth";
 import { event } from "@bmc/db/schema/event";
 import type { EventConnection } from "@bmc/db/schema/event-connection";
 import { eventConnection } from "@bmc/db/schema/event-connection";
+import { eventMember } from "@bmc/db/schema/event-member";
 import type { ConnectionView, ConnectorSettings } from "@bmc/models/connector";
 import { ConnectorKind, connectors } from "@bmc/models/connector";
+import { MemberRole, MemberStatus } from "@bmc/models/event-member";
 import { JobKind } from "@bmc/models/job";
 import { VideoProvider } from "@bmc/models/video";
-import type { SQL } from "drizzle-orm";
-import { and, eq, exists, isNotNull, not, or } from "drizzle-orm";
+import type { AnyColumn, SQL } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, not, or, sql } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import { findAccountEmail, findLinkedAccount } from "./account.service";
@@ -37,12 +40,30 @@ type LinkRequest = {
   };
 }[ConnectorKind];
 
+// True for a connection whose login belongs to a current organiser of its event. Any other,
+// left by somebody who has since stopped being one, counts as not connected. Raw SQL, as it
+// also filters connections nested in a relational query, where the event is not known.
+const runsThroughOrganiser = (t: {
+  accountId: AnyColumn;
+  eventId: AnyColumn;
+}): SQL =>
+  sql`exists (
+    select 1 from ${account}
+    inner join ${eventMember} on ${eventMember.userId} = ${account.userId}
+    where ${account.id} = ${t.accountId}
+      and ${eventMember.eventId} = ${t.eventId}
+      and ${eventMember.role} = ${MemberRole.Organiser}
+      and ${eventMember.status} = ${MemberStatus.Active}
+  )`;
+
 export const findConnectionRow = async (
   db: Database,
   eventId: string,
   kind: ConnectorKind
 ): Promise<EventConnection | undefined> =>
-  await db.query.eventConnection.findFirst({ where: { eventId, kind } });
+  await db.query.eventConnection.findFirst({
+    where: { eventId, kind, RAW: runsThroughOrganiser },
+  });
 
 export type CalendarKind =
   typeof ConnectorKind.GoogleCalendar | typeof ConnectorKind.OutlookCalendar;
@@ -64,7 +85,7 @@ export type ConnectionLink = Pick<
 // The event's calendars, for a relational query's `where` and `orderBy`: the one linked first
 // leads, and it alone invites people. Relinking keeps its place, so invites never move.
 export const calendarLinksQuery = {
-  where: { kind: { in: CALENDAR_KINDS } },
+  where: { kind: { in: CALENDAR_KINDS }, RAW: runsThroughOrganiser },
   columns: { brokenAt: true, kind: true },
   orderBy: { createdAt: "asc", id: "asc" },
 } as const;
@@ -75,9 +96,19 @@ export const listConnectionLinks = async (
   eventId: string
 ): Promise<ConnectionLink[]> =>
   await db.query.eventConnection.findMany({
-    where: { eventId },
+    where: { eventId, RAW: runsThroughOrganiser },
     columns: { accountId: true, brokenAt: true, kind: true },
     orderBy: calendarLinksQuery.orderBy,
+  });
+
+// Those left by former organisers too, for taking a deleted event off the calendars it is on.
+export const listLinkedAccounts = async (
+  db: Database,
+  eventId: string
+): Promise<Pick<ConnectionLink, "accountId" | "kind">[]> =>
+  await db.query.eventConnection.findMany({
+    where: { eventId },
+    columns: { accountId: true, kind: true },
   });
 
 // The first of these is the one that invites people.
@@ -119,7 +150,7 @@ export const listConnections = async (
   eventId: string
 ): Promise<ConnectionView[]> => {
   const rows = await db.query.eventConnection.findMany({
-    where: { eventId },
+    where: { eventId, RAW: runsThroughOrganiser },
     orderBy: { kind: "asc" },
   });
 
@@ -132,12 +163,14 @@ export const listConnections = async (
 
 // Runs through the caller's own login, which must have granted the connector's scope.
 // Linking again replaces the event's link of that kind and clears any refusal.
+// One left by a former organiser goes first, so that this one is new and takes no earlier
+// place among the calendars.
 export const linkConnection = async (
   db: Database,
   request: LinkRequest
 ): Promise<void> => {
   const definition = connectors[request.kind];
-  const [account, found] = await Promise.all([
+  const [login, found] = await Promise.all([
     findLinkedAccount(db, request.userId, definition),
     findEventName(db, request.eventId),
   ]);
@@ -146,7 +179,7 @@ export const linkConnection = async (
     throw eventNotFound();
   }
 
-  if (!account) {
+  if (!login) {
     throw moduleError(
       MODULE,
       "BAD_REQUEST",
@@ -156,18 +189,30 @@ export const linkConnection = async (
 
   const settings = definition.settings.parse(request.settings);
 
-  await db
-    .insert(eventConnection)
-    .values({
-      eventId: request.eventId,
-      kind: request.kind,
-      accountId: account.id,
-      settings,
-    })
-    .onConflictDoUpdate({
-      target: [eventConnection.eventId, eventConnection.kind],
-      set: { accountId: account.id, settings, brokenAt: null },
-    });
+  // Sent together: the insert runs after the delete on the same connection.
+  await Promise.all([
+    db
+      .delete(eventConnection)
+      .where(
+        and(
+          eq(eventConnection.eventId, request.eventId),
+          eq(eventConnection.kind, request.kind),
+          not(runsThroughOrganiser(eventConnection))
+        )
+      ),
+    db
+      .insert(eventConnection)
+      .values({
+        eventId: request.eventId,
+        kind: request.kind,
+        accountId: login.id,
+        settings,
+      })
+      .onConflictDoUpdate({
+        target: [eventConnection.eventId, eventConnection.kind],
+        set: { accountId: login.id, settings, brokenAt: null },
+      }),
+  ]);
 };
 
 // The service keeps what was already written to it; bmc just stops writing.
@@ -180,6 +225,29 @@ export const unlinkConnection = async (
     .delete(eventConnection)
     .where(
       and(eq(eventConnection.eventId, eventId), eq(eventConnection.kind, kind))
+    );
+};
+
+// Everything the event has linked through any of this person's logins, for when they stop
+// being an organiser of it. The logins themselves stay.
+export const unlinkUserConnections = async (
+  db: Database,
+  eventId: string,
+  userId: string
+): Promise<void> => {
+  await db
+    .delete(eventConnection)
+    .where(
+      and(
+        eq(eventConnection.eventId, eventId),
+        inArray(
+          eventConnection.accountId,
+          db
+            .select({ id: account.id })
+            .from(account)
+            .where(eq(account.userId, userId))
+        )
+      )
     );
 };
 
@@ -241,7 +309,8 @@ export const hasConnection = (
       .where(
         and(
           eq(eventConnection.eventId, eventId),
-          eq(eventConnection.kind, kind)
+          eq(eventConnection.kind, kind),
+          runsThroughOrganiser(eventConnection)
         )
       )
   );
@@ -256,6 +325,7 @@ const hasVideoConnection = (db: Database, eventId: string): SQL =>
       .where(
         and(
           eq(eventConnection.eventId, eventId),
+          runsThroughOrganiser(eventConnection),
           or(
             and(
               eq(eventConnection.kind, ConnectorKind.GoogleMeet),

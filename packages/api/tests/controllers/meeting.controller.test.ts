@@ -85,7 +85,7 @@ describe("meeting controller", () => {
     expect(bobMine).toEqual([]);
   });
 
-  it("lets a host send, cancel and release, recording who sent", async () => {
+  it("lets an organiser send, cancel and release, recording who sent", async () => {
     const context = { context: contextFor(db, alice) };
 
     const [sent] = await call(

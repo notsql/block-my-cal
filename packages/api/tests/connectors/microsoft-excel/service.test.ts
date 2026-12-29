@@ -22,6 +22,7 @@ import {
   idTokenWith,
   insertAccount,
   insertJob,
+  insertMember,
 } from "../../helpers/db";
 import type { BookableEvent } from "../../helpers/guest";
 import { setUpBookableEvent, slot, submitAs } from "../../helpers/guest";
@@ -111,6 +112,12 @@ describe("excel service", () => {
 
     it("takes a personal Microsoft account", async () => {
       const dan = await createUser(db, "dan");
+      await insertMember(db, {
+        eventId,
+        user: dan,
+        role: "organiser",
+        status: "active",
+      });
       const personal = await insertAccount(db, {
         providerId: "microsoft",
         scope: "Files.ReadWrite",
