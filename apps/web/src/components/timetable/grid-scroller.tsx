@@ -39,10 +39,16 @@ export const GridScroller = ({
   // The grid's own, so the pinned copy lines up with it.
   widths: ColumnWidths;
 }) => {
-  const { edges, firstShown, grid, headings, onScroll, showDay } = useShownDays(
-    days,
-    opensAt
-  );
+  const {
+    edges,
+    firstShown,
+    grid,
+    headings,
+    hold,
+    onScroll,
+    release,
+    showDay,
+  } = useShownDays(days, opensAt);
   const pinned = useRef<HTMLDivElement>(null);
   // Swipes are for phones, the only place the pinned days show.
   const swipeable = () => {
@@ -55,10 +61,18 @@ export const GridScroller = ({
 
     return edges();
   };
+  const swipeTo = (showDays: (() => void) | undefined) => () => {
+    if (showDays === undefined) {
+      return;
+    }
+
+    hold();
+    showDays();
+  };
   const swipe = useSwipe({
     firstDay: days[0],
-    onLeft: onNextDays,
-    onRight: onPreviousDays,
+    onLeft: swipeTo(onNextDays),
+    onRight: swipeTo(onPreviousDays),
     swipeable,
   });
   const overflows = daysOverflow(days);
@@ -125,6 +139,10 @@ export const GridScroller = ({
         onScroll={onScroll}
         ref={grid}
         {...swipe}
+        onTouchStart={(event) => {
+          release();
+          swipe.onTouchStart(event);
+        }}
       >
         {children}
       </div>

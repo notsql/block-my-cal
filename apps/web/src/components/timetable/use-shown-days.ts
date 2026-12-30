@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { DAYS_ON_SCREEN } from "./grid-columns";
 
 // Snapping can rest a fraction of a pixel short of the end.
 const EDGE_PX = 2;
+// With no scrolling for this long, a swipe's momentum has run out.
+const QUIET_MS = 150;
 
 const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === "function" &&
@@ -13,6 +15,8 @@ const prefersReducedMotion = (): boolean =>
 export const useShownDays = (days: string[], opensAt: number) => {
   const grid = useRef<HTMLDivElement>(null);
   const headings = useRef<HTMLDivElement>(null);
+  const openedLeft = useRef(0);
+  const holdTimer = useRef<number | undefined>(undefined);
   const [firstDay] = days;
   const lastStart = Math.max(days.length - DAYS_ON_SCREEN, 0);
   const opening = Math.min(opensAt, lastStart);
@@ -24,6 +28,20 @@ export const useShownDays = (days: string[], opensAt: number) => {
     setOpenedDay(firstDay);
     setFirstShown(opening);
   }
+
+  const release = () => {
+    window.clearTimeout(holdTimer.current);
+    holdTimer.current = undefined;
+  };
+
+  // Keeps the days where they open until scrolling goes quiet: a swipe's momentum outlasts
+  // the days it began on, and would carry the new ones away.
+  const hold = () => {
+    release();
+    holdTimer.current = window.setTimeout(release, QUIET_MS);
+  };
+
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
   // How far the grid scrolls to move on by one day.
   const dayStep = (scroller: HTMLDivElement): number =>
@@ -43,12 +61,23 @@ export const useShownDays = (days: string[], opensAt: number) => {
     grid.current.scrollLeft = opensAtEnd
       ? grid.current.scrollWidth
       : opensAt * dayStep(grid.current);
-    headings.current.scrollLeft = grid.current.scrollLeft;
+    // Read back, as browsers round it.
+    openedLeft.current = grid.current.scrollLeft;
+    headings.current.scrollLeft = openedLeft.current;
   }, [firstDay, opensAt]);
 
   const onScroll = () => {
     if (grid.current === null) {
       return;
+    }
+
+    if (holdTimer.current !== undefined) {
+      hold();
+
+      // Putting it back scrolls too, so a rounding difference must not count as moved.
+      if (Math.abs(grid.current.scrollLeft - openedLeft.current) > EDGE_PX) {
+        grid.current.scrollLeft = openedLeft.current;
+      }
     }
 
     const { scrollLeft } = grid.current;
@@ -70,6 +99,7 @@ export const useShownDays = (days: string[], opensAt: number) => {
       return;
     }
 
+    release();
     grid.current.scrollTo({
       behavior: prefersReducedMotion() ? "instant" : "smooth",
       left: Math.min(index, lastStart) * dayStep(grid.current),
@@ -90,5 +120,14 @@ export const useShownDays = (days: string[], opensAt: number) => {
     };
   };
 
-  return { edges, firstShown, grid, headings, onScroll, showDay };
+  return {
+    edges,
+    firstShown,
+    grid,
+    headings,
+    hold,
+    onScroll,
+    release,
+    showDay,
+  };
 };

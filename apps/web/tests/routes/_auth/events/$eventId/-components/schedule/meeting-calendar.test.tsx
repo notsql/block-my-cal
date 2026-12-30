@@ -16,6 +16,7 @@ import { stubPhone } from "../../../../../../stub-phone";
 import {
   comeToRest,
   fakeSidewaysScroll,
+  scrollByFinger,
   scrollSideways,
   slidePages,
   swipe,
@@ -829,17 +830,29 @@ describe("MeetingCalendar", () => {
       });
 
       it.each([
-        { how: "the arrow", move: () => press("Next days") },
-        { how: "a swipe", move: () => swipeGrid(LEFT) },
-        { how: "the week row", move: () => slideWeekRow(1) },
+        {
+          how: "the arrow",
+          scroll: scrollSideways,
+          move: () => press("Next days"),
+        },
+        {
+          how: "a swipe",
+          scroll: scrollByFinger,
+          move: () => swipeGrid(LEFT),
+        },
+        {
+          how: "the week row",
+          scroll: scrollSideways,
+          move: () => slideWeekRow(1),
+        },
       ])(
         "opens each later week at its first days with $how",
-        async ({ move }) => {
+        async ({ move, scroll }) => {
           renderCalendar([], event);
           await findGrid();
 
           for (const { first, rowLeft } of WEEKS.slice(1)) {
-            scrollSideways(scroller(), LAST_DAYS);
+            scroll(scroller(), LAST_DAYS);
             move();
 
             expect(daysOnScreen()).toEqual(first);
@@ -853,6 +866,7 @@ describe("MeetingCalendar", () => {
       it.each([
         {
           how: "last days with a swipe",
+          scroll: scrollByFinger,
           move: () => swipeGrid(RIGHT),
           from: 0,
           opensAt: "last" as const,
@@ -860,6 +874,7 @@ describe("MeetingCalendar", () => {
         },
         {
           how: "last days with the week row",
+          scroll: scrollSideways,
           move: () => slideWeekRow(-1),
           from: PART_WAY,
           opensAt: "last" as const,
@@ -867,6 +882,7 @@ describe("MeetingCalendar", () => {
         },
         {
           how: "first days with the arrow",
+          scroll: scrollSideways,
           move: () => press("Previous days"),
           from: PART_WAY,
           opensAt: "first" as const,
@@ -874,14 +890,14 @@ describe("MeetingCalendar", () => {
         },
       ])(
         "opens each earlier week at its $how",
-        async ({ from, left, move, opensAt }) => {
+        async ({ from, left, move, opensAt, scroll }) => {
           vi.setSystemTime(new Date("2027-01-30T04:00:00Z"));
           renderCalendar([], event);
           await findGrid();
           expect(daysOnScreen()).toEqual(["Show Sat 30/01"]);
 
           for (const week of WEEKS.slice(0, -1).reverse()) {
-            scrollSideways(scroller(), from);
+            scroll(scroller(), from);
             move();
 
             expect(daysOnScreen()).toEqual(week[opensAt]);
@@ -891,6 +907,113 @@ describe("MeetingCalendar", () => {
           }
         }
       );
+
+      // A phone goes on scrolling the grid after the finger that opened the week has lifted.
+      describe("with scrolling left over from the swipe", () => {
+        const FRAME_MS = 16;
+        const QUIET_MS = 300;
+        // Longer in all than the quiet moment, though no two are that far apart.
+        const LEFTOVER_SCROLLS = 30;
+        const [firstWeek, secondWeek] = WEEKS;
+
+        const wait = (ms: number) => {
+          act(() => vi.advanceTimersByTime(ms));
+        };
+        const expectShown = (days: string[] | undefined, left: number) => {
+          expect(scroller().scrollLeft).toBe(left);
+          expect(pinnedHeadings().scrollLeft).toBe(left);
+          expect(daysOnScreen()).toEqual(days);
+        };
+        const swipeToSecondWeek = () => {
+          scrollByFinger(scroller(), LAST_DAYS);
+          swipeGrid(LEFT);
+          expect(daysShown()).toEqual(SECOND_WEEK);
+        };
+        const swipeBackToFirstWeek = () => {
+          press("Next days");
+          swipeGrid(RIGHT);
+          expect(daysShown()).toEqual(FIRST_WEEK);
+        };
+        // Each scroll drags the grid further from where the week opened.
+        const expectHeld = (days: string[] | undefined, left: number) => {
+          const away = left === 0 ? 1 : -1;
+
+          for (let scroll = 1; scroll <= LEFTOVER_SCROLLS; scroll += 1) {
+            const drift = (scroll / LEFTOVER_SCROLLS) * LAST_DAYS;
+
+            scrollSideways(scroller(), left + away * drift);
+            wait(FRAME_MS);
+            expectShown(days, left);
+          }
+        };
+
+        beforeEach(async () => {
+          renderCalendar([], event);
+          await findGrid();
+          vi.useFakeTimers({
+            now: new Date("2026-12-28T04:00:00Z"),
+            toFake: [
+              "Date",
+              "performance",
+              "setTimeout",
+              "clearTimeout",
+              "requestAnimationFrame",
+              "cancelAnimationFrame",
+            ],
+          });
+        });
+
+        it("stays at the last days after a swipe back", () => {
+          swipeBackToFirstWeek();
+
+          expectHeld(firstWeek?.last, LAST_DAYS);
+        });
+
+        it("stays at the first days after a swipe forward", () => {
+          swipeToSecondWeek();
+
+          expectHeld(secondWeek?.first, 0);
+        });
+
+        it("follows a new finger at once, and its own scrolling after it lifts", () => {
+          swipeBackToFirstWeek();
+          expectHeld(firstWeek?.last, LAST_DAYS);
+
+          touchDown(scroller());
+          scrollSideways(scroller(), PART_WAY);
+          expectShown(["Show Mon 11/01", "Show Tue 12/01"], PART_WAY);
+
+          touchUp(scroller(), 0);
+          scrollSideways(scroller(), 0);
+          expectShown(firstWeek?.first, 0);
+        });
+
+        it("goes at once to a day tapped in the week row", () => {
+          swipeBackToFirstWeek();
+          expectHeld(firstWeek?.last, LAST_DAYS);
+
+          press("Show Mon 11/01");
+          // The browser scrolls there by degrees.
+          scrollSideways(scroller(), 480);
+          expectShown(["Show Wed 13/01", "Show Thu 14/01"], 480);
+          scrollSideways(scroller(), PART_WAY);
+          expectShown(["Show Mon 11/01", "Show Tue 12/01"], PART_WAY);
+        });
+
+        it("scrolls without a touch once it has gone quiet, or if there was none", () => {
+          swipeBackToFirstWeek();
+          expectHeld(firstWeek?.last, LAST_DAYS);
+
+          wait(QUIET_MS);
+          scrollSideways(scroller(), PART_WAY);
+          expectShown(["Show Mon 11/01", "Show Tue 12/01"], PART_WAY);
+
+          swipeToSecondWeek();
+          wait(QUIET_MS);
+          scrollSideways(scroller(), PART_WAY);
+          expectShown(["Show Mon 18/01", "Show Tue 19/01"], PART_WAY);
+        });
+      });
     });
   });
 });

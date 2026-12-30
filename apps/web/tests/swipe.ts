@@ -137,6 +137,13 @@ export const scrollSideways = (scroller: Element, left: number): void => {
   fireEvent.scroll(scroller);
 };
 
+// Scrolls with a finger on the grid, not far enough across to count as a swipe.
+export const scrollByFinger = (scroller: Element, left: number): void => {
+  touchDown(scroller);
+  scrollSideways(scroller, left);
+  touchUp(scroller, 0);
+};
+
 export const comeToRest = (scroller: Element): void => {
   fireEvent(scroller, new Event("scrollend"));
 };
