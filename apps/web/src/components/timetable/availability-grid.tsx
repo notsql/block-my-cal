@@ -2,13 +2,13 @@ import type { PointerEvent } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useFormat } from "@/components/use-format";
-import { fromZonedClockTime } from "@/lib/zoned-clock-time";
 
 import { BlockHandle } from "./block-handle";
 import { BlockTime } from "./block-time";
 import type { FrameCell, FrameDay, FrameRow } from "./calendar-frame";
 import { CalendarFrame } from "./calendar-frame";
 import { cellRuns } from "./cell-runs";
+import { cellSpans } from "./cell-spans";
 import { DayHeading } from "./day-heading";
 import type { DayStates } from "./day-state";
 import type { CellHandlers } from "./grid-cell";
@@ -19,6 +19,7 @@ import type { Range } from "./ranges";
 import { addRange, intersectRanges, isCovered, removeRange } from "./ranges";
 import { revealCell } from "./reveal-cell";
 import { RowHeading } from "./row-heading";
+import { runTime } from "./run-time";
 import type { Point } from "./use-drag-paint";
 import { useDragPaint } from "./use-drag-paint";
 import { BlockEdge, useResizeBlock } from "./use-resize-block";
@@ -28,7 +29,6 @@ import { useTap } from "./use-tap";
 import { useWideTimetable } from "./use-wide-timetable";
 
 const PAINT_ACTIONS = { clear: "clear all day", fill: "mark all day" };
-const MIN_TIMED_CELL = 30;
 const PICK_ACTIONS = { clear: "clear", fill: "pick all" };
 
 const pointKey = (point: Point): string => `${point.col}:${point.row}`;
@@ -80,13 +80,7 @@ export const AvailabilityGrid = ({
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
   const spans = useMemo(
-    () =>
-      days.map((day) =>
-        rows.map((start) => ({
-          startsAt: fromZonedClockTime(day, start, timeZone),
-          endsAt: fromZonedClockTime(day, start + cell, timeZone),
-        }))
-      ),
+    () => cellSpans({ cell, days, rows, timeZone }),
     [cell, days, rows, timeZone]
   );
   const spanOf = useCallback(
@@ -207,26 +201,13 @@ export const AvailabilityGrid = ({
       return null;
     }
 
-    const startsAt = rows[run.firstRow];
-    const lastStartsAt = rows[run.lastRow];
+    const time = runTime(run, { cell, formatTime, rows });
 
-    if (startsAt === undefined || lastStartsAt === undefined) {
+    if (time === null) {
       return null;
     }
 
-    const oneCell = run.firstRow === run.lastRow;
-
-    // Too short to hold any text.
-    if (oneCell && cell < MIN_TIMED_CELL) {
-      return null;
-    }
-
-    return (
-      <BlockTime
-        oneCell={oneCell}
-        time={`${formatTime(startsAt)} – ${formatTime(lastStartsAt + cell)}`}
-      />
-    );
+    return <BlockTime oneCell={run.firstRow === run.lastRow} time={time} />;
   };
 
   // What a day's heading fills or clears: every offered time on it, or when painting every

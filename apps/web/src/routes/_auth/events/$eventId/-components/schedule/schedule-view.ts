@@ -13,5 +13,6 @@ export const viewSearchSchema = z.object({
 
 type ViewSearch = z.infer<typeof viewSearchSchema>;
 
-// For links between them.
-export const keepView = ({ view }: ViewSearch): ViewSearch => ({ view });
+// For links between them. Other pages have views of their own, which are dropped.
+export const keepView = ({ view }: { view?: unknown }): ViewSearch =>
+  viewSearchSchema.parse({ view });

@@ -28,7 +28,11 @@ export const openApp = (
     });
   }
 
-  render(createElement(RouterProvider, { router }));
+  // The app draws its own <html>. Inside the usual <div>, React would never stop looking for the
+  // root of an event once a popup had opened in the body.
+  render(createElement(RouterProvider, { router }), {
+    container: document as never,
+  });
 
   return { queryClient, router };
 };

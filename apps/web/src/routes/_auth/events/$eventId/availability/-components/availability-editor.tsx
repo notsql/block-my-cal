@@ -9,15 +9,10 @@ import { toast } from "sonner";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
 import { CalendarPanel } from "@/components/timetable/calendar-panel";
 import { CalendarToolbar } from "@/components/timetable/calendar-toolbar";
-import {
-  cellMinutes,
-  DAYS_PER_PAGE,
-  hasNextPage,
-  pageDays,
-  rowStarts,
-} from "@/components/timetable/grid-geometry";
+import { cellMinutes, rowStarts } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 import { sameRanges } from "@/components/timetable/ranges";
+import { useDayPages } from "@/components/timetable/use-day-pages";
 import { useFormat } from "@/components/use-format";
 import { errorMessage } from "@/lib/error-message";
 import { orpc } from "@/utils/orpc";
@@ -56,7 +51,6 @@ export const AvailabilityEditor = ({
   const format = useFormat();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Range[] | null>(null);
-  const [page, setPage] = useState(0);
   const [allHours, setAllHours] = useState(false);
 
   const saved = useQuery(
@@ -85,23 +79,16 @@ export const AvailabilityEditor = ({
   });
 
   const cell = cellMinutes(event.slotMinutes);
-  const daysOn = (at: number): string[] =>
-    pageDays(event.startsOn, event.endsOn, at, DAYS_PER_PAGE);
-  const days = daysOn(page);
-  const hasNext = hasNextPage(
-    event.startsOn,
-    event.endsOn,
-    page,
-    DAYS_PER_PAGE
-  );
-  const hasPrevious = page > 0;
+  const {
+    days,
+    hasNext,
+    hasPrevious,
+    nextDays,
+    previousDays,
+    showNext,
+    showPrevious,
+  } = useDayPages(event);
 
-  const showNext = () => {
-    setPage(page + 1);
-  };
-  const showPrevious = () => {
-    setPage(page - 1);
-  };
   const discard = () => {
     setDraft(null);
   };
@@ -163,11 +150,11 @@ export const AvailabilityEditor = ({
             days={days}
             headerTop="top-23.25 sm:top-0"
             label={label}
-            nextDays={hasNext ? daysOn(page + 1) : undefined}
+            nextDays={nextDays}
             onChange={setDraft}
             onNextDays={hasNext ? showNext : undefined}
             onPreviousDays={hasPrevious ? showPrevious : undefined}
-            previousDays={hasPrevious ? daysOn(page - 1) : undefined}
+            previousDays={previousDays}
             rows={rowStarts(cell, allHours, event)}
             timeZone={event.timeZone}
           />
