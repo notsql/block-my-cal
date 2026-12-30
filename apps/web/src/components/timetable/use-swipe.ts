@@ -12,6 +12,7 @@ interface Swipeable {
 
 interface Track {
   allowed: Swipeable;
+  firstDay: string | undefined;
   // Settled by how the finger set off, so a drag down that wanders sideways is no swipe.
   sideways?: boolean;
   x: number;
@@ -20,10 +21,13 @@ interface Track {
 
 // One finger swiped sideways. `swipeable` says which ways count, asked as the finger lands.
 export const useSwipe = ({
+  firstDay,
   onLeft,
   onRight,
   swipeable,
 }: {
+  // Of the days shown. A swipe that began on other days counts for nothing.
+  firstDay: string | undefined;
   onLeft?: () => void;
   onRight?: () => void;
   swipeable: () => Swipeable;
@@ -49,6 +53,7 @@ export const useSwipe = ({
 
     track.current = {
       allowed: swipeable(),
+      firstDay,
       x: touch.clientX,
       y: touch.clientY,
     };
@@ -73,6 +78,10 @@ export const useSwipe = ({
     forget();
 
     if (from === null || touch === undefined || from.sideways === false) {
+      return;
+    }
+
+    if (from.firstDay !== firstDay) {
       return;
     }
 

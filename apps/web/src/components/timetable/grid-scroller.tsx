@@ -40,7 +40,7 @@ export const GridScroller = ({
   widths: ColumnWidths;
 }) => {
   const { edges, firstShown, grid, headings, onScroll, showDay } = useShownDays(
-    days.length,
+    days,
     opensAt
   );
   const pinned = useRef<HTMLDivElement>(null);
@@ -56,6 +56,7 @@ export const GridScroller = ({
     return edges();
   };
   const swipe = useSwipe({
+    firstDay: days[0],
     onLeft: onNextDays,
     onRight: onPreviousDays,
     swipeable,
@@ -103,7 +104,8 @@ export const GridScroller = ({
                       overflows && widths.phoneDay,
                       col === days.length - 1 && "border-r-grid-line border-r"
                     )}
-                    key={day}
+                    // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
+                    key={col}
                   >
                     {dayHeading(day, col)}
                   </td>

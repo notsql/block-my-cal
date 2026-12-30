@@ -22,10 +22,11 @@ export const CalendarFoot = ({
             <TimeLabel shown time={formatRowTime(time)} />
           )}
         </td>
-        {days.map((day) => (
+        {days.map((_day, col) => (
           <td
             className="border-t-border border-l-grid-line max-sm:last:border-r-grid-line border-t border-l p-0 max-sm:border-b max-sm:last:border-r"
-            key={day}
+            // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
+            key={col}
           />
         ))}
       </tr>

@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MeetingCalendar } from "@/routes/_auth/events/$eventId/-components/schedule/meeting-calendar";
@@ -8,10 +14,13 @@ import { renderWithPreferences } from "../../../../../../render-with-preferences
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../stub-phone";
 import {
+  comeToRest,
   fakeSidewaysScroll,
   scrollSideways,
   slidePages,
   swipe,
+  touchDown,
+  touchUp,
 } from "../../../../../../swipe";
 import { eventFixture } from "../event-fixture";
 import { meetingFixture, teams } from "./meeting-fixture";
@@ -465,6 +474,13 @@ describe("MeetingCalendar", () => {
     const RIGHT = 120;
 
     const dayRow = () => screen.getByRole("group", { name: "Days" });
+    const findScroller = async () =>
+      (await findGrid()).parentElement as HTMLElement;
+    const daysOnScreen = () =>
+      within(dayRow())
+        .getAllByRole("button")
+        .filter((button) => button.getAttribute("aria-current") === "true")
+        .map((button) => button.getAttribute("aria-label"));
     // Any cell of the days shown will do.
     const swipeGrid = (x: number) => {
       const [touched] = screen.getAllByRole("cell").slice(-1);
@@ -573,14 +589,6 @@ describe("MeetingCalendar", () => {
       const LAST_DAYS = 400;
       let layout: ReturnType<typeof fakeSidewaysScroll>;
 
-      const findScroller = async () =>
-        (await findGrid()).parentElement as HTMLElement;
-      const daysOnScreen = () =>
-        within(dayRow())
-          .getAllByRole("button")
-          .filter((button) => button.getAttribute("aria-current") === "true")
-          .map((button) => button.getAttribute("aria-label"));
-
       beforeEach(() => {
         layout = fakeSidewaysScroll(300, 700);
       });
@@ -639,6 +647,250 @@ describe("MeetingCalendar", () => {
         expect(daysOnScreen()).toEqual(["Show Sat 16/01", "Show Sun 17/01"]);
         expect((await findScroller()).scrollLeft).toBe(0);
       });
+    });
+
+    describe("moving to other days", () => {
+      // Three pages of the week row, or seven days with two on screen.
+      const PAGE = 300;
+      const LAST_DAYS = 600;
+      const PART_WAY = 240;
+      // Four weeks, the last of them one day long, so the middle two have weeks either side.
+      const event = eventFixture({ endsOn: "2027-01-30" });
+      const WEEKS = [
+        {
+          first: ["Show Sat 09/01", "Show Sun 10/01"],
+          last: ["Show Thu 14/01", "Show Fri 15/01"],
+          rowLeft: 0,
+        },
+        {
+          first: ["Show Sat 16/01", "Show Sun 17/01"],
+          last: ["Show Thu 21/01", "Show Fri 22/01"],
+          rowLeft: PAGE,
+        },
+        {
+          first: ["Show Sat 23/01", "Show Sun 24/01"],
+          last: ["Show Thu 28/01", "Show Fri 29/01"],
+          rowLeft: PAGE,
+        },
+        {
+          first: ["Show Sat 30/01"],
+          last: ["Show Sat 30/01"],
+          rowLeft: PAGE,
+        },
+      ];
+      const THIRD_WEEK = [
+        "Sat 23",
+        "Sun 24",
+        "Mon 25",
+        "Tue 26",
+        "Wed 27",
+        "Thu 28",
+        "Fri 29",
+      ];
+      let layout: ReturnType<typeof fakeSidewaysScroll>;
+
+      // The copy of the headings that stays on screen, hidden from assistive tech.
+      const pinnedHeadings = () => {
+        const grid = screen.getByRole("table");
+        const copy = screen
+          .getAllByRole("table", { hidden: true })
+          .find((table) => table !== grid);
+
+        return copy?.parentElement as HTMLElement;
+      };
+
+      const scroller = () => screen.getByRole("table").parentElement as Element;
+      // The row reports its rest outside React's own events.
+      const slideWeekRow = (pages: number) => {
+        act(() => slidePages(dayRow(), pages));
+      };
+
+      beforeEach(() => {
+        layout = fakeSidewaysScroll(PAGE, 3 * PAGE);
+      });
+
+      afterEach(() => {
+        layout.restore();
+      });
+
+      // Everything that gives the calendar its height.
+      const timetableParts = () => {
+        const table = within(screen.getByRole("table"));
+
+        return {
+          scroller: [scroller()],
+          table: [screen.getByRole("table")],
+          daysRow: [dayRow()],
+          columnHeadings: table.getAllByRole("columnheader"),
+          rows: table.getAllByRole("row"),
+          rowHeadings: table.getAllByRole("rowheader"),
+          cells: table.getAllByRole("cell"),
+          pinnedCells: within(pinnedHeadings()).getAllByRole("cell", {
+            hidden: true,
+          }),
+        };
+      };
+      type Parts = ReturnType<typeof timetableParts>;
+      // How many of each part in `these` are not among `others`.
+      const missingFrom = (others: Parts, these: Parts) =>
+        Object.fromEntries(
+          Object.entries(these).map(([part, elements]) => {
+            const known = new Set<Element>(Object.values(others).flat());
+
+            return [part, elements.filter((one) => !known.has(one)).length];
+          })
+        );
+      const NONE = {
+        scroller: 0,
+        table: 0,
+        daysRow: 0,
+        columnHeadings: 0,
+        rows: 0,
+        rowHeadings: 0,
+        cells: 0,
+        pinnedCells: 0,
+      };
+
+      // Taking any of it out, even to put the same again in, leaves the page briefly shorter,
+      // which makes a phone jump to the top.
+      it("keeps the same timetable in the page, so it stays where it was scrolled to", async () => {
+        renderCalendar([meetingFixture(), later], event);
+        await findGrid();
+        const opened = timetableParts();
+        const expectSameParts = () => {
+          const now = timetableParts();
+          expect(missingFrom(now, opened)).toEqual(NONE);
+          expect(missingFrom(opened, now)).toEqual(NONE);
+        };
+
+        press("Next days");
+        expect(daysShown()).toEqual(SECOND_WEEK);
+        expectSameParts();
+
+        scrollSideways(scroller(), LAST_DAYS);
+        swipeGrid(LEFT);
+        expect(daysShown()).toEqual(THIRD_WEEK);
+        expectSameParts();
+
+        slideWeekRow(-1);
+        expect(daysShown()).toEqual(SECOND_WEEK);
+        expectSameParts();
+      });
+
+      it("only takes out the columns a shorter week no longer has", async () => {
+        vi.setSystemTime(new Date("2027-01-23T04:00:00Z"));
+        renderCalendar([], event);
+        await findGrid();
+        expect(daysShown()).toEqual(THIRD_WEEK);
+        const full = timetableParts();
+
+        press("Next days");
+        expect(daysShown()).toEqual(["Sat 30"]);
+
+        const short = timetableParts();
+        expect(missingFrom(full, short)).toEqual(NONE);
+        expect(short.rows).toHaveLength(full.rows.length);
+      });
+
+      it("moves one week a slide, however late the row reports its rest", async () => {
+        renderCalendar([], event);
+        await findGrid();
+        vi.useFakeTimers({
+          now: new Date("2026-12-28T04:00:00Z"),
+          toFake: ["Date", "setTimeout", "clearTimeout"],
+        });
+
+        const slideByFinger = (pages: number) => {
+          const row = dayRow();
+
+          touchDown(row);
+          scrollSideways(row, row.scrollLeft + pages * PAGE);
+          touchUp(row, -pages * PAGE);
+          act(() => comeToRest(row));
+        };
+        // The pause after the finger lifts runs out, then the browser reports the rest again.
+        const restLate = () => {
+          act(() => vi.advanceTimersByTime(1000));
+          act(() => comeToRest(dayRow()));
+        };
+
+        for (const { pages, week } of [
+          { pages: 1, week: SECOND_WEEK },
+          { pages: 1, week: THIRD_WEEK },
+          { pages: -1, week: SECOND_WEEK },
+          { pages: -1, week: FIRST_WEEK },
+        ]) {
+          slideByFinger(pages);
+          expect(daysShown()).toEqual(week);
+
+          restLate();
+          expect(daysShown()).toEqual(week);
+        }
+      });
+
+      it.each([
+        { how: "the arrow", move: () => press("Next days") },
+        { how: "a swipe", move: () => swipeGrid(LEFT) },
+        { how: "the week row", move: () => slideWeekRow(1) },
+      ])(
+        "opens each later week at its first days with $how",
+        async ({ move }) => {
+          renderCalendar([], event);
+          await findGrid();
+
+          for (const { first, rowLeft } of WEEKS.slice(1)) {
+            scrollSideways(scroller(), LAST_DAYS);
+            move();
+
+            expect(daysOnScreen()).toEqual(first);
+            expect(scroller().scrollLeft).toBe(0);
+            expect(pinnedHeadings().scrollLeft).toBe(0);
+            expect(dayRow().scrollLeft).toBe(rowLeft);
+          }
+        }
+      );
+
+      it.each([
+        {
+          how: "last days with a swipe",
+          move: () => swipeGrid(RIGHT),
+          from: 0,
+          opensAt: "last" as const,
+          left: LAST_DAYS,
+        },
+        {
+          how: "last days with the week row",
+          move: () => slideWeekRow(-1),
+          from: PART_WAY,
+          opensAt: "last" as const,
+          left: LAST_DAYS,
+        },
+        {
+          how: "first days with the arrow",
+          move: () => press("Previous days"),
+          from: PART_WAY,
+          opensAt: "first" as const,
+          left: 0,
+        },
+      ])(
+        "opens each earlier week at its $how",
+        async ({ from, left, move, opensAt }) => {
+          vi.setSystemTime(new Date("2027-01-30T04:00:00Z"));
+          renderCalendar([], event);
+          await findGrid();
+          expect(daysOnScreen()).toEqual(["Show Sat 30/01"]);
+
+          for (const week of WEEKS.slice(0, -1).reverse()) {
+            scrollSideways(scroller(), from);
+            move();
+
+            expect(daysOnScreen()).toEqual(week[opensAt]);
+            expect(scroller().scrollLeft).toBe(left);
+            expect(pinnedHeadings().scrollLeft).toBe(left);
+            expect(dayRow().scrollLeft).toBe(week.rowLeft);
+          }
+        }
+      );
     });
   });
 });

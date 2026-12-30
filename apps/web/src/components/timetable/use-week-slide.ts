@@ -9,10 +9,13 @@ const hasScrollEnd = (): boolean => "onscrollend" in window;
 // A scroller with this week on one page and its neighbours on the pages either side. It
 // starts on this week, and asks for a neighbour once it comes to rest there.
 export const useWeekSlide = ({
+  firstDay,
   hasPrevious,
   onNext,
   onPrevious,
 }: {
+  // Tells one week from another.
+  firstDay: string | undefined;
   // Whether there is a page before this week's.
   hasPrevious: boolean;
   onNext?: () => void;
@@ -76,10 +79,14 @@ export const useWeekSlide = ({
   useLayoutEffect(() => {
     latest.current = { place, settle };
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a page added or taken away before this week's moves it.
+  // Another week starts afresh: nothing left of the last slide may move it on again, nor a
+  // finger whose lift went unheard, as its element was taken out, hold it still.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another week, or a page added or taken away before this one, moves it.
   useLayoutEffect(() => {
+    window.clearTimeout(restTimer.current);
+    touching.current = false;
     latest.current.place();
-  }, [thisPage]);
+  }, [firstDay, thisPage]);
 
   useEffect(() => {
     const scroller = row.current;

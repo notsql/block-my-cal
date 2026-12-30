@@ -29,6 +29,7 @@ export const WeekRow = ({
   previousDays?: string[];
 }) => {
   const { handlers, row } = useWeekSlide({
+    firstDay: days[0],
     hasPrevious: previousDays !== undefined,
     onNext: onNextDays,
     onPrevious: onPreviousDays,
@@ -52,7 +53,8 @@ export const WeekRow = ({
           <WeekRowDay
             day={day}
             index={index}
-            key={day}
+            // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
+            key={index}
             onShow={onShow}
             pillEnd={index === lastShown}
             pillStart={index === firstShown}

@@ -119,7 +119,7 @@ export const AvailabilityGrid = ({
     spanOf,
   });
   const resize = useResizeBlock({ blocks, onChange: change, spanOf });
-  const tap = useTap();
+  const tap = useTap(days[0]);
   const preview = resize.preview ?? paint.preview;
   const shown =
     offered === undefined ? preview : intersectRanges(preview, offered);

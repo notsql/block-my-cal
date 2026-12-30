@@ -10,11 +10,20 @@ const prefersReducedMotion = (): boolean =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Which days a sideways-scrolling grid has on screen, with its pinned headings kept in step.
-export const useShownDays = (dayCount: number, opensAt: number) => {
+export const useShownDays = (days: string[], opensAt: number) => {
   const grid = useRef<HTMLDivElement>(null);
   const headings = useRef<HTMLDivElement>(null);
-  const lastStart = Math.max(dayCount - DAYS_ON_SCREEN, 0);
-  const [firstShown, setFirstShown] = useState(Math.min(opensAt, lastStart));
+  const [firstDay] = days;
+  const lastStart = Math.max(days.length - DAYS_ON_SCREEN, 0);
+  const opening = Math.min(opensAt, lastStart);
+  const [firstShown, setFirstShown] = useState(opening);
+  const [openedDay, setOpenedDay] = useState(firstDay);
+
+  // Other days start afresh, wherever the last ones were scrolled to.
+  if (openedDay !== firstDay) {
+    setOpenedDay(firstDay);
+    setFirstShown(opening);
+  }
 
   // How far the grid scrolls to move on by one day.
   const dayStep = (scroller: HTMLDivElement): number =>
@@ -22,19 +31,20 @@ export const useShownDays = (dayCount: number, opensAt: number) => {
       ? 0
       : (scroller.scrollWidth - scroller.clientWidth) / lastStart;
 
-  // Before the first paint, so days opened part way never flash up at their start.
+  // Before the first paint, so new days never flash up scrolled to the wrong place.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the opening places the days, not a later change in how many there are.
   useLayoutEffect(() => {
-    if (opensAt === 0 || grid.current === null || headings.current === null) {
+    if (grid.current === null || headings.current === null) {
       return;
     }
 
-    grid.current.scrollLeft =
-      opensAt >= lastStart
-        ? grid.current.scrollWidth
-        : opensAt * dayStep(grid.current);
+    const opensAtEnd = opensAt > 0 && opensAt >= lastStart;
+
+    grid.current.scrollLeft = opensAtEnd
+      ? grid.current.scrollWidth
+      : opensAt * dayStep(grid.current);
     headings.current.scrollLeft = grid.current.scrollLeft;
-  }, [opensAt]);
+  }, [firstDay, opensAt]);
 
   const onScroll = () => {
     if (grid.current === null) {

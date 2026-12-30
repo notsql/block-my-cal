@@ -15,10 +15,11 @@ export const WeekCopy = ({
   dayStates?: DayStates;
 }) => (
   <div aria-hidden="true" className={WEEK_PAGE_CLASS}>
-    {days.map((day) => (
+    {days.map((day, col) => (
       <span
         className={cn(buttonVariants({ variant: "ghost" }), WEEK_DAY_CLASS)}
-        key={day}
+        // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
+        key={col}
       >
         <WeekDayFace day={day} state={dayStates && stateOn(dayStates, day)} />
       </span>

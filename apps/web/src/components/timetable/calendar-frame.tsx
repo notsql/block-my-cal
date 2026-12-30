@@ -110,14 +110,12 @@ export const CalendarFrame = ({
           onPreviousDays();
         };
 
-  // Keyed by its first day, so another week starts afresh rather than scrolled part way.
   return (
     <GridScroller
       dayHeading={pinnedDay}
       dayStates={dayStates}
       days={days}
       headerTop={headerTop}
-      key={days[0]}
       nextDays={nextDays}
       onNextDays={onNextDays}
       onPreviousDays={showPreviousDays}
@@ -148,7 +146,8 @@ export const CalendarFrame = ({
                   headerTop,
                   daysOverflow(days) && widths.phoneDay
                 )}
-                key={day}
+                // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
+                key={col}
                 scope="col"
               >
                 <div className="flex h-8 items-center justify-center max-sm:not-focus-within:sr-only">
@@ -166,10 +165,11 @@ export const CalendarFrame = ({
               It scrolls away, so the pinned headings stay compact. */}
           <tr>
             <td className="h-3 p-0 max-sm:h-2" />
-            {days.map((day) => (
+            {days.map((_day, col) => (
               <td
                 className="border-l-grid-line max-sm:last:border-r-grid-line border-l p-0 max-sm:last:border-r"
-                key={day}
+                // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
+                key={col}
               />
             ))}
           </tr>
@@ -192,7 +192,8 @@ export const CalendarFrame = ({
                   })}
                 </th>
                 {days.map((day, col) => (
-                  <Fragment key={day}>
+                  // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
+                  <Fragment key={col}>
                     {renderCell({
                       col,
                       day,
