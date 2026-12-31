@@ -12,7 +12,7 @@ import {
 
 const AvailabilityPage = () => {
   const { eventId } = Route.useParams();
-  const { member, view = AvailabilityView.Own } = Route.useSearch();
+  const { view = AvailabilityView.Own } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { session } = Route.useRouteContext();
   const event = useQuery(orpc.event.get.queryOptions({ input: { eventId } }));
@@ -30,12 +30,6 @@ const AvailabilityPage = () => {
       search: next === AvailabilityView.Own ? {} : { view: next },
     });
   };
-  const changeMember = (memberId: string) => {
-    navigate({
-      replace: true,
-      search: { member: memberId, view: AvailabilityView.Members },
-    });
-  };
 
   if (event.data === undefined || members.data === undefined) {
     return <AvailabilityOutline />;
@@ -49,9 +43,7 @@ const AvailabilityPage = () => {
     <AvailabilitySection
       event={event.data}
       memberId={own.id}
-      onOtherChange={changeMember}
       onViewChange={changeView}
-      otherId={member}
       others={members.data.filter(({ id }) => id !== own.id)}
       view={view}
     />

@@ -4,27 +4,24 @@ import type { EventDetail } from "../../-components/event-detail";
 import type { Member } from "../../-components/people-types";
 import { AvailabilityEditor } from "./availability-editor";
 import { AvailabilityHeading } from "./availability-heading";
+import { AvailabilityMessage } from "./availability-message";
 import { AvailabilitySheet } from "./availability-sheet";
 import { AvailabilityTabs } from "./availability-tabs";
 import { AvailabilityView, isAvailabilityView } from "./availability-view";
-import { OtherMembers } from "./other-members";
+import { comparisonPeople } from "./comparison-person";
+import { EveryoneAvailability } from "./everyone-availability";
 
 export const AvailabilitySection = ({
   event,
   memberId,
-  onOtherChange,
   onViewChange,
-  otherId,
   others,
   view,
 }: {
   event: EventDetail;
   // The viewer's own.
   memberId: string;
-  onOtherChange: (memberId: string) => void;
   onViewChange: (view: AvailabilityView) => void;
-  // Which of the others was asked for, if any.
-  otherId: string | undefined;
   others: Member[];
   view: AvailabilityView;
 }) => {
@@ -66,12 +63,16 @@ export const AvailabilitySection = ({
             className="flex flex-col"
             value={AvailabilityView.Members}
           >
-            <OtherMembers
-              event={event}
-              memberId={otherId}
-              members={others}
-              onMemberChange={onOtherChange}
-            />
+            {others.length === 0 ? (
+              <AvailabilityMessage>
+                There are no other members yet.
+              </AvailabilityMessage>
+            ) : (
+              <EveryoneAvailability
+                event={event}
+                people={comparisonPeople(memberId, others)}
+              />
+            )}
           </TabsContent>
         </AvailabilitySheet>
       </Tabs>

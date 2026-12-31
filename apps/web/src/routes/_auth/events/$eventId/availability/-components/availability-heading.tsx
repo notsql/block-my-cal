@@ -3,7 +3,7 @@ import { Skeleton } from "@bmc/ui/components/skeleton";
 import { AvailabilityView } from "./availability-view";
 
 const INSTRUCTION = {
-  [AvailabilityView.Members]: "See when others are free.",
+  [AvailabilityView.Members]: "Compare when everyone is free.",
   [AvailabilityView.Own]:
     "Drag across the grid to mark when you're free; drag from a filled cell to clear it.",
 };

@@ -120,6 +120,15 @@
     6 +
     env(safe-area-inset-bottom, 0px)
   );
+  /* A phone's table of everyone's times, which scrolls inside itself: the screen less the event
+     bar, tabs, toolbar and bottom bar. */
+  --spacing-phone-comparison: max(
+    var(--spacing) *
+    64,
+    100svh -
+    var(--spacing) *
+    65
+  );
   --color-grid-line: var(--grid-line);
   --color-selection: var(--selection);
   --color-team-1: var(--team-1);

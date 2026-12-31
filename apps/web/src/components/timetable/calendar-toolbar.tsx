@@ -1,14 +1,17 @@
 import { cn } from "@bmc/ui/lib/utils";
 
+import { useFormat } from "@/components/use-format";
+
 import { monthRange } from "./month-range";
 import { WeekNav } from "./week-nav";
 
-// The top of a calendar: the month its days are in, and the arrows to other days.
+// The top of a calendar: the month its days are in, or its one day, and the arrows to others.
 export const CalendarToolbar = ({
   className,
   days,
   hasNext,
   hasPrevious,
+  isDaily = false,
   onNext,
   onPrevious,
 }: {
@@ -16,9 +19,12 @@ export const CalendarToolbar = ({
   days: string[];
   hasNext: boolean;
   hasPrevious: boolean;
+  // Shows one day at a time, so it is named in full.
+  isDaily?: boolean;
   onNext: () => void;
   onPrevious: () => void;
 }) => {
+  const { formatDayHeading } = useFormat();
   const [firstDay] = days;
   const lastDay = days.at(-1);
 
@@ -30,14 +36,20 @@ export const CalendarToolbar = ({
       )}
     >
       {firstDay && lastDay ? (
-        <p className="text-base font-semibold tracking-tight sm:text-lg">
-          {monthRange(firstDay, lastDay)}
+        <p
+          className={cn(
+            "text-base font-semibold tracking-tight sm:text-lg",
+            isDaily && "tabular-nums"
+          )}
+        >
+          {isDaily ? formatDayHeading(firstDay) : monthRange(firstDay, lastDay)}
         </p>
       ) : null}
       <div className="ml-auto">
         <WeekNav
           hasNext={hasNext}
           hasPrevious={hasPrevious}
+          isDaily={isDaily}
           onNext={onNext}
           onPrevious={onPrevious}
         />

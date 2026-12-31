@@ -1,15 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authClient } from "@/lib/auth-client";
 
 import { api, refusal, resetApi } from "../../../../../api-fake";
-import { click } from "../../../../../click";
+import { isDisabled } from "../../../../../is-disabled";
 import { openApp } from "../../../../../open-app";
-import {
-  openSelect,
-  pickSelectOption,
-} from "../../../../../pick-select-option";
 import { signedInAs } from "../../../../../session-at-navigation";
 import { eventFixture } from "../-components/event-fixture";
 
@@ -29,16 +26,20 @@ vi.mock("@/lib/auth-client", () => ({
 
 const EVENT = eventFixture({ role: "organiser" });
 const ADDRESS = `/events/${EVENT.id}/availability`;
-const NINE = "Sat 09/01, 09:00 to 09:30";
+const EVERYONE = `${ADDRESS}?view=members`;
 const TEN = "Sat 09/01, 10:00 to 10:30";
 const FAILED =
   "We couldn't load this availability. Check your connection and try again.";
-const NONE_MARKED = /hasn't marked any availability/u;
+const FIRST_DAY = "Sat 09/01";
+const LOADING = "Loading availability";
+const HAVE_MARKED = /have marked times/u;
+const SUMMARY = /^Everyone/u;
+const TICKED = /^Everyone, .*, free$/u;
 
 // Asia/Singapore, the event's zone, runs 8 hours ahead of UTC all year.
-const block = (from: string, to: string) => ({
-  startsAt: new Date(`2027-01-09T${from}:00+08:00`),
-  endsAt: new Date(`2027-01-09T${to}:00+08:00`),
+const block = (from: string, to: string, day = "2027-01-09") => ({
+  startsAt: new Date(`${day}T${from}:00+08:00`),
+  endsAt: new Date(`${day}T${to}:00+08:00`),
 });
 
 const ada = {
@@ -78,12 +79,34 @@ const tab = async (name: string) => await screen.findByRole("tab", { name });
 const openTab = async (name: string) => {
   fireEvent.click(await tab(name));
 };
-const tableOf = async (who: string) =>
-  await screen.findByRole("table", { name: `Availability for ${who}` });
+const findTable = async () =>
+  await screen.findByRole("table", { name: "Everyone's availability" });
+const rowOf = (table: HTMLElement, who: RegExp | string): HTMLElement => {
+  const row = within(table)
+    .getAllByRole("row")
+    .find(
+      (each) => within(each).queryByRole("rowheader", { name: who }) !== null
+    );
+
+  if (row === undefined) {
+    throw new Error(`No row for ${who}`);
+  }
+
+  return row;
+};
+const getCell = (table: HTMLElement, name: string) =>
+  within(table).getByRole("cell", { name });
+const hasTick = (cell: HTMLElement) => cell.querySelector("svg") !== null;
+const dayButton = (name: "Next day" | "Previous day") =>
+  screen.getByRole("button", { name });
 const ownCell = async (name: string) =>
   await screen.findByRole("button", { name });
 
 beforeEach(() => {
+  // Before the event, which then opens on its first day.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-04T01:00:00Z"));
+  vi.mocked(toast.success).mockClear();
   resetApi();
   const session = signedInAs(ada.email);
   vi.mocked(authClient.getSession).mockReset().mockResolvedValue(session);
@@ -92,166 +115,224 @@ beforeEach(() => {
     .mockReturnValue({ ...(session as object), isPending: false } as never);
 
   times = {
-    [ada.id]: async () => [],
-    [grace.id]: async () => [block("09:00", "10:00")],
-    [linus.id]: async () => [block("10:00", "11:00")],
+    [ada.id]: async () => [block("09:00", "10:00")],
+    [grace.id]: async () => [block("09:00", "10:30")],
+    // Free for only half of the cell from 09:30.
+    [linus.id]: async () => [block("09:00", "09:45")],
   };
   api("event.get").mockResolvedValue(EVENT);
-  api("eventMember.list").mockResolvedValue([ada, grace, linus]);
+  api("eventMember.list").mockResolvedValue([grace, ada, linus]);
   api("availabilityBlock.list").mockImplementation(
     async ({ owner }: { owner: { memberId: string } }) =>
       await times[owner.memberId]?.()
   );
 });
 
-describe("other members' availability", () => {
-  it("shows the times of the member picked, and keeps the choice in the URL", async () => {
-    const answer = Promise.withResolvers<object[]>();
-    times[linus.id] = () => answer.promise;
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("everyone's availability", () => {
+  it("shows a row for each person, and ticks only the times everyone is free", async () => {
     const { router } = openApp(ADDRESS);
-    const tabs = await screen.findByRole("tablist", {
-      name: "Whose availability",
-    });
-    within(tabs).getByRole("tab", {
-      name: "Your availability",
-      selected: true,
-    });
-    const visited = router.history.length;
 
-    await openTab("Other members");
+    await openTab("Everyone");
+    const table = await findTable();
 
-    const graces = within(await tableOf("Grace"));
-    graces.getByRole("cell", { name: `${NINE}, free` });
-    graces.getByRole("cell", { name: `${TEN}, not free` });
-    graces.getByText("09:00 – 10:00");
-    expect(router.state.location.search).toMatchObject({ view: "members" });
+    expect(router.state.location.search).toEqual({ view: "members" });
+    const people = within(table)
+      .getAllByRole("rowheader")
+      .map((header) => header.textContent);
+    expect(people).toEqual(["Everyone", "You", "Grace", linus.email]);
 
-    const options = within(await openSelect("Member")).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual([
-      "Grace",
-      linus.email,
-    ]);
-    const linusOption = screen.getByRole("option", { name: linus.email });
-    fireEvent.pointerDown(linusOption);
-    fireEvent.click(linusOption);
+    getCell(table, "You, 09:30 to 10:00, free");
+    getCell(table, "You, 10:00 to 10:30, not free");
+    getCell(table, "Grace, 10:00 to 10:30, free");
+    getCell(table, "Grace, 10:30 to 11:00, not free");
+    getCell(table, `${linus.email}, 09:00 to 09:30, free`);
+    getCell(table, `${linus.email}, 09:30 to 10:00, not free`);
 
-    // Grace's times must not stand in for the ones on their way.
-    await screen.findByRole("status", { name: "Loading availability" });
-    expect(screen.queryByRole("table")).toBeNull();
-
-    answer.resolve([block("10:00", "11:00")]);
-
-    const linuss = within(await tableOf(linus.email));
-    linuss.getByRole("cell", { name: `${NINE}, not free` });
-    linuss.getByRole("cell", { name: `${TEN}, free` });
-    expect(router.state.location.search).toEqual({
-      member: linus.id,
-      view: "members",
-    });
-
-    await openTab("Your availability");
-
-    await screen.findByRole("table", { name: "Your availability" });
-    expect(router.state.location.href).toBe(ADDRESS);
-    expect(router.history.length).toBe(visited);
+    expect(hasTick(getCell(table, "Everyone, 09:00 to 09:30, free"))).toBe(
+      true
+    );
+    expect(hasTick(getCell(table, "Everyone, 09:30 to 10:00, not free"))).toBe(
+      false
+    );
+    expect(within(table).getAllByRole("cell", { name: TICKED })).toHaveLength(
+      1
+    );
   });
 
-  it.each([
-    { link: "a member's id", member: linus.id, shows: linus.email },
-    { link: "an unknown id", member: "mem_unknown", shows: "Grace" },
-    { link: "the viewer's own id", member: ada.id, shows: "Grace" },
-  ])("opens on $shows from a link with $link", async ({ member, shows }) => {
-    openApp(`${ADDRESS}?view=members&member=${member}`);
+  it("leaves out of the ticks somebody who has marked no times at all", async () => {
+    times[linus.id] = async () => [];
+    openApp(EVERYONE);
+    const table = await findTable();
 
-    await tableOf(shows);
+    const [only, ...rest] = within(rowOf(table, linus.email)).getAllByRole(
+      "cell"
+    );
+    expect(only?.textContent).toBe("No availability marked");
+    expect(rest).toEqual([]);
 
-    await screen.findByRole("tab", { name: "Other members", selected: true });
+    getCell(table, "Everyone, 09:00 to 09:30, free");
+    getCell(table, "Everyone, 09:30 to 10:00, free");
+    getCell(table, "Everyone, 10:00 to 10:30, not free");
+    within(rowOf(table, SUMMARY)).getByText("2 of 3 have marked times");
+  });
+
+  it("counts somebody who has marked times only on another day as not free", async () => {
+    times[linus.id] = async () => [block("09:00", "10:00", "2027-01-10")];
+    openApp(EVERYONE);
+    const table = await findTable();
+
+    getCell(table, `${linus.email}, 09:00 to 09:30, not free`);
+    expect(within(table).queryAllByRole("cell", { name: TICKED })).toEqual([]);
+    expect(within(table).queryByText(HAVE_MARKED)).toBeNull();
+  });
+
+  it("ticks nothing when nobody has marked any times", async () => {
+    for (const { id } of [ada, grace, linus]) {
+      times[id] = async () => [];
+    }
+    openApp(EVERYONE);
+    const table = await findTable();
+
+    getCell(table, "Everyone, 09:00 to 09:30, not free");
+    expect(within(table).queryAllByRole("cell", { name: TICKED })).toEqual([]);
+  });
+
+  it("shows no table until every member's times have arrived", async () => {
+    const answer = Promise.withResolvers<object[]>();
+    times[linus.id] = () => answer.promise;
+    const { queryClient } = openApp(EVERYONE);
+
+    // Everything but Linus's times is in.
+    await waitFor(() => {
+      for (const { id } of [ada, grace, linus]) {
+        expect(api("availabilityBlock.list")).toHaveBeenCalledWith({
+          eventId: EVENT.id,
+          owner: { memberId: id },
+        });
+      }
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    await screen.findByRole("status", { name: LOADING });
+    expect(screen.queryByRole("table")).toBeNull();
+
+    answer.resolve([block("09:00", "09:30")]);
+
+    getCell(await findTable(), "Everyone, 09:00 to 09:30, free");
+    expect(screen.queryByRole("status", { name: LOADING })).toBeNull();
+  });
+
+  it("shows no table when somebody's times fail to load, and asks for those again on Try again", async () => {
+    times[grace.id] = () =>
+      Promise.reject(refusal("INTERNAL_SERVER_ERROR", "[availability] Down"));
+    openApp(EVERYONE);
+
+    within(await screen.findByRole("alert")).getByText(FAILED);
+    expect(screen.queryByRole("table")).toBeNull();
+
+    times[grace.id] = async () => [block("09:00", "09:30")];
+    api("availabilityBlock.list").mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    getCell(await findTable(), "Everyone, 09:00 to 09:30, free");
+    expect(screen.queryByText(FAILED)).toBeNull();
+    expect(api("availabilityBlock.list").mock.calls).toEqual([
+      [{ eventId: EVENT.id, owner: { memberId: grace.id } }],
+    ]);
+  });
+
+  it("moves a day at a time between the event's first and last, keeping all hours on show", async () => {
+    api("event.get").mockResolvedValue({ ...EVENT, endsOn: "2027-01-10" });
+    times[ada.id] = async () => [block("14:00", "15:00", "2027-01-10")];
+    openApp(EVERYONE);
+    await findTable();
+    screen.getByText(FIRST_DAY);
+    expect(isDisabled(dayButton("Previous day"))).toBe(true);
+    expect(isDisabled(dayButton("Next day"))).toBe(false);
+    getCell(await findTable(), "You, 14:00 to 14:30, not free");
+
+    fireEvent.click(screen.getByRole("switch", { name: "Show all hours" }));
+    getCell(await findTable(), "You, 00:00 to 00:30, not free");
+    api("availabilityBlock.list").mockClear();
+    fireEvent.click(dayButton("Next day"));
+
+    await screen.findByText("Sun 10/01");
+    const table = await findTable();
+    getCell(table, "You, 14:00 to 14:30, free");
+    getCell(table, "You, 00:00 to 00:30, not free");
+    expect(isDisabled(dayButton("Next day"))).toBe(true);
+
+    fireEvent.click(dayButton("Previous day"));
+
+    await screen.findByText(FIRST_DAY);
+    getCell(await findTable(), "You, 14:00 to 14:30, not free");
+    expect(api("availabilityBlock.list")).not.toHaveBeenCalled();
+  });
+
+  it("opens on today in the event's time zone, with no last day when the event has none", async () => {
+    // Already Monday the 11th in Singapore.
+    vi.setSystemTime(new Date("2027-01-10T17:00:00Z"));
+    api("event.get").mockResolvedValue({ ...EVENT, endsOn: null });
+    openApp(EVERYONE);
+    await findTable();
+
+    screen.getByText("Mon 11/01");
+    expect(isDisabled(dayButton("Previous day"))).toBe(false);
+    expect(isDisabled(dayButton("Next day"))).toBe(false);
   });
 
   it("lets nobody change the times, not even an organiser", async () => {
-    openApp(`${ADDRESS}?view=members&member=${grace.id}`);
-    const table = within(await tableOf("Grace"));
+    openApp(EVERYONE);
+    const table = await findTable();
 
-    expect(table.queryAllByRole("button")).toEqual([]);
+    expect(within(table).queryAllByRole("button")).toEqual([]);
     expect(
       screen.queryByRole("button", { name: "Save availability" })
     ).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Discard changes" })
     ).toBeNull();
-
-    const free = table.getByRole("cell", { name: `${NINE}, free` });
-    const notFree = table.getByRole("cell", { name: `${TEN}, not free` });
-    const touch = { button: 0, isPrimary: true, pointerType: "touch" };
-
-    for (const cell of [free, notFree]) {
-      click(cell);
-      fireEvent.pointerDown(cell, touch);
-      fireEvent.pointerUp(cell, touch);
-      fireEvent.click(cell, { detail: 1 });
-      fireEvent.keyDown(cell, { key: "Enter" });
-      fireEvent.keyDown(cell, { key: " " });
-    }
-    const mouse = {
-      button: 0,
-      buttons: 1,
-      isPrimary: true,
-      pointerType: "mouse",
-    };
-    fireEvent.pointerDown(free, mouse);
-    fireEvent.pointerEnter(notFree, mouse);
-    fireEvent.pointerUp(notFree, mouse);
-
-    table.getByRole("cell", { name: `${NINE}, free` });
-    table.getByRole("cell", { name: `${TEN}, not free` });
-    expect(api("availabilityBlock.set")).not.toHaveBeenCalled();
   });
 
-  it("says so when the member has marked no times", async () => {
-    times[linus.id] = async () => [];
-    openApp(`${ADDRESS}?view=members&member=${linus.id}`);
+  it("shows the times the viewer has just saved", async () => {
+    api("availabilityBlock.set").mockImplementation(
+      ({ blocks }: { blocks: object[] }) => {
+        times[ada.id] = async () => blocks;
 
-    await screen.findByText(
-      `${linus.email} hasn't marked any availability yet.`
+        return Promise.resolve();
+      }
     );
+    openApp(ADDRESS);
+    fireEvent.click(await ownCell(TEN));
+    fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalled();
+    });
 
-    expect(screen.queryByRole("table")).toBeNull();
-    screen.getByRole("combobox", { name: "Member" });
-  });
+    await openTab("Everyone");
 
-  it("says the times failed to load, not that there are none, and lets another member be picked", async () => {
-    times[grace.id] = () =>
-      Promise.reject(refusal("INTERNAL_SERVER_ERROR", "[availability] Down"));
-    openApp(`${ADDRESS}?view=members&member=${grace.id}`);
-
-    const alert = await screen.findByRole("alert");
-    within(alert).getByText(FAILED);
-    expect(screen.queryByText(NONE_MARKED)).toBeNull();
-    expect(screen.queryByRole("table")).toBeNull();
-
-    await pickSelectOption("Member", linus.email);
-
-    await tableOf(linus.email);
-    expect(screen.queryByText(FAILED)).toBeNull();
+    getCell(await findTable(), "You, 10:00 to 10:30, free");
   });
 
   it("says there are no other members when the viewer is the only one", async () => {
     api("eventMember.list").mockResolvedValue([ada]);
     openApp(ADDRESS);
 
-    await openTab("Other members");
+    await openTab("Everyone");
 
     await screen.findByText("There are no other members yet.");
-    expect(screen.queryByRole("combobox", { name: "Member" })).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
   });
 
   describe("with unsaved changes to your own", () => {
     const leaveWithChanges = async () => {
       const { router } = openApp(ADDRESS);
-      await tab("Other members");
+      await tab("Everyone");
       fireEvent.click(await ownCell(TEN));
-      await openTab("Other members");
+      await openTab("Everyone");
       await screen.findByRole("alertdialog", { name: "Leave without saving?" });
 
       return router;
@@ -277,7 +358,7 @@ describe("other members' availability", () => {
       await leaveWithChanges();
 
       await answer("Leave without saving");
-      await tableOf("Grace");
+      await findTable();
       await openTab("Your availability");
 
       expect((await ownCell(TEN)).getAttribute("aria-pressed")).toBe("false");
