@@ -30,7 +30,7 @@ const RESPONSES_TITLE = "Responses";
 
 const syncPayload = z.object({ eventId: z.string() });
 
-// The sheet to write to, made on the first sync when the organiser picked none.
+// The sheet to write to, made on the first sync when none was picked.
 const sheetFor = async (
   db: Database,
   sheets: SheetsClient,
@@ -91,7 +91,7 @@ const tabsFor = async (
   return found;
 };
 
-// Google refusing the sheet marks the event, so organisers see it needs reconnecting; any
+// Google refusing the sheet marks the event, so members see it needs reconnecting; any
 // success clears the mark.
 const syncSheet = async (
   db: Database,
@@ -153,7 +153,7 @@ export const runSheetJobs = async (
     ),
   ]);
 
-// Meetings go on a sheet in the Drive of the organiser who links it: the one they picked, or,
+// Meetings go on a sheet in the Drive of the member who links it: the one they picked, or,
 // with none, one the first sync creates. Linking the same sheet again keeps its tabs. Linking
 // queues the first sync, which fills the sheet with the meetings so far.
 export const linkEventSheet = async (

@@ -16,7 +16,6 @@ import { eq } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
 import { listForm } from "./form.service";
-import type { GuestFilter } from "./guest.service";
 import { findEventGuest, guestNotFound, notDraft } from "./guest.service";
 
 const MODULE = "guestAnswer";
@@ -231,11 +230,10 @@ export const listEventAnswers = async (
 export const listGuestAnswers = async (
   db: Database,
   eventId: string,
-  guestId: string,
-  filter: GuestFilter = {}
+  guestId: string
 ): Promise<GuestAnswer[]> => {
   const [found, form, answers] = await Promise.all([
-    findEventGuest(db, eventId, guestId, filter),
+    findEventGuest(db, eventId, guestId),
     listForm(db, eventId),
     db.query.guestAnswer.findMany({
       where: { guestId },

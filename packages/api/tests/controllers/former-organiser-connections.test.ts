@@ -1,6 +1,6 @@
 import type { Database } from "@bmc/db";
 import { eventMember } from "@bmc/db/schema/event-member";
-import type { ConnectorKind } from "@bmc/models/connector";
+import type { ConnectorKind, ConnectorSettings } from "@bmc/models/connector";
 import { call } from "@orpc/server";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -24,9 +24,23 @@ import { emailsSent } from "../helpers/guest";
 
 const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const TOKEN = "guest-token";
+// As linking leaves them when no file was picked.
+const SETTINGS: Partial<
+  Record<ConnectorKind, ConnectorSettings[ConnectorKind]>
+> = {
+  "google-sheets": { spreadsheetId: null, tabId: null, responsesTabId: null },
+  "microsoft-excel": {
+    workbookId: null,
+    worksheetId: null,
+    responsesWorksheetId: null,
+    webUrl: null,
+  },
+};
+// What accepting queues while a calendar, Google Meet and a sheet are connected.
+const LINKED_JOBS = ["calendar.upsert", "sheet.sync", "video.create"];
 
 // Alice and Bob both organise the event, which Alice has connected to her logins.
-describe("connections of somebody no longer an organiser", () => {
+describe("connections of somebody whose place on the event changes", () => {
   let db: Database;
   let alice: TestUser;
   let bob: TestUser;
@@ -64,7 +78,12 @@ describe("connections of somebody no longer an organiser", () => {
     kind: ConnectorKind,
     to = eventId
   ) => {
-    await insertConnection(db, { accountId, eventId: to, kind });
+    await insertConnection(db, {
+      accountId,
+      eventId: to,
+      kind,
+      settings: SETTINGS[kind],
+    });
   };
 
   const connected = async () =>
@@ -90,6 +109,20 @@ describe("connections of somebody no longer an organiser", () => {
       appRouter.eventMember.setRole,
       { eventId, memberId, role },
       { context: contextFor(db, caller) }
+    );
+
+  const setAlice = async (place: {
+    role?: "host" | "organiser";
+    status?: "active" | "removed";
+  }) => {
+    await db.update(eventMember).set(place).where(eq(eventMember.id, aliceId));
+  };
+
+  const listedFor = async (user: TestUser) =>
+    await call(
+      appRouter.connection.list,
+      { eventId },
+      { context: contextFor(db, user) }
     );
 
   beforeEach(async () => {
@@ -118,13 +151,16 @@ describe("connections of somebody no longer an organiser", () => {
       await connect(google, "google-calendar", otherEventId);
     });
 
-    it.each<[string, () => Promise<unknown>]>([
-      ["is removed", () => remove(bob, aliceId)],
-      ["leaves", () => remove(alice, aliceId)],
-      ["is made a host", () => setRole(bob, aliceId, "host")],
+    it.each<["host" | "organiser", string, () => Promise<unknown>]>([
+      ["organiser", "is removed", () => remove(bob, aliceId)],
+      ["organiser", "leaves", () => remove(alice, aliceId)],
+      ["host", "is removed", () => remove(bob, aliceId)],
+      ["host", "leaves", () => remove(alice, aliceId)],
     ])(
-      "drops all of the event's through any of their logins once an organiser %s, and no others",
-      async (_case, change) => {
+      "drops all of the event's through any of their logins once the %s who linked them %s, and no others",
+      async (role, _case, change) => {
+        await setAlice({ role });
+
         await change();
 
         expect(await connected()).toEqual([
@@ -138,6 +174,24 @@ describe("connections of somebody no longer an organiser", () => {
         expect(await db.query.account.findMany()).toHaveLength(4);
       }
     );
+
+    it("keeps and still lists them once an organiser is made a host", async () => {
+      const before = await connected();
+
+      await setRole(bob, aliceId, "host");
+
+      expect(await connected()).toEqual(before);
+      expect(
+        (await listedFor(alice)).map(({ kind }) => kind).toSorted()
+      ).toEqual([
+        "google-calendar",
+        "google-meet",
+        "google-sheets",
+        "microsoft-excel",
+        "microsoft-teams",
+        "outlook-calendar",
+      ]);
+    });
 
     it("keeps them when the change is refused or leaves them an organiser", async () => {
       const before = await connected();
@@ -162,27 +216,8 @@ describe("connections of somebody no longer an organiser", () => {
     });
   });
 
-  // Rows left behind by changes made before connections went with them.
-  describe.each([
-    ["a removed organiser", { status: "removed" }],
-    ["an organiser made a host", { role: "host" }],
-  ] as const)("left behind by %s", (_case, place) => {
-    beforeEach(async () => {
-      await connect(google, "google-calendar");
-      await connect(google, "google-meet");
-      await insertConnection(db, {
-        accountId: google,
-        eventId,
-        kind: "google-sheets",
-        settings: { spreadsheetId: null, tabId: null, responsesTabId: null },
-      });
-      await db
-        .update(eventMember)
-        .set(place)
-        .where(eq(eventMember.id, aliceId));
-    });
-
-    it("count as not connected: an accepting guest is emailed, and nothing else is queued", async () => {
+  describe("when a guest accepts their meeting", () => {
+    const accept = async () => {
       const guest = await insertGuest(db, {
         eventId,
         status: "sent",
@@ -202,9 +237,36 @@ describe("connections of somebody no longer an organiser", () => {
         { context: contextFor(db, null) }
       );
 
-      expect((await db.query.job.findMany()).map(({ kind }) => kind)).toEqual([
-        "email.send",
-      ]);
+      return guest;
+    };
+
+    const jobKinds = async () =>
+      (await db.query.job.findMany()).map(({ kind }) => kind).toSorted();
+
+    beforeEach(async () => {
+      await connect(google, "google-calendar");
+      await connect(google, "google-meet");
+      await connect(google, "google-sheets");
+    });
+
+    it.each(["organiser", "host"] as const)(
+      "uses those linked by an active %s",
+      async (role) => {
+        await setAlice({ role });
+
+        await accept();
+
+        expect(await jobKinds()).toEqual(LINKED_JOBS);
+      }
+    );
+
+    // Rows left behind by changes made before connections went with them.
+    it("counts those of a removed member as not connected: the guest is emailed, and nothing else is queued", async () => {
+      await setAlice({ status: "removed" });
+
+      const guest = await accept();
+
+      expect(await jobKinds()).toEqual(["email.send"]);
       expect(await emailsSent(db)).toMatchObject([
         {
           to: guest.email,
@@ -213,20 +275,18 @@ describe("connections of somebody no longer an organiser", () => {
       ]);
     });
 
-    it("are not listed, and give way to another organiser's", async () => {
-      const asBob = { context: contextFor(db, bob) };
-      const listed = async () =>
-        await call(appRouter.connection.list, { eventId }, asBob);
+    it("does not list those of a removed member, which give way to another's", async () => {
+      await setAlice({ status: "removed" });
 
-      expect(await listed()).toEqual([]);
+      expect(await listedFor(bob)).toEqual([]);
 
       await call(
         appRouter.connection.link,
         { eventId, kind: "google-calendar" },
-        asBob
+        { context: contextFor(db, bob) }
       );
 
-      expect(await listed()).toMatchObject([
+      expect(await listedFor(bob)).toMatchObject([
         { accountEmail: "bob@work.example", kind: "google-calendar" },
       ]);
     });

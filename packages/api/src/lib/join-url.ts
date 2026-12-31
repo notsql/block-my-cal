@@ -3,7 +3,7 @@ import type { EventVideo } from "@bmc/models/video";
 import { VideoProvider } from "@bmc/models/video";
 
 // Where everyone joins a meeting. A link a calendar made for it stays, even if the event has
-// since moved to another kind of call; otherwise it is the organiser's own, if they gave one.
+// since moved to another kind of call; otherwise it is the event's own, if it was given one.
 export const joinUrlOf = (
   event: EventVideo,
   meeting: { format: MeetingFormat; meetUrl: string | null }

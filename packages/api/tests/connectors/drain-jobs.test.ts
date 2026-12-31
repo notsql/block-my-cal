@@ -522,19 +522,6 @@ describe("drainJobs", () => {
           ),
       },
       {
-        name: "is made a host",
-        end: async (bob) =>
-          await call(
-            appRouter.eventMember.setRole,
-            {
-              eventId: setUp.eventId,
-              memberId: setUp.host.id,
-              role: "host",
-            },
-            { context: contextFor(db, bob) }
-          ),
-      },
-      {
         name: "was removed before connections went too",
         end: async () =>
           await db
@@ -616,6 +603,40 @@ describe("drainJobs", () => {
         expect(await jobsLeft()).toEqual([]);
       }
     );
+
+    it("still runs queued calendar and sheet work through an organiser's login once she is made a host", async () => {
+      const { alice, eventId, host } = setUp;
+      const bob = await createUser(db, "bob");
+      await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "organiser",
+        status: "active",
+      });
+      await linkEventCalendar(db, request());
+      await linkEventSheet(db, request());
+      await clearQueue();
+      await insertJob(db, {
+        kind: "calendar.upsert",
+        payload: { eventId, meetingId },
+      });
+      await insertJob(db, { kind: "sheet.sync", payload: { eventId } });
+
+      await call(
+        appRouter.eventMember.setRole,
+        { eventId, memberId: host.id, role: "host" },
+        { context: contextFor(db, bob) }
+      );
+      await drainJobs(db, clients, { maxMs: LONG_MS, paceMs: 0 });
+
+      const login = { id: googleAccountId, userId: alice.id };
+      expect(clients.calendar.upsert.mock.calls.map(([by]) => by)).toEqual([
+        login,
+      ]);
+      expect(clients.sheets.write).toHaveBeenCalled();
+      expect(clients.sheets.write.mock.calls[0]?.[0]).toEqual(login);
+      expect(await jobsLeft()).toEqual([]);
+    });
 
     it("ends when only jobs held back by a running one are left", async () => {
       const removalOf = (id: string) => ({

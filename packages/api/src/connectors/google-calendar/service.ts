@@ -28,7 +28,7 @@ import { planCalendar } from "../video/video.service";
 import type { CalendarClient, CalendarMeeting } from "./client";
 import { CalendarAccessError, calendarEventIdFor } from "./client";
 
-// Sent meetings on the organiser's Google Calendar, kept in step through the job queue.
+// Sent meetings on the linked Google Calendar, kept in step through the job queue.
 
 const removalPayload = z.object({
   accountId: z.string(),

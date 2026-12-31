@@ -147,7 +147,7 @@ describe("batchedReads", () => {
     ).toEqual(separate);
   });
 
-  it("answers a host's batch, refusing only the reads kept for organisers", async () => {
+  it("answers a host's batch in full", async () => {
     await db.update(eventMember).set({ role: "host" });
 
     const response = await send(
@@ -163,7 +163,7 @@ describe("batchedReads", () => {
       answers
         .toSorted((a, b) => a.index - b.index)
         .map(({ status = response.status }) => status)
-    ).toEqual([403, 403, 200]);
+    ).toEqual([200, 200, 200]);
   });
 
   it.each([

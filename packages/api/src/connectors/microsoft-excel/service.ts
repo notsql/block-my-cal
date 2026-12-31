@@ -46,7 +46,7 @@ const NO_WORKBOOK: ExcelSettings = {
 
 type Workbook = ExcelSettings & { webUrl: string; workbookId: string };
 
-// The workbook to write to, made on the first sync when the organiser picked none. Saved as
+// The workbook to write to, made on the first sync when none was picked. Saved as
 // soon as it is made, so a sync that fails later does not make another.
 const workbookFor = async (
   db: Database,
@@ -117,7 +117,7 @@ const tabsFor = async (
   return { workbookId, worksheetId, responsesWorksheetId };
 };
 
-// Microsoft refusing the workbook marks the event, so organisers see it needs reconnecting;
+// Microsoft refusing the workbook marks the event, so members see it needs reconnecting;
 // any success clears the mark.
 const syncWorkbook = async (
   db: Database,
@@ -173,7 +173,7 @@ export const runExcelJobs = async (
     ),
   ]);
 
-// Meetings go in a workbook in the OneDrive of the organiser who links it: the one they
+// Meetings go in a workbook in the OneDrive of the member who links it: the one they
 // picked, or, with none, one the first sync creates. Linking the same workbook again keeps its
 // tabs. Linking queues the first sync, which fills them with the meetings so far.
 export const linkEventWorkbook = async (

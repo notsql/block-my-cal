@@ -29,21 +29,16 @@ describe("event.updateVideo", () => {
     eventId = (await insertEvent(db)).id;
   });
 
-  it("saves an organiser's own link", async () => {
-    const alice = await asMember("alice", "organiser");
+  it.each(["organiser", "host"] as const)(
+    "saves a link given by the %s",
+    async (role) => {
+      const caller = await asMember("alice", role);
 
-    await call(appRouter.event.updateVideo, { eventId, ...CUSTOM }, alice);
+      await call(appRouter.event.updateVideo, { eventId, ...CUSTOM }, caller);
 
-    expect(await call(appRouter.event.get, { eventId }, alice)).toMatchObject(
-      CUSTOM
-    );
-  });
-
-  it("refuses a host", async () => {
-    const bob = await asMember("bob", "host");
-
-    await expect(
-      call(appRouter.event.updateVideo, { eventId, ...CUSTOM }, bob)
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
-  });
+      expect(
+        await call(appRouter.event.get, { eventId }, caller)
+      ).toMatchObject(CUSTOM);
+    }
+  );
 });

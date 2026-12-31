@@ -25,7 +25,7 @@ import { planCalendar } from "../video/video.service";
 import type { OutlookClient, OutlookMeeting } from "./client";
 import { OutlookAccessError } from "./client";
 
-// Sent meetings on the organiser's Outlook calendar, kept in step through the job queue beside
+// Sent meetings on the linked Outlook calendar, kept in step through the job queue beside
 // Google Calendar's, so an event can be on both.
 
 const removalPayload = z.object({

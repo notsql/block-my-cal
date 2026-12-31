@@ -4,7 +4,6 @@ import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import type { Meeting } from "@bmc/db/schema/meeting";
 import type { Room } from "@bmc/db/schema/room";
-import type { PGlite } from "@electric-sql/pglite";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -14,9 +13,8 @@ import type { TestUser } from "../helpers/db";
 import {
   addToTeams,
   contextFor,
-  createTestDbWithClient,
+  createTestDb,
   createUser,
-  everythingIn,
   insertAccount,
   insertBlock,
   insertConnection,
@@ -30,12 +28,10 @@ import { setUpBookableEvent, slot } from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
 const DAY = "2099-01-11";
-const ORGANISERS_ONLY = "FORBIDDEN: [event] Only organisers can do this";
 const NOT_ON_EVENT = "NOT_FOUND: [event] Event not found";
 
 // Alice is the organiser and on both meetings' panels; Bob and Carol are hosts.
 describe("what a host may do", () => {
-  let client: PGlite;
   let db: Database;
   let alice: TestUser;
   let bob: TestUser;
@@ -73,8 +69,8 @@ describe("what a host may do", () => {
     return member;
   };
 
-  // Everything only an organiser may do, in an order in which one can do it all.
-  const organisersOnly = (caller: {
+  // What organisers and hosts may both do, in an order in which one can do it all.
+  const sharedRights = (caller: {
     context: Context;
   }): Record<string, () => Promise<unknown>> => {
     const { meeting, meetingEdit, guest, room: rooms } = appRouter;
@@ -136,7 +132,7 @@ describe("what a host may do", () => {
   }): Promise<Record<string, string>> => {
     const outcomes: Record<string, string> = {};
 
-    for (const [name, attempt] of Object.entries(organisersOnly(caller))) {
+    for (const [name, attempt] of Object.entries(sharedRights(caller))) {
       // biome-ignore lint/performance/noAwaitInLoops: each call follows the last.
       outcomes[name] = await attempt().then(
         () => "done",
@@ -149,11 +145,11 @@ describe("what a host may do", () => {
 
   const allEndingIn = (outcome: string): Record<string, string> =>
     Object.fromEntries(
-      Object.keys(organisersOnly(as(alice))).map((name) => [name, outcome])
+      Object.keys(sharedRights(as(alice))).map((name) => [name, outcome])
     );
 
   beforeEach(async () => {
-    ({ client, db } = await createTestDbWithClient());
+    db = await createTestDb();
     ({
       alice,
       eventId,
@@ -192,7 +188,7 @@ describe("what a host may do", () => {
       hosts: [aliceMember],
       guestIds: [hal.id],
     });
-    // A linked sheet, so that a change let through would queue a sync.
+    // A linked sheet, so that each change also queues a sync.
     const google = await insertAccount(db, {
       providerId: "google",
       scope: "https://www.googleapis.com/auth/drive.file",
@@ -206,7 +202,7 @@ describe("what a host may do", () => {
     });
   });
 
-  it("refuses a host what only organisers can do, changing nothing and using up no invite", async () => {
+  it("lets a host do all an organiser runs the event with, counting the guest invite against their own limit", async () => {
     const invitesCounted: string[] = [];
     const caller = as(bob, {
       inviteLimits: {
@@ -218,12 +214,10 @@ describe("what a host may do", () => {
         },
       },
     });
-    const before = await everythingIn(client);
 
-    expect(await outcomesFor(caller)).toEqual(allEndingIn(ORGANISERS_ONLY));
+    expect(await outcomesFor(caller)).toEqual(allEndingIn("done"));
 
-    expect(await everythingIn(client)).toEqual(before);
-    expect(invitesCounted).toEqual([]);
+    expect(invitesCounted).toEqual([bob.id]);
   });
 
   it("lets an organiser do all of it, and hides the event from a stranger", async () => {
@@ -233,137 +227,57 @@ describe("what a host may do", () => {
     expect(await outcomesFor(as(alice))).toEqual(allEndingIn("done"));
   });
 
-  describe("with guests", () => {
-    // By name: two on Bob's live meetings, one moved from his cancelled meeting to
-    // Alice's, one waiting, and the two on Alice's.
-    let guestIds: Record<string, string>;
-
-    const listFor = async (user: TestUser) =>
-      await call(appRouter.guest.list, { eventId }, as(user));
-
-    const answersFor = async (user: TestUser, guestId: string) =>
-      await call(appRouter.guest.answers, { eventId, guestId }, as(user));
-
-    beforeEach(async () => {
-      const add = async (name: string) =>
-        (
-          await insertGuest(db, {
-            eventId,
-            name,
-            email: `${name}@example.com`,
-          })
-        ).id;
-      guestIds = {
-        drafted: await add("drafted"),
-        sent: await add("sent"),
-        moved: await add("moved"),
-        waiting: await add("waiting"),
-        gina: gina.id,
-        hal: hal.id,
-      };
-      const { drafted = "", moved = "", sent: sentTo = "" } = guestIds;
-      const meetings = [
-        { status: "draft", time: "01:00", guestId: drafted, host: bobMember },
-        { status: "sent", time: "01:30", guestId: sentTo, host: bobMember },
-        { status: "cancelled", time: "02:00", guestId: moved, host: bobMember },
-        { status: "sent", time: "02:30", guestId: moved, host: aliceMember },
-      ] as const;
-
-      for (const { guestId, host, status, time } of meetings) {
-        const startsAt = slot(time, DAY);
-        // biome-ignore lint/performance/noAwaitInLoops: one connection, a few rows.
-        await insertMeeting(db, {
-          eventId,
-          startsAt: startsAt.toISOString(),
-          endsAt: new Date(startsAt.getTime() + 30 * 60_000).toISOString(),
-          status,
-          teamIds: [techId],
-          hosts: [host],
-          guestIds: [guestId],
-        });
-      }
+  it("lists every meeting and guest for a host who hosts none of them", async () => {
+    const waiting = await insertGuest(db, {
+      eventId,
+      name: "Ivy",
+      email: "ivy@example.com",
     });
+    const { guest, meeting } = appRouter;
 
-    it("lists for a host only the guests of meetings they host, and every guest for an organiser", async () => {
-      const everyone = await listFor(alice);
-      expect(everyone.map(({ id }) => id).toSorted()).toEqual(
-        Object.values(guestIds).toSorted()
-      );
+    const guests = await call(guest.list, { eventId }, as(bob));
+    const meetings = await call(meeting.list, { eventId }, as(bob));
 
-      const theirs = await listFor(bob);
+    expect(guests.map(({ id }) => id).toSorted()).toEqual(
+      [gina.id, hal.id, waiting.id].toSorted()
+    );
+    expect(guests).toEqual(await call(guest.list, { eventId }, as(alice)));
+    expect(meetings.map(({ id }) => id).toSorted()).toEqual(
+      [draft.id, sent.id].toSorted()
+    );
+  });
 
-      expect(theirs).toEqual(
-        everyone.filter(({ id }) =>
-          [guestIds.drafted, guestIds.sent].includes(id)
-        )
-      );
-    });
+  it("shows a host the answers of a guest they do not host, but of no unknown guest", async () => {
+    const { id: itemId } = await addItem(db, alice, eventId, { label: "Year" });
+    const answersOf = async (guestId: string) =>
+      await call(appRouter.guest.answers, { eventId, guestId }, as(bob));
 
-    it("shows a host the answers of those guests only, as if the others did not exist", async () => {
-      const { id: itemId } = await addItem(db, alice, eventId, {
-        label: "Year",
-      });
-      const read = [{ itemId, kind: "short_text", label: "Year", value: null }];
-      const missing = await answersFor(bob, newId("gst")).catch(
-        ({ code, message }) => ({ code, message })
-      );
-      const seenBy = async (user: TestUser) => {
-        const seen: Record<string, unknown> = {};
-
-        for (const [name, guestId] of Object.entries(guestIds)) {
-          // biome-ignore lint/performance/noAwaitInLoops: one connection, a few reads.
-          seen[name] = await answersFor(user, guestId).catch(
-            ({ code, message }) => ({ code, message })
-          );
-        }
-
-        return seen;
-      };
-
-      expect(missing).toMatchObject({ code: "NOT_FOUND" });
-      expect(await seenBy(bob)).toEqual({
-        drafted: read,
-        sent: read,
-        moved: missing,
-        waiting: missing,
-        gina: missing,
-        hal: missing,
-      });
-      expect(await seenBy(alice)).toEqual(
-        Object.fromEntries(Object.keys(guestIds).map((name) => [name, read]))
-      );
+    expect(await answersOf(gina.id)).toEqual([
+      { itemId, kind: "short_text", label: "Year", value: null },
+    ]);
+    await expect(answersOf(newId("gst"))).rejects.toMatchObject({
+      code: "NOT_FOUND",
     });
   });
 
-  it("lets a host set only their own availability, and an organiser anyone's and any room's", async () => {
+  it("lets a host set their own availability, anyone else's and any room's", async () => {
     const blocks = [
       { startsAt: slot("04:00", DAY), endsAt: slot("05:00", DAY) },
     ];
-    const others = [{ memberId: aliceMember.id }, { roomId: room.id }];
-    const set = async (
-      user: TestUser,
-      owner: { memberId: string } | { roomId: string }
-    ) =>
-      await call(
-        appRouter.availabilityBlock.set,
-        { eventId, owner, blocks },
-        as(user)
+    const owners = [
+      { memberId: bobMember.id },
+      { memberId: aliceMember.id },
+      { roomId: room.id },
+    ];
+    const { list, set } = appRouter.availabilityBlock;
+
+    for (const owner of owners) {
+      // biome-ignore lint/performance/noAwaitInLoops: one call at a time.
+      await call(set, { eventId, owner, blocks }, as(bob));
+
+      expect(await call(list, { eventId, owner }, as(alice))).toMatchObject(
+        blocks
       );
-    const before = await everythingIn(client);
-
-    for (const owner of others) {
-      // biome-ignore lint/performance/noAwaitInLoops: one call at a time.
-      await expect(set(bob, owner)).rejects.toMatchObject({
-        code: "FORBIDDEN",
-        message: "[event] Only organisers can do this",
-      });
-    }
-    expect(await everythingIn(client)).toEqual(before);
-
-    expect(await set(bob, { memberId: bobMember.id })).toMatchObject(blocks);
-    for (const owner of others) {
-      // biome-ignore lint/performance/noAwaitInLoops: one call at a time.
-      expect(await set(alice, owner)).toMatchObject(blocks);
     }
   });
 });

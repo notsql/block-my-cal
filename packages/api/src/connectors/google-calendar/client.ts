@@ -7,7 +7,7 @@ import { AccessError, accessTokenFor } from "../shared/access";
 const EVENTS_URL =
   "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
-// A meeting as it should look on the organiser's calendar.
+// A meeting as it should look on the linked calendar.
 export interface CalendarMeeting {
   attendees: string[];
   // Lets Google create the Meet link once, however often the request is retried.

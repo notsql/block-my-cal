@@ -6,7 +6,7 @@ import { eventConnection } from "@bmc/db/schema/event-connection";
 import { eventMember } from "@bmc/db/schema/event-member";
 import type { ConnectionView, ConnectorSettings } from "@bmc/models/connector";
 import { ConnectorKind, connectors } from "@bmc/models/connector";
-import { MemberRole, MemberStatus } from "@bmc/models/event-member";
+import { MemberStatus } from "@bmc/models/event-member";
 import { JobKind } from "@bmc/models/job";
 import { VideoProvider } from "@bmc/models/video";
 import type { AnyColumn, SQL } from "drizzle-orm";
@@ -40,10 +40,10 @@ type LinkRequest = {
   };
 }[ConnectorKind];
 
-// True for a connection whose login belongs to a current organiser of its event. Any other,
+// True for a connection whose login belongs to an active member of its event. Any other,
 // left by somebody who has since stopped being one, counts as not connected. Raw SQL, as it
 // also filters connections nested in a relational query, where the event is not known.
-const runsThroughOrganiser = (t: {
+const runsThroughMember = (t: {
   accountId: AnyColumn;
   eventId: AnyColumn;
 }): SQL =>
@@ -52,7 +52,6 @@ const runsThroughOrganiser = (t: {
     inner join ${eventMember} on ${eventMember.userId} = ${account.userId}
     where ${account.id} = ${t.accountId}
       and ${eventMember.eventId} = ${t.eventId}
-      and ${eventMember.role} = ${MemberRole.Organiser}
       and ${eventMember.status} = ${MemberStatus.Active}
   )`;
 
@@ -62,7 +61,7 @@ export const findConnectionRow = async (
   kind: ConnectorKind
 ): Promise<EventConnection | undefined> =>
   await db.query.eventConnection.findFirst({
-    where: { eventId, kind, RAW: runsThroughOrganiser },
+    where: { eventId, kind, RAW: runsThroughMember },
   });
 
 export type CalendarKind =
@@ -85,7 +84,7 @@ export type ConnectionLink = Pick<
 // The event's calendars, for a relational query's `where` and `orderBy`: the one linked first
 // leads, and it alone invites people. Relinking keeps its place, so invites never move.
 export const calendarLinksQuery = {
-  where: { kind: { in: CALENDAR_KINDS }, RAW: runsThroughOrganiser },
+  where: { kind: { in: CALENDAR_KINDS }, RAW: runsThroughMember },
   columns: { brokenAt: true, kind: true },
   orderBy: { createdAt: "asc", id: "asc" },
 } as const;
@@ -96,12 +95,12 @@ export const listConnectionLinks = async (
   eventId: string
 ): Promise<ConnectionLink[]> =>
   await db.query.eventConnection.findMany({
-    where: { eventId, RAW: runsThroughOrganiser },
+    where: { eventId, RAW: runsThroughMember },
     columns: { accountId: true, brokenAt: true, kind: true },
     orderBy: calendarLinksQuery.orderBy,
   });
 
-// Those left by former organisers too, for taking a deleted event off the calendars it is on.
+// Those left by former members too, for taking a deleted event off the calendars it is on.
 export const listLinkedAccounts = async (
   db: Database,
   eventId: string
@@ -150,7 +149,7 @@ export const listConnections = async (
   eventId: string
 ): Promise<ConnectionView[]> => {
   const rows = await db.query.eventConnection.findMany({
-    where: { eventId, RAW: runsThroughOrganiser },
+    where: { eventId, RAW: runsThroughMember },
     orderBy: { kind: "asc" },
   });
 
@@ -163,7 +162,7 @@ export const listConnections = async (
 
 // Runs through the caller's own login, which must have granted the connector's scope.
 // Linking again replaces the event's link of that kind and clears any refusal.
-// One left by a former organiser goes first, so that this one is new and takes no earlier
+// One left by a former member goes first, so that this one is new and takes no earlier
 // place among the calendars.
 export const linkConnection = async (
   db: Database,
@@ -197,7 +196,7 @@ export const linkConnection = async (
         and(
           eq(eventConnection.eventId, request.eventId),
           eq(eventConnection.kind, request.kind),
-          not(runsThroughOrganiser(eventConnection))
+          not(runsThroughMember(eventConnection))
         )
       ),
     db
@@ -228,8 +227,8 @@ export const unlinkConnection = async (
     );
 };
 
-// Everything the event has linked through any of this person's logins, for when they stop
-// being an organiser of it. The logins themselves stay.
+// Everything the event has linked through any of this person's logins, for when they leave
+// it. The logins themselves stay.
 export const unlinkUserConnections = async (
   db: Database,
   eventId: string,
@@ -310,7 +309,7 @@ export const hasConnection = (
         and(
           eq(eventConnection.eventId, eventId),
           eq(eventConnection.kind, kind),
-          runsThroughOrganiser(eventConnection)
+          runsThroughMember(eventConnection)
         )
       )
   );
@@ -325,7 +324,7 @@ const hasVideoConnection = (db: Database, eventId: string): SQL =>
       .where(
         and(
           eq(eventConnection.eventId, eventId),
-          runsThroughOrganiser(eventConnection),
+          runsThroughMember(eventConnection),
           or(
             and(
               eq(eventConnection.kind, ConnectorKind.GoogleMeet),

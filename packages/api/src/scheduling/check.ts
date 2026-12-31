@@ -7,7 +7,7 @@ import { indexOf } from "./snapshot-index";
 import { ALL_TEAM, serves, servesAny, teamsOf } from "./teams";
 import type { EngineMember, Range, Snapshot } from "./types";
 
-// A meeting as an organiser wants it after an edit by hand.
+// A meeting as a member wants it after an edit by hand.
 export interface ProposedMeeting extends Range {
   format: MeetingFormat;
   hostIds: string[];
@@ -109,7 +109,7 @@ const checkRoom = (
 };
 
 // Checks a meeting against everything else in the event, as the engine would place it,
-// without refusing what an organiser may choose to do by hand. The snapshot's index is
+// without refusing what a member may choose to do by hand. The snapshot's index is
 // shared across calls, so checking every meeting in turn builds it only once.
 export const checkMeeting = (
   snapshot: Snapshot,

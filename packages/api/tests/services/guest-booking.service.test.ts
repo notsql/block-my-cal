@@ -1152,7 +1152,7 @@ describe("guest booking service", () => {
       });
     });
 
-    it("ignores a calendar linked by somebody no longer an organiser", async () => {
+    it("ignores a calendar linked by somebody removed from the event", async () => {
       await setUp();
       const olive = await createUser(db, "olive");
       await insertMember(db, {

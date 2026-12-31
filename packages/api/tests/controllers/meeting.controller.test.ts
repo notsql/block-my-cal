@@ -118,7 +118,7 @@ describe("meeting controller", () => {
   });
 
   describe("scheduleGuests", () => {
-    it("is only for organisers", async () => {
+    it("is for hosts too, but not for a stranger", async () => {
       const waiting = await insertGuest(db, {
         eventId,
         email: "hal@example.com",
@@ -137,14 +137,16 @@ describe("meeting controller", () => {
         role: "host",
         status: "active",
       });
-      await expect(
-        call(appRouter.meeting.scheduleGuests, input, {
+
+      // The guest has chosen no time, so cannot be placed.
+      expect(
+        await call(appRouter.meeting.scheduleGuests, input, {
           context: contextFor(db, bob),
         })
-      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      ).toEqual({ scheduled: 0, unplaced: 1 });
       expect(
         (await db.query.guest.findFirst({ where: { id: waiting.id } }))?.status
-      ).toBe("submitted");
+      ).toBe("unassigned");
     });
 
     it("schedules only the guests given", async () => {

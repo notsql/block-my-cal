@@ -85,7 +85,7 @@ const replaceBlocks = async (
   return inserted;
 };
 
-// Invited members count: organisers often fill in a host's grid before the host accepts.
+// Invited members count: others often fill in their grid before they accept.
 const assertOwnerOnEvent = async (
   db: Database,
   eventId: string,

@@ -370,17 +370,13 @@ const findCaller = async (
     where: { id: callerId, eventId, status: MemberStatus.Active },
   });
 
-// Called once somebody stops being an organiser, with their row as it was before. Theirs are
-// the only connections this can end: an invited organiser has linked nothing yet.
+// Called once somebody is off the event, with their row as it was before. An invited member
+// has linked nothing yet.
 const endConnectionsOf = async (
   db: Database,
   member: EventMember
 ): Promise<void> => {
-  if (
-    member.role !== MemberRole.Organiser ||
-    member.status !== MemberStatus.Active ||
-    member.userId === null
-  ) {
+  if (member.status !== MemberStatus.Active || member.userId === null) {
     return;
   }
 
@@ -685,9 +681,6 @@ export const setMemberRole = async (
         .where(eq(eventMember.id, member.id))
         .returning(),
       listMemberTeamIds(tx, member.id),
-      change.role === MemberRole.Organiser
-        ? undefined
-        : endConnectionsOf(tx, member),
     ]);
 
     if (!row) {

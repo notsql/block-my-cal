@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { organiserProcedure, syncsEventSheet } from "../index";
+import { eventProcedure, syncsEventSheet } from "../index";
 import { idSchema } from "../lib/id";
 import {
   clearHost,
@@ -17,16 +17,14 @@ const meetingInput = z.object({
 });
 
 export const meetingEditController = {
-  options: organiserProcedure
-    .input(z.object({ eventId: idSchema("evt") }))
-    .handler(
-      async ({ context }) =>
-        await listMeetingOptions(context.db, {
-          eventId: context.member.eventId,
-          now: new Date(),
-        })
-    ),
-  times: organiserProcedure.input(meetingInput).handler(
+  options: eventProcedure.input(z.object({ eventId: idSchema("evt") })).handler(
+    async ({ context }) =>
+      await listMeetingOptions(context.db, {
+        eventId: context.member.eventId,
+        now: new Date(),
+      })
+  ),
+  times: eventProcedure.input(meetingInput).handler(
     async ({ context, input }) =>
       await listAvailableStarts(context.db, {
         eventId: context.member.eventId,
@@ -34,7 +32,7 @@ export const meetingEditController = {
         now: new Date(),
       })
   ),
-  swapHost: organiserProcedure
+  swapHost: eventProcedure
     .use(syncsEventSheet)
     .input(
       meetingInput.extend({
@@ -53,7 +51,7 @@ export const meetingEditController = {
           replyToId: context.member.id,
         })
     ),
-  clearHost: organiserProcedure
+  clearHost: eventProcedure
     .use(syncsEventSheet)
     .input(meetingInput.extend({ memberId: idSchema("mbr") }))
     .handler(
@@ -65,7 +63,7 @@ export const meetingEditController = {
           replyToId: context.member.id,
         })
     ),
-  move: organiserProcedure
+  move: eventProcedure
     .use(syncsEventSheet)
     .input(
       meetingInput.extend({
@@ -84,7 +82,7 @@ export const meetingEditController = {
           webUrl: context.webUrl,
         })
     ),
-  reassign: organiserProcedure
+  reassign: eventProcedure
     .use(syncsEventSheet)
     .input(meetingInput)
     .handler(

@@ -44,8 +44,8 @@ export const localDayOf = (event: EngineEvent, instant: number): string =>
   localTimeOf(event, instant).day;
 
 // Whether an interview lies inside the working hours of the day it is on, and that day inside
-// the event's dates. Without a time, that side has no limit. For placing guests only: an
-// organiser may still put a meeting outside by hand.
+// the event's dates. Without a time, that side has no limit. For placing guests only: a
+// member may still put a meeting outside by hand.
 export const isDuringEvent = (event: EngineEvent, slot: Range): boolean => {
   const { endsOn, endTime, startsOn, startTime } = event;
 

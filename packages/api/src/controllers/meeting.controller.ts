@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { eventProcedure, organiserProcedure, syncsEventSheet } from "../index";
+import { eventProcedure, syncsEventSheet } from "../index";
 import { idSchema } from "../lib/id";
 import { scheduleWaitingGuests } from "../services/guest-slot.service";
 import { listMeetings } from "../services/meeting.service";
@@ -18,7 +18,7 @@ const eventIdInput = z.object({ eventId: idSchema("evt") });
 const meetingInput = eventIdInput.extend({ meetingId: idSchema("mtg") });
 
 export const meetingController = {
-  list: organiserProcedure
+  list: eventProcedure
     .input(eventIdInput)
     .handler(
       async ({ context }) =>
@@ -30,7 +30,7 @@ export const meetingController = {
         hostMemberId: context.member.id,
       })
   ),
-  scheduleGuests: organiserProcedure
+  scheduleGuests: eventProcedure
     .use(syncsEventSheet)
     .input(
       eventIdInput.extend({
@@ -47,7 +47,7 @@ export const meetingController = {
           webUrl: context.webUrl,
         })
     ),
-  send: organiserProcedure
+  send: eventProcedure
     .use(syncsEventSheet)
     .input(
       eventIdInput.extend({
@@ -67,7 +67,7 @@ export const meetingController = {
           webUrl: context.webUrl,
         })
     ),
-  cancel: organiserProcedure
+  cancel: eventProcedure
     .use(syncsEventSheet)
     .input(meetingInput)
     .handler(
@@ -78,7 +78,7 @@ export const meetingController = {
           replyToId: context.member.id,
         })
     ),
-  release: organiserProcedure
+  release: eventProcedure
     .use(syncsEventSheet)
     .input(meetingInput.extend({ guestId: idSchema("gst") }))
     .handler(async ({ context, input }) => {

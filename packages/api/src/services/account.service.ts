@@ -148,7 +148,7 @@ export const isPersonalMicrosoft = async (
 ): Promise<boolean> =>
   (await findClaims(db, accountId))?.tid === PERSONAL_TENANT;
 
-// The address a linked service runs through, which may differ from the organiser's sign-in
+// The address a linked service runs through, which may differ from its owner's sign-in
 // email.
 export const findAccountEmail = async (
   db: Database,

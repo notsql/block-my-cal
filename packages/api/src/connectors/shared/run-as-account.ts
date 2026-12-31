@@ -7,7 +7,7 @@ import type { LinkedAccount } from "./access";
 import { AccessError } from "./access";
 
 // Runs the work as the account's owner; false when the account is gone, even if it went while
-// the work ran. The service refusing access marks every event linked through it, so organisers
+// the work ran. The service refusing access marks every event linked through it, so members
 // see it needs reconnecting; any success clears the mark.
 export const runAsAccount = async (
   db: Database,

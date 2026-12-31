@@ -202,7 +202,7 @@ const lockForChange = async (
   tx: Database,
   request: { eventId: string; guestId: string; now: Date }
 ): Promise<ChangingGuest> => {
-  // The lock comes before the status read, so an organiser cannot send the guest's meeting in
+  // The lock comes before the status read, so a member cannot send the guest's meeting in
   // between. The read is sent behind it on the same connection, so it runs once it is held.
   const [, current] = await Promise.all([
     lockEvent(tx, request.eventId),

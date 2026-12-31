@@ -95,7 +95,7 @@ const layoutsSchema = z.object({ sheets: z.array(layoutSchema) });
 
 type TabLayout = z.infer<typeof layoutSchema>;
 
-// The header row stays in view as organisers scroll.
+// The header row stays in view as people scroll.
 const tabProperties = (title: string) => ({
   title,
   gridProperties: { frozenRowCount: 1 },

@@ -519,7 +519,11 @@ describe("event controller", () => {
           { eventId: id },
           { context: contextFor(db, alice) }
         )
-      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        message: "[event] Only organisers can do this",
+      });
+      expect(await db.query.event.findFirst({ where: { id } })).toBeDefined();
     });
   });
 

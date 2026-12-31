@@ -184,7 +184,7 @@ const writeDraft = async (
 
 // Stores a guest's choices and, in immediate mode, drafts their meeting. While their teams
 // have no free time at all, any open time is taken and the guest waits. Takes the
-// assignment locks itself, then checks the event and the teams under them, so an organiser
+// assignment locks itself, then checks the event and the teams under them, so a member
 // closing the event or changing its settings cannot slip in between check and write.
 // `previousStatus` is an existing guest's, read behind the event lock before this request
 // changed anything; a new guest has none, though their row already says submitted.
@@ -277,7 +277,7 @@ export const placeChoices = async (
 };
 
 // Drafts a meeting for every guest still waiting for one, hardest to place first (step 5).
-// Nothing is sent: the organiser reviews the drafts first. Guests none of whose times fit
+// Nothing is sent: the drafts are reviewed first. Guests none of whose times fit
 // become unassigned, and those newly so are emailed; while they can still choose again, with a
 // new link to do so. Given `guestIds`, it touches only those of them who are
 // waiting.

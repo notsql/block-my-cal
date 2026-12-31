@@ -75,7 +75,7 @@ const optionsAgainst = (
   };
 };
 
-// What an organiser could change each meeting to by hand: `chosen` holds, by meeting, the
+// What a member could change each meeting to by hand: `chosen` holds, by meeting, the
 // times its guests chose. Each meeting is judged against the others, never against itself,
 // so its own hosts and room count as free. Like repairMeetings, it keeps one index on a
 // working copy: each meeting is taken out, judged, and put back.

@@ -62,7 +62,7 @@ export const eventController = {
     ),
   // Where online meetings happen, apart from the settings above: it belongs with the
   // connected calendars, which some kinds of call need.
-  updateVideo: organiserProcedure
+  updateVideo: eventProcedure
     .use(syncsEventSheet)
     .input(eventIdInput.and(eventVideoSchema))
     .handler(async ({ context, input }) => {

@@ -6,7 +6,7 @@ import { AccessError, accessTokenFor } from "../shared/access";
 // Plain calls to Microsoft Graph, as with Google: its SDK would add little for three requests.
 const EVENTS_URL = "https://graph.microsoft.com/v1.0/me/events";
 
-// A meeting as it should look on the organiser's Outlook calendar.
+// A meeting as it should look on the linked Outlook calendar.
 export interface OutlookMeeting {
   attendees: string[];
   description: string;

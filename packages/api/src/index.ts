@@ -1,5 +1,4 @@
 import type { Session } from "@bmc/auth";
-import type { Owner } from "@bmc/models/availability-block";
 import { MemberRole } from "@bmc/models/event-member";
 import { os } from "@orpc/server";
 import { z } from "zod";
@@ -97,22 +96,6 @@ export const guardsOrganiserRole = os
       input.role === MemberRole.Organiser &&
       context.member.role !== MemberRole.Organiser
     ) {
-      throw organisersOnly();
-    }
-
-    return next();
-  });
-
-// For setting availability: a host's own is the only one they may change.
-// Used after the input is declared, so the owner is already validated.
-export const guardsOwner = os
-  .$context<Context & { member: { id: string; role: MemberRole } }>()
-  .middleware(({ context, next }, input: { owner: Owner }) => {
-    const { member } = context;
-    const isOwn =
-      "memberId" in input.owner && input.owner.memberId === member.id;
-
-    if (member.role !== MemberRole.Organiser && !isOwn) {
       throw organisersOnly();
     }
 

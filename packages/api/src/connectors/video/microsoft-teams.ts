@@ -8,7 +8,7 @@ const MEETINGS_URL = "https://graph.microsoft.com/v1.0/me/onlineMeetings";
 
 const meetingSchema = z.object({ joinWebUrl: z.string() });
 
-// Past the lobby for everyone: the organiser who owns the call may not be on it, and then
+// Past the lobby for everyone: the member who owns the call may not be on it, and then
 // nobody could let the guest in.
 export const createMicrosoftTeams = (
   config: ClientConfig

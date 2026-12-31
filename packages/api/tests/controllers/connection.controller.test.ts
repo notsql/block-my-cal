@@ -26,6 +26,18 @@ describe("connection procedures", () => {
 
   const asAlice = () => ({ context: contextFor(db, alice) });
 
+  const addHost = async (): Promise<TestUser> => {
+    const bob = await createUser(db, "bob");
+    await insertMember(db, {
+      eventId,
+      user: bob,
+      role: "host",
+      status: "active",
+    });
+
+    return bob;
+  };
+
   const jobKinds = async () =>
     (await db.query.job.findMany({ columns: { kind: true } })).map(
       ({ kind }) => kind
@@ -148,22 +160,22 @@ describe("connection procedures", () => {
     });
   });
 
-  it("keeps the picker from hosts", async () => {
-    const bob = await createUser(db, "bob");
-    await insertMember(db, {
-      eventId,
+  it("opens the picker as a host's own Microsoft login", async () => {
+    const bob = await addHost();
+    await insertAccount(db, {
+      providerId: "microsoft",
+      scope: "Files.ReadWrite",
       user: bob,
-      role: "host",
-      status: "active",
+      idToken: idTokenWith({ preferred_username: "bob@contoso.com" }),
     });
 
-    await expect(
-      call(
+    expect(
+      await call(
         appRouter.connection.microsoftPicker,
         { eventId },
         { context: contextFor(db, bob) }
       )
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    ).toEqual({ clientId: "microsoft-client", loginHint: "bob@contoso.com" });
   });
 
   it("links a workbook the organiser picked", async () => {
@@ -209,33 +221,36 @@ describe("connection procedures", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("is forbidden to a host", async () => {
-    const bob = await createUser(db, "bob");
-    await insertMember(db, {
-      eventId,
+  it("lets a host see an organiser's connection, replace it with their own and unlink it", async () => {
+    const bob = await addHost();
+    await insertAccount(db, {
+      providerId: "google",
+      scope: CALENDAR,
       user: bob,
-      role: "host",
-      status: "active",
+      idToken: idTokenWith({ email: "bob.work@gmail.com" }),
     });
     const asBob = { context: contextFor(db, bob) };
-    const forbidden = { code: "FORBIDDEN" };
+    const calendar = { eventId, kind: "google-calendar" } as const;
+    const { link, list, unlink } = appRouter.connection;
+    await call(link, calendar, asAlice());
 
-    await expect(
-      call(appRouter.connection.list, { eventId }, asBob)
-    ).rejects.toMatchObject(forbidden);
-    await expect(
-      call(
-        appRouter.connection.link,
-        { eventId, kind: "google-calendar" },
-        asBob
-      )
-    ).rejects.toMatchObject(forbidden);
-    await expect(
-      call(
-        appRouter.connection.unlink,
-        { eventId, kind: "google-calendar" },
-        asBob
-      )
-    ).rejects.toMatchObject(forbidden);
+    expect(await call(list, { eventId }, asBob)).toMatchObject([
+      { accountEmail: "alice.work@gmail.com", kind: "google-calendar" },
+    ]);
+
+    await call(link, calendar, asBob);
+
+    expect(await call(list, { eventId }, asAlice())).toEqual([
+      {
+        accountEmail: "bob.work@gmail.com",
+        brokenAt: null,
+        kind: "google-calendar",
+        settings: {},
+      },
+    ]);
+
+    await call(unlink, calendar, asBob);
+
+    expect(await call(list, { eventId }, asAlice())).toEqual([]);
   });
 });
