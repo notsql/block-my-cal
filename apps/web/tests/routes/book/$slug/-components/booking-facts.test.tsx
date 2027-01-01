@@ -215,7 +215,7 @@ describe("when bookings close", () => {
     await nextTo(WHEN);
     getMessage(closes);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Sat 09/01, 02:00 to 02:30" })
+      await screen.findByRole("button", { name: "Sat 09/01, 02:00 to 02:15" })
     );
     await toReview();
     getMessage(closes);

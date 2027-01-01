@@ -1,4 +1,6 @@
 import { cellMinutes, pageDays } from "@/components/timetable/grid-geometry";
+import type { Range } from "@/components/timetable/ranges";
+import { mergeRanges } from "@/components/timetable/ranges";
 import { fromZonedClockTime, minutesOfDay } from "@/lib/zoned-clock-time";
 
 import type { EventDetail } from "../../-components/event-detail";
@@ -17,9 +19,11 @@ const FREE_PARTS = [
   { from: 0, until: 0.3 },
 ];
 
+const MS_PER_MINUTE = 60_000;
+
 type Hours = Pick<EventDetail, "endTime" | "startTime">;
 
-// Starts of a length of time, counted from midnight as the server cuts slots, that fit the
+// Starts of a length of time, counted from midnight, that fit the
 // hours above and the event's own. Failing that, any that fit the event's own; and when it is
 // too long for those too, those that share any time with the hours above.
 const startsInHours = (
@@ -50,7 +54,7 @@ const startsInHours = (
 };
 
 // Made-up free times on an event's first days, with a few of them picked, to show what guests
-// see. Short slots come in runs that fill the calendar's cells, or none would show.
+// see: the starts of interviews. Short ones come in runs, or they would hardly show.
 export const exampleTimes = ({
   endsOn,
   endTime,
@@ -94,3 +98,12 @@ export const exampleTimes = ({
     }),
   };
 };
+
+// Those interviews as joined-up ranges, the shape the calendar paints with.
+export const interviewRanges = (starts: Date[], slotMinutes: number): Range[] =>
+  mergeRanges(
+    starts.map((start) => ({
+      startsAt: start,
+      endsAt: new Date(start.getTime() + slotMinutes * MS_PER_MINUTE),
+    }))
+  );

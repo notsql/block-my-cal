@@ -1,4 +1,4 @@
-import type { GuestDraft } from "@bmc/models/guest";
+import type { SavedGuestDraft } from "@bmc/models/guest";
 import {
   act,
   fireEvent,
@@ -33,6 +33,12 @@ import {
   queryQuestion,
   question,
 } from "../../../../components/booking/question-queries";
+import {
+  offering,
+  TEN_TO_ELEVEN,
+  TEN_TO_HALF_PAST,
+  timeRange,
+} from "../../../../components/booking/time-ranges";
 import { isDisabled } from "../../../../is-disabled";
 import {
   atStep,
@@ -47,7 +53,6 @@ import {
   pickTen,
   press,
   renderBooking,
-  TEN,
   TEN_LABEL,
   type,
   verifyCode,
@@ -69,7 +74,6 @@ vi.mock("@/lib/local-time-zone", () => ({
 
 const GRACE = "grace@example.com";
 const ADA = "ada@example.com";
-const HALF_TEN = new Date("2027-01-09T02:30:00Z");
 const DETAILS = "Your details";
 const SAVED = "Draft saved. Open this link again to carry on, on any device.";
 const OFFER = "You have a saved draft";
@@ -84,11 +88,14 @@ const SETTLED = 2500;
 const NEXT_SAVE = 21_000;
 const LONG_AFTER = 60_000;
 
-const draftFixture = (overrides: Partial<GuestDraft> = {}): GuestDraft => ({
+const draftFixture = (
+  overrides: Partial<SavedGuestDraft> = {}
+): SavedGuestDraft => ({
   answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
   name: "Grace Hopper",
-  slotStarts: [TEN],
+  slotStarts: [],
   teamIds: [],
+  times: [TEN_TO_HALF_PAST],
   ...overrides,
 });
 
@@ -100,7 +107,7 @@ const eventWith = (overrides: Partial<PublicEvent> = {}) =>
     ...overrides,
   });
 
-const answerDraft = (draft: GuestDraft | null, proof = "proof-1") => {
+const answerDraft = (draft: SavedGuestDraft | null, proof = "proof-1") => {
   calls.verifyCode.mockResolvedValue({ draft, hasBooking: false, proof });
 };
 
@@ -216,7 +223,7 @@ describe("coming back to a saved draft", () => {
       email: GRACE,
       name: "Grace Hopper",
       proof: "proof-1",
-      slotStarts: [TEN],
+      times: [TEN_TO_HALF_PAST],
       slug: SLUG,
       teamIds: [],
     });
@@ -230,7 +237,7 @@ describe("coming back to a saved draft", () => {
           { itemId: studentNumber().id, value: "A0123456X" },
           { itemId: year().id, value: "Fourth" },
         ],
-        slotStarts: [TEN, HALF_TEN],
+        times: [TEN_TO_HALF_PAST, timeRange("14:00", "14:30")],
       })
     );
     await renderBooking(
@@ -275,7 +282,7 @@ describe("coming back to a saved draft", () => {
         email: GRACE,
         name: "Grace Murray",
         proof: "proof-1",
-        slotStarts: [],
+        times: [],
         slug: SLUG,
         teamIds: [],
       },
@@ -335,7 +342,7 @@ describe("saving a draft by itself", () => {
       email: GRACE,
       name: "Grace Hopper",
       proof: "proof-1",
-      slotStarts: [],
+      times: [],
       slug: SLUG,
       teamIds: [],
     };
@@ -357,7 +364,11 @@ describe("saving a draft by itself", () => {
     await pickTen();
     expect(screen.queryByText(SAVED)).toBeNull();
     await pass(NEXT_SAVE);
-    expect(saves()).toEqual([first, second, { ...second, slotStarts: [TEN] }]);
+    expect(saves()).toEqual([
+      first,
+      second,
+      { ...second, times: [TEN_TO_HALF_PAST] },
+    ]);
 
     // Nothing has changed since.
     await pass(LONG_AFTER);
@@ -381,8 +392,10 @@ describe("saving a draft by itself", () => {
 
   it("keeps the picks that are not on offer now", async () => {
     await renderBooking(publicEventFixture({ verifyEmail: true }));
-    calls.slots.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
-      Promise.resolve(teamIds.length > 1 ? [TEN] : [TEN, HALF_TEN])
+    calls.listTimes.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
+      Promise.resolve(
+        offering(teamIds.length > 1 ? TEN_TO_HALF_PAST : TEN_TO_ELEVEN)
+      )
     );
     await verifyEmail();
     typeName();
@@ -400,9 +413,7 @@ describe("saving a draft by itself", () => {
     await pass(NEXT_SAVE);
 
     const saved = saves().at(-1);
-    expect(
-      new Set(saved?.slotStarts.map((start: Date) => start.getTime()))
-    ).toEqual(new Set([TEN.getTime(), HALF_TEN.getTime()]));
+    expect(saved?.times).toEqual([TEN_TO_ELEVEN]);
     expect(new Set(saved?.teamIds)).toEqual(new Set([MECHANICAL, SOFTWARE]));
   });
 
@@ -506,7 +517,7 @@ describe("saving a draft by itself", () => {
     await book();
     await atStep(DETAILS);
     await expectEmailRefused(VERIFY_FIRST);
-    answerDraft(draftFixture({ answers: [], slotStarts: [] }), "proof-2");
+    answerDraft(draftFixture({ answers: [], times: [] }), "proof-2");
 
     press("Get code");
     await verifyCode();
@@ -521,7 +532,7 @@ describe("saving a draft by itself", () => {
     expect(saves().at(-1)).toMatchObject({
       name: "Grace Murray",
       proof: "proof-2",
-      slotStarts: [TEN],
+      times: [TEN_TO_HALF_PAST],
     });
   });
 
@@ -617,6 +628,6 @@ describe("saving a draft by itself", () => {
     await pass(NEXT_SAVE);
 
     expect(calls.saveDraft).toHaveBeenCalledTimes(2);
-    expect(saves()[1]).toMatchObject({ slotStarts: [TEN] });
+    expect(saves()[1]).toMatchObject({ times: [TEN_TO_HALF_PAST] });
   });
 });

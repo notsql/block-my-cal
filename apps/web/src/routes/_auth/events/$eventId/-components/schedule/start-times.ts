@@ -1,6 +1,7 @@
 import { minutesOfDay, toZonedClockTime } from "@/lib/zoned-clock-time";
 
 const MINUTES_PER_DAY = 1440;
+const START_STEP = 5;
 
 // Instants as "YYYY-MM-DD" → the starts on that day in minutes after midnight, in the event's zone.
 export const byDay = (
@@ -22,11 +23,11 @@ export const byDay = (
   return days;
 };
 
-// Every start on the event's slot grid in a day.
-export const gridStarts = (slotMinutes: number): number[] => {
+// Every start the server takes in a day.
+export const everyStart = (): number[] => {
   const times: number[] = [];
 
-  for (let minutes = 0; minutes < MINUTES_PER_DAY; minutes += slotMinutes) {
+  for (let minutes = 0; minutes < MINUTES_PER_DAY; minutes += START_STEP) {
     times.push(minutes);
   }
 

@@ -82,7 +82,7 @@ export const useBooking = (event: PublicEvent) => {
           name: value.name.trim(),
           email,
           teamIds: choices.teamIds,
-          slotStarts: choices.chosen,
+          times: choices.chosen,
           answers: formAnswers,
           proof: emailCode.addressOf(email).proof,
         });
@@ -129,15 +129,15 @@ export const useBooking = (event: PublicEvent) => {
     draft: {
       answers: formAnswers,
       name: typed.name.trim(),
-      slotStarts: [...choices.picked].sort().map((start) => new Date(start)),
       teamIds: choices.teamIds,
+      times: choices.marks,
     },
     email: typed.email.trim(),
     // An only team is chosen for the guest.
     isFilledIn:
       typed.name.trim() !== "" ||
       formAnswers.length > 0 ||
-      choices.picked.size > 0 ||
+      choices.marks.length > 0 ||
       (event.teams.length > 1 && choices.teamIds.length > 0),
     onSaved: emailCode.settle,
     proof: verifiesEmail && isUnlocked ? address.proof : undefined,
@@ -219,8 +219,8 @@ export const useBooking = (event: PublicEvent) => {
       draft: {
         answers: toFormAnswers(formItems, filled.answers),
         name: offeredDraft.name.trim(),
-        slotStarts: offeredDraft.slotStarts,
         teamIds: filled.teamIds,
+        times: offeredDraft.times,
       },
       email: typed.email,
     });

@@ -49,7 +49,7 @@ const invited = guestFixture({
   email: "brian@example.com",
   id: "gst_01jh0000000000000000000005",
   name: "Brian",
-  slotStarts: [],
+  times: [],
   status: "invited",
   submittedAt: null,
   teamIds: [],

@@ -228,19 +228,6 @@ describe("WhenPicker", () => {
 
       expect(onPick).toHaveBeenCalledExactlyOnceWith(at("14:30"));
     });
-
-    it("asks only for the hour of an hourly event with the override on", async () => {
-      times.mockResolvedValue([at("10:00")]);
-      renderPicker({ slotMinutes: 60 });
-      await toggleOverride();
-
-      expect(await clockOptions("Hour")).toHaveLength(HOURS_IN_DAY);
-      expect(screen.queryByRole("combobox", { name: "Minute" })).toBeNull();
-      await pickClock("Hour", "15");
-      fireEvent.click(await setTime());
-
-      expect(onPick).toHaveBeenCalledExactlyOnceWith(at("15:00"));
-    });
   });
 
   it("names the days the guests picked, and no others", async () => {
@@ -254,8 +241,8 @@ describe("WhenPicker", () => {
     ).not.toMatch(GUEST_PICK);
   });
 
-  it("offers every start on the slot grid with the override on", async () => {
-    renderPicker();
+  it("offers every five minutes of the day with the override on, whatever the interview length", async () => {
+    renderPicker({ slotMinutes: 45 });
 
     await toggleOverride();
 
@@ -265,10 +252,24 @@ describe("WhenPicker", () => {
     expect([hours.at(0), hours.at(-1)]).toEqual(["00", "23"]);
 
     await pickClock("Hour", "15");
-    expect(await clockOptions("Minute")).toEqual(["00", "30"]);
+    expect(await clockOptions("Minute")).toEqual([
+      "00",
+      "05",
+      "10",
+      "15",
+      "20",
+      "25",
+      "30",
+      "35",
+      "40",
+      "45",
+      "50",
+      "55",
+    ]);
+    await pickClock("Minute", "35");
     fireEvent.click(await setTime());
 
-    expect(onPick).toHaveBeenCalledExactlyOnceWith(at("15:00"));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(at("15:35"));
   });
 
   it("will not set a busy time once the override is off again", async () => {

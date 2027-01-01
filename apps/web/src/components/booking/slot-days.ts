@@ -1,90 +1,75 @@
 import { EventStatus } from "@bmc/models/event";
 import type { DayStates } from "@/components/timetable/day-state";
 import { DayState } from "@/components/timetable/day-state";
+import { addDays } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
-import { mergeRanges } from "@/components/timetable/ranges";
 import type { Format } from "@/lib/format";
 import { minutesOfDay, toZonedClockTime } from "@/lib/zoned-clock-time";
 
 import type { PublicEvent } from "./booking-types";
 
-export interface SlotDay {
-  day: string;
-  label: string;
-  slots: { time: string; value: string }[];
-}
+const MINUTES_PER_DAY = 1440;
 
-// Starts arrive earliest first, so each day's times stay in order.
-export const groupSlotsByDay = (
-  starts: Date[],
-  timeZone: string,
-  format: Format
-): SlotDay[] => {
-  const days = new Map<string, SlotDay>();
+// The part of a range on each day it touches, in minutes after midnight.
+const dayParts = (
+  { endsAt, startsAt }: Range,
+  timeZone: string
+): { day: string; from: number; until: number }[] => {
+  const [firstDay = "", start = ""] = toZonedClockTime(
+    startsAt,
+    timeZone
+  ).split("T");
+  const [lastDay = "", end = ""] = toZonedClockTime(endsAt, timeZone).split(
+    "T"
+  );
+  const parts: { day: string; from: number; until: number }[] = [];
 
-  for (const start of starts) {
-    const [day = "", clock = ""] = toZonedClockTime(start, timeZone).split("T");
-    const found = days.get(day) ?? {
+  for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
+    parts.push({
       day,
-      label: format.formatDayHeading(day),
-      slots: [],
-    };
-    found.slots.push({
-      time: format.formatTime(minutesOfDay(clock)),
-      value: start.toISOString(),
+      from: day === firstDay ? minutesOfDay(start) : 0,
+      until: day === lastDay ? minutesOfDay(end) : MINUTES_PER_DAY,
     });
-    days.set(day, found);
   }
 
-  return [...days.values()];
+  // One that ends at midnight has nothing on the day it ends.
+  return parts.filter(({ until }) => until > 0);
 };
-
-const MS_PER_MINUTE = 60_000;
-
-export const slotRange = (start: Date, slotMinutes: number): Range => ({
-  startsAt: start,
-  endsAt: new Date(start.getTime() + slotMinutes * MS_PER_MINUTE),
-});
-
-// The offered slots as joined-up ranges, the shape the timetable paints with.
-export const slotRanges = (starts: Date[], slotMinutes: number): Range[] =>
-  mergeRanges(starts.map((start) => slotRange(start, slotMinutes)));
 
 // Which days have times on offer, and which have some picked.
 export const statesByDay = (
-  offered: Date[],
-  picked: Date[],
+  offered: Range[],
+  picked: Range[],
   timeZone: string
 ): DayStates => {
-  const dayOf = (start: Date): string =>
-    toZonedClockTime(start, timeZone).split("T")[0] ?? "";
+  const daysOf = (ranges: Range[]): string[] =>
+    ranges.flatMap((range) => dayParts(range, timeZone).map(({ day }) => day));
 
   return new Map([
-    ...offered.map((start) => [dayOf(start), DayState.Free] as const),
-    ...picked.map((start) => [dayOf(start), DayState.Picked] as const),
+    ...daysOf(offered).map((day) => [day, DayState.Free] as const),
+    ...daysOf(picked).map((day) => [day, DayState.Picked] as const),
   ]);
 };
 
-// The first and last day with a slot, and the cell rows from the earliest slot to the latest.
-export const slotSpan = (
-  starts: Date[],
+// The first and last day with a time on offer, and the cell rows from the earliest to the latest.
+export const offeredSpan = (
+  offered: Range[],
   timeZone: string,
   cell: number
 ): { firstDay: string; lastDay: string; rows: number[] } | null => {
-  if (starts.length === 0) {
+  const parts = offered.flatMap((range) => dayParts(range, timeZone));
+
+  if (parts.length === 0) {
     return null;
   }
 
-  const clocks = starts.map((start) =>
-    toZonedClockTime(start, timeZone).split("T")
-  );
-  const days = clocks.map(([day = ""]) => day).sort();
-  const minutes = clocks.map(([, time = ""]) => minutesOfDay(time));
-  const first = Math.floor(Math.min(...minutes) / cell) * cell;
-  const last = Math.max(...minutes);
+  const days = parts.map(({ day }) => day).sort();
+  const first =
+    Math.floor(Math.min(...parts.map(({ from }) => from)) / cell) * cell;
+  const last = Math.max(...parts.map(({ until }) => until));
   const rows: number[] = [];
 
-  for (let start = first; start <= last; start += cell) {
+  for (let start = first; start < last; start += cell) {
     rows.push(start);
   }
 

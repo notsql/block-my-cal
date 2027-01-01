@@ -49,11 +49,18 @@ const RESPONSES = `/events/${EVENT_ID}/responses`;
 const NOT_FOUND = /find|found|removed|deleted/iu;
 const ZONE = /Singapore/u;
 
-// 09:00 on Saturday 9 January in Singapore, then 07:30 on Sunday, which is still Saturday in UTC.
+// 09:00 to 10:10 on Saturday 9 January in Singapore, then 07:30 to 08:15 on Sunday, which starts
+// on Saturday in UTC.
 const grace = guestFixture({
-  slotStarts: [
-    new Date("2027-01-09T01:00:00Z"),
-    new Date("2027-01-09T23:30:00Z"),
+  times: [
+    {
+      startsAt: new Date("2027-01-09T01:00:00Z"),
+      endsAt: new Date("2027-01-09T02:10:00Z"),
+    },
+    {
+      startsAt: new Date("2027-01-09T23:30:00Z"),
+      endsAt: new Date("2027-01-10T00:15:00Z"),
+    },
   ],
 });
 
@@ -75,7 +82,12 @@ const ada = guestFixture({
   id: "gst_01jh0000000000000000000002",
   meetingId: adaMeeting.id,
   name: "Ada Lovelace",
-  slotStarts: [new Date("2027-01-12T06:00:00Z")],
+  times: [
+    {
+      startsAt: new Date("2027-01-12T06:00:00Z"),
+      endsAt: new Date("2027-01-12T06:30:00Z"),
+    },
+  ],
   status: "drafted",
 });
 const alan = guestFixture({
@@ -292,7 +304,12 @@ describe("a guest's response", () => {
       await openGuest();
 
       const times = await section("Times");
-      expectInOrder(times.textContent, ["09/01", "09:00", "10/01", "07:30"]);
+      expectInOrder(times.textContent, [
+        "09/01",
+        "09:00–10:10",
+        "10/01",
+        "07:30–08:15",
+      ]);
       expect(times.textContent).toMatch(ZONE);
     });
 
@@ -301,7 +318,12 @@ describe("a guest's response", () => {
       await openGuest();
 
       const times = await section("Times");
-      expectInOrder(times.textContent, ["09/01", "09:00", "10/01", "07:30"]);
+      expectInOrder(times.textContent, [
+        "09/01",
+        "09:00–10:10",
+        "10/01",
+        "07:30–08:15",
+      ]);
       expect(times.textContent).not.toMatch(ZONE);
     });
 

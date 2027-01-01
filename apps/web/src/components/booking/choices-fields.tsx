@@ -33,6 +33,7 @@ export const TimesField = ({
   return (
     <SlotPicker
       canChooseTeams={event.teams.length > 1}
+      chosen={choices.chosen}
       droppedCount={choices.droppedCount}
       endsOn={event.endsOn}
       error={choices.timesError}
@@ -55,11 +56,10 @@ export const TimesField = ({
       loadError={choices.loadError}
       localTimeZone={localTimeZone}
       noTimesHint={noTimesHint}
+      offered={choices.offered}
+      onChange={choices.changeChosen}
       onInEventZoneChange={choices.setInEventZone}
-      onPickedChange={choices.changePicked}
-      picked={choices.picked}
       slotMinutes={event.slotMinutes}
-      slots={choices.slots}
       startsOn={event.startsOn}
       step={step}
       teamNames={teamNames}

@@ -18,15 +18,15 @@ import {
   SOFTWARE,
 } from "../../../../components/booking/public-event-fixture";
 import { follows } from "../../../../components/booking/question-queries";
-import { renderWithRouter } from "../../../../render-with-router";
 import {
-  guestBookingFixture,
-  HALF_TEN,
-  press,
-  SENT_MEETING,
-  TEN,
-  TOKEN,
-} from "../guest-page";
+  offering,
+  openTo,
+  TEN_TO_ELEVEN,
+  TEN_TO_HALF_PAST,
+  timeRange,
+} from "../../../../components/booking/time-ranges";
+import { renderWithRouter } from "../../../../render-with-router";
+import { guestBookingFixture, press, SENT_MEETING, TOKEN } from "../guest-page";
 
 vi.mock(
   "@/utils/orpc",
@@ -36,8 +36,9 @@ vi.mock(
 
 const WHO = "Who would you like to meet?";
 const WHEN = "When are you free?";
-const TEN_LABEL = "Sat 09/01, 10:00 to 10:30";
-const HALF_TEN_LABEL = "Sat 09/01, 10:30 to 11:00";
+const TEN_LABEL = "Sat 09/01, 10:00 to 10:15";
+const HALF_TEN_LABEL = "Sat 09/01, 10:30 to 10:45";
+const LAST_QUARTER_LABEL = "Sat 09/01, 10:45 to 11:00";
 const EDIT = /^Edit/u;
 const LEAVE_MEETING = /leave the meeting/u;
 
@@ -73,10 +74,16 @@ const expectFocus = async (role: "button" | "heading", name: string) => {
   });
 };
 
+// Leaves 10:00 to 10:30 of the hour the guest booked.
+const clearFromHalfTen = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: HALF_TEN_LABEL }));
+  fireEvent.click(screen.getByRole("button", { name: LAST_QUARTER_LABEL }));
+};
+
 describe("GuestBookingView", () => {
   beforeEach(() => {
     resetCalls();
-    calls.slots.mockResolvedValue([TEN, HALF_TEN]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN));
   });
 
   it("shows a waiting guest what they sent, part by part", async () => {
@@ -139,15 +146,15 @@ describe("GuestBookingView", () => {
       });
       await expectFocus("heading", WHEN);
       expect(halfTen.getAttribute("aria-pressed")).toBe("true");
-      screen.getByText("2 times on 1 day");
+      screen.getByText("1 time on 1 day");
       expect(screen.queryByRole("heading", { name: WHO })).toBeNull();
       expect(screen.queryByRole("textbox")).toBeNull();
-      fireEvent.click(halfTen);
+      await clearFromHalfTen();
       press("Save");
 
       await screen.findByRole("heading", { name: "We have your times" });
       expect(calls.changeSlots.mock.calls).toEqual([
-        [{ token: TOKEN, teamIds: [SOFTWARE], slotStarts: [TEN] }],
+        [{ token: TOKEN, teamIds: [SOFTWARE], times: [TEN_TO_HALF_PAST] }],
       ]);
       await expectFocus("button", "Edit times");
     });
@@ -174,7 +181,7 @@ describe("GuestBookingView", () => {
           {
             token: TOKEN,
             teamIds: [MECHANICAL, SOFTWARE],
-            slotStarts: [TEN, HALF_TEN],
+            times: [TEN_TO_ELEVEN],
           },
         ],
       ]);
@@ -208,9 +215,7 @@ describe("GuestBookingView", () => {
       renderView();
       await screen.findByRole("heading", { name: "We have your times" });
       press("Edit times");
-      fireEvent.click(
-        await screen.findByRole("button", { name: HALF_TEN_LABEL })
-      );
+      await clearFromHalfTen();
 
       press("Save");
 
@@ -218,18 +223,64 @@ describe("GuestBookingView", () => {
         expect(calls.changeSlots).toHaveBeenCalledOnce();
       });
       await screen.findByText("1 time on 1 day");
+      screen.getByText("10:00–10:30");
       screen.getByRole("heading", { name: WHEN });
     });
   });
 
+  it("keeps a time off the quarter hour as it is when another is added", async () => {
+    const early = timeRange("09:10", "09:55");
+    const event = publicEventFixture({ slotMinutes: 45 });
+    calls.listTimes.mockResolvedValue(
+      offering(early, timeRange("14:00", "16:00"))
+    );
+    renderView(guestBookingFixture({ event, times: [early] }), event);
+    await screen.findByText("09:10–09:55");
+
+    press("Edit times");
+    const first = await screen.findByRole("button", {
+      name: "Sat 09/01, 09:00 to 09:15",
+    });
+    expect(first.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sat 09/01, 14:00 to 14:15" })
+    );
+    screen.getByText("2 times on 1 day");
+    press("Save");
+
+    await waitFor(() => {
+      expect(calls.changeSlots.mock.calls).toEqual([
+        [
+          {
+            token: TOKEN,
+            teamIds: [SOFTWARE],
+            times: [early, timeRange("14:00", "14:45")],
+          },
+        ],
+      ]);
+    });
+  });
+
+  it("saves nothing when no time left is long enough", async () => {
+    renderView(guestBookingFixture({ times: [TEN_TO_HALF_PAST] }));
+    await screen.findByRole("heading", { name: "We have your times" });
+    press("Edit times");
+    fireEvent.click(await screen.findByRole("button", { name: TEN_LABEL }));
+
+    press("Save");
+
+    await screen.findByText("Pick at least 30 minutes in a row.");
+    await expectFocus("heading", WHEN);
+    expect(calls.changeSlots).not.toHaveBeenCalled();
+  });
+
   it("saves times nobody is free for yet when no time is free", async () => {
     const event = publicEventFixture({ teams: [] });
-    calls.slots.mockResolvedValue([]);
-    calls.openSlots.mockResolvedValue([TEN, HALF_TEN]);
+    calls.listTimes.mockResolvedValue(openTo(TEN_TO_ELEVEN));
     renderView(
       guestBookingFixture({
         event,
-        slotStarts: [TEN],
+        times: [TEN_TO_HALF_PAST],
         status: "unassigned",
         teamIds: [],
       }),
@@ -239,7 +290,7 @@ describe("GuestBookingView", () => {
     await screen.findByText(
       "No interviewers are free yet. Pick every time you could make, and the organiser will find you a meeting."
     );
-    expect(calls.openSlots.mock.calls[0]?.[0]).toEqual({
+    expect(calls.listTimes.mock.calls[0]?.[0]).toEqual({
       slug: SLUG,
       teamIds: [],
       token: TOKEN,
@@ -255,7 +306,7 @@ describe("GuestBookingView", () => {
       expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
         token: TOKEN,
         teamIds: [],
-        slotStarts: [TEN, HALF_TEN],
+        times: [TEN_TO_ELEVEN],
       });
     });
   });
@@ -263,7 +314,7 @@ describe("GuestBookingView", () => {
   describe("invited by email only", () => {
     const nameless = guestBookingFixture({
       name: "",
-      slotStarts: [TEN],
+      times: [TEN_TO_HALF_PAST],
       status: "invited",
     });
 
@@ -302,7 +353,7 @@ describe("GuestBookingView", () => {
           token: TOKEN,
           name: "Grace Hopper",
           teamIds: [SOFTWARE],
-          slotStarts: [TEN],
+          times: [TEN_TO_HALF_PAST],
         });
       });
     });
@@ -328,7 +379,7 @@ describe("GuestBookingView", () => {
     renderView(
       guestBookingFixture({
         name: "Grace",
-        slotStarts: [TEN],
+        times: [TEN_TO_HALF_PAST],
         status: "invited",
       })
     );
@@ -350,7 +401,7 @@ describe("GuestBookingView", () => {
 
   it("asks an invited guest for their times straight away", async () => {
     renderView(
-      guestBookingFixture({ status: "invited", slotStarts: [], teamIds: [] })
+      guestBookingFixture({ status: "invited", times: [], teamIds: [] })
     );
 
     await screen.findByRole("heading", { name: "Choose your times" });
@@ -578,21 +629,17 @@ describe("GuestBookingView", () => {
         fireEvent.click(
           await screen.findByRole("button", { name: "Edit times" })
         );
-        fireEvent.click(
-          await screen.findByRole("button", {
-            name: HALF_TEN_LABEL,
-          })
-        );
+        await clearFromHalfTen();
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         await waitFor(() => {
           expect(calls.changeSlots.mock.calls[0]?.[0]).toEqual({
             token: TOKEN,
             teamIds: [SOFTWARE],
-            slotStarts: [TEN],
+            times: [TEN_TO_HALF_PAST],
           });
         });
-        expect(calls.slots).toHaveBeenCalledWith({
+        expect(calls.listTimes).toHaveBeenCalledWith({
           slug: SLUG,
           teamIds: [SOFTWARE],
           token: TOKEN,
@@ -604,7 +651,7 @@ describe("GuestBookingView", () => {
 
         await screen.findByRole("heading", { name: "Choose new times" });
         await waitFor(() => {
-          expect(calls.slots).toHaveBeenCalledWith({
+          expect(calls.listTimes).toHaveBeenCalledWith({
             slug: SLUG,
             teamIds: [SOFTWARE],
             token: TOKEN,
@@ -617,7 +664,7 @@ describe("GuestBookingView", () => {
         async (allowLateChanges) => {
           renderView(
             guestBookingFixture({
-              slotStarts: [],
+              times: [],
               status: "invited",
               teamIds: [],
             }),
@@ -630,7 +677,7 @@ describe("GuestBookingView", () => {
           expect(
             screen.queryByRole("button", { name: "Save times" })
           ).toBeNull();
-          expect(calls.slots).not.toHaveBeenCalled();
+          expect(calls.listTimes).not.toHaveBeenCalled();
         }
       );
     }

@@ -22,6 +22,10 @@ import {
   SLUG,
 } from "../../../../components/booking/public-event-fixture";
 import { follows } from "../../../../components/booking/question-queries";
+import {
+  offering,
+  TEN_TO_HALF_PAST,
+} from "../../../../components/booking/time-ranges";
 import { openGuestPage } from "../guest-page";
 
 vi.mock("sonner", () => ({
@@ -41,7 +45,7 @@ vi.mock("@/lib/local-time-zone", () => ({
 const MESSAGE = "Welcome!\nRead https://example.com/faq first.";
 const MARKDOWN = "**Welcome!**\nRead [our FAQ](https://example.com/faq) first.";
 const TEN = new Date("2027-01-09T02:00:00Z");
-const TEN_LABEL = "Sat 09/01, 10:00 to 10:30";
+const TEN_LABEL = "Sat 09/01, 10:00 to 10:15";
 const FIRST_CHOICE = "Choose your times";
 const CHOSEN = "We have your times";
 
@@ -64,6 +68,7 @@ const bookingWith = (overrides: Partial<GuestBooking> = {}): GuestBooking => ({
   slotStarts: [],
   status: "invited",
   teamIds: [],
+  times: [],
   ...overrides,
 });
 
@@ -103,7 +108,7 @@ describe("the organiser's thank-you message", () => {
     overrides: Partial<GuestBooking>
   ) => {
     resetCalls();
-    calls.slots.mockResolvedValue([TEN]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_HALF_PAST));
     calls.getMine.mockResolvedValue(
       bookingWith({
         event: eventWith({ thankYouMessage: THANKS }),
@@ -117,7 +122,7 @@ describe("the organiser's thank-you message", () => {
   it.each(["submitted", "drafted"] as const)(
     "is what a %s guest reads first",
     async (status) => {
-      await renderStatus(CHOSEN, { slotStarts: [TEN], status });
+      await renderStatus(CHOSEN, { times: [TEN_TO_HALF_PAST], status });
 
       const message = getMessage(SHOWN);
       expect(
@@ -137,7 +142,7 @@ describe("the organiser's thank-you message", () => {
 describe("the organiser's message on an invited guest's page", () => {
   beforeEach(() => {
     resetCalls();
-    calls.slots.mockResolvedValue([TEN]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_HALF_PAST));
   });
 
   it("comes between the event's name and the form", async () => {
@@ -170,7 +175,7 @@ describe("the organiser's message on an invited guest's page", () => {
     getMessage(MESSAGE);
     fireEvent.click(await screen.findByRole("button", { name: TEN_LABEL }));
     calls.getMine.mockResolvedValue(
-      bookingWith({ slotStarts: [TEN], status: "submitted" })
+      bookingWith({ times: [TEN_TO_HALF_PAST], status: "submitted" })
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Save times" }));
@@ -187,7 +192,7 @@ describe("the organiser's message on an invited guest's page", () => {
     [
       "no meeting fitted",
       "Choose new times",
-      { slotStarts: [TEN], status: "unassigned" },
+      { times: [TEN_TO_HALF_PAST], status: "unassigned" },
     ],
     [
       "their meeting is sent",

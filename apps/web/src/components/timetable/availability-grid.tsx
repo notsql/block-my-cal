@@ -7,6 +7,14 @@ import { BlockHandle } from "./block-handle";
 import { BlockTime } from "./block-time";
 import type { FrameCell, FrameDay, FrameRow } from "./calendar-frame";
 import { CalendarFrame } from "./calendar-frame";
+import {
+  cellParts,
+  isAllMarked,
+  marksAround,
+  pressedRanges,
+  shownSpan,
+} from "./cell-parts";
+import type { CellRun } from "./cell-runs";
 import { cellRuns } from "./cell-runs";
 import { cellSpans } from "./cell-spans";
 import { DayHeading } from "./day-heading";
@@ -16,7 +24,7 @@ import { GridCell } from "./grid-cell";
 import { daysSwipe } from "./grid-columns";
 import { movedPoint } from "./grid-keys";
 import type { Range } from "./ranges";
-import { addRange, intersectRanges, isCovered, removeRange } from "./ranges";
+import { intersectRanges, mergeRanges, removeRange } from "./ranges";
 import { revealCell } from "./reveal-cell";
 import { RowHeading } from "./row-heading";
 import { runTime } from "./run-time";
@@ -33,14 +41,15 @@ const PICK_ACTIONS = { clear: "clear", fill: "pick all" };
 
 const pointKey = (point: Point): string => `${point.col}:${point.row}`;
 
-// Paints any time free by default; given `offered`, picks only from those times. A mouse or pen
-// drags out a box, while a finger taps a block to select it and drags the handles on its edges.
+// Paints any time free by default; given `offered`, picks only from those times, where a cell
+// stands for as much of it as is on offer. A mouse or pen drags out a box, while a finger taps a block to select it and drags the handles on its edges.
 export const AvailabilityGrid = ({
   blocks,
   cell,
   days,
   dayStates,
   headerTop = "top-23.25",
+  interviewMinutes,
   label,
   nextDays,
   offered,
@@ -59,6 +68,8 @@ export const AvailabilityGrid = ({
   dayStates?: DayStates;
   // Where the day headings pin; the default sits under the event bar.
   headerTop?: string;
+  // How much a press on one unmarked cell marks; left out, the cell alone.
+  interviewMinutes?: number;
   label: string;
   // The days `onNextDays` moves to, to see while sliding there.
   nextDays?: string[];
@@ -95,10 +106,21 @@ export const AvailabilityGrid = ({
     },
     [spans]
   );
-  const isOffered = useCallback(
-    (point: Point): boolean =>
-      offered === undefined || isCovered(offered, spanOf(point)),
-    [offered, spanOf]
+  const parts = useMemo(() => cellParts(spans, offered), [spans, offered]);
+  const partsOf = useCallback(
+    ({ col, row }: Point): Range[] => parts[col]?.[row] ?? [],
+    [parts]
+  );
+  const isOffered = (point: Point): boolean => partsOf(point).length > 0;
+  const pressedAt = useCallback(
+    (point: Point): Range[] =>
+      pressedRanges({
+        interviewMinutes,
+        parts: partsOf(point),
+        span: spanOf(point),
+        stretches: offered ?? shownSpan(spans[point.col] ?? []),
+      }),
+    [interviewMinutes, offered, partsOf, spanOf, spans]
   );
   const change = useCallback(
     (next: Range[]) => {
@@ -108,19 +130,43 @@ export const AvailabilityGrid = ({
   );
   const paint = useDragPaint({
     blocks,
+    isMarked: (point) => isAllMarked(blocks, partsOf(point)),
     onChange: change,
     pansSideways: !wide && daysSwipe(days, { onNextDays, onPreviousDays }),
+    pressedAt,
     spanOf,
   });
   const resize = useResizeBlock({ blocks, onChange: change, spanOf });
   const tap = useTap(days[0]);
   const preview = resize.preview ?? paint.preview;
   const shown =
-    offered === undefined ? preview : intersectRanges(preview, offered);
+    offered === undefined
+      ? mergeRanges(preview)
+      : intersectRanges(preview, offered);
 
-  const runs = spans.map((daySpans) =>
-    cellRuns(daySpans.map((span) => isCovered(shown, span)))
+  const isUnbrokenAt = (instant: Date): boolean =>
+    shown.some(
+      ({ endsAt, startsAt }) => startsAt < instant && instant < endsAt
+    );
+  const runs = spans.map((daySpans, col) =>
+    cellRuns(
+      daySpans.map((_span, row) => isAllMarked(shown, partsOf({ col, row }))),
+      daySpans.map(({ startsAt }) => isUnbrokenAt(startsAt))
+    )
   );
+
+  // What is marked in a block, as it is when picking from what is on offer. When painting, only
+  // the cells marked in full count.
+  const marksIn = (col: number, { firstRow, lastRow }: CellRun): Range[] => {
+    const covered = {
+      startsAt: spanOf({ col, row: firstRow }).startsAt,
+      endsAt: spanOf({ col, row: lastRow }).endsAt,
+    };
+    const limits =
+      offered === undefined ? [covered] : shownSpan(spans[col] ?? []);
+
+    return marksAround(intersectRanges(shown, limits), covered);
+  };
 
   const { deselect, select, selected } = useSelectedBlock(spans, runs);
 
@@ -134,7 +180,7 @@ export const AvailabilityGrid = ({
     const run = runs[point.col]?.[point.row];
 
     if (run === undefined) {
-      change(addRange(blocks, spanOf(point)));
+      change(mergeRanges([...blocks, ...pressedAt(point)]));
       select(point);
       return;
     }
@@ -144,13 +190,7 @@ export const AvailabilityGrid = ({
       return;
     }
 
-    const { col } = point;
-    change(
-      removeRange(blocks, {
-        startsAt: spanOf({ col, row: run.firstRow }).startsAt,
-        endsAt: spanOf({ col, row: run.lastRow }).endsAt,
-      })
-    );
+    change(marksIn(point.col, run).reduce(removeRange, blocks));
     deselect();
   };
 
@@ -160,10 +200,22 @@ export const AvailabilityGrid = ({
     }
 
     const { col, run } = selected;
+    const marks = marksIn(col, run);
+    const [first] = marks;
+    const last = marks.at(-1);
+
+    if (first === undefined || last === undefined) {
+      return;
+    }
 
     // Known by the end that stays put, so it is still selected afterwards.
     select({ col, row: edge === BlockEdge.Start ? run.lastRow : run.firstRow });
-    resize.start(edge, selected, event);
+    resize.start(
+      edge,
+      selected,
+      { startsAt: first.startsAt, endsAt: last.endsAt },
+      event
+    );
   };
 
   const edgeRow = (edge: BlockEdge, block: Block | null) =>
@@ -201,7 +253,11 @@ export const AvailabilityGrid = ({
       return null;
     }
 
-    const time = runTime(run, { cell, formatTime, rows });
+    const time = runTime(run, marksIn(point.col, run), {
+      cell,
+      formatTime,
+      timeZone,
+    });
 
     if (time === null) {
       return null;
@@ -219,16 +275,7 @@ export const AvailabilityGrid = ({
       return wide ? daySpans : [];
     }
 
-    const [first] = daySpans;
-    const last = daySpans.at(-1);
-
-    if (first === undefined || last === undefined) {
-      return [];
-    }
-
-    return intersectRanges(offered, [
-      { startsAt: first.startsAt, endsAt: last.endsAt },
-    ]);
+    return intersectRanges(offered, shownSpan(daySpans));
   };
 
   // Every day's time in a row that is on offer, so its label can pick or clear them all.
@@ -237,9 +284,7 @@ export const AvailabilityGrid = ({
       return [];
     }
 
-    return days
-      .map((_day, col) => spanOf({ col, row }))
-      .filter((span) => isCovered(offered, span));
+    return days.flatMap((_day, col) => partsOf({ col, row }));
   };
 
   // Only one cell takes Tab; the arrow keys move between the rest.
@@ -322,7 +367,7 @@ export const AvailabilityGrid = ({
       blockTime={blockTimeAt({ col, row })}
       endHandle={handleAt(BlockEdge.End, { col, row })}
       focusable={focused.col === col && focused.row === row}
-      free={isCovered(shown, spanOf({ col, row }))}
+      free={runs[col]?.[row] !== undefined}
       handlers={handlers}
       joinsAbove={runs[col]?.[row]?.isFirst === false}
       label={`${formatDayHeading(day)}, ${formatTime(start)} to ${formatTime(start + cell)}`}

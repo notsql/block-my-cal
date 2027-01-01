@@ -1,10 +1,11 @@
 import { Button } from "@bmc/ui/components/button";
 import type { ReactNode } from "react";
 
+import type { Range } from "@/components/timetable/ranges";
 import { useFormat } from "@/components/use-format";
 
 import { counted } from "./counted";
-import { groupSlotsByDay } from "./slot-days";
+import { timesByDay } from "./slot-days";
 
 // "3 times on 2 days": short enough to share a phone-width row with the buttons.
 const pickedSummary = (times: number, days: number): string => {
@@ -24,12 +25,12 @@ export const PickedBar = ({
   timeZone,
 }: {
   children: ReactNode;
-  chosen: Date[];
+  chosen: Range[];
   onClear: () => void;
   timeZone: string;
 }) => {
   const format = useFormat();
-  const days = groupSlotsByDay(chosen, timeZone, format);
+  const days = timesByDay(chosen, timeZone, format);
 
   return (
     <div className="bg-card sticky bottom-0 -mx-4 -mt-4 -mb-8 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-4 py-3 sm:-mx-8 sm:gap-4 sm:rounded-b-xl sm:px-8 sm:py-5">

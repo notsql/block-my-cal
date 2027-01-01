@@ -1,5 +1,4 @@
 import { ORPCError } from "@orpc/client";
-import { QueryClient } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -10,6 +9,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicEvent } from "@/components/booking/booking-types";
 import { BookingContent } from "@/routes/book/$slug/-components/booking-content";
+import { blockTimes } from "../../../../block-times";
+import { click } from "../../../../click";
 import {
   EVENT_DETAILS,
   factTexts,
@@ -27,6 +28,14 @@ import {
   SLUG,
   SOFTWARE,
 } from "../../../../components/booking/public-event-fixture";
+import {
+  offering,
+  openTo,
+  TEN_TO_ELEVEN,
+  TEN_TO_HALF_PAST,
+  timeRange,
+} from "../../../../components/booking/time-ranges";
+import { pressSpace } from "../../../../press-space";
 import { renderWithRouter } from "../../../../render-with-router";
 import { stubPhone } from "../../../../stub-phone";
 import { fakeSidewaysScroll, slidePages } from "../../../../swipe";
@@ -46,22 +55,16 @@ vi.mock(
     (await import("../../../../components/booking/guest-orpc-mock")).orpcMock
 );
 
-const SLOTS = [
-  new Date("2027-01-09T02:00:00Z"),
-  new Date("2027-01-09T02:30:00Z"),
-];
-const MONDAY = new Date("2027-01-11T03:00:00Z");
-const MONDAY_TEN = new Date("2027-01-11T02:00:00Z");
-const NEXT_TUESDAY = new Date("2027-01-19T02:00:00Z");
-const FEBRUARY = new Date("2027-02-02T02:00:00Z");
-const HOW_TO_PICK =
-  "Tap or drag across every time you could make, or tap a date to pick its whole day. The more you pick, the sooner we can find you a meeting.";
+const MONDAY = timeRange("11:00", "11:30", "2027-01-11");
+const MONDAY_TEN = timeRange("10:00", "10:30", "2027-01-11");
+const NEXT_TUESDAY = timeRange("10:00", "10:30", "2027-01-19");
+const FEBRUARY = timeRange("10:00", "10:30", "2027-02-02");
 const DATE_RANGE = /^\d{2}\/\d{2} – \d{2}\/\d{2}$/u;
 const ALREADY_BOOKED = /already booked/u;
 const NOT_TAKING = /not taking bookings/u;
 const INVITATION = /link in your invitation/u;
-const TEN = "Sat 09/01, 10:00 to 10:30";
-const HALF_TEN = "Sat 09/01, 10:30 to 11:00";
+const TEN = "Sat 09/01, 10:00 to 10:15";
+const HALF_TEN = "Sat 09/01, 10:30 to 10:45";
 
 const renderContent = (event: PublicEvent = publicEventFixture()) =>
   renderWithRouter(
@@ -120,7 +123,7 @@ const NO_TEAMS = publicEventFixture({ teams: [] });
 describe("BookingContent", () => {
   beforeEach(() => {
     resetCalls();
-    calls.slots.mockResolvedValue(SLOTS);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN));
     toast.mockReset();
   });
 
@@ -172,16 +175,15 @@ describe("BookingContent", () => {
     next();
 
     await screen.findByText("Choose who you'd like to meet.");
-    expect(calls.slots).not.toHaveBeenCalled();
+    expect(calls.listTimes).not.toHaveBeenCalled();
   });
 
-  it("explains how to pick", async () => {
+  it("explains the calendar's colours", async () => {
     renderContent();
 
     await pickSoftware();
 
-    await screen.findByText(HOW_TO_PICK);
-    screen.getByText("Can book");
+    await screen.findByText("Can book");
     screen.getByText("Picked");
     screen.getByText("Unavailable");
   });
@@ -235,12 +237,12 @@ describe("BookingContent", () => {
     renderContent();
 
     await toTeams();
-    expect(calls.slots).not.toHaveBeenCalled();
+    expect(calls.listTimes).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Software" }));
     next();
 
     await slot(TEN);
-    expect(calls.slots).toHaveBeenCalledWith({
+    expect(calls.listTimes).toHaveBeenCalledWith({
       slug: SLUG,
       teamIds: [SOFTWARE],
     });
@@ -257,7 +259,7 @@ describe("BookingContent", () => {
 
     await slot(TEN);
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(calls.slots).toHaveBeenCalledWith({
+    expect(calls.listTimes).toHaveBeenCalledWith({
       slug: SLUG,
       teamIds: [MECHANICAL],
     });
@@ -271,7 +273,7 @@ describe("BookingContent", () => {
     await screen.findByLabelText("Name");
 
     await waitFor(() => {
-      expect(calls.slots).toHaveBeenCalled();
+      expect(calls.listTimes).toHaveBeenCalled();
     });
   });
 
@@ -291,7 +293,7 @@ describe("BookingContent", () => {
         name: "Grace Hopper",
         email: "grace@example.com",
         teamIds: [],
-        slotStarts: [SLOTS[0]],
+        times: [TEN_TO_HALF_PAST],
         answers: [],
       });
     });
@@ -312,7 +314,7 @@ describe("BookingContent", () => {
         await screen.findByText("This event is not taking bookings");
         screen.getByText("The deadline for choices has passed.");
         expect(screen.queryByLabelText("Name")).toBeNull();
-        expect(calls.slots).not.toHaveBeenCalled();
+        expect(calls.listTimes).not.toHaveBeenCalled();
       }
     );
   });
@@ -345,7 +347,7 @@ describe("BookingContent", () => {
     });
     expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({
       email: "ada@example.com",
-      slotStarts: [SLOTS[0]],
+      times: [TEN_TO_HALF_PAST],
     });
   });
 
@@ -383,13 +385,13 @@ describe("BookingContent", () => {
   });
 
   it("jumps to a later day with free times", async () => {
-    calls.slots.mockResolvedValue([...SLOTS, NEXT_TUESDAY]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN, NEXT_TUESDAY));
     renderContent();
 
     await pickSoftware();
     fireEvent.click(await slot("Tue 19/01, has free times"));
 
-    await slot("Tue 19/01, 10:00 to 10:30");
+    await slot("Tue 19/01, 10:00 to 10:15");
   });
 
   it("clears every pick at once", async () => {
@@ -426,7 +428,7 @@ describe("BookingContent", () => {
   });
 
   it("marks the days with picks in the day strip", async () => {
-    calls.slots.mockResolvedValue([...SLOTS, NEXT_TUESDAY]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN, NEXT_TUESDAY));
     renderContent();
 
     await pickSoftware();
@@ -436,14 +438,14 @@ describe("BookingContent", () => {
   });
 
   it("picks a time on every day shown, and clears it again", async () => {
-    calls.slots.mockResolvedValue([SLOTS[0], MONDAY_TEN]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_HALF_PAST, MONDAY_TEN));
     renderContent();
 
     await pickSoftware();
     fireEvent.click(await slot("10:00, pick every day"));
 
     expect(isPressed(await slot(TEN))).toBe(true);
-    expect(isPressed(await slot("Mon 11/01, 10:00 to 10:30"))).toBe(true);
+    expect(isPressed(await slot("Mon 11/01, 10:00 to 10:15"))).toBe(true);
 
     fireEvent.click(await slot("10:00, clear every day"));
 
@@ -451,12 +453,12 @@ describe("BookingContent", () => {
   });
 
   it("lists the times picked, joined up, under the grid", async () => {
-    calls.slots.mockResolvedValue([...SLOTS, MONDAY]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN, MONDAY));
     renderContent();
 
     await pickSoftware();
     fireEvent.click(await slot("Sat 09/01, pick all"));
-    fireEvent.click(await slot("Mon 11/01, 11:00 to 11:30"));
+    fireEvent.click(await slot("Mon 11/01, 11:00 to 11:15"));
 
     const picks = await screen.findByRole("list", { name: "Your times" });
     within(picks).getByText("Sat 09/01");
@@ -501,7 +503,9 @@ describe("BookingContent", () => {
     });
 
     it("moves seven days at a time under the month's name, without the dates", async () => {
-      calls.slots.mockResolvedValue([...SLOTS, NEXT_TUESDAY, FEBRUARY]);
+      calls.listTimes.mockResolvedValue(
+        offering(TEN_TO_ELEVEN, NEXT_TUESDAY, FEBRUARY)
+      );
       renderContent();
       await pickSoftware();
       await slot(TEN);
@@ -557,7 +561,9 @@ describe("BookingContent", () => {
     beforeEach(() => {
       stubPhone();
       layout = fakeSidewaysScroll(390);
-      calls.slots.mockResolvedValue([...SLOTS, MONDAY, NEXT_TUESDAY]);
+      calls.listTimes.mockResolvedValue(
+        offering(TEN_TO_ELEVEN, MONDAY, NEXT_TUESDAY)
+      );
     });
 
     afterEach(() => {
@@ -645,7 +651,7 @@ describe("BookingContent", () => {
         name: "Grace Hopper",
         email: "grace@example.com",
         teamIds: [SOFTWARE],
-        slotStarts: SLOTS,
+        times: [TEN_TO_ELEVEN],
         answers: [],
       });
     });
@@ -679,47 +685,170 @@ describe("BookingContent", () => {
   });
 
   it("counts the times picked", async () => {
-    calls.slots.mockResolvedValue([...SLOTS, MONDAY]);
+    calls.listTimes.mockResolvedValue(
+      offering(TEN_TO_ELEVEN, timeRange("14:00", "14:30"), MONDAY)
+    );
     renderContent();
 
     await pickSoftware();
     fireEvent.click(await slot("Sat 09/01, pick all"));
-    fireEvent.click(await slot("Mon 11/01, 11:00 to 11:30"));
+    fireEvent.click(await slot("Mon 11/01, 11:00 to 11:15"));
 
     await screen.findByText("3 times on 2 days");
   });
 
   it("shows a day without free times as an empty column", async () => {
-    calls.slots.mockResolvedValue([...SLOTS, MONDAY]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN, MONDAY));
     renderContent();
 
     await pickSoftware();
     const heading = await screen.findByRole("columnheader", { name: "Sun 10" });
     expect(within(heading).queryByRole("button")).toBeNull();
-    const sunday = await slot("Sun 10/01, 10:00 to 10:30");
+    const sunday = await slot("Sun 10/01, 10:00 to 10:15");
     fireEvent.click(sunday);
 
     expect(sunday.getAttribute("aria-disabled")).toBe("true");
     expect(isPressed(sunday)).toBe(false);
   });
 
-  it("says when a change of teams leaves picks out", async () => {
-    calls.slots.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
-      Promise.resolve(teamIds.length > 1 ? [SLOTS[0]] : SLOTS)
+  it("sends only what is on offer for the teams chosen, and says what is left out", async () => {
+    calls.listTimes.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
+      Promise.resolve(
+        teamIds.length > 1
+          ? offering(timeRange("10:20", "11:30"))
+          : offering(TEN_TO_ELEVEN, MONDAY)
+      )
     );
     renderContent();
 
     await pickSoftware();
     fireEvent.click(await slot("Sat 09/01, pick all"));
+    fireEvent.click(await slot("Mon 11/01, 11:00 to 11:15"));
     back();
     fireEvent.click(
       await screen.findByRole("checkbox", { name: "Mechanical" })
     );
     next();
 
+    // Part of Saturday's is left, and nothing of Monday's.
     await screen.findByText(
       "1 time you picked isn't free for these teams, so it's left out."
     );
+    await book();
+
+    await waitFor(() => {
+      expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
+        teamIds: [MECHANICAL, SOFTWARE],
+        times: [timeRange("10:20", "11:00")],
+      });
+    });
+  });
+
+  describe("marking interviews of 45 minutes", () => {
+    const LONG = publicEventFixture({ slotMinutes: 45, teams: [] });
+    const EARLY = timeRange("09:10", "09:55");
+    const TOO_SHORT = "Pick at least 45 minutes in a row.";
+
+    const toTimes = async () => {
+      renderContent(LONG);
+      await screen.findByLabelText("Name");
+      fillDetails();
+      next();
+      await screen.findByRole("heading", { name: "When are you free?" });
+    };
+
+    const tap = (target: Element) => {
+      const touch = { button: 0, pointerId: 1, pointerType: "touch" };
+      fireEvent.pointerDown(target, touch);
+      fireEvent.pointerUp(target, touch);
+      fireEvent.click(target, { detail: 1 });
+    };
+    const drag = (from: Element, to: Element) => {
+      const mouse = { button: 0, pointerId: 1, pointerType: "mouse" };
+      fireEvent.pointerDown(from, mouse);
+      fireEvent.pointerEnter(to, mouse);
+      fireEvent.pointerUp(to, mouse);
+    };
+
+    it.each([
+      { how: "a tap", mark: tap, on: "09:45 to 10:00" },
+      { how: "a mouse click", mark: click, on: "09:00 to 09:15" },
+      { how: "the keyboard", mark: pressSpace, on: "09:30 to 09:45" },
+    ])(
+      "picks the whole of an offer off the quarter hour with $how, and books just that",
+      async ({ mark, on }) => {
+        calls.listTimes.mockResolvedValue(offering(EARLY));
+        await toTimes();
+
+        mark(await slot(`Sat 09/01, ${on}`));
+
+        for (const time of [
+          "09:00 to 09:15",
+          "09:15 to 09:30",
+          "09:30 to 09:45",
+          "09:45 to 10:00",
+        ]) {
+          const cell = screen.getByRole("button", {
+            name: `Sat 09/01, ${time}`,
+          });
+          expect(isPressed(cell), time).toBe(true);
+        }
+        expect(blockTimes()).toEqual({
+          "Sat 09/01, 09:00 to 09:15": "09:10 – 09:55",
+        });
+        await book();
+
+        await waitFor(() => {
+          expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
+            times: [EARLY],
+          });
+        });
+      }
+    );
+
+    it.each([
+      { on: "10:00 to 10:15", picked: "10:00–10:45", where: "from the cell" },
+      {
+        on: "10:30 to 10:45",
+        picked: "10:15–11:00",
+        where: "earlier when the offer ends too soon",
+      },
+    ])("marks 45 minutes $where", async ({ on, picked }) => {
+      calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN));
+      await toTimes();
+
+      fireEvent.click(await slot(`Sat 09/01, ${on}`));
+
+      within(await screen.findByRole("list", { name: "Your times" })).getByText(
+        picked
+      );
+    });
+
+    it("marks only the cells dragged across, and refuses them while too short", async () => {
+      calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN));
+      await toTimes();
+
+      drag(await slot(TEN), await slot("Sat 09/01, 10:15 to 10:30"));
+      within(await screen.findByRole("list", { name: "Your times" })).getByText(
+        "10:00–10:30"
+      );
+      next();
+
+      await screen.findByText(TOO_SHORT);
+      expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "When are you free?" })
+      );
+
+      fireEvent.click(await slot(HALF_TEN));
+      expect(screen.queryByText(TOO_SHORT)).toBeNull();
+      await book();
+      await waitFor(() => {
+        expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
+          times: [TEN_TO_ELEVEN],
+        });
+      });
+    });
   });
 
   it("needs at least one time, and takes the guest to the times", async () => {
@@ -737,7 +866,7 @@ describe("BookingContent", () => {
   });
 
   it("says when no times are free", async () => {
-    calls.slots.mockResolvedValue([]);
+    calls.listTimes.mockResolvedValue(offering());
     renderContent();
 
     await pickSoftware();
@@ -761,13 +890,12 @@ describe("BookingContent", () => {
     };
 
     it("offers every time the event allows, and books those picked", async () => {
-      calls.slots.mockResolvedValue([]);
-      calls.openSlots.mockResolvedValue(SLOTS);
+      calls.listTimes.mockResolvedValue(openTo(TEN_TO_ELEVEN));
       renderContent();
 
       await pickSoftware();
       await screen.findByText(NOBODY_FREE);
-      expect(calls.openSlots.mock.calls).toEqual([
+      expect(calls.listTimes.mock.calls).toEqual([
         [{ slug: SLUG, teamIds: [SOFTWARE] }],
       ]);
       screen.getByText("Can pick");
@@ -780,21 +908,23 @@ describe("BookingContent", () => {
 
       await waitFor(() => {
         expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
-          slotStarts: [SLOTS[0]],
+          times: [TEN_TO_HALF_PAST],
           teamIds: [SOFTWARE],
         });
       });
     });
 
     it("keeps earlier picks when a change of teams leaves nobody free", async () => {
-      calls.slots.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
-        Promise.resolve(teamIds.length > 1 ? [] : SLOTS)
+      calls.listTimes.mockImplementation(({ teamIds }: { teamIds: string[] }) =>
+        Promise.resolve(
+          teamIds.length > 1
+            ? openTo(TEN_TO_ELEVEN, MONDAY_TEN)
+            : offering(TEN_TO_ELEVEN)
+        )
       );
-      calls.openSlots.mockResolvedValue([...SLOTS, MONDAY_TEN]);
       renderContent();
 
       await pickSoftwareAt10();
-      expect(calls.openSlots).not.toHaveBeenCalled();
       await addMechanical();
 
       await screen.findByText(NOBODY_FREE);
@@ -803,58 +933,6 @@ describe("BookingContent", () => {
       expect(
         screen.queryByText("Showing times when", { exact: false })
       ).toBeNull();
-    });
-
-    it("keeps loading until the event's times have answered", async () => {
-      const free = Promise.withResolvers<Date[]>();
-      const open = Promise.withResolvers<Date[]>();
-      calls.slots.mockReturnValue(free.promise);
-      calls.openSlots.mockReturnValue(open.promise);
-      renderContent();
-
-      await pickSoftware();
-      await waitFor(() => {
-        expect(calls.slots).toHaveBeenCalled();
-      });
-      expect(calls.openSlots).not.toHaveBeenCalled();
-
-      await act(async () => {
-        free.resolve([]);
-        await free.promise;
-      });
-      await waitFor(() => {
-        expect(calls.openSlots).toHaveBeenCalledOnce();
-      });
-      expect(document.querySelector("[data-slot=skeleton]")).not.toBeNull();
-      expect(screen.queryByText(NO_TIMES)).toBeNull();
-
-      open.resolve(SLOTS);
-
-      await slot(TEN);
-      expect(document.querySelector("[data-slot=skeleton]")).toBeNull();
-    });
-
-    // A server deployed before this page does not have the procedure.
-    it("says no times are free when the event's times cannot be had", async () => {
-      calls.slots.mockResolvedValue([]);
-      calls.openSlots.mockRejectedValue(
-        new ORPCError("NOT_FOUND", { message: "Not Found" })
-      );
-      renderWithRouter(
-        <BookingContent
-          event={publicEventFixture()}
-          localTimeZone="Asia/Singapore"
-        />,
-        "/",
-        // The failure shows at once, not after retries.
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      );
-
-      await pickSoftware();
-
-      await screen.findByText(NO_TIMES);
-      expect(calls.openSlots).toHaveBeenCalled();
-      expect(screen.queryByText("Not Found")).toBeNull();
     });
   });
 
@@ -867,7 +945,7 @@ describe("BookingContent", () => {
     );
 
     await pickSoftware();
-    await slot("Sat 09/01, 02:00 to 02:30");
+    await slot("Sat 09/01, 02:00 to 02:15");
     expect(factTexts(YOUR_MEETING)).toContain("Times in United Kingdom Time");
 
     fireEvent.click(

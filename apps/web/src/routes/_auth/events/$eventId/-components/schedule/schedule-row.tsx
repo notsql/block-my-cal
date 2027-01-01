@@ -112,7 +112,7 @@ export const ScheduleRow = ({
       <GuestCell guest={guest} meeting={meeting} teams={teams} />
       <TableCell>
         {meeting === null || name === null ? (
-          <WaitingSlot picked={guest.slotStarts.length} />
+          <WaitingSlot picked={guest.times.length} />
         ) : (
           <WhenCell
             canManage={canManage}

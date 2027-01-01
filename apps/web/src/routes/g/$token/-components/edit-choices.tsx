@@ -83,7 +83,7 @@ export const EditChoices = ({
         save.mutate({
           token,
           teamIds: choices.teamIds,
-          slotStarts: choices.chosen,
+          times: choices.chosen,
         });
       }
 

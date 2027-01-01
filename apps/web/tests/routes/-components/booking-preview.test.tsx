@@ -1,10 +1,11 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { BookingPreview } from "@/routes/-components/booking-preview";
 
 import { renderWithRouter } from "../../render-with-router";
 
+const FIRST_QUARTER = /, \d{2}:00 to \d{2}:15$/u;
 const INSTRUCTIONS = /Tap or drag across/u;
 
 describe("BookingPreview", () => {
@@ -20,7 +21,8 @@ describe("BookingPreview", () => {
     renderWithRouter(<BookingPreview />);
 
     await screen.findByText("Robotics Society Recruitment");
-    screen.getByLabelText("Times you can meet");
+    const grid = screen.getByLabelText("Times you can meet");
+    expect(within(grid).getAllByLabelText(FIRST_QUARTER)).not.toHaveLength(0);
   });
 
   it("shows the grid alone, without the booking page's instructions", async () => {

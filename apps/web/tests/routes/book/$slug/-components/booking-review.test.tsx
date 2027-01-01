@@ -18,6 +18,7 @@ import {
   SOFTWARE,
 } from "../../../../components/booking/public-event-fixture";
 import { question } from "../../../../components/booking/question-queries";
+import { TEN_TO_HALF_PAST } from "../../../../components/booking/time-ranges";
 import {
   atStep,
   currentStep,
@@ -27,7 +28,6 @@ import {
   pickTen,
   press,
   renderBooking,
-  TEN,
   TEN_LABEL,
   toReview,
   type,
@@ -101,7 +101,7 @@ describe("the review before booking", () => {
       answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
       email: "grace@example.com",
       name: "Grace Hopper",
-      slotStarts: [TEN],
+      times: [TEN_TO_HALF_PAST],
       teamIds: [SOFTWARE],
     });
   });

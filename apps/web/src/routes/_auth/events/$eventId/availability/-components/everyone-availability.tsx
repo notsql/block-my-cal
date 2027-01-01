@@ -3,7 +3,10 @@ import { useState } from "react";
 
 import { CalendarPanel } from "@/components/timetable/calendar-panel";
 import { CalendarToolbar } from "@/components/timetable/calendar-toolbar";
-import { cellMinutes, rowStarts } from "@/components/timetable/grid-geometry";
+import {
+  CELL_MINUTES,
+  markingRows,
+} from "@/components/timetable/grid-geometry";
 import { useDayPages } from "@/components/timetable/use-day-pages";
 import { useFormat } from "@/components/use-format";
 import { toZonedClockTime } from "@/lib/zoned-clock-time";
@@ -50,7 +53,6 @@ export const EveryoneAvailability = ({
   });
 
   const checked = people.map(({ id }) => !hiddenIds.includes(id));
-  const cell = cellMinutes(event.slotMinutes);
   const blocks = saved.flatMap(({ data }) =>
     data === undefined ? [] : [data]
   );
@@ -113,7 +115,7 @@ export const EveryoneAvailability = ({
         {loaded ? (
           <EveryoneCalendar
             blocks={blocks}
-            cell={cell}
+            cell={CELL_MINUTES}
             checked={checked}
             days={days}
             nextDays={nextDays}
@@ -122,7 +124,7 @@ export const EveryoneAvailability = ({
             opensOn={today}
             people={people}
             previousDays={previousDays}
-            rows={rowStarts(cell, allHours, event)}
+            rows={markingRows(allHours, event)}
             timeZone={event.timeZone}
           />
         ) : (

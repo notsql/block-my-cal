@@ -7,6 +7,7 @@ import {
 } from "@bmc/models/event";
 
 import type { PublicEvent } from "@/components/booking/booking-types";
+import type { Range } from "@/components/timetable/ranges";
 
 // A made-up event for the landing page's picture of the booking page; not real data.
 export const SAMPLE_EVENT: PublicEvent = {
@@ -36,28 +37,22 @@ export const SAMPLE_EVENT: PublicEvent = {
   verifyEmail: false,
 };
 
-// Half-hour starts, in UTC, when both sample teams can staff a panel.
-const startsBetween = (from: string, until: string): Date[] => {
-  const starts: Date[] = [];
-  const end = new Date(until).getTime();
+const between = (from: string, until: string): Range => ({
+  startsAt: new Date(from),
+  endsAt: new Date(until),
+});
 
-  for (let at = new Date(from).getTime(); at < end; at += 30 * 60_000) {
-    starts.push(new Date(at));
-  }
-
-  return starts;
-};
-
-// Singapore time: Mon 10:00-11:30, Tue 11:00-12:30, Wed 10:30-12:00.
-export const SAMPLE_SLOTS: Date[] = [
-  ...startsBetween("2027-01-11T02:00:00Z", "2027-01-11T03:30:00Z"),
-  ...startsBetween("2027-01-12T03:00:00Z", "2027-01-12T04:30:00Z"),
-  ...startsBetween("2027-01-13T02:30:00Z", "2027-01-13T04:00:00Z"),
+// When both sample teams can staff a panel. Singapore time: Mon 10:00-11:30, Tue 11:00-12:30,
+// Wed 10:30-12:00.
+export const SAMPLE_TIMES: Range[] = [
+  between("2027-01-11T02:00:00Z", "2027-01-11T03:30:00Z"),
+  between("2027-01-12T03:00:00Z", "2027-01-12T04:30:00Z"),
+  between("2027-01-13T02:30:00Z", "2027-01-13T04:00:00Z"),
 ];
 
 export const SAMPLE_DAYS = ["2027-01-11", "2027-01-12", "2027-01-13"];
 
-export const SAMPLE_PICKED = new Set([
-  "2027-01-11T02:30:00.000Z",
-  "2027-01-12T03:30:00.000Z",
-]);
+export const SAMPLE_PICKED: Range[] = [
+  between("2027-01-11T02:30:00Z", "2027-01-11T03:00:00Z"),
+  between("2027-01-12T03:30:00Z", "2027-01-12T04:00:00Z"),
+];

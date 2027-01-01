@@ -135,7 +135,7 @@ export const GuestItem = ({
       {meeting === null || name === null ? (
         // On a line of its own, where a meeting's time would be; gone when nothing is picked.
         <div className="basis-full empty:hidden">
-          <WaitingSlot picked={guest.slotStarts.length} />
+          <WaitingSlot picked={guest.times.length} />
         </div>
       ) : (
         // The meeting under the guest: when and where on one line, the panel on the next.

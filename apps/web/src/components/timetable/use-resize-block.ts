@@ -14,6 +14,8 @@ interface Resize {
   // As it was when the drag began.
   block: Block;
   edge: BlockEdge;
+  // What is marked in it, which may start or end part way through a cell.
+  extent: Range;
   hasMoved: boolean;
   pointerId: number;
   // The row the edge has been dragged to.
@@ -54,16 +56,21 @@ const resizedRows = ({ block: { run }, edge, row }: Resize) =>
     : { first: run.firstRow, last: Math.max(row, run.firstRow) };
 
 const resized = (blocks: Range[], resize: Resize, spanOf: SpanOf): Range[] => {
-  const { col, run } = resize.block;
+  const { block, edge, extent } = resize;
   const { first, last } = resizedRows(resize);
-  const spanning = (top: number, bottom: number): Range => ({
-    startsAt: spanOf({ col, row: top }).startsAt,
-    endsAt: spanOf({ col, row: bottom }).endsAt,
-  });
 
+  // The edge that stays put keeps its own time.
   return addRange(
-    removeRange(blocks, spanning(run.firstRow, run.lastRow)),
-    spanning(first, last)
+    removeRange(blocks, extent),
+    edge === BlockEdge.Start
+      ? {
+          startsAt: spanOf({ col: block.col, row: first }).startsAt,
+          endsAt: extent.endsAt,
+        }
+      : {
+          startsAt: extent.startsAt,
+          endsAt: spanOf({ col: block.col, row: last }).endsAt,
+        }
   );
 };
 
@@ -121,12 +128,18 @@ export const useResizeBlock = ({
     };
   }, [blocks, onChange, resize, spanOf]);
 
-  const start = (edge: BlockEdge, block: Block, event: PointerEvent) => {
+  const start = (
+    edge: BlockEdge,
+    block: Block,
+    extent: Range,
+    event: PointerEvent
+  ) => {
     const { firstRow, lastRow } = block.run;
 
     setResize({
       block,
       edge,
+      extent,
       hasMoved: false,
       pointerId: event.pointerId,
       row: edge === BlockEdge.Start ? firstRow : lastRow,

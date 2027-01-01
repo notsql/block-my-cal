@@ -1,4 +1,5 @@
 import type { FormAnswer } from "@bmc/models/form-item";
+import type { TimeRange } from "@bmc/models/time-range";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -15,9 +16,9 @@ interface BookingRequest {
   email: string;
   name: string;
   proof: string | undefined;
-  slotStarts: Date[];
   slug: string;
   teamIds: string[];
+  times: TimeRange[];
 }
 
 export const useSubmitBooking = ({

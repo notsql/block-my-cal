@@ -38,11 +38,7 @@ export const SentParts = ({
       </ReviewPart>
     ) : null}
     <ReviewPart editName="times" onEdit={onEditTimes} title="Your times">
-      <ReviewTimes
-        slotMinutes={event.slotMinutes}
-        slotStarts={booking.slotStarts}
-        timeZone={timeZone}
-      />
+      <ReviewTimes times={booking.times} timeZone={timeZone} />
     </ReviewPart>
     <AnswersLink booking={booking} event={event} token={token} />
     {children}

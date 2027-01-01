@@ -1,11 +1,7 @@
 import { DEFAULT_PREFERENCES } from "@bmc/models/user";
 import { describe, expect, it } from "vitest";
 
-import {
-  groupSlotsByDay,
-  isTakingChoices,
-  rangesByDay,
-} from "@/components/booking/slot-days";
+import { isTakingChoices, rangesByDay } from "@/components/booking/slot-days";
 import { createFormat } from "@/lib/format";
 
 import { publicEventFixture } from "./public-event-fixture";
@@ -18,51 +14,6 @@ const american = createFormat({
 });
 
 const NOW = new Date("2027-01-05T00:00:00Z");
-const slots = [
-  new Date("2027-01-09T02:00:00Z"),
-  new Date("2027-01-09T02:30:00Z"),
-  new Date("2027-01-09T23:00:00Z"),
-];
-
-describe("groupSlotsByDay", () => {
-  it("groups the times by day in the zone shown", () => {
-    expect(groupSlotsByDay(slots, "Asia/Singapore", format)).toEqual([
-      {
-        day: "2027-01-09",
-        label: "Sat 09/01",
-        slots: [
-          { time: "10:00", value: "2027-01-09T02:00:00.000Z" },
-          { time: "10:30", value: "2027-01-09T02:30:00.000Z" },
-        ],
-      },
-      {
-        day: "2027-01-10",
-        label: "Sun 10/01",
-        slots: [{ time: "07:00", value: "2027-01-09T23:00:00.000Z" }],
-      },
-    ]);
-  });
-
-  it("moves times across midnight in another zone", () => {
-    expect(
-      groupSlotsByDay(slots, "Europe/London", format).map(
-        ({ day, slots: found }) => [day, found.map(({ time }) => time)]
-      )
-    ).toEqual([["2027-01-09", ["02:00", "02:30", "23:00"]]]);
-  });
-
-  it("writes days and times in the format given, leaving the days themselves alone", () => {
-    expect(
-      groupSlotsByDay(slots.slice(0, 1), "Asia/Singapore", american)
-    ).toEqual([
-      {
-        day: "2027-01-09",
-        label: "Sat 01/09",
-        slots: [{ time: "10:00 am", value: "2027-01-09T02:00:00.000Z" }],
-      },
-    ]);
-  });
-});
 
 describe("rangesByDay", () => {
   const ranges = [

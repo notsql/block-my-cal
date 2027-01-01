@@ -13,10 +13,9 @@ export const calls = {
   changeSlots: vi.fn(),
   getMine: vi.fn(),
   getPublic: vi.fn(),
-  openSlots: vi.fn(),
+  listTimes: vi.fn(),
   saveDraft: vi.fn(),
   sendCode: vi.fn(),
-  slots: vi.fn(),
   submit: vi.fn(),
   verifyCode: vi.fn(),
 };
@@ -38,10 +37,7 @@ const client = {
     submit: withInput(calls.submit),
     verifyCode: withInput(calls.verifyCode),
   },
-  guestSlot: {
-    list: withInput(calls.slots),
-    listOpen: withInput(calls.openSlots),
-  },
+  guestSlot: { listTimes: withInput(calls.listTimes) },
 };
 
 // Behind the real query utils, so cache keys are the app's own.
@@ -57,7 +53,7 @@ export const resetCalls = () => {
     spy.mockReset().mockResolvedValue({});
   }
 
-  calls.openSlots.mockResolvedValue([]);
+  calls.listTimes.mockResolvedValue({ isNoneFree: false, times: [] });
   calls.submit.mockResolvedValue({ token: NEW_TOKEN });
 };
 

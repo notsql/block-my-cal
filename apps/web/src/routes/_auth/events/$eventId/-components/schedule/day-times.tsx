@@ -7,7 +7,7 @@ import { useFormat } from "@/components/use-format";
 import type { ClockParts } from "@/lib/clock-parts";
 import { formatMinute, fromClockParts, toClockParts } from "@/lib/clock-parts";
 
-import { gridStarts } from "./start-times";
+import { everyStart } from "./start-times";
 import { TimeFields } from "./time-fields";
 
 // The value they all are; null when they differ or there are none.
@@ -25,7 +25,7 @@ const isSpelledOut = (
 ): boolean => shared !== null && (shared !== 0 || (start?.minute ?? 0) !== 0);
 
 // The second step: the hour, then the minute, from the day's available starts, or from
-// every start on the slot grid with the manual override on.
+// every five minutes of it with the manual override on.
 export const DayTimes = ({
   available,
   chosen,
@@ -34,7 +34,6 @@ export const DayTimes = ({
   onBack,
   onPick,
   override,
-  slotMinutes,
   wide,
 }: {
   available: Set<number>;
@@ -46,7 +45,6 @@ export const DayTimes = ({
   onBack: () => void;
   onPick: (minutes: number) => void;
   override: boolean;
-  slotMinutes: number;
   // False on a phone.
   wide: boolean;
 }) => {
@@ -55,7 +53,7 @@ export const DayTimes = ({
   const [hour, setHour] = useState(start?.hour ?? null);
   const [chosenMinute, setChosenMinute] = useState(start?.minute ?? null);
 
-  const starts = override ? gridStarts(slotMinutes) : [...available];
+  const starts = override ? everyStart() : [...available];
   const offered = starts.toSorted((a, b) => a - b);
   const hours = [...new Set(offered.map((offer) => toClockParts(offer).hour))];
   const minutesIn = (wanted: number | null): number[] =>

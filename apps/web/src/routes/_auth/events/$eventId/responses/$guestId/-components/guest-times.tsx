@@ -1,5 +1,5 @@
 import { ResponseRow } from "@/components/booking/response-row";
-import { slotRanges, timesByDay } from "@/components/booking/slot-days";
+import { timesByDay } from "@/components/booking/slot-days";
 import { useFormat } from "@/components/use-format";
 
 import type { EventDetail } from "../../../-components/event-detail";
@@ -24,12 +24,8 @@ export const GuestTimes = ({
   teams: Team[];
 }) => {
   const format = useFormat();
-  const { slotMinutes, timeZone } = event;
-  const days = timesByDay(
-    slotRanges(guest.slotStarts, slotMinutes),
-    timeZone,
-    format
-  );
+  const { timeZone } = event;
+  const days = timesByDay(guest.times, timeZone, format);
 
   return (
     <dl className="flex flex-col gap-5">

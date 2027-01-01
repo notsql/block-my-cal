@@ -44,6 +44,7 @@ export const SlotCalendar = ({
   blocks,
   cell,
   dayStates,
+  interviewMinutes,
   offered,
   onChange,
   onPageChange,
@@ -55,6 +56,7 @@ export const SlotCalendar = ({
   blocks: Range[];
   cell: number;
   dayStates: DayStates;
+  interviewMinutes: number;
   offered: Range[];
   onChange: (blocks: Range[]) => void;
   onPageChange: (page: number) => void;
@@ -115,6 +117,7 @@ export const SlotCalendar = ({
             days={days}
             // Right under the toolbar: its 36px buttons, 24px padding and 1px rule.
             headerTop="top-0 sm:top-15.25"
+            interviewMinutes={interviewMinutes}
             label="Times you can meet"
             nextDays={hasNext ? daysOn(shownPage + 1) : undefined}
             offered={offered}

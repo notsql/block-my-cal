@@ -19,6 +19,7 @@ import {
   queryQuestion,
   question,
 } from "../../../../components/booking/question-queries";
+import { TEN_TO_HALF_PAST } from "../../../../components/booking/time-ranges";
 import { isDisabled } from "../../../../is-disabled";
 import { pressEnter } from "../../../../press-enter";
 import {
@@ -37,7 +38,6 @@ import {
   press,
   queryPrivacyNote,
   renderBooking,
-  TEN,
   type,
   verifyCode,
   verifyEmail,
@@ -145,7 +145,7 @@ describe("verifying a guest's email", () => {
         name: "Grace Hopper",
         email: GRACE,
         teamIds: [],
-        slotStarts: [TEN],
+        times: [TEN_TO_HALF_PAST],
         answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
         proof: "proof-1",
       });
@@ -349,7 +349,13 @@ describe("verifying a guest's email", () => {
     await changeEmail();
     await act(async () => {
       checking.resolve({
-        draft: { answers: [], name: "Grace", slotStarts: [], teamIds: [] },
+        draft: {
+          answers: [],
+          name: "Grace",
+          slotStarts: [],
+          teamIds: [],
+          times: [],
+        },
         proof: "proof-1",
       });
       await checking.promise;
@@ -488,7 +494,7 @@ describe("verifying a guest's email", () => {
         name: "Grace Hopper",
         email: GRACE,
         teamIds: [],
-        slotStarts: [TEN],
+        times: [TEN_TO_HALF_PAST],
         answers: [
           { itemId: studentNumber().id, value: "A0123456X" },
           { itemId: motivation().id, value: "Robots" },

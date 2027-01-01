@@ -32,16 +32,18 @@ vi.mock("@/utils/orpc", () => {
   return {
     orpc: {
       guestSlot: {
-        list: {
+        listTimes: {
           queryOptions: ({ input }: { input: object }) => ({
-            queryKey: ["guestSlot", "list", input],
-            queryFn: () => [new Date("2027-01-09T06:00:00Z")],
-          }),
-        },
-        listOpen: {
-          queryOptions: ({ input }: { input: object }) => ({
-            queryKey: ["guestSlot", "listOpen", input],
-            queryFn: () => [],
+            queryKey: ["guestSlot", "listTimes", input],
+            queryFn: () => ({
+              isNoneFree: false,
+              times: [
+                {
+                  startsAt: new Date("2027-01-09T06:00:00Z"),
+                  endsAt: new Date("2027-01-09T06:30:00Z"),
+                },
+              ],
+            }),
           }),
         },
       },
@@ -100,7 +102,7 @@ describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visit
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     await screen.findByRole("heading", { name: "When are you free?" });
-    await screen.findByRole("button", { name: "Sat 09/01, 14:00 to 14:30" });
+    await screen.findByRole("button", { name: "Sat 09/01, 14:00 to 14:15" });
   });
 
   it("on a guest's own page", async () => {
@@ -114,9 +116,15 @@ describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visit
           meeting: null,
           name: "Grace Hopper",
           publicSlug: SLUG,
-          slotStarts: [new Date("2027-01-09T02:00:00Z")],
+          slotStarts: [],
           status: "submitted",
           teamIds: [SOFTWARE],
+          times: [
+            {
+              startsAt: new Date("2027-01-09T02:00:00Z"),
+              endsAt: new Date("2027-01-09T02:30:00Z"),
+            },
+          ],
         }}
         event={event}
         localTimeZone={ZONE}

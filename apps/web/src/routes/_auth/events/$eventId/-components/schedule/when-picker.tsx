@@ -37,10 +37,7 @@ const TIMES_FOCUS = [
   "button",
 ];
 
-export type WhenEvent = Pick<
-  EventDetail,
-  "endsOn" | "slotMinutes" | "startsOn" | "timeZone"
->;
+export type WhenEvent = Pick<EventDetail, "endsOn" | "startsOn" | "timeZone">;
 
 // Picks a new time for a meeting: a day first, then a time on it. Days when no panel or
 // room is free are greyed out, and such times left out, without the manual override; the
@@ -152,7 +149,6 @@ export const WhenPicker = ({
               onBack={backToDays}
               onPick={pickTime}
               override={override}
-              slotMinutes={event.slotMinutes}
               wide={wide}
             />
           </WhenStep>

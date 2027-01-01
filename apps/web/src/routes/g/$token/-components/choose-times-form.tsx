@@ -69,7 +69,7 @@ export const ChooseTimesForm = ({
       save.mutate({
         token,
         teamIds: choices.teamIds,
-        slotStarts: choices.chosen,
+        times: choices.chosen,
         ...(needsName ? { name: value.name.trim() } : {}),
         ...(asksQuestions
           ? { answers: toFormAnswers(formItems, answers.answers) }

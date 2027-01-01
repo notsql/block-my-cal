@@ -6,8 +6,12 @@ export interface CellRun {
   lastRow: number;
 }
 
-// For each cell down a day, the unbroken run of marked cells it is in, if it is marked.
-export const cellRuns = (marked: boolean[]): (CellRun | undefined)[] => {
+// For each cell down a day, the unbroken run of marked cells it is in, if it is marked. Two that
+// adjoin may be apart all the same, when what was marked in them is.
+export const cellRuns = (
+  marked: boolean[],
+  joinsAbove?: boolean[]
+): (CellRun | undefined)[] => {
   const runs: (CellRun | undefined)[] = [];
   let firstRow = 0;
 
@@ -18,8 +22,11 @@ export const cellRuns = (marked: boolean[]): (CellRun | undefined)[] => {
       continue;
     }
 
-    const gap = marked.indexOf(false, firstRow);
-    const end = gap === -1 ? marked.length : gap;
+    let end = firstRow + 1;
+
+    while (marked[end] && joinsAbove?.[end] !== false) {
+      end += 1;
+    }
 
     for (let row = firstRow; row < end; row += 1) {
       runs.push({ firstRow, isFirst: row === firstRow, lastRow: end - 1 });

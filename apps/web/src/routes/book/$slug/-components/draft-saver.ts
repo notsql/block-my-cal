@@ -1,5 +1,6 @@
 import type { GuestDraft } from "@bmc/models/guest";
 
+import { mergeRanges } from "@/components/timetable/ranges";
 import { isRefusal } from "@/lib/is-refusal";
 import { client } from "@/utils/orpc";
 
@@ -27,7 +28,7 @@ export const contentsOf = ({
     draft.name,
     draft.answers,
     draft.teamIds,
-    draft.slotStarts.map((start) => start.toISOString()).sort(),
+    mergeRanges(draft.times).map(({ endsAt, startsAt }) => [startsAt, endsAt]),
   ]);
 
 // Saves the latest of what it is given, one save at a time and spaced out. A save that fails

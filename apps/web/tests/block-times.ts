@@ -11,8 +11,11 @@ export const blockTimes = (): Record<string, string> => {
       continue;
     }
 
-    const name = within(cell).getByRole("button").getAttribute("aria-label");
-    written[name ?? ""] = text;
+    // A selected block's handles are buttons too, but only the cell's own can be pressed in.
+    const own = within(cell)
+      .getAllByRole("button")
+      .find((button) => button.hasAttribute("aria-pressed"));
+    written[own?.getAttribute("aria-label") ?? ""] = text;
   }
 
   return written;

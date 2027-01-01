@@ -3,32 +3,27 @@ import { BookingHeader } from "@/components/booking/booking-header";
 import { CalendarBox } from "@/components/booking/calendar-box";
 import { GridLegend } from "@/components/booking/grid-legend";
 import { GuestCard } from "@/components/booking/guest-card";
-import {
-  slotRanges,
-  slotSpan,
-  statesByDay,
-} from "@/components/booking/slot-days";
+import { offeredSpan, statesByDay } from "@/components/booking/slot-days";
 import { freeTintClass } from "@/components/event/team-hue";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
-import { cellMinutes } from "@/components/timetable/grid-geometry";
+import { CELL_MINUTES } from "@/components/timetable/grid-geometry";
 
 import {
   SAMPLE_DAYS,
   SAMPLE_EVENT,
   SAMPLE_PICKED,
-  SAMPLE_SLOTS,
+  SAMPLE_TIMES,
 } from "./booking-preview-data";
 
 const ignore = () => undefined;
 const tint = freeTintClass([0, 1]);
-const cell = cellMinutes(SAMPLE_EVENT.slotMinutes);
-const rows = slotSpan(SAMPLE_SLOTS, SAMPLE_EVENT.timeZone, cell)?.rows ?? [];
-const offered = slotRanges(SAMPLE_SLOTS, SAMPLE_EVENT.slotMinutes);
-const picked = SAMPLE_SLOTS.filter((start) =>
-  SAMPLE_PICKED.has(start.toISOString())
+const rows =
+  offeredSpan(SAMPLE_TIMES, SAMPLE_EVENT.timeZone, CELL_MINUTES)?.rows ?? [];
+const dayStates = statesByDay(
+  SAMPLE_TIMES,
+  SAMPLE_PICKED,
+  SAMPLE_EVENT.timeZone
 );
-const blocks = slotRanges(picked, SAMPLE_EVENT.slotMinutes);
-const dayStates = statesByDay(SAMPLE_SLOTS, picked, SAMPLE_EVENT.timeZone);
 
 // The real booking page's header and grid, drawn with a sample event inside a plain browser frame.
 export const BookingPreview = () => (
@@ -58,13 +53,13 @@ export const BookingPreview = () => (
             <GridLegend tint={tint} />
             <CalendarBox>
               <AvailabilityGrid
-                blocks={blocks}
-                cell={cell}
+                blocks={SAMPLE_PICKED}
+                cell={CELL_MINUTES}
                 dayStates={dayStates}
                 days={SAMPLE_DAYS}
                 headerTop="top-0"
                 label="Times you can meet"
-                offered={offered}
+                offered={SAMPLE_TIMES}
                 onChange={ignore}
                 rows={rows}
                 timeZone={SAMPLE_EVENT.timeZone}

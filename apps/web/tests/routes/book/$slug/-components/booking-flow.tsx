@@ -1,3 +1,4 @@
+import type { TimeRange } from "@bmc/models/time-range";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
@@ -11,21 +12,24 @@ import {
   orpcMock,
 } from "../../../../components/booking/guest-orpc-mock";
 import { SLUG } from "../../../../components/booking/public-event-fixture";
+import {
+  offering,
+  TEN_TO_HALF_PAST,
+} from "../../../../components/booking/time-ranges";
 import { isDisabled } from "../../../../is-disabled";
 import { renderWithRouter } from "../../../../render-with-router";
 
-export const TEN = new Date("2027-01-09T02:00:00Z");
-export const TEN_LABEL = "Sat 09/01, 10:00 to 10:30";
+export const TEN_LABEL = "Sat 09/01, 10:00 to 10:15";
 export const WHO = "Who would you like to meet?";
 export const WHEN = "When are you free?";
 
 // The whole booking page for an event, which the organiser can then change under the guest.
 export const renderBooking = async (
   event: PublicEvent,
-  freeTimes: Date[] = [TEN]
+  freeTimes: TimeRange[] = [TEN_TO_HALF_PAST]
 ) => {
   calls.getPublic.mockResolvedValue(event);
-  calls.slots.mockResolvedValue(freeTimes);
+  calls.listTimes.mockResolvedValue(offering(...freeTimes));
   const queryClient = createQueryClient();
   const { router } = renderWithRouter(
     <BookingLoader slug={SLUG} />,

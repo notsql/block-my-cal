@@ -17,6 +17,7 @@ import {
   SLUG,
   SOFTWARE,
 } from "../../../components/booking/public-event-fixture";
+import { TEN_TO_ELEVEN } from "../../../components/booking/time-ranges";
 
 export const TOKEN = "tok_abc";
 export const TEN = new Date("2027-01-09T02:00:00Z");
@@ -31,7 +32,7 @@ export const SENT_MEETING = {
   startsAt: TEN,
 } as const;
 
-// Somebody who has booked Software at 10:00 and 10:30, and waits for their meeting.
+// Somebody who has booked Software from 10:00 to 11:00, and waits for their meeting.
 export const guestBookingFixture = (
   overrides: Partial<GuestBooking> = {}
 ): GuestBooking => ({
@@ -42,9 +43,10 @@ export const guestBookingFixture = (
   meeting: null,
   name: "Grace Hopper",
   publicSlug: SLUG,
-  slotStarts: [TEN, HALF_TEN],
+  slotStarts: [],
   status: "submitted",
   teamIds: [SOFTWARE],
+  times: [TEN_TO_ELEVEN],
   ...overrides,
 });
 

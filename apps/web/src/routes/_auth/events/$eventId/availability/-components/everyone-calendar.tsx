@@ -54,7 +54,7 @@ export const EveryoneCalendar = ({
 
     return {
       everyone: comparison.everyone,
-      runs: comparison.people.map(cellRuns),
+      runs: comparison.people.map((marked) => cellRuns(marked)),
     };
   });
 

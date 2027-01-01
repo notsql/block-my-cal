@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AvailabilityEditor } from "@/routes/_auth/events/$eventId/availability/-components/availability-editor";
 
 import { blockTimes } from "../../../../../../block-times";
+import { click } from "../../../../../../click";
 import { renderWithPreferences } from "../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../stub-phone";
@@ -84,7 +85,7 @@ const FIRST_TWO = ["true", "true", null, null, null, null, null];
 const LAST_TWO = [null, null, null, null, null, "true", "true"];
 const LEFT = -120;
 const RIGHT = 120;
-const TEN_O_CLOCK = /, 10:00 to 10:30$/u;
+const TEN_O_CLOCK = /, 10:00 to 10:15$/u;
 
 const dayRow = () => screen.getByRole("group", { name: "Days" });
 const slideToNextWeek = () => {
@@ -150,7 +151,7 @@ describe("AvailabilityEditor", () => {
 
       await expectLoaded();
       expect(blockTimes()).toEqual({
-        "Sat 09/01, 09:00 to 09:30": "09:00 – 10:00",
+        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:00",
       });
     });
 
@@ -172,7 +173,7 @@ describe("AvailabilityEditor", () => {
     expect(save.hasAttribute("disabled")).toBe(true);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" })
+      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:15" })
     );
     fireEvent.click(save);
 
@@ -186,11 +187,47 @@ describe("AvailabilityEditor", () => {
     });
   });
 
+  it.each([
+    { from: "10:00", pressed: "10:00 to 10:15", to: "10:45", where: "there" },
+    {
+      from: "19:15",
+      pressed: "19:45 to 20:00",
+      to: "20:00",
+      where: "earlier, where the day shown ends sooner",
+    },
+  ])(
+    "marks and saves a whole interview with one click, from $where",
+    async ({ from, pressed, to }) => {
+      calls.list.mockResolvedValue([]);
+      renderWithRouter(
+        <AvailabilityEditor
+          event={eventFixture({ slotMinutes: 45 })}
+          label="Your availability"
+          owner={{ memberId: MEMBER_ID }}
+        />
+      );
+
+      click(
+        await screen.findByRole("button", { name: `Sat 09/01, ${pressed}` })
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Save availability" })
+      );
+
+      await waitFor(() => {
+        expect(calls.set).toHaveBeenCalledOnce();
+      });
+      expect(calls.set.mock.calls[0]?.[0].blocks).toEqual([
+        { startsAt: at(from), endsAt: at(to) },
+      ]);
+    }
+  );
+
   it("puts unsaved changes back when discarded", async () => {
     renderEditor();
 
     const free = await screen.findByRole("button", {
-      name: "Sat 09/01, 09:00 to 09:30",
+      name: "Sat 09/01, 09:00 to 09:15",
     });
     await waitFor(() => {
       expect(free.getAttribute("aria-pressed")).toBe("true");
@@ -251,17 +288,17 @@ describe("AvailabilityEditor", () => {
     it("shows those hours, says so, and reveals the rest when asked", async () => {
       renderWithHours();
 
-      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" });
-      screen.getByRole("button", { name: "Sat 09/01, 17:30 to 18:00" });
-      expect(rowTimes()).toHaveLength(16);
+      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:15" });
+      screen.getByRole("button", { name: "Sat 09/01, 17:45 to 18:00" });
+      expect(rowTimes()).toHaveLength(32);
       screen.getByText(
         "Times are in Asia/Singapore. Guests are offered 10:00 to 18:00."
       );
 
       fireEvent.click(screen.getByRole("switch", { name: "Show all hours" }));
 
-      await screen.findByRole("button", { name: "Sat 09/01, 00:00 to 00:30" });
-      expect(rowTimes()).toHaveLength(48);
+      await screen.findByRole("button", { name: "Sat 09/01, 00:00 to 00:15" });
+      expect(rowTimes()).toHaveLength(96);
     });
 
     it("says only the hours to somebody in the event's time zone", async () => {
@@ -281,7 +318,7 @@ describe("AvailabilityEditor", () => {
       ]);
       renderWithHours();
       const marked = await screen.findByRole("button", {
-        name: "Sat 09/01, 10:00 to 10:30",
+        name: "Sat 09/01, 10:00 to 10:15",
       });
       await waitFor(() => {
         expect(marked.getAttribute("aria-pressed")).toBe("true");
@@ -329,7 +366,7 @@ describe("AvailabilityEditor", () => {
 
     await screen.findByRole("table", { name: "Availability for Lab 2" });
     fireEvent.click(
-      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" })
+      await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:15" })
     );
     fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
 
@@ -354,7 +391,7 @@ describe("AvailabilityEditor", () => {
     screen.getByRole("rowheader", { name: "8 am" });
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Sat 01-09, 10:00 am to 10:30 am",
+        name: "Sat 01-09, 10:00 am to 10:15 am",
       })
     );
     fireEvent.click(screen.getByRole("button", { name: "Save availability" }));
@@ -381,7 +418,7 @@ describe("AvailabilityEditor", () => {
       waitFor(() => {
         expect(
           screen
-            .getByRole("button", { name: "Sat 09/01, 09:00 to 09:30" })
+            .getByRole("button", { name: "Sat 09/01, 09:00 to 09:15" })
             .getAttribute("aria-pressed")
         ).toBe("true");
       });
@@ -457,13 +494,13 @@ describe("AvailabilityEditor", () => {
       renderEditor();
       await loaded();
       expect(blockTimes()).toEqual({
-        "Sat 09/01, 09:00 to 09:30": "09:00 – 10:00",
+        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:00",
       });
 
-      await press("Sat 09/01, 10:00 to 10:30");
+      await press("Sat 09/01, 10:00 to 10:15");
 
       expect(blockTimes()).toEqual({
-        "Sat 09/01, 09:00 to 09:30": "09:00 – 10:30",
+        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:30",
       });
     });
 
@@ -480,7 +517,7 @@ describe("AvailabilityEditor", () => {
       await screen.findByRole("table", { name: "Your availability" });
       await waitFor(() => {
         expect(blockTimes()).toEqual({
-          "Sat 09/01, 9:00 am to 9:30 am": "9:00 am – 10:00 am",
+          "Sat 09/01, 9:00 am to 9:15 am": "9:00 am – 10:00 am",
         });
       });
     });
@@ -552,7 +589,7 @@ describe("AvailabilityEditor", () => {
     it("keeps the hours switch by the save buttons, below the timetable", async () => {
       renderEditor();
       await loaded();
-      await press("Sat 09/01, 10:00 to 10:30");
+      await press("Sat 09/01, 10:00 to 10:15");
 
       // Finding one by role also means there is no second switch.
       const hours = screen.getByRole("switch", { name: "Show all hours" });
@@ -582,7 +619,7 @@ describe("AvailabilityEditor", () => {
           />
         );
         await loaded();
-        await press("Sat 09/01, 10:00 to 10:30");
+        await press("Sat 09/01, 10:00 to 10:15");
 
         // Finding one by text also means the toolbar has no second note.
         const zone = screen.getByText("Times are in Asia/Singapore.");
@@ -599,17 +636,18 @@ describe("AvailabilityEditor", () => {
       await loaded();
       expect(screen.queryByText("Unsaved changes")).toBeNull();
 
-      await press("Sat 09/01, 10:00 to 10:30");
+      await press("Sat 09/01, 10:00 to 10:15");
       screen.getByText("Unsaved changes");
 
-      await press("Sat 09/01, 10:00 to 10:30");
+      await press("Sat 09/01, 10:00 to 10:15");
+      await press("Sat 09/01, 10:15 to 10:30");
       expect(screen.queryByText("Unsaved changes")).toBeNull();
     });
 
     it("stops saying so once they are discarded", async () => {
       renderEditor();
       await loaded();
-      await press("Sat 09/01, 10:00 to 10:30");
+      await press("Sat 09/01, 10:00 to 10:15");
       screen.getByText("Unsaved changes");
 
       await press("Discard changes");
@@ -620,7 +658,7 @@ describe("AvailabilityEditor", () => {
     it("stops saying so once they are saved", async () => {
       renderEditor();
       await loaded();
-      await press("Sat 09/01, 10:00 to 10:30");
+      await press("Sat 09/01, 10:00 to 10:15");
       screen.getByText("Unsaved changes");
 
       calls.list.mockResolvedValue([block(at("09:00"), at("10:30"))]);
@@ -646,7 +684,7 @@ describe("AvailabilityEditor", () => {
       await press("Sat 09/01, mark all day");
 
       expect(blockTimes()).toEqual({
-        "Sat 09/01, 08:00 to 08:30": "08:00 – 20:00",
+        "Sat 09/01, 08:00 to 08:15": "08:00 – 20:00",
       });
       screen.getByText("Unsaved changes");
       expect(headings()[1]).toBe("Sat 9");
@@ -690,20 +728,20 @@ describe("AvailabilityEditor", () => {
         "Thu 14",
         "Fri 15",
       ]);
-      screen.getByRole("button", { name: "Fri 15/01, 10:00 to 10:30" });
+      screen.getByRole("button", { name: "Fri 15/01, 10:00 to 10:15" });
     });
 
     it("leaves out the wide screen's day buttons and unsaved note, but keeps its block times and hour labels", async () => {
       const markTen = async () => {
         const saved = await screen.findByRole("button", {
-          name: "Sat 09/01, 09:00 to 09:30",
+          name: "Sat 09/01, 09:00 to 09:15",
         });
         await waitFor(() => {
           expect(saved.getAttribute("aria-pressed")).toBe("true");
         });
         fireEvent.click(
           await screen.findByRole("button", {
-            name: "Sat 09/01, 10:00 to 10:30",
+            name: "Sat 09/01, 10:00 to 10:15",
           })
         );
         await waitFor(() => {
@@ -732,7 +770,7 @@ describe("AvailabilityEditor", () => {
       }
       expect(headings()[1]).toBe("Sat 9");
       expect(blockTimes()).toEqual({
-        "Sat 09/01, 09:00 to 09:30": "09:00 – 10:30",
+        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:30",
       });
       expect(screen.queryByText("Unsaved changes")).toBeNull();
       screen.getByRole("rowheader", { name: "08:00" });
@@ -809,7 +847,7 @@ describe("AvailabilityEditor", () => {
       renderEditor();
 
       const touched = await screen.findByRole("button", {
-        name: "Sat 09/01, 10:00 to 10:30",
+        name: "Sat 09/01, 10:00 to 10:15",
       });
       fireEvent.pointerDown(touched, { button: 0, pointerType: "touch" });
       fireEvent.pointerCancel(window, { pointerType: "touch" });
@@ -932,7 +970,7 @@ describe("AvailabilityEditor", () => {
     it("keeps unsaved marks when slid to another week and back", async () => {
       renderEditor();
       fireEvent.click(
-        await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:30" })
+        await screen.findByRole("button", { name: "Sat 09/01, 10:00 to 10:15" })
       );
 
       slideToNextWeek();
@@ -941,7 +979,7 @@ describe("AvailabilityEditor", () => {
 
       expect(
         screen
-          .getByRole("button", { name: "Sat 09/01, 10:00 to 10:30" })
+          .getByRole("button", { name: "Sat 09/01, 10:00 to 10:15" })
           .getAttribute("aria-pressed")
       ).toBe("true");
       expect(

@@ -1,7 +1,6 @@
 import { minutesOfDay } from "@/lib/zoned-clock-time";
 
 const MINUTES_PER_DAY = 1440;
-const MIN_CELL_MINUTES = 15;
 const DAY_STARTS = 480;
 const DAY_ENDS = 1200;
 const MS_PER_DAY = 86_400_000;
@@ -9,10 +8,13 @@ const MS_PER_DAY = 86_400_000;
 // A week at a time; a phone scrolls sideways through it.
 export const DAYS_PER_PAGE = 7;
 
-// One cell per interview slot, so a filled cell is a slot guests can book. Very short
-// slots are grouped, or the grid would run to hundreds of rows a day.
+// The cells free time is marked in, whatever an interview's length.
+export const CELL_MINUTES = 15;
+
+// The schedule's cells: one per interview length. Very short ones are grouped, or the grid would
+// run to hundreds of rows a day.
 export const cellMinutes = (slotMinutes: number): number =>
-  Math.ceil(MIN_CELL_MINUTES / slotMinutes) * slotMinutes;
+  Math.ceil(CELL_MINUTES / slotMinutes) * slotMinutes;
 
 // An event's working hours, "HH:mm" or null for no limit on that side.
 export interface WorkingHours {
@@ -35,7 +37,7 @@ const holdsInterview = (
   return earliest + slotMinutes <= Math.min(start + cell, closes);
 };
 
-// Cell starts from midnight, as the server cuts slots, none crossing the next midnight. Only
+// Cell starts from midnight, none crossing the next midnight. Only
 // those in the event's hours, or in the usual ones when it has none, unless all are asked for
 // or no interview fits its hours.
 export const rowStarts = (
@@ -65,6 +67,25 @@ export const rowStarts = (
   const working = starts.filter((start) => holdsInterview(start, cell, hours));
 
   return working.length === 0 ? starts : working;
+};
+
+// The rows free time is marked in: those with any of the event's hours in them, unless all are
+// asked for or no interview fits its hours.
+export const markingRows = (
+  allHours: boolean,
+  { endTime, slotMinutes, startTime }: WorkingHours
+): number[] => {
+  const starts = rowStarts(CELL_MINUTES, true);
+  const opens = startTime === null ? DAY_STARTS : minutesOfDay(startTime);
+  const closes = endTime === null ? DAY_ENDS : minutesOfDay(endTime);
+
+  if (allHours || closes - opens < slotMinutes) {
+    return starts;
+  }
+
+  return starts.filter(
+    (start) => start < closes && start + CELL_MINUTES > opens
+  );
 };
 
 export const addDays = (isoDate: string, days: number): string =>

@@ -27,11 +27,14 @@ import {
   question,
 } from "../../../../components/booking/question-queries";
 import {
+  offering,
+  TEN_TO_HALF_PAST,
+} from "../../../../components/booking/time-ranges";
+import {
   guestBookingFixture,
   openGuestPage,
   press,
   SENT_MEETING,
-  TEN,
   TOKEN,
 } from "../guest-page";
 
@@ -49,7 +52,7 @@ vi.mock("@/lib/local-time-zone", () => ({
   localTimeZone: () => "Asia/Singapore",
 }));
 
-const TEN_LABEL = "Sat 09/01, 10:00 to 10:30";
+const TEN_LABEL = "Sat 09/01, 10:00 to 10:15";
 const BLANK = "Answer this question";
 const ANSWERS_LINK = /^Your answers/u;
 const ANY_HEADING = /^H[1-6]$/u;
@@ -108,15 +111,12 @@ const queryEditAnswers = () =>
   screen.queryByRole("button", { name: "Edit answers" });
 
 const invitedWith = (form: FormItem[]) =>
-  answered(
-    { answers: [], name: "", slotStarts: [], status: "invited" },
-    { form }
-  );
+  answered({ answers: [], name: "", times: [], status: "invited" }, { form });
 
 describe("a guest's answers", () => {
   beforeEach(() => {
     resetCalls();
-    calls.slots.mockResolvedValue([TEN]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_HALF_PAST));
   });
 
   it("have a page of their own, which the browser's Back leaves", async () => {
@@ -313,7 +313,7 @@ describe("a guest's answers", () => {
 
   it("stay out of the times an unassigned guest chooses again", async () => {
     calls.getMine.mockResolvedValue(
-      answered({ slotStarts: [TEN], status: "unassigned" })
+      answered({ times: [TEN_TO_HALF_PAST], status: "unassigned" })
     );
     await openGuestPage();
 
@@ -365,7 +365,7 @@ describe("a guest's answers", () => {
       expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({
         answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
         name: "Grace Hopper",
-        slotStarts: [TEN],
+        times: [TEN_TO_HALF_PAST],
         token: TOKEN,
       });
     });

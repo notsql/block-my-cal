@@ -2,12 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import type { Range } from "@/components/timetable/ranges";
+import {
+  intersectRanges,
+  mergeRanges,
+  removeRange,
+} from "@/components/timetable/ranges";
 import { orpc } from "@/utils/orpc";
 
 import type { PublicEvent } from "./booking-types";
+import { lengthText } from "./interview-text";
 
 const NO_TIME = "Pick at least one time that works.";
 const TIMES_HEADING = "#times-heading";
+const MS_PER_MINUTE = 60_000;
 const PHONE = "(max-width: 639px)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
@@ -26,19 +34,15 @@ const startingTeams = (event: PublicEvent, teamIds: string[]): string[] => {
 // The teams and times a guest is choosing, and the times on offer for those teams.
 export const useChoices = (
   event: PublicEvent,
-  current: { slotStarts: Date[]; teamIds: string[] } = {
-    slotStarts: [],
-    teamIds: [],
-  },
+  current: { teamIds: string[]; times: Range[] } = { teamIds: [], times: [] },
   // From the guest's own link, which may still see the times after the deadline.
   token?: string
 ) => {
   const [teamIds, setTeamIds] = useState<string[]>(() =>
     startingTeams(event, current.teamIds)
   );
-  const [picked, setPicked] = useState<Set<string>>(
-    () => new Set(current.slotStarts.map((start) => start.toISOString()))
-  );
+  // Everything marked, on offer for these teams or not.
+  const [marks, setMarks] = useState<Range[]>(() => mergeRanges(current.times));
   const [inEventZone, setInEventZone] = useState(false);
   const [timesError, setTimesError] = useState<string | null>(null);
 
@@ -46,44 +50,43 @@ export const useChoices = (
   const ready = teamIds.length > 0 || event.teams.length === 0;
 
   const input = { slug: event.publicSlug, teamIds, token };
-  const free = useQuery({
-    ...orpc.guestSlot.list.queryOptions({ input }),
+  const times = useQuery({
+    ...orpc.guestSlot.listTimes.queryOptions({ input }),
     enabled: ready,
   });
-  const isNoneFree = free.data?.length === 0;
+  // While nobody is free, every time the event allows, for the organiser to find a host for.
+  const isNoneFree = times.data?.isNoneFree === true;
+  const offered = times.data?.times;
 
-  // Every time the event allows, for the organiser to find a host for. A failure shows as no
-  // times: the server may be older than this page, and not have the procedure.
-  const open = useQuery({
-    ...orpc.guestSlot.listOpen.queryOptions({ input }),
-    enabled: ready && isNoneFree,
-    meta: { showsOwnError: true },
-    retry: false,
-  });
-  const openSlots = open.data ?? (open.isError ? [] : undefined);
-  const slots = isNoneFree ? openSlots : free.data;
-
-  // Picks for times no longer offered (another team, or taken meanwhile) drop out.
-  const chosen = (slots ?? []).filter((start) =>
-    picked.has(start.toISOString())
-  );
+  // Marks for times no longer offered (another team, or taken meanwhile) drop out.
+  const chosen = intersectRanges(marks, offered ?? []);
 
   // Only known once the times for these teams have loaded.
-  const droppedCount = slots === undefined ? 0 : picked.size - chosen.length;
+  const droppedCount =
+    offered === undefined
+      ? 0
+      : marks.filter((mark) => intersectRanges([mark], offered).length === 0)
+          .length;
 
-  const changePicked = (update: (current: Set<string>) => Set<string>) => {
-    setPicked(update);
+  const changeMarks = (next: Range[]) => {
+    setMarks(next);
     setTimesError(null);
   };
 
+  // Those not on offer stay as they are.
+  const changeChosen = (next: Range[]) => {
+    const others = (offered ?? []).reduce(removeRange, marks);
+    changeMarks(mergeRanges([...others, ...next]));
+  };
+
   const clearPicked = () => {
-    const previous = picked;
-    changePicked(() => new Set());
+    const previous = marks;
+    changeMarks([]);
     toast("Times cleared", {
       action: {
         label: "Undo",
         onClick: () => {
-          changePicked(() => previous);
+          changeMarks(previous);
         },
       },
     });
@@ -106,27 +109,34 @@ export const useChoices = (
 
   // Puts saved choices in place of these. Teams the event no longer allows are asked for again.
   // Returns the teams now chosen.
-  const restore = (saved: { slotStarts: Date[]; teamIds: string[] }) => {
+  const restore = (saved: { teamIds: string[]; times: Range[] }) => {
     const known = event.teams
       .map(({ id }) => id)
       .filter((id) => saved.teamIds.includes(id));
     const tooMany = event.maxTeams !== null && known.length > event.maxTeams;
     const next = startingTeams(event, tooMany ? [] : known);
     setTeamIds(next);
-    changePicked(
-      () => new Set(saved.slotStarts.map((start) => start.toISOString()))
-    );
+    changeMarks(mergeRanges(saved.times));
 
     return next;
   };
 
-  // Says so beside the times when there is nothing to send.
+  // Says so beside the times when no interview fits them.
   const hasTimes = (): boolean => {
-    if (chosen.length > 0) {
+    const length = event.slotMinutes * MS_PER_MINUTE;
+    const fits = chosen.some(
+      ({ endsAt, startsAt }) => endsAt.getTime() - startsAt.getTime() >= length
+    );
+
+    if (fits) {
       return true;
     }
 
-    setTimesError(NO_TIME);
+    setTimesError(
+      chosen.length === 0
+        ? NO_TIME
+        : `Pick at least ${lengthText(event.slotMinutes)} in a row.`
+    );
     // The times may sit screens above the button that was pressed.
     document.querySelector<HTMLElement>(TIMES_HEADING)?.focus();
 
@@ -134,7 +144,7 @@ export const useChoices = (
   };
 
   return {
-    changePicked,
+    changeChosen,
     chooseTeams,
     chosen,
     clearPicked,
@@ -142,12 +152,12 @@ export const useChoices = (
     hasTimes,
     inEventZone,
     isNoneFree,
-    loadError: free.error,
-    picked,
+    loadError: times.error,
+    marks,
+    offered,
     ready,
     restore,
     setInEventZone,
-    slots,
     teamIds,
     timesError,
   };

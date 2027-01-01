@@ -29,11 +29,11 @@ vi.mock("@/lib/auth-client", () => ({
 const EVENT = eventFixture({ role: "organiser" });
 const ADDRESS = `/events/${EVENT.id}/availability`;
 const EVERYONE = `${ADDRESS}?view=members`;
-const TEN = "Sat 09/01, 10:00 to 10:30";
+const TEN = "Sat 09/01, 10:00 to 10:15";
 const FAILED =
   "We couldn't load this availability. Check your connection and try again.";
 const LOADING = "Loading availability";
-const NINE = "Sat 09/01, 09:00 to 09:30";
+const NINE = "Sat 09/01, 09:00 to 09:15";
 const NO_TIMES = " (no availability marked)";
 const PERSON_COLOUR = /\bbg-person-\d+\b/u;
 const SECOND_COLOUR = /-person-2\b/u;
@@ -131,8 +131,8 @@ beforeEach(() => {
   times = {
     [ada.id]: async () => [block("09:00", "10:00")],
     [grace.id]: async () => [block("09:00", "10:30")],
-    // Free for only half of the cell from 09:30.
-    [linus.id]: async () => [block("09:00", "09:45")],
+    // Free for only part of the cell from 09:30.
+    [linus.id]: async () => [block("09:00", "09:40")],
   };
   api("event.get").mockResolvedValue(EVENT);
   api("eventMember.list").mockResolvedValue([grace, ada, linus]);
@@ -158,10 +158,10 @@ describe("everyone's availability", () => {
     expect(legendText()).toEqual(["You", "Grace", linus.email]);
 
     const everyone = getCell(table, `${NINE}, everyone free`);
-    const two = getCell(table, "Sat 09/01, 09:30 to 10:00, free: You, Grace");
+    const two = getCell(table, "Sat 09/01, 09:30 to 09:45, free: You, Grace");
     const one = getCell(table, `${TEN}, free: Grace`);
-    const none = getCell(table, "Sat 09/01, 10:30 to 11:00, nobody free");
-    getCell(table, "Sun 10/01, 09:00 to 09:30, nobody free");
+    const none = getCell(table, "Sat 09/01, 10:30 to 10:45, nobody free");
+    getCell(table, "Sun 10/01, 09:00 to 09:15, nobody free");
 
     expect([everyone, two, one, none].map(barsIn)).toEqual([
       ["You", "Grace", linus.email],
@@ -175,7 +175,8 @@ describe("everyone's availability", () => {
       false,
       false,
     ]);
-    expect(tintedCells(table)).toHaveLength(1);
+    // 09:00 and 09:15.
+    expect(tintedCells(table)).toHaveLength(2);
   });
 
   it("gives each person a colour from the eight, matching the legend, and repeats the first for a ninth", async () => {
@@ -213,7 +214,8 @@ describe("everyone's availability", () => {
     const cell = getCell(table, `${NINE}, everyone free`);
     expect(hasTint(cell)).toBe(true);
     expect(barsIn(cell)).toEqual(["You", linus.email]);
-    expect(tintedCells(table)).toHaveLength(1);
+    // 09:00 and 09:15.
+    expect(tintedCells(table)).toHaveLength(2);
 
     // Still holds the second place, so nobody after takes its colour.
     expect(colourOf(cell.querySelector(`[title="${linus.email}"]`))).toBe(
@@ -259,7 +261,7 @@ describe("everyone's availability", () => {
   it("tints where everyone checked is free, and nowhere with nobody checked", async () => {
     openApp(EVERYONE);
     const table = await findTable();
-    const halfPastNine = "Sat 09/01, 09:30 to 10:00";
+    const halfPastNine = "Sat 09/01, 09:30 to 09:45";
 
     // Linus was the only one not free at half past.
     toggle(linus.email);
@@ -301,7 +303,7 @@ describe("everyone's availability", () => {
     toggle("Grace");
     fireEvent.click(arrow("Next days"));
 
-    getCell(await findTable(), "Sat 16/01, 09:00 to 09:30, nobody free");
+    getCell(await findTable(), "Sat 16/01, 09:00 to 09:15, nobody free");
     expect(isChecked("Grace")).toBe(false);
 
     fireEvent.click(arrow("Previous days"));
@@ -384,19 +386,19 @@ describe("everyone's availability", () => {
     api("event.get").mockResolvedValue({ ...EVENT, endsOn: "2027-01-17" });
     times[ada.id] = async () => [block("14:00", "15:00", "2027-01-17")];
     openApp(EVERYONE);
-    getCell(await findTable(), "Fri 15/01, 14:00 to 14:30, nobody free");
+    getCell(await findTable(), "Fri 15/01, 14:00 to 14:15, nobody free");
     screen.getByText("January 2027");
     expect(isDisabled(arrow("Previous days"))).toBe(true);
     expect(isDisabled(arrow("Next days"))).toBe(false);
 
     fireEvent.click(screen.getByRole("switch", { name: "Show all hours" }));
-    getCell(await findTable(), "Sat 09/01, 00:00 to 00:30, nobody free");
+    getCell(await findTable(), "Sat 09/01, 00:00 to 00:15, nobody free");
     api("availabilityBlock.list").mockClear();
     fireEvent.click(arrow("Next days"));
 
     const table = await findTable();
-    getCell(table, "Sun 17/01, 14:00 to 14:30, free: You");
-    getCell(table, "Sun 17/01, 00:00 to 00:30, nobody free");
+    getCell(table, "Sun 17/01, 14:00 to 14:15, free: You");
+    getCell(table, "Sun 17/01, 00:00 to 00:15, nobody free");
     expect(isDisabled(arrow("Next days"))).toBe(true);
 
     fireEvent.click(arrow("Previous days"));
@@ -411,7 +413,7 @@ describe("everyone's availability", () => {
     api("event.get").mockResolvedValue({ ...EVENT, endsOn: null });
     openApp(EVERYONE);
 
-    getCell(await findTable(), "Sat 16/01, 09:00 to 09:30, nobody free");
+    getCell(await findTable(), "Sat 16/01, 09:00 to 09:15, nobody free");
     expect(isDisabled(arrow("Previous days"))).toBe(false);
     expect(isDisabled(arrow("Next days"))).toBe(false);
   });
@@ -436,9 +438,9 @@ describe("everyone's availability", () => {
       .map((day) => day.getAttribute("aria-label"));
     expect(shown).toEqual(["Show Mon 18/01", "Show Tue 19/01"]);
 
-    swipe(getCell(table, "Mon 18/01, 09:00 to 09:30, nobody free"), -150);
+    swipe(getCell(table, "Mon 18/01, 09:00 to 09:15, nobody free"), -150);
 
-    getCell(await findTable(), "Sat 23/01, 09:00 to 09:30, nobody free");
+    getCell(await findTable(), "Sat 23/01, 09:00 to 09:15, nobody free");
   });
 
   it("lets nobody change the times, not even an organiser", async () => {

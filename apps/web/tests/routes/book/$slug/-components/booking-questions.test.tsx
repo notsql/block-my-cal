@@ -30,6 +30,7 @@ import {
   queryQuestion,
   question,
 } from "../../../../components/booking/question-queries";
+import { TEN_TO_HALF_PAST } from "../../../../components/booking/time-ranges";
 import {
   atStep,
   backTo,
@@ -41,7 +42,6 @@ import {
   pickTen,
   press,
   renderBooking,
-  TEN,
   TEN_LABEL,
   type,
   WHEN,
@@ -385,7 +385,7 @@ describe("booking an event with a form", () => {
       name: "Grace Hopper",
       email: "grace@example.com",
       teamIds: [],
-      slotStarts: [TEN],
+      times: [TEN_TO_HALF_PAST],
       answers: [
         { itemId: studentNumber().id, value: "A0123456X" },
         { itemId: diet().id, value: ["Vegan"] },
@@ -587,7 +587,7 @@ describe("booking an event with a form", () => {
 
     await waitForSent(2);
     expect(calls.submit.mock.calls[1]?.[0]).toMatchObject({
-      slotStarts: [TEN],
+      times: [TEN_TO_HALF_PAST],
       answers: [
         { itemId: studentNumber().id, value: "A0123456X" },
         { itemId: motivation().id, value: "Robots" },

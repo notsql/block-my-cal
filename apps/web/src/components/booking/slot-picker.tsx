@@ -4,9 +4,8 @@ import { Skeleton } from "@bmc/ui/components/skeleton";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 
-import { cellMinutes } from "@/components/timetable/grid-geometry";
+import { CELL_MINUTES } from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
-import { isCovered } from "@/components/timetable/ranges";
 import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
 
 import { errorMessage } from "@/lib/error-message";
@@ -14,7 +13,7 @@ import { errorMessage } from "@/lib/error-message";
 import { GridLegend } from "./grid-legend";
 import { PickedTimes } from "./picked-times";
 import { SlotCalendar } from "./slot-calendar";
-import { slotRange, slotRanges, slotSpan, statesByDay } from "./slot-days";
+import { offeredSpan, statesByDay } from "./slot-days";
 import { SlotNotes } from "./slot-notes";
 import { StepHeading } from "./step-heading";
 import { ZoneSwitch } from "./zone-switch";
@@ -31,6 +30,7 @@ const droppedNote = (count: number): string =>
 
 export const SlotPicker = ({
   canChooseTeams,
+  chosen,
   droppedCount,
   endsOn,
   error,
@@ -42,17 +42,18 @@ export const SlotPicker = ({
   loadError,
   localTimeZone,
   noTimesHint = "Try the link again later.",
+  offered,
+  onChange,
   onInEventZoneChange,
-  onPickedChange,
-  picked,
   slotMinutes,
-  slots,
   startsOn,
   step,
   teamNames,
   tint,
 }: {
   canChooseTeams: boolean;
+  // The guest's marks among the times on offer.
+  chosen: Range[];
   droppedCount: number;
   endsOn: string | null;
   error: string | null;
@@ -61,17 +62,17 @@ export const SlotPicker = ({
   facts: ReactNode;
   hasTeams: boolean;
   inEventZone: boolean;
-  // Nobody is free, so the slots are every time the event allows.
+  // Nobody is free, so the times on offer are every time the event allows.
   isNoneFree: boolean;
   loadError: unknown;
   localTimeZone: string;
   // What to do while no time is free, unless other teams can be chosen.
   noTimesHint?: string;
+  // Undefined until they have loaded.
+  offered: Range[] | undefined;
+  onChange: (chosen: Range[]) => void;
   onInEventZoneChange: (inEventZone: boolean) => void;
-  onPickedChange: (update: (picked: Set<string>) => Set<string>) => void;
-  picked: Set<string>;
   slotMinutes: number;
-  slots: Date[] | undefined;
   startsOn: string;
   step?: number;
   teamNames: string[];
@@ -81,36 +82,11 @@ export const SlotPicker = ({
   const wide = useWideTimetable();
   const [page, setPage] = useState(0);
   const shownZone = inEventZone ? eventTimeZone : localTimeZone;
-  const offeredStarts = useMemo(() => slots ?? [], [slots]);
-  const cell = cellMinutes(slotMinutes);
-  // A long event can offer thousands of times, so these are not worked out again at each pick.
+  // A long event can offer many times, so these are not worked out again at each pick.
   const span = useMemo(
-    () => slotSpan(offeredStarts, shownZone, cell),
-    [offeredStarts, shownZone, cell]
+    () => offeredSpan(offered ?? [], shownZone, CELL_MINUTES),
+    [offered, shownZone]
   );
-  const offered = useMemo(
-    () => slotRanges(offeredStarts, slotMinutes),
-    [offeredStarts, slotMinutes]
-  );
-  const pickedStarts = offeredStarts.filter((start) =>
-    picked.has(start.toISOString())
-  );
-  const blocks = slotRanges(pickedStarts, slotMinutes);
-
-  // The grid speaks in ranges; picks are slot starts. Picks off this list stay put.
-  const changeBlocks = (next: Range[]) => {
-    onPickedChange((current) => {
-      const offeredValues = new Set(
-        offeredStarts.map((start) => start.toISOString())
-      );
-      const kept = [...current].filter((value) => !offeredValues.has(value));
-      const nowPicked = offeredStarts
-        .filter((start) => isCovered(next, slotRange(start, slotMinutes)))
-        .map((start) => start.toISOString());
-
-      return new Set([...kept, ...nowPicked]);
-    });
-  };
 
   const body = () => {
     if (!hasTeams) {
@@ -131,7 +107,7 @@ export const SlotPicker = ({
       );
     }
 
-    if (slots === undefined) {
+    if (offered === undefined) {
       return (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-9 w-32" />
@@ -155,8 +131,8 @@ export const SlotPicker = ({
       <div className="flex flex-col gap-3">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
           {wide
-            ? "Tap or drag across every time you could make"
-            : "Tap every time you could make and drag its handles to pick more"}
+            ? "Drag across every time you could make, or click to mark one interview's length"
+            : "Tap every time you could make and drag its handles to change it"}
           , or tap a date to pick its whole day. The more you pick, the sooner
           we can find you a meeting.
         </p>
@@ -178,18 +154,19 @@ export const SlotPicker = ({
           tint={tint}
         />
         <SlotCalendar
-          blocks={blocks}
-          cell={cell}
-          dayStates={statesByDay(offeredStarts, pickedStarts, shownZone)}
+          blocks={chosen}
+          cell={CELL_MINUTES}
+          dayStates={statesByDay(offered, chosen, shownZone)}
+          interviewMinutes={slotMinutes}
           offered={offered}
-          onChange={changeBlocks}
+          onChange={onChange}
           onPageChange={setPage}
           page={page}
           span={span}
           timeZone={shownZone}
           tint={tint}
         />
-        <PickedTimes blocks={blocks} timeZone={shownZone} />
+        <PickedTimes blocks={chosen} timeZone={shownZone} />
       </div>
     );
   };

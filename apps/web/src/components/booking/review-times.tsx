@@ -1,24 +1,19 @@
+import type { Range } from "@/components/timetable/ranges";
 import { useFormat } from "@/components/use-format";
 import { zoneName } from "@/lib/zone-name";
 
-import { rangesByDay, slotRanges } from "./slot-days";
+import { rangesByDay } from "./slot-days";
 
 // The times chosen, a row for each day, with those that adjoin joined up.
 export const ReviewTimes = ({
-  slotMinutes,
-  slotStarts,
   timeZone,
+  times: chosen,
 }: {
-  slotMinutes: number;
-  slotStarts: Date[];
   timeZone: string;
+  times: Range[];
 }) => {
   const format = useFormat();
-  const days = rangesByDay(
-    slotRanges(slotStarts, slotMinutes),
-    timeZone,
-    format
-  );
+  const days = rangesByDay(chosen, timeZone, format);
 
   return (
     <>

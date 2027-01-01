@@ -153,14 +153,14 @@ describe("the times guests pick, on the Form tab", () => {
   );
 
   it.each([30, 45, 480])(
-    "show one or two slots of %i minutes as picked",
+    "show one or two interviews of %i minutes as picked, in cells of 15",
     async (slotMinutes) => {
       await openForm(FORM, { slotMinutes });
 
       const picked = freeCells().filter(
         (cell) => cell.getAttribute("aria-pressed") === "true"
       );
-      expect([1, 2]).toContain(picked.length);
+      expect([1, 2]).toContain((picked.length * 15) / slotMinutes);
     }
   );
 
@@ -170,7 +170,7 @@ describe("the times guests pick, on the Form tab", () => {
     block(TIMES);
     for (const procedure of [
       "event.getPublic",
-      "guestSlot.list",
+      "guestSlot.listTimes",
       "guestBooking.submit",
     ]) {
       expect(api(procedure)).not.toHaveBeenCalled();

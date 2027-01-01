@@ -22,7 +22,7 @@ const inUnit = (unit: "hour" | "minute", count: number): string =>
   }).format(count);
 
 // 90 → "1 hour 30 minutes".
-const lengthText = (minutes: number): string => {
+export const lengthText = (minutes: number): string => {
   const hours = Math.floor(minutes / MINUTES_PER_HOUR);
   const rest = minutes % MINUTES_PER_HOUR;
 

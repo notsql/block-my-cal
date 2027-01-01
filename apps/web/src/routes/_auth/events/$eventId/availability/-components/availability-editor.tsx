@@ -9,7 +9,10 @@ import { toast } from "sonner";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
 import { CalendarPanel } from "@/components/timetable/calendar-panel";
 import { CalendarToolbar } from "@/components/timetable/calendar-toolbar";
-import { cellMinutes, rowStarts } from "@/components/timetable/grid-geometry";
+import {
+  CELL_MINUTES,
+  markingRows,
+} from "@/components/timetable/grid-geometry";
 import type { Range } from "@/components/timetable/ranges";
 import { sameRanges } from "@/components/timetable/ranges";
 import { useDayPages } from "@/components/timetable/use-day-pages";
@@ -78,7 +81,6 @@ export const AvailabilityEditor = ({
     withResolver: true,
   });
 
-  const cell = cellMinutes(event.slotMinutes);
   const {
     days,
     hasNext,
@@ -146,16 +148,17 @@ export const AvailabilityEditor = ({
         {saved.isFetched ? (
           <AvailabilityGrid
             blocks={draft ?? savedBlocks}
-            cell={cell}
+            cell={CELL_MINUTES}
             days={days}
             headerTop="top-23.25 sm:top-0"
+            interviewMinutes={event.slotMinutes}
             label={label}
             nextDays={nextDays}
             onChange={setDraft}
             onNextDays={hasNext ? showNext : undefined}
             onPreviousDays={hasPrevious ? showPrevious : undefined}
             previousDays={previousDays}
-            rows={rowStarts(cell, allHours, event)}
+            rows={markingRows(allHours, event)}
             timeZone={event.timeZone}
           />
         ) : (

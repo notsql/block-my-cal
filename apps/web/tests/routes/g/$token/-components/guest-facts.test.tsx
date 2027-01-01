@@ -30,6 +30,10 @@ import {
   follows,
   question,
 } from "../../../../components/booking/question-queries";
+import {
+  offering,
+  TEN_TO_HALF_PAST,
+} from "../../../../components/booking/time-ranges";
 import { renderWithRouter } from "../../../../render-with-router";
 
 vi.mock(
@@ -59,6 +63,7 @@ const renderGuest = (
         slotStarts: [],
         status: "invited",
         teamIds: [],
+        times: [],
         ...overrides,
       }}
       event={event}
@@ -80,7 +85,7 @@ const renderInvited = async (event?: PublicEvent) => {
 describe("the facts beside an invited guest's times", () => {
   beforeEach(() => {
     resetCalls();
-    calls.slots.mockResolvedValue([TEN]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_HALF_PAST));
   });
 
   it("follow the teams chosen", async () => {
@@ -118,12 +123,12 @@ describe("the event's details on a guest's page", () => {
 
   beforeEach(() => {
     resetCalls();
-    calls.slots.mockResolvedValue([TEN]);
+    calls.listTimes.mockResolvedValue(offering(TEN_TO_HALF_PAST));
   });
 
   it.each<[string, Partial<GuestBooking>]>([
     ["Choose your times", {}],
-    ["We have your times", { slotStarts: [TEN], status: "submitted" }],
+    ["We have your times", { status: "submitted", times: [TEN_TO_HALF_PAST] }],
     ["Your meeting is ready", { meeting: MEETING, status: "sent" }],
     ["You're confirmed", { meeting: MEETING, status: "accepted" }],
     ["Your booking is cancelled", { status: "cancelled" }],
@@ -141,7 +146,7 @@ describe("the event's details on a guest's page", () => {
 
 it("shows an example in a question with a format, and none in the others", async () => {
   resetCalls();
-  calls.slots.mockResolvedValue([TEN]);
+  calls.listTimes.mockResolvedValue(offering(TEN_TO_HALF_PAST));
   await renderInvited(
     publicEventFixture({
       form: [studentNumber({ pattern: STUDENT_PATTERN }), motivation()],

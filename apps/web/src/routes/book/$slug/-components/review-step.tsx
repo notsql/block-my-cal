@@ -85,8 +85,7 @@ export const ReviewStep = ({
           title="Your times"
         >
           <ReviewTimes
-            slotMinutes={event.slotMinutes}
-            slotStarts={choices.chosen}
+            times={choices.chosen}
             timeZone={choices.inEventZone ? event.timeZone : localTimeZone}
           />
         </ReviewPart>

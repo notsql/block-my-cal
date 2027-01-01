@@ -1,19 +1,15 @@
 import { CalendarBox } from "@/components/booking/calendar-box";
 import { GridLegend } from "@/components/booking/grid-legend";
-import {
-  slotRanges,
-  slotSpan,
-  statesByDay,
-} from "@/components/booking/slot-days";
+import { offeredSpan, statesByDay } from "@/components/booking/slot-days";
 import { freeTintClass } from "@/components/event/team-hue";
 import { SheetCard } from "@/components/sheet-card";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
-import { cellMinutes } from "@/components/timetable/grid-geometry";
+import { CELL_MINUTES } from "@/components/timetable/grid-geometry";
 import { isLocalTimeZone } from "@/lib/is-local-time-zone";
 import { zoneName } from "@/lib/zone-name";
 import type { EventDetail } from "../../-components/event-detail";
 import { AlwaysAsked } from "./always-asked";
-import { exampleTimes } from "./example-times";
+import { exampleTimes, interviewRanges } from "./example-times";
 
 const HEADING = "When are you free?";
 const TINT = freeTintClass([0]);
@@ -23,8 +19,9 @@ const doNothing = () => undefined;
 // The step every guest ends with, drawn with example times. There is nothing to change here.
 export const TimesCard = ({ event }: { event: EventDetail }) => {
   const { slotMinutes, timeZone } = event;
-  const { days, offered, picked } = exampleTimes(event);
-  const cell = cellMinutes(slotMinutes);
+  const example = exampleTimes(event);
+  const offered = interviewRanges(example.offered, slotMinutes);
+  const picked = interviewRanges(example.picked, slotMinutes);
   const zone = isLocalTimeZone(timeZone) ? "" : ` in ${zoneName(timeZone)}`;
 
   return (
@@ -51,15 +48,17 @@ export const TimesCard = ({ event }: { event: EventDetail }) => {
             <div className="relative max-h-52 overflow-hidden max-sm:-mx-4 max-sm:px-4">
               <CalendarBox>
                 <AvailabilityGrid
-                  blocks={slotRanges(picked, slotMinutes)}
-                  cell={cell}
+                  blocks={picked}
+                  cell={CELL_MINUTES}
                   dayStates={statesByDay(offered, picked, timeZone)}
-                  days={days}
+                  days={example.days}
                   headerTop="top-0"
                   label="Times you can meet"
-                  offered={slotRanges(offered, slotMinutes)}
+                  offered={offered}
                   onChange={doNothing}
-                  rows={slotSpan(offered, timeZone, cell)?.rows ?? []}
+                  rows={
+                    offeredSpan(offered, timeZone, CELL_MINUTES)?.rows ?? []
+                  }
                   timeZone={timeZone}
                   tint={TINT}
                 />
