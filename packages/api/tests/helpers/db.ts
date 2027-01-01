@@ -28,6 +28,7 @@ import type { ConnectorKind, ConnectorSettings } from "@bmc/models/connector";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { afterEach } from "vitest";
 
 import type { Context, RateLimiter } from "../../src/context";
 
@@ -36,19 +37,75 @@ export const WEB_URL = "https://bmc.test";
 // Vitest runs from packages/api, so this resolves to the real migrations in packages/db.
 const MIGRATIONS_FOLDER = "../db/src/migrations";
 
-// The client too, for a test that watches the statements sent.
+const createMigratedClient = async (): Promise<PGlite> => {
+  const client = new PGlite();
+  await migrate(drizzle({ client, relations }), {
+    migrationsFolder: MIGRATIONS_FOLDER,
+  });
+
+  return client;
+};
+
+const createSnapshot = async (): Promise<File | Blob> => {
+  const client = await createMigratedClient();
+  const snapshot = await client.dumpDataDir("none");
+  await client.close();
+
+  return snapshot;
+};
+
+const createSharedClient = async (): Promise<{
+  client: PGlite;
+  truncateAll: string;
+}> => {
+  const client = await createMigratedClient();
+  const { rows } = await client.query<{ tables: string }>(
+    `select string_agg(format('%I.%I', schemaname, tablename), ', ') as tables
+    from pg_tables where schemaname = 'public'`
+  );
+  const [found] = rows;
+  if (!found) {
+    throw new Error("Could not list the test database's tables");
+  }
+
+  return {
+    client,
+    truncateAll: `truncate ${found.tables} restart identity cascade`,
+  };
+};
+
+let snapshot: ReturnType<typeof createSnapshot> | undefined;
+let shared: ReturnType<typeof createSharedClient> | undefined;
+const ownClients: PGlite[] = [];
+
+// Each holds its whole database in memory until closed.
+afterEach(async () => {
+  await Promise.all(ownClients.splice(0).map((client) => client.close()));
+});
+
+// A database of the test's own, with its client, for a test that spies on the client or
+// changes the schema: on the shared one, either would leak into the next test.
 export const createTestDbWithClient = async (): Promise<{
   client: PGlite;
   db: Database;
 }> => {
-  const client = new PGlite();
-  const db = drizzle({ client, relations });
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-  return { client, db };
+  snapshot ??= createSnapshot();
+  const client = new PGlite({ loadDataDir: await snapshot });
+  ownClients.push(client);
+  await client.waitReady;
+
+  return { client, db: drizzle({ client, relations }) };
 };
 
-export const createTestDb = async (): Promise<Database> =>
-  (await createTestDbWithClient()).db;
+// One database per test file, emptied on each call, as migrating one for every test is slow.
+// A test that needs two databases at once wants createTestDbWithClient.
+export const createTestDb = async (): Promise<Database> => {
+  shared ??= createSharedClient();
+  const { client, truncateAll } = await shared;
+  await client.exec(truncateAll);
+
+  return drizzle({ client, relations });
+};
 
 export interface TestUser {
   email: string;
