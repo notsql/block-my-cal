@@ -42,6 +42,15 @@
   --team-4: oklch(0.63 0.2 10);
   --team-4-tint: oklch(0.95 0.035 10);
   --overlap-tint: oklch(0.95 0.025 230);
+  /* One person each, side by side. Chosen to stay distinct in this order, so don't reorder. */
+  --person-1: #257de0;
+  --person-2: #f47230;
+  --person-3: #00b894;
+  --person-4: #f2a600;
+  --person-5: #ee7fac;
+  --person-6: #008a17;
+  --person-7: #6a4ce2;
+  --person-8: #ec4647;
   --chart-1: var(--team-1);
   --chart-2: var(--team-2);
   --chart-3: var(--team-3);
@@ -120,15 +129,6 @@
     6 +
     env(safe-area-inset-bottom, 0px)
   );
-  /* A phone's table of everyone's times, which scrolls inside itself: the screen less the event
-     bar, tabs, toolbar and bottom bar. */
-  --spacing-phone-comparison: max(
-    var(--spacing) *
-    64,
-    100svh -
-    var(--spacing) *
-    65
-  );
   --color-grid-line: var(--grid-line);
   --color-selection: var(--selection);
   --color-team-1: var(--team-1);
@@ -140,6 +140,14 @@
   --color-team-4: var(--team-4);
   --color-team-4-tint: var(--team-4-tint);
   --color-overlap-tint: var(--overlap-tint);
+  --color-person-1: var(--person-1);
+  --color-person-2: var(--person-2);
+  --color-person-3: var(--person-3);
+  --color-person-4: var(--person-4);
+  --color-person-5: var(--person-5);
+  --color-person-6: var(--person-6);
+  --color-person-7: var(--person-7);
+  --color-person-8: var(--person-8);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
