@@ -8,6 +8,7 @@ import { eventMember } from "./schema/event-member";
 import { formItem } from "./schema/form-item";
 import { guest } from "./schema/guest";
 import { guestAnswer } from "./schema/guest-answer";
+import { guestAvailability } from "./schema/guest-availability";
 import { guestEmailCode } from "./schema/guest-email-code";
 import { guestSlotChoice } from "./schema/guest-slot-choice";
 import { guestTeam } from "./schema/guest-team";
@@ -33,6 +34,7 @@ const schema = {
   formItem,
   guest,
   guestAnswer,
+  guestAvailability,
   guestEmailCode,
   guestSlotChoice,
   guestTeam,
@@ -201,6 +203,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.guest.id,
       to: r.guestTeam.guestId,
     }),
+    availability: r.many.guestAvailability({
+      from: r.guest.id,
+      to: r.guestAvailability.guestId,
+    }),
     slotChoices: r.many.guestSlotChoice({
       from: r.guest.id,
       to: r.guestSlotChoice.guestId,
@@ -223,6 +229,13 @@ export const relations = defineRelations(schema, (r) => ({
     team: r.one.team({
       from: r.guestTeam.teamId,
       to: r.team.id,
+      optional: false,
+    }),
+  },
+  guestAvailability: {
+    guest: r.one.guest({
+      from: r.guestAvailability.guestId,
+      to: r.guest.id,
       optional: false,
     }),
   },

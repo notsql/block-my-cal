@@ -1,0 +1,188 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d67e0502-e4ef-46bc-9a93-b3222f9a1a56",
+  "prevIds": [
+    "dac40cd5-a18c-4fae-942c-1a5208e214ac"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_availability"
+      ],
+      "writes": [
+        "s|tbl|public.guest_availability",
+        "n|tbl|public.guest_availability",
+        "e|tbl|public.guest_availability",
+        "n|rel|public.guest_availability",
+        "n|type|public.guest_availability",
+        "n|rel|public.guest_availability_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_availability"
+      ],
+      "writes": [
+        "s|fk|public.guest_availability.guest_availability_guest_id_guest_id_fkey",
+        "n|fk|public.guest_availability.guest_availability_guest_id_guest_id_fkey",
+        "e|fk|public.guest_availability.guest_availability_guest_id_guest_id_fkey",
+        "n|con|public.guest_availability.guest_availability_guest_id_guest_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.guest_availability",
+        "n|sch|public",
+        "n|tbl|public.guest",
+        "n|sch|public",
+        "n|col|public.guest_availability.guest_id",
+        "n|col|public.guest.id",
+        "e|uniqueness|public.guest.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "guest_availability",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "guest_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "starts_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "ends_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "guest_availability_guest_id_guest_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "guest_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "guest",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "guest_availability_pkey",
+        "columns": [
+          "guest_id",
+          "starts_at"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_availability",
+        "name": "guest_availability_range_check",
+        "value": "\"ends_at\" > \"starts_at\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
