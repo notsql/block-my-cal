@@ -22,6 +22,10 @@ import { acceptMeeting } from "../services/meeting-status.service";
 import { teamIdsSchema } from "./guest-slot.controller";
 
 const MAX_SLOT_CHOICES = 200;
+// In all. Every view of the guest lists the old starts inside their times, so what they cover
+// has to be bounded as well as how many there are.
+const MAX_DAYS_CHOSEN = 366;
+const MS_PER_DAY = 86_400_000;
 
 // Room for spaces around the longest answer, and for one a little too long to be refused with
 // its question's name.
@@ -45,13 +49,47 @@ const answersSchema = z
   )
   .max(MAX_ANSWERS);
 
-const slotStartsSchema = z.array(z.date()).max(MAX_SLOT_CHOICES);
+// An older web app sends only the starts.
+const timesShape = {
+  slotStarts: z.array(z.date()).max(MAX_SLOT_CHOICES).optional(),
+  times: z
+    .array(
+      z
+        .object({ startsAt: z.date(), endsAt: z.date() })
+        .refine(
+          ({ endsAt, startsAt }) => endsAt > startsAt,
+          "End each time after it starts"
+        )
+    )
+    .max(MAX_SLOT_CHOICES)
+    .refine(
+      (times) =>
+        times.reduce(
+          (total, { endsAt, startsAt }) =>
+            total + endsAt.getTime() - startsAt.getTime(),
+          0
+        ) <=
+        MAX_DAYS_CHOSEN * MS_PER_DAY,
+      "Choose less time"
+    )
+    .optional(),
+};
 
 const choicesShape = {
   answers: answersSchema.optional(),
   teamIds: teamIdsSchema,
-  slotStarts: slotStartsSchema.min(1),
+  ...timesShape,
 };
+
+const hasTimes = ({
+  slotStarts = [],
+  times = [],
+}: {
+  slotStarts?: unknown[];
+  times?: unknown[];
+}): boolean => slotStarts.length > 0 || times.length > 0;
+
+const NO_TIMES = { message: "Choose at least one time", path: ["times"] };
 const MODULE = "guestBooking";
 
 const tokenInput = z.object({ token: z.string().min(1) });
@@ -96,7 +134,7 @@ export const guestBookingController = {
         name: draftNameSchema,
         answers: answersSchema,
         teamIds: teamIdsSchema,
-        slotStarts: slotStartsSchema,
+        ...timesShape,
       })
     )
     .handler(async ({ context, input }) => {
@@ -106,11 +144,13 @@ export const guestBookingController = {
     }),
   submit: publicProcedure
     .input(
-      emailInput.extend({
-        name: guestNameSchema,
-        proof: z.string().max(MAX_PROOF).optional(),
-        ...choicesShape,
-      })
+      emailInput
+        .extend({
+          name: guestNameSchema,
+          proof: z.string().max(MAX_PROOF).optional(),
+          ...choicesShape,
+        })
+        .refine(hasTimes, NO_TIMES)
     )
     .handler(async ({ context, input }) => {
       await limitSubmits(context, input);
@@ -132,7 +172,9 @@ export const guestBookingController = {
   changeSlots: guestProcedure
     .use(syncsGuestSheet)
     .input(
-      tokenInput.extend({ ...choicesShape, name: guestNameSchema.optional() })
+      tokenInput
+        .extend({ ...choicesShape, name: guestNameSchema.optional() })
+        .refine(hasTimes, NO_TIMES)
     )
     .handler(
       async ({ context, input }) =>
@@ -143,6 +185,7 @@ export const guestBookingController = {
           token: input.token,
           teamIds: input.teamIds,
           slotStarts: input.slotStarts,
+          times: input.times,
           answers: input.answers,
           now: new Date(),
           webUrl: context.webUrl,

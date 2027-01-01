@@ -12,7 +12,7 @@ const DAY_LENGTH = 10;
 // and again, and one slot's end is often the next one's start.
 const localTimes = new WeakMap<EngineEvent, Map<number, LocalTime>>();
 
-const localTimeOf = (event: EngineEvent, instant: number): LocalTime => {
+export const localTimeOf = (event: EngineEvent, instant: number): LocalTime => {
   let known = localTimes.get(event);
 
   if (!known) {
@@ -39,13 +39,9 @@ const localTimeOf = (event: EngineEvent, instant: number): LocalTime => {
   return local;
 };
 
-// The day a moment falls on in the event's zone: "2027-01-11".
-export const localDayOf = (event: EngineEvent, instant: number): string =>
-  localTimeOf(event, instant).day;
-
 // Whether an interview lies inside the working hours of the day it is on, and that day inside
-// the event's dates. Without a time, that side has no limit. For placing guests only: a
-// member may still put a meeting outside by hand.
+// the event's dates. Without a time, that side has no limit. For group meetings a guest could
+// join: a member may have put one outside by hand.
 export const isDuringEvent = (event: EngineEvent, slot: Range): boolean => {
   const { endsOn, endTime, startsOn, startTime } = event;
 

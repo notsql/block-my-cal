@@ -97,15 +97,16 @@ const empty: Snapshot = {
   busy,
 };
 
-const allSlots = members
-  .flatMap((member) => member.blocks)
-  .flatMap((block) => gridSlots(empty.event, block))
-  .map(({ startsAt }) => startsAt);
-
-const guests = Array.from({ length: GUESTS }, (_, index) => ({
+const guests = Array.from({ length: GUESTS }, (_guest, index) => ({
   id: `gst_${String(index).padStart(4, "0")}`,
   teamIds: random() < 0.3 ? [pick(TEAMS), pick(TEAMS)] : [pick(TEAMS)],
-  slotStarts: Array.from({ length: 5 }, () => pick(allSlots)),
+  // Five ranges of 90 minutes, on different days so that none overlap.
+  times: Array.from({ length: 5 }, (_range, day) => {
+    const startsAt =
+      dayStart(day * 2) + Math.floor(random() * 100) * 5 * 60_000;
+
+    return { startsAt, endsAt: startsAt + 3 * SLOT_MS };
+  }),
 }));
 
 // Every guest in turn, each recorded into one run before the next: bulk mode's shape.
@@ -114,7 +115,7 @@ const assignAll = (): Snapshot => {
   const run = startRun({ ...empty, event: { ...empty.event } });
 
   for (const [index, guest] of guests.entries()) {
-    const draft = assignImmediate(run.snapshot, guest);
+    const draft = assignImmediate(run.snapshot, guest, 0);
 
     if (draft) {
       run.record(draft, `mtg_${String(index).padStart(4, "0")}`, index);
@@ -173,7 +174,7 @@ describe(`engine at design size (${loaded.meetings.length} meetings)`, () => {
 
   test("step 4: assignImmediate for one guest", async ({ bench }) => {
     await bench("assignImmediate", () => {
-      assignImmediate({ ...loaded }, firstGuest);
+      assignImmediate({ ...loaded }, firstGuest, 0);
     }).run();
   });
 

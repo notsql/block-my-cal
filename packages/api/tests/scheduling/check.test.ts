@@ -141,12 +141,12 @@ describe("checkMeeting", () => {
     ).toEqual([{ kind: "room_missing" }]);
   });
 
-  it("warns about a time off the event's grid", () => {
+  it("raises nothing about a time that is not a multiple of the length", () => {
     expect(
       checkMeeting(
         withHosts(),
         proposed({ startsAt: at("10:10"), endsAt: at("10:40") })
-      ).warnings
-    ).toEqual([{ kind: "off_grid" }]);
+      )
+    ).toEqual({ conflicts: [], warnings: [] });
   });
 });

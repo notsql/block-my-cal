@@ -4,7 +4,7 @@ import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import { team } from "@bmc/db/schema/team";
 import type { FormAnswer } from "@bmc/models/form-item";
-import type { GuestDraft } from "@bmc/models/guest";
+import type { SavedGuestDraft } from "@bmc/models/guest";
 import type { PGlite } from "@electric-sql/pglite";
 import { call } from "@orpc/server";
 import { eq } from "drizzle-orm";
@@ -29,6 +29,7 @@ import {
   emailsSent,
   setUpBookableEvent,
   slot,
+  span,
 } from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
@@ -225,7 +226,7 @@ describe("a guest's draft", () => {
     expect(await save(proof, first)).toBeUndefined();
     const resumed = await verify();
     expect(resumed).toEqual({
-      draft: first,
+      draft: { ...first, times: [span("01:00", "01:30", DAY)] },
       hasBooking: false,
       proof: expect.any(String),
     });
@@ -237,7 +238,7 @@ describe("a guest's draft", () => {
       slotStarts: [],
     };
     await save(resumed.proof, second);
-    expect((await verify()).draft).toEqual(second);
+    expect((await verify()).draft).toEqual({ ...second, times: [] });
     expect(await storedDrafts()).toEqual([
       { id: expect.stringMatching(GUEST_ID), email: GINA },
     ]);
@@ -254,6 +255,7 @@ describe("a guest's draft", () => {
       answers: [],
       teamIds: [],
       slotStarts: [],
+      times: [],
     });
   });
 
@@ -436,6 +438,7 @@ describe("a guest's draft", () => {
         answers: [answer],
         teamIds: [techId],
         slotStarts: [slot("01:00", DAY)],
+        times: [span("01:00", "01:30", DAY)],
       });
     });
 
@@ -552,7 +555,7 @@ describe("a guest's draft", () => {
     let itemId: string;
     let designId: string;
     let proof: string;
-    let saved: GuestDraft;
+    let saved: SavedGuestDraft;
 
     beforeEach(async () => {
       ({ id: itemId } = await addItem(db, alice, eventId));
@@ -562,6 +565,7 @@ describe("a guest's draft", () => {
         answers: [{ itemId, value: "Unfinished" }],
         teamIds: [designId],
         slotStarts: [slot("01:30", DAY), slot("02:00", DAY)],
+        times: [span("01:30", "02:30", DAY)],
       };
       ({ proof } = await verify());
       await save(proof, saved);

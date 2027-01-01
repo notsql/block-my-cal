@@ -13,15 +13,18 @@ import {
   MeetingIssueKind,
   MeetingStatus,
 } from "@bmc/models/meeting";
+import type { TimeRange } from "@bmc/models/time-range";
 
 import { meetingChangedEmail } from "../emails/meeting-changed";
 import type { MeetingTime } from "../emails/meeting-time";
 import { moduleError } from "../lib/errors";
+import { toRange } from "../lib/guest-times";
 import { checkMeeting } from "../scheduling/check";
 import { availableStarts, meetingOptions } from "../scheduling/options";
 import { isPanelShort } from "../scheduling/panel";
+import { intersect } from "../scheduling/ranges";
 import { repairMeeting } from "../scheduling/repair";
-import type { Snapshot } from "../scheduling/types";
+import type { Range, Snapshot } from "../scheduling/types";
 import { enqueueCalendarSync } from "./connection.service";
 import { eventNotFound, findEvent, isWithinEventDates } from "./event.service";
 import { guestLink, rotateGuestTokens, setGuestsStatus } from "./guest.service";
@@ -558,17 +561,11 @@ export const reassignMeeting = async (
     return edited;
   });
 
-// The times every guest of a meeting chose; none when it has no guests.
-const sharedTimes = (choices: Date[][]): number[] => {
-  const [first, ...rest] = choices.map(
-    (times) => new Set(times.map((time) => time.getTime()))
-  );
+// The time every guest of a meeting is free; none when it has no guests.
+const sharedTimes = (guests: TimeRange[][]): Range[] => {
+  const [first = [], ...rest] = guests.map((times) => times.map(toRange));
 
-  if (!first) {
-    return [];
-  }
-
-  return [...first].filter((time) => rest.every((set) => set.has(time)));
+  return rest.reduce(intersect, first);
 };
 
 export const listMeetingOptions = async (
@@ -591,7 +588,7 @@ export const listMeetingOptions = async (
   );
 };
 
-// Every time from now the meeting could be held instead, for picking a new one by hand.
+// The times from now the meeting could be moved to, for picking a new one by hand.
 export const listAvailableStarts = async (
   db: Database,
   request: { eventId: string; meetingId: string; now: Date }

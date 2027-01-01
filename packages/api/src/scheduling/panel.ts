@@ -41,14 +41,14 @@ export const isPanelShort = (
   );
 };
 
-// Step 2: the hosts for a slot and a set of teams, or null when a team cannot reach the
+// Step 2: the hosts for a set of teams from those free, or null when a team cannot reach the
 // event's hostsPerTeam. Hosts in `keep` stay on the panel and count first.
 // Teams are filled scarcest first; for each, the team's own hosts come before hosts in
 // All, and within those: hosts who cover more of the teams still short (smaller panels
 // leave hosts free for other slots), then the least loaded. Extra seats are added by hand.
-export const formPanel = (
+export const panelAmong = (
   snapshot: Snapshot,
-  slot: Range,
+  free: EngineMember[],
   teamIds: string[],
   keep: string[] = []
 ): string[] | null => {
@@ -64,11 +64,6 @@ export const formPanel = (
 
   const { hostsPerTeam } = snapshot.event;
   const { members } = indexOf(snapshot);
-  // Only hosts serving a chosen team can join, so the rest are never checked for freeness.
-  const serving = snapshot.members.filter((member) =>
-    servesAny(member, teamIds)
-  );
-  const free = freeHosts(snapshot, slot, serving);
   const leastLoaded = byLoad(snapshot);
   const scarcity = new Map(
     teams.map(({ id }) => [
@@ -138,4 +133,24 @@ export const formPanel = (
   }
 
   return panel;
+};
+
+// The panel for a slot. Only hosts serving a chosen team can join, so the rest are never
+// checked for freeness.
+export const formPanel = (
+  snapshot: Snapshot,
+  slot: Range,
+  teamIds: string[],
+  keep: string[] = []
+): string[] | null => {
+  const serving = snapshot.members.filter((member) =>
+    servesAny(member, teamIds)
+  );
+
+  return panelAmong(
+    snapshot,
+    freeHosts(snapshot, slot, serving),
+    teamIds,
+    keep
+  );
 };

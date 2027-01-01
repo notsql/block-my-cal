@@ -2,7 +2,7 @@ import { MemberStatus } from "@bmc/models/event-member";
 import type { MeetingIssue } from "@bmc/models/meeting";
 import { MeetingFormat, MeetingIssueKind } from "@bmc/models/meeting";
 
-import { covers, isGridStart, overlaps } from "./slots";
+import { covers, overlaps } from "./slots";
 import { indexOf } from "./snapshot-index";
 import { ALL_TEAM, serves, servesAny, teamsOf } from "./teams";
 import type { EngineMember, Range, Snapshot } from "./types";
@@ -116,10 +116,6 @@ export const checkMeeting = (
   proposed: ProposedMeeting
 ): MeetingCheck => {
   const check: MeetingCheck = { conflicts: [], warnings: [] };
-
-  if (!isGridStart(snapshot.event, proposed.startsAt)) {
-    check.warnings.push({ kind: MeetingIssueKind.OffGrid });
-  }
 
   const hosts = checkHosts(snapshot, proposed, check);
 

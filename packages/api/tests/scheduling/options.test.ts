@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { availableStarts, meetingOptions } from "../../src/scheduling/options";
-import type { EngineMeeting, Snapshot } from "../../src/scheduling/types";
+import type {
+  EngineMeeting,
+  Range,
+  Snapshot,
+} from "../../src/scheduling/types";
 import { at, baseEvent, meeting, member, range, snapshot } from "./helpers";
 
 const booked = (values: Partial<EngineMeeting> = {}): EngineMeeting =>
@@ -25,7 +29,7 @@ const withHosts = (values: Partial<Snapshot> = {}): Snapshot =>
 
 const optionsOf = (
   values: Partial<Snapshot> = {},
-  chosen: number[] = [],
+  chosen: Range[] = [],
   from = at("00:00")
 ) => meetingOptions(withHosts(values), new Map([["m1", chosen]]), from)[0];
 
@@ -37,7 +41,11 @@ describe("meetingOptions", () => {
           member("a", { teamIds: ["tech"], blocks: [range("09:00", "12:00")] }),
         ],
       },
-      [at("13:00"), at("11:00"), at("09:00")]
+      [
+        range("09:00", "09:30"),
+        range("11:00", "11:30"),
+        range("13:00", "13:30"),
+      ]
     );
 
     expect(options?.startsAts).toEqual([at("09:00"), at("11:00")]);
@@ -46,7 +54,7 @@ describe("meetingOptions", () => {
   it("does not count the meeting's own hosts as busy with it", () => {
     const options = optionsOf(
       { members: [member("a", { teamIds: ["tech"] })] },
-      [at("10:00")]
+      [range("10:00", "10:30")]
     );
 
     expect(options).toEqual({
@@ -57,14 +65,28 @@ describe("meetingOptions", () => {
     });
   });
 
-  it("drops chosen times that have started or are off the grid", () => {
+  it("offers the first start of each window still to come, then each quarter hour", () => {
     const options = optionsOf(
       {},
-      [at("09:00"), at("11:10"), at("12:00")],
-      at("10:00")
+      [range("09:00", "10:40"), range("12:05", "13:00")],
+      at("09:47")
     );
 
-    expect(options?.startsAts).toEqual([at("12:00")]);
+    expect(options?.startsAts).toEqual([
+      at("09:50"),
+      at("10:00"),
+      at("12:05"),
+      at("12:15"),
+      at("12:30"),
+    ]);
+  });
+
+  it("keeps the meeting's own length, whatever the event's is now", () => {
+    const options = optionsOf({ meetings: [booked(range("10:00", "11:00"))] }, [
+      range("12:00", "13:15"),
+    ]);
+
+    expect(options?.startsAts).toEqual([at("12:00"), at("12:15")]);
   });
 
   it("drops a time when the hosts are in another meeting then", () => {
@@ -81,7 +103,7 @@ describe("meetingOptions", () => {
           }),
         ],
       },
-      [at("11:00"), at("12:00")]
+      [range("11:00", "11:30"), range("12:00", "12:30")]
     );
 
     expect(options?.startsAts).toEqual([at("12:00")]);
@@ -128,7 +150,7 @@ describe("meetingOptions", () => {
           }),
         ],
       },
-      [at("11:00"), at("12:00")]
+      [range("11:00", "11:30"), range("12:00", "12:30")]
     );
 
     expect(options).toMatchObject({
@@ -147,7 +169,7 @@ describe("meetingOptions", () => {
 });
 
 describe("availableStarts", () => {
-  it("lists every grid start from now where the meeting could be held, its own time included", () => {
+  it("lists the first start and every quarter hour of each window where the meeting could be held, its own time included", () => {
     const starts = availableStarts(
       withHosts({
         members: [
@@ -167,12 +189,14 @@ describe("availableStarts", () => {
         ],
       }),
       "m1",
-      at("09:30")
+      at("09:32")
     );
 
     expect(starts).toEqual([
-      at("09:30"),
+      at("09:35"),
+      at("09:45"),
       at("10:00"),
+      at("10:15"),
       at("10:30"),
       at("11:30"),
     ]);
@@ -190,8 +214,11 @@ describe("availableStarts", () => {
 
     expect(starts).toEqual([
       at("10:00"),
+      at("10:15"),
       at("10:30"),
+      at("10:45"),
       at("11:00"),
+      at("11:15"),
       at("11:30"),
       at("16:00"),
     ]);

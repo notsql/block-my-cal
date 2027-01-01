@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PublicEvent } from "./event";
 import type { FormAnswer } from "./form-item";
 import type { MeetingFormat } from "./meeting";
+import type { TimeRange } from "./time-range";
 
 const MAX_GUEST_NAME = 200;
 
@@ -50,10 +51,14 @@ export interface GuestView {
   // The guest's live meeting, draft or sent.
   meetingId: string | null;
   name: string;
+  // For a web app from before times were ranges: the starts, every interview length from
+  // midnight, whose whole interview lies inside `times`. The same below.
   slotStarts: Date[];
   status: VisibleGuestStatus;
   submittedAt: Date | null;
   teamIds: string[];
+  // When the guest is free: merged, earliest first. The same below.
+  times: TimeRange[];
 }
 
 // What a guest sees of their own booking through their link.
@@ -76,14 +81,27 @@ export interface Booking {
   slotStarts: Date[];
   status: VisibleGuestStatus;
   teamIds: string[];
+  times: TimeRange[];
 }
 
 // What a guest has filled in and saved to finish later. It is not a booking.
 export interface GuestDraft {
   answers: FormAnswer[];
   name: string;
-  slotStarts: Date[];
   teamIds: string[];
+  times: TimeRange[];
+}
+
+// A draft as the server gives it back.
+export interface SavedGuestDraft extends GuestDraft {
+  slotStarts: Date[];
+}
+
+// The times a guest can choose from: when they could be interviewed or, while nobody on their
+// teams is free, whenever the event is open.
+export interface OfferedTimes {
+  isNoneFree: boolean;
+  times: TimeRange[];
 }
 
 // A booking just made. The token is that of the guest's own link, as emailed to them.

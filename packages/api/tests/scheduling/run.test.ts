@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { assignImmediate } from "../../src/scheduling/assign";
 import { startRun } from "../../src/scheduling/run";
-import { at, baseEvent, meeting, member, snapshot } from "./helpers";
+import { at, baseEvent, meeting, member, range, snapshot } from "./helpers";
 
-const choice = { teamIds: ["tech"], slotStarts: [at("10:00")] };
+const choice = { teamIds: ["tech"], times: [range("10:00", "10:30")] };
 
 describe("startRun", () => {
   it("treats the hosts of a recorded meeting as busy for the next guest", () => {
@@ -18,11 +18,11 @@ describe("startRun", () => {
       })
     );
 
-    const first = assignImmediate(run.snapshot, choice);
+    const first = assignImmediate(run.snapshot, choice, at("00:00"));
     if (first) {
       run.record(first, "mtg_1", 1);
     }
-    const second = assignImmediate(run.snapshot, choice);
+    const second = assignImmediate(run.snapshot, choice, at("00:00"));
 
     expect(first?.hostIds).toEqual(["a"]);
     expect(second?.hostIds).toEqual(["b"]);
@@ -41,7 +41,7 @@ describe("startRun", () => {
     );
 
     const drafts = ["mtg_1", "mtg_2", "mtg_3"].map((id, index) => {
-      const draft = assignImmediate(run.snapshot, choice);
+      const draft = assignImmediate(run.snapshot, choice, at("00:00"));
 
       if (draft) {
         run.record(draft, id, index);
@@ -74,7 +74,7 @@ describe("startRun", () => {
     });
     const run = startRun(original);
 
-    const joined = assignImmediate(run.snapshot, choice);
+    const joined = assignImmediate(run.snapshot, choice, at("00:00"));
     if (joined) {
       run.record(joined, "unused", 1);
     }

@@ -333,10 +333,9 @@ describe("guest booking service", () => {
       it("refuses any time that is not open, storing nothing", async () => {
         await setUpNobodyFree();
         const notOpen = [
-          // Before the working hours, running past them, and off the grid.
+          // Before the working hours, and running past them.
           slot("01:00"),
           slot("02:30"),
-          slot("01:45"),
           // The days either side of the event.
           slot("01:30", "2027-01-10"),
           slot("01:30", "2027-01-13"),
@@ -374,19 +373,11 @@ describe("guest booking service", () => {
           code: "CONFLICT",
         });
 
-        // Only immediate mode ignores them.
-        if (mode === "bulk") {
-          await expect(
-            submitAt(now, [slot("01:30"), slot("02:00")])
-          ).rejects.toMatchObject({ code: "CONFLICT" });
-          await expectNothingStored();
-        }
+        await expectNothingStored();
 
+        // Only what is left of them counts.
         expect(
-          await submitAt(
-            now,
-            mode === "bulk" ? [slot("02:00")] : [slot("01:30"), slot("02:00")]
-          )
+          await submitAt(now, [slot("01:30"), slot("02:00")])
         ).toMatchObject({ status: "submitted" });
       });
 
@@ -414,7 +405,9 @@ describe("guest booking service", () => {
         });
         expect(await liveMeetings()).toEqual([]);
 
-        await expect(change([slot("05:10")])).rejects.toMatchObject({
+        await expect(
+          change([slot("05:00", "2027-01-20")])
+        ).rejects.toMatchObject({
           code: "CONFLICT",
         });
         expect(await getBooking(db, guest.id)).toMatchObject({

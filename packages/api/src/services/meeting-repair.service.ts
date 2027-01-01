@@ -5,7 +5,7 @@ import type { EventSettings } from "@bmc/models/event";
 import type { MemberView } from "@bmc/models/event-member";
 import { MeetingStatus } from "@bmc/models/meeting";
 
-import type { TimeRange } from "../lib/time";
+import type { TimeRange } from "@bmc/models/time-range";
 import type { RepairCause } from "../scheduling/repair";
 import { affectedMeetings, repairMeetings } from "../scheduling/repair";
 import type { Snapshot } from "../scheduling/types";

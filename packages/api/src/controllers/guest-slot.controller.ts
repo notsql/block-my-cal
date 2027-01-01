@@ -4,7 +4,11 @@ import type { Context } from "../context";
 import { publicProcedure } from "../index";
 import { idSchema } from "../lib/id";
 import { enforceLimit } from "../lib/rate-limit";
-import { listOpenSlots, listSlots } from "../services/guest-slot.service";
+import {
+  listOfferedTimes,
+  listOpenSlots,
+  listSlots,
+} from "../services/guest-slot.service";
 
 const MAX_TEAMS = 50;
 
@@ -28,6 +32,15 @@ const limitByIp = async ({
 };
 
 export const guestSlotController = {
+  // The times to choose ranges from: when somebody is free or, if nobody is, when it is open.
+  listTimes: publicProcedure
+    .input(slotsInput)
+    .handler(async ({ context, input }) => {
+      await limitByIp(context);
+
+      return await listOfferedTimes(context.db, { ...input, now: new Date() });
+    }),
+  // For the web app from before times were ranges, as is listOpen.
   list: publicProcedure
     .input(slotsInput)
     .handler(async ({ context, input }) => {

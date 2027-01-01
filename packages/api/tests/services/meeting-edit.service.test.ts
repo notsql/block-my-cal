@@ -8,10 +8,7 @@ import { meetingGuest } from "@bmc/db/schema/meeting-guest";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import {
-  findGuest,
-  replaceGuestChoices,
-} from "../../src/services/guest.service";
+import { findGuest } from "../../src/services/guest.service";
 import {
   clearHost,
   listAvailableStarts,
@@ -44,8 +41,10 @@ import {
   lastEmailedGuest,
   meetingsOf,
   NOW,
+  setTimes,
   setUpBookableEvent,
   slot,
+  span,
   submitAs,
 } from "../helpers/guest";
 
@@ -492,15 +491,10 @@ describe("meeting edit service", () => {
       await listMeetingOptions(db, { eventId, now: NOW });
 
     it("offers the times the guest chose, and who is free at the meeting's time", async () => {
-      await replaceGuestChoices(db, guest.id, {
-        slotStarts: [slot("01:00"), slot("02:00")],
-        status: "drafted",
-        submittedAt: NOW,
-        teamIds:
-          (await meetingsOf(db, eventId))[0]?.meetingTeams.map(
-            ({ teamId }) => teamId
-          ) ?? [],
-      });
+      await setTimes(db, guest.id, [
+        span("01:00", "01:30"),
+        span("02:00", "02:30"),
+      ]);
 
       expect(await optionsNow()).toEqual([
         {
@@ -512,34 +506,21 @@ describe("meeting edit service", () => {
       ]);
     });
 
-    it("offers only the times every guest in a group meeting chose", async () => {
-      const [teamId] =
-        (await meetingsOf(db, eventId))[0]?.meetingTeams.map(
-          ({ teamId: id }) => id
-        ) ?? [];
+    it("offers only times wholly inside a range of every guest in a group meeting", async () => {
       const other = await insertGuest(db, {
         eventId,
         email: "omar@example.com",
         status: "drafted",
       });
-
-      await Promise.all([
-        replaceGuestChoices(db, guest.id, {
-          slotStarts: [slot("01:00"), slot("02:00")],
-          status: "drafted",
-          submittedAt: NOW,
-          teamIds: [teamId ?? ""],
-        }),
-        replaceGuestChoices(db, other.id, {
-          slotStarts: [slot("01:30"), slot("02:00")],
-          status: "drafted",
-          submittedAt: NOW,
-          teamIds: [teamId ?? ""],
-        }),
-        db.insert(meetingGuest).values({ meetingId, guestId: other.id }),
+      await db.insert(meetingGuest).values({ meetingId, guestId: other.id });
+      await setTimes(db, guest.id, [span("01:00", "02:10")]);
+      await setTimes(db, other.id, [
+        span("01:00", "01:25"),
+        span("01:35", "03:00"),
       ]);
 
-      expect((await optionsNow())[0]?.startsAts).toEqual([slot("02:00")]);
+      // They share 25 minutes, which is too short, and 01:35 to 02:10.
+      expect((await optionsNow())[0]?.startsAts).toEqual([slot("01:35")]);
     });
 
     it("leaves out cancelled meetings", async () => {
@@ -550,10 +531,14 @@ describe("meeting edit service", () => {
   });
 
   describe("listAvailableStarts", () => {
-    it("lists every time the meeting could be held", async () => {
+    it("lists each quarter hour the meeting could start at", async () => {
       expect(
         await listAvailableStarts(db, { eventId, meetingId, now: NOW })
-      ).toEqual(["01:00", "01:30", "02:00", "02:30"].map((time) => slot(time)));
+      ).toEqual(
+        ["01:00", "01:15", "01:30", "01:45", "02:00", "02:15", "02:30"].map(
+          (time) => slot(time)
+        )
+      );
     });
 
     it("refuses a meeting that is cancelled", async () => {

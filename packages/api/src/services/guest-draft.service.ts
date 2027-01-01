@@ -1,10 +1,11 @@
 import type { Database } from "@bmc/db";
 import { guest } from "@bmc/db/schema/guest";
-import type { GuestDraft } from "@bmc/models/guest";
+import type { GuestDraft, SavedGuestDraft } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { eq } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
+import { chosenTimes, guestTimesQuery, timesView } from "../lib/guest-times";
 import { newToken } from "../lib/token";
 import {
   eventNotFound,
@@ -21,6 +22,7 @@ import {
   assertProven,
   verifyEmailCode,
 } from "./guest-email-code.service";
+import type { Choices } from "./guest-slot.service";
 import { assertTakingChoices, findPublicEvent } from "./guest-slot.service";
 import { listTeams } from "./team.service";
 
@@ -34,17 +36,15 @@ const findDraft = async (
   db: Database,
   eventId: string,
   email: string
-): Promise<GuestDraft | null> => {
+): Promise<SavedGuestDraft | null> => {
   const found = await db.query.guest.findFirst({
     where: { eventId, email, status: GuestStatus.Draft },
     columns: { name: true },
     with: {
       answers: { columns: { itemId: true, value: true } },
       guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
-      slotChoices: {
-        columns: { startsAt: true },
-        orderBy: { startsAt: "asc" },
-      },
+      event: { columns: { slotMinutes: true, timeZone: true } },
+      ...guestTimesQuery,
     },
   });
 
@@ -56,7 +56,7 @@ const findDraft = async (
     name: found.name,
     answers: found.answers,
     teamIds: found.guestTeams.map(({ teamId }) => teamId),
-    slotStarts: found.slotChoices.map(({ startsAt }) => startsAt),
+    ...timesView(found, found.event),
   };
 };
 
@@ -87,7 +87,7 @@ export const verifyCodeForDraft = async (
   db: Database,
   request: { code: string; email: string; now: Date; slug: string }
 ): Promise<{
-  draft: GuestDraft | null;
+  draft: SavedGuestDraft | null;
   hasBooking: boolean;
   proof: string;
 }> => {
@@ -105,14 +105,15 @@ export const verifyCodeForDraft = async (
 // Replaces the address's draft.
 export const saveDraft = async (
   db: Database,
-  request: GuestDraft & {
-    email: string;
-    now: Date;
-    proof: string;
-    slug: string;
-  }
+  request: Choices &
+    Pick<GuestDraft, "answers" | "name"> & {
+      email: string;
+      now: Date;
+      proof: string;
+      slug: string;
+    }
 ): Promise<void> => {
-  const { answers, email, name, slotStarts, teamIds } = request;
+  const { answers, email, name, teamIds } = request;
   const { id: eventId } = await findPublicEvent(db, request.slug);
 
   await db.transaction(async (tx) => {
@@ -151,9 +152,7 @@ export const saveDraft = async (
     // A stale page may name teams that have gone since, which are dropped.
     await replaceTeamsAndTimes(tx, saved.id, {
       teamIds: teams.map(({ id }) => id).filter((id) => wanted.has(id)),
-      slotStarts: [...new Set(slotStarts.map((start) => start.getTime()))].map(
-        (start) => new Date(start)
-      ),
+      times: chosenTimes(request, current),
     });
   });
 };

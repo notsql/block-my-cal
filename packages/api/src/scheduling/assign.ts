@@ -1,218 +1,278 @@
+import { EventFormat } from "@bmc/models/event";
+
+import { mergeRanges } from "../lib/time";
 import { isDuringEvent } from "./event-bounds";
-import { formPanel } from "./panel";
-import { choosePlace } from "./rooms";
-import { gridSlots, isGridStart, slotLength } from "./slots";
+import { intersect, START_STEP, startsInside, timesFrom } from "./ranges";
+import { placeAmong } from "./rooms";
+import {
+  covers,
+  gridSlots,
+  hostFreeTime,
+  roomFreeTime,
+  slotLength,
+} from "./slots";
 import {
   compareIds,
   indexOf,
   meetingCount,
-  slotAndTeamsKey,
   teamSetKey,
 } from "./snapshot-index";
-import { servesAny, teamsOfKey } from "./teams";
-import type { DraftMeeting, Range, Snapshot } from "./types";
+import { teamsOfKey } from "./teams";
+import type { DraftMeeting, EngineMeeting, Range, Snapshot } from "./types";
+import type { MeetingWindow } from "./windows";
+import { meetingWindows } from "./windows";
 
-interface Option {
-  draft: DraftMeeting;
-  load: number;
+// What a guest asks for. The times may come in any order.
+interface Choice {
+  teamIds: string[];
+  times: Range[];
 }
 
-// An open group meeting at the slot with the same teams and space left. Joining it adds
-// no load, so it always beats forming a new panel at the same slot.
-const joinOption = (
+const since = (from: number): Range[] => [
+  { startsAt: from, endsAt: Number.POSITIVE_INFINITY },
+];
+
+// The group meetings a guest choosing these teams could join from an instant on, earliest
+// first: the same teams and space left.
+const openMeetings = (
   snapshot: Snapshot,
-  slot: Range,
-  key: string
-): Option | null => {
-  const sameSlotAndTeams =
-    indexOf(snapshot).bySlotAndTeams.get(slotAndTeamsKey(slot.startsAt, key)) ??
-    [];
-  const open = sameSlotAndTeams
+  key: string,
+  from: number
+): EngineMeeting[] =>
+  (indexOf(snapshot).byTeams.get(key) ?? [])
     .filter(
-      (candidate) =>
-        candidate.guestCount < snapshot.event.groupCap &&
-        isDuringEvent(snapshot.event, candidate)
+      (meeting) =>
+        meeting.startsAt >= from &&
+        meeting.guestCount < snapshot.event.groupCap &&
+        isDuringEvent(snapshot.event, meeting)
     )
-    .sort((a, b) => compareIds(a.id, b.id));
-  const [meeting] = open;
+    .sort((a, b) => a.startsAt - b.startsAt || compareIds(a.id, b.id));
 
-  if (!meeting) {
-    return null;
-  }
-
-  return {
-    load: 0,
-    draft: {
-      meetingId: meeting.id,
-      startsAt: meeting.startsAt,
-      endsAt: meeting.endsAt,
-      teamIds: meeting.teamIds,
-      teamSetKey: key,
-      hostIds: meeting.hosts.map(({ memberId }) => memberId),
-      format: meeting.format,
-      roomId: meeting.roomId,
-    },
-  };
-};
-
-const newPanelOption = (
+const newMeetingWindows = (
   snapshot: Snapshot,
-  slot: Range,
-  key: string
-): Option | null => {
-  if (!isDuringEvent(snapshot.event, slot)) {
-    return null;
-  }
+  key: string,
+  within: Range[]
+): MeetingWindow[] => {
+  const { event } = snapshot;
 
-  // The room is the cheaper check, so a slot with none free skips forming a panel.
-  const place = choosePlace(snapshot, slot);
-
-  if (!place) {
-    return null;
-  }
-
-  const teamIds = teamsOfKey(key);
-  const hostIds = formPanel(snapshot, slot, teamIds);
-
-  if (!hostIds) {
-    return null;
-  }
-
-  const load = hostIds.reduce(
-    (total, id) => total + meetingCount(snapshot, id),
-    0
+  return meetingWindows(
+    snapshot,
+    {
+      teamIds: teamsOfKey(key),
+      length: slotLength(event),
+      needsRoom: event.requireRoom && event.format !== EventFormat.Online,
+    },
+    within
   );
+};
+
+// What a meeting leaves too short to use, before and after it, in the free time it goes into.
+const unusableTime = (free: Range[], slot: Range, length: number): number => {
+  const around = free.find((range) => covers([range], slot));
+
+  if (!around) {
+    return 0;
+  }
+
+  const before = slot.startsAt - around.startsAt;
+  const after = around.endsAt - slot.endsAt;
+
+  return (before < length ? before : 0) + (after < length ? after : 0);
+};
+
+// The best new meeting inside these times: the panel least loaded, then the least unusable
+// time left to its hosts and room, then the earliest. Only the first and last start of each
+// window are weighed: enough to sit against whatever is before or after it.
+const newMeeting = (
+  snapshot: Snapshot,
+  key: string,
+  within: Range[]
+): DraftMeeting | null => {
+  const { event } = snapshot;
+  const { members } = indexOf(snapshot);
+  const length = slotLength(event);
+  let best: { draft: DraftMeeting; load: number; unusable: number } | null =
+    null;
+
+  for (const window of newMeetingWindows(snapshot, key, within)) {
+    const { hostIds, roomIds } = window;
+    const place = placeAmong(event, roomIds);
+    const load = hostIds.reduce(
+      (total, id) => total + meetingCount(snapshot, id),
+      0
+    );
+
+    if (!place || (best && load > best.load)) {
+      continue;
+    }
+
+    const room = snapshot.rooms.find(({ id }) => id === place.roomId);
+    const freeTimes = hostIds.flatMap((id) => {
+      const member = members.get(id);
+
+      return member ? [hostFreeTime(snapshot, member)] : [];
+    });
+
+    if (room) {
+      freeTimes.push(roomFreeTime(snapshot, room));
+    }
+
+    for (const startsAt of [window.startsAt, window.endsAt - START_STEP]) {
+      const slot = { startsAt, endsAt: startsAt + length };
+      const unusable = freeTimes.reduce(
+        (total, free) => total + unusableTime(free, slot, length),
+        0
+      );
+
+      if (
+        best === null ||
+        load < best.load ||
+        (load === best.load && unusable < best.unusable)
+      ) {
+        best = {
+          load,
+          unusable,
+          draft: {
+            meetingId: null,
+            ...slot,
+            teamIds: teamsOfKey(key),
+            teamSetKey: key,
+            hostIds,
+            ...place,
+          },
+        };
+      }
+    }
+  }
+
+  return best?.draft ?? null;
+};
+
+// Where a guest choosing these teams could be placed from an instant on: `starts` holds those
+// of new meetings, every step from startsAt up to, but not including, endsAt.
+const findFeasible = (
+  snapshot: Snapshot,
+  teamIds: string[],
+  from: number
+): { joinable: EngineMeeting[]; starts: Range[] } => {
+  const key = teamSetKey(teamIds);
 
   return {
-    load,
-    draft: {
-      meetingId: null,
-      ...slot,
-      teamIds,
-      teamSetKey: key,
-      hostIds,
-      ...place,
-    },
+    joinable: openMeetings(snapshot, key, from),
+    starts: mergeRanges(newMeetingWindows(snapshot, key, since(from))),
   };
 };
 
-// Whether a new meeting could be formed at the slot, without weighing its load.
-const canFormPanel = (snapshot: Snapshot, slot: Range, key: string): boolean =>
-  isDuringEvent(snapshot.event, slot) &&
-  choosePlace(snapshot, slot) !== null &&
-  formPanel(snapshot, slot, teamsOfKey(key)) !== null;
+// All the time, merged, that an interview with these teams could take up. A group meeting to
+// join counts as at least an interview long, as that is the least a guest can choose.
+export const feasibleTimes = (
+  snapshot: Snapshot,
+  teamIds: string[],
+  from: number
+): Range[] => {
+  const { joinable, starts } = findFeasible(snapshot, teamIds, from);
+  const length = slotLength(snapshot.event);
 
-// Whether a guest choosing these teams could join a meeting or form a new one at the slot.
-const canPlace = (snapshot: Snapshot, slot: Range, key: string): boolean =>
-  joinOption(snapshot, slot, key) !== null || canFormPanel(snapshot, slot, key);
+  return mergeRanges([
+    ...timesFrom(starts, length),
+    ...joinable.map(({ startsAt, endsAt }) => ({
+      startsAt,
+      endsAt: Math.max(endsAt, startsAt + length),
+    })),
+  ]);
+};
 
-// The grid starts, from an instant on, where a guest choosing these teams could be placed
-// now: joining an open group meeting or forming a new panel. Candidates come from the
-// blocks of hosts serving a chosen team and from open meetings with the same teams.
+// Of the starts on the old grid, those where a guest choosing these teams could be placed.
 export const feasibleStarts = (
   snapshot: Snapshot,
   teamIds: string[],
   from: number
 ): number[] => {
-  const key = teamSetKey(teamIds);
-  const length = slotLength(snapshot.event);
-  const candidates = new Set<number>();
+  const { event } = snapshot;
+  const { joinable, starts } = findFeasible(snapshot, teamIds, from);
+  const length = slotLength(event);
+  const found = new Set<number>();
 
-  for (const member of snapshot.members) {
-    if (!servesAny(member, teamIds)) {
-      continue;
-    }
-
-    for (const block of member.blocks) {
-      if (block.endsAt <= from) {
-        continue;
-      }
-
-      const within = {
-        startsAt: Math.max(block.startsAt, from),
-        endsAt: block.endsAt,
-      };
-
-      for (const { startsAt } of gridSlots(snapshot.event, within)) {
-        candidates.add(startsAt);
-      }
+  for (const range of timesFrom(starts, length)) {
+    for (const { startsAt } of gridSlots(event, range)) {
+      found.add(startsAt);
     }
   }
 
-  for (const candidate of snapshot.meetings) {
-    if (candidate.teamSetKey === key && candidate.startsAt >= from) {
-      candidates.add(candidate.startsAt);
-    }
-  }
-
-  return [...candidates]
-    .sort((a, b) => a - b)
-    .filter((startsAt) => {
-      const slot = { startsAt, endsAt: startsAt + length };
-
-      return canPlace(snapshot, slot, key);
-    });
-};
-
-// Counts how many of the times a guest chose could still take them, as bulk mode weighs who
-// is hardest to place. Guests often share teams and times, so each slot and team set is
-// weighed once against the snapshot, which must not change while the counter is in use.
-export const feasibilityCounter = (
-  snapshot: Snapshot
-): ((choice: { slotStarts: number[]; teamIds: string[] }) => number) => {
-  const length = slotLength(snapshot.event);
-  const known = new Map<string, boolean>();
-
-  const feasible = (startsAt: number, key: string): boolean => {
-    const memoKey = slotAndTeamsKey(startsAt, key);
-    const found = known.get(memoKey);
-
-    if (found !== undefined) {
-      return found;
-    }
-
-    const result =
-      isGridStart(snapshot.event, startsAt) &&
-      canPlace(snapshot, { startsAt, endsAt: startsAt + length }, key);
-    known.set(memoKey, result);
-
-    return result;
-  };
-
-  return (choice) => {
-    const key = teamSetKey(choice.teamIds);
-
-    return [...new Set(choice.slotStarts)].filter((startsAt) =>
-      feasible(startsAt, key)
-    ).length;
-  };
-};
-
-// Step 4: of the slots the guest chose, the one whose panel is least loaded, earliest on a
-// tie, as a draft meeting; or null when none is feasible.
-export const assignImmediate = (
-  snapshot: Snapshot,
-  choice: { slotStarts: number[]; teamIds: string[] }
-): DraftMeeting | null => {
-  const key = teamSetKey(choice.teamIds);
-  const length = slotLength(snapshot.event);
-  const starts = [...new Set(choice.slotStarts)].sort((a, b) => a - b);
-  let best: Option | null = null;
-
-  for (const startsAt of starts) {
-    if (!isGridStart(snapshot.event, startsAt)) {
-      continue;
-    }
-
+  for (const { startsAt, endsAt } of joinable) {
     const slot = { startsAt, endsAt: startsAt + length };
 
-    const option =
-      joinOption(snapshot, slot, key) ?? newPanelOption(snapshot, slot, key);
-
-    if (option && (best === null || option.load < best.load)) {
-      best = option;
+    if (endsAt <= slot.endsAt && gridSlots(event, slot).length > 0) {
+      found.add(startsAt);
     }
   }
 
-  return best?.draft ?? null;
+  return [...found].sort((a, b) => a - b);
+};
+
+// Counts the starts at which each guest could be placed, as bulk mode weighs who is hardest to
+// place. Guests often share teams, so each team set is weighed once against the snapshot,
+// which must not change while the counter is in use.
+export const feasibilityCounter = (
+  snapshot: Snapshot,
+  from: number
+): ((choice: Choice) => number) => {
+  const length = slotLength(snapshot.event);
+  const known = new Map<string, ReturnType<typeof findFeasible>>();
+
+  return ({ teamIds, times }) => {
+    const key = teamSetKey(teamIds);
+    const merged = mergeRanges(times);
+    const { joinable, starts } =
+      known.get(key) ?? findFeasible(snapshot, teamIds, from);
+    known.set(key, { joinable, starts });
+
+    const joined = new Set(
+      joinable
+        .filter((meeting) => covers(merged, meeting))
+        .map(({ startsAt }) => startsAt)
+    );
+    let total = joined.size;
+
+    for (const range of intersect(starts, startsInside(merged, length))) {
+      total += (range.endsAt - range.startsAt) / START_STEP;
+
+      for (const startsAt of joined) {
+        if (startsAt >= range.startsAt && startsAt < range.endsAt) {
+          total -= 1;
+        }
+      }
+    }
+
+    return total;
+  };
+};
+
+// Step 4: a meeting for a guest inside the times they chose, from an instant on, or null when
+// there is none. Joining a group meeting adds no load, so it always beats a new one.
+export const assignImmediate = (
+  snapshot: Snapshot,
+  { teamIds, times }: Choice,
+  from: number
+): DraftMeeting | null => {
+  const key = teamSetKey(teamIds);
+  const within = intersect(mergeRanges(times), since(from));
+  const joined = openMeetings(snapshot, key, from).find((meeting) =>
+    covers(within, meeting)
+  );
+
+  if (!joined) {
+    return newMeeting(snapshot, key, within);
+  }
+
+  return {
+    meetingId: joined.id,
+    startsAt: joined.startsAt,
+    endsAt: joined.endsAt,
+    teamIds: joined.teamIds,
+    teamSetKey: key,
+    hostIds: joined.hosts.map(({ memberId }) => memberId),
+    format: joined.format,
+    roomId: joined.roomId,
+  };
 };

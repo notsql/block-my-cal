@@ -1,6 +1,7 @@
 import type { Database } from "@bmc/db";
 
-import type { EngineEvent, Range, Snapshot } from "../scheduling/types";
+import { toRange } from "../lib/guest-times";
+import type { EngineEvent, Snapshot } from "../scheduling/types";
 import { eventNotFound, findEngineEvent, lockEvent } from "./event.service";
 import {
   listSchedulableMembers,
@@ -9,11 +10,6 @@ import {
 import { listBusyElsewhere, listLiveMeetings } from "./meeting.service";
 import { listRoomsWithBlocks } from "./room.service";
 import { listTeams } from "./team.service";
-
-const toRange = (row: { endsAt: Date; startsAt: Date }): Range => ({
-  startsAt: row.startsAt.getTime(),
-  endsAt: row.endsAt.getTime(),
-});
 
 // The locks below for several events at once: every event in ID order, then every host. Going
 // event by event would take a host before the next event, and so could deadlock.

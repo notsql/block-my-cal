@@ -1,10 +1,9 @@
 import type { Database } from "@bmc/db";
 import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { BlockView, Owner } from "@bmc/models/availability-block";
+import type { TimeRange } from "@bmc/models/time-range";
 import { and, eq } from "drizzle-orm";
-
 import { moduleError } from "../lib/errors";
-import type { TimeRange } from "../lib/time";
 import { mergeRanges } from "../lib/time";
 import { eventNotFound, isWithinEventDates, lockEvent } from "./event.service";
 import { findCurrentMember } from "./event-member.service";

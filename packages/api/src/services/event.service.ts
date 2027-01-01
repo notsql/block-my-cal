@@ -8,11 +8,10 @@ import type { ConnectorKind } from "@bmc/models/connector";
 import type { EventSettings, PublicEvent } from "@bmc/models/event";
 import { ChangeScope, EventAccess, EventStatus } from "@bmc/models/event";
 import { MemberRole, MemberStatus } from "@bmc/models/event-member";
+import type { TimeRange } from "@bmc/models/time-range";
 import type { AnyColumn } from "drizzle-orm";
 import { and, eq, inArray, sql } from "drizzle-orm";
-
 import { moduleError } from "../lib/errors";
-import type { TimeRange } from "../lib/time";
 import { zonedToInstant } from "../lib/time";
 import type { EngineEvent } from "../scheduling/types";
 

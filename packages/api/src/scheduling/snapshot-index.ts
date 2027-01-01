@@ -1,4 +1,4 @@
-import type { EngineMeeting, EngineMember, Snapshot } from "./types";
+import type { EngineMeeting, EngineMember, Range, Snapshot } from "./types";
 
 interface Load {
   count: number;
@@ -9,10 +9,14 @@ export interface SnapshotIndex {
   // Live meetings by host member ID and by room ID, for busy checks.
   byHost: Map<string, EngineMeeting[]>;
   byRoom: Map<string, EngineMeeting[]>;
-  // Live meetings by start and team set, for joining group meetings.
-  bySlotAndTeams: Map<string, EngineMeeting[]>;
+  // Live meetings by team set, for joining group meetings.
+  byTeams: Map<string, EngineMeeting[]>;
+  // Free time by host member ID and by room ID, once worked out. Adding or removing a meeting
+  // forgets that of its hosts and room.
+  hostTimes: Map<string, Range[]>;
   loads: Map<string, Load>;
   members: Map<string, EngineMember>;
+  roomTimes: Map<string, Range[]>;
 }
 
 const NEVER: Load = { count: 0, lastAssignedAt: Number.NEGATIVE_INFINITY };
@@ -36,9 +40,6 @@ export const compareIds = (a: string, b: string): number => {
 // Sorted team IDs joined into one string, so group meetings with identical teams match.
 export const teamSetKey = (teamIds: string[]): string =>
   [...new Set(teamIds)].sort(compareIds).join(",");
-
-export const slotAndTeamsKey = (startsAt: number, key: string): string =>
-  `${startsAt}|${key}`;
 
 const push = <T>(map: Map<string, T[]>, key: string, value: T): void => {
   const list = map.get(key);
@@ -73,18 +74,16 @@ export const addToIndex = (
 ): void => {
   if (meeting.roomId !== null) {
     push(index.byRoom, meeting.roomId, meeting);
+    index.roomTimes.delete(meeting.roomId);
   }
 
-  push(
-    index.bySlotAndTeams,
-    slotAndTeamsKey(meeting.startsAt, meeting.teamSetKey),
-    meeting
-  );
+  push(index.byTeams, meeting.teamSetKey, meeting);
 
   for (const { memberId, assignedAt } of meeting.hosts) {
     const load = index.loads.get(memberId) ?? NEVER;
 
     push(index.byHost, memberId, meeting);
+    index.hostTimes.delete(memberId);
     index.loads.set(memberId, {
       count: load.count + 1,
       lastAssignedAt: Math.max(load.lastAssignedAt, assignedAt),
@@ -100,16 +99,14 @@ export const removeFromIndex = (
 ): void => {
   if (meeting.roomId !== null) {
     pull(index.byRoom, meeting.roomId, meeting.id);
+    index.roomTimes.delete(meeting.roomId);
   }
 
-  pull(
-    index.bySlotAndTeams,
-    slotAndTeamsKey(meeting.startsAt, meeting.teamSetKey),
-    meeting.id
-  );
+  pull(index.byTeams, meeting.teamSetKey, meeting.id);
 
   for (const { memberId } of meeting.hosts) {
     pull(index.byHost, memberId, meeting.id);
+    index.hostTimes.delete(memberId);
 
     const left = index.byHost.get(memberId) ?? [];
 
@@ -136,9 +133,11 @@ const build = (snapshot: Snapshot): SnapshotIndex => {
   const index: SnapshotIndex = {
     byHost: new Map(),
     byRoom: new Map(),
-    bySlotAndTeams: new Map(),
+    byTeams: new Map(),
+    hostTimes: new Map(),
     loads: new Map(),
     members: new Map(snapshot.members.map((member) => [member.id, member])),
+    roomTimes: new Map(),
   };
 
   for (const meeting of snapshot.meetings) {

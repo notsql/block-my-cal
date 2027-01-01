@@ -4,6 +4,7 @@ import type { AnswerValue, FormItem } from "@bmc/models/form-item";
 import { FormItemKind } from "@bmc/models/form-item";
 import type { GuestView } from "@bmc/models/guest";
 import { VisibleGuestStatus } from "@bmc/models/guest";
+import type { TimeRange } from "@bmc/models/time-range";
 
 import type { SheetColumn, SheetTable } from "../lib/sheet-table";
 import { clockFor, cutText, serialDateOf } from "../lib/sheet-table";
@@ -14,8 +15,6 @@ import { listTeams } from "./team.service";
 
 // The event's guests with their choices and answers as a typed table, the same on a Google
 // Sheet and in an Excel workbook.
-
-const MS_PER_MINUTE = 60_000;
 
 // As the web app names them.
 const STATUS_LABELS: Record<VisibleGuestStatus, string> = {
@@ -81,8 +80,9 @@ const toText = (value: AnswerValue | undefined): string => {
   return Array.isArray(value) ? value.join(", ") : value;
 };
 
-// "11/01/2027 09:00 – 09:30" for each time picked.
-const slotFormatter = ({ slotMinutes, timeZone }: Event) => {
+// "11/01/2027 09:30 – 12:00" for each range of times picked. One running past midnight names
+// the day it ends on too.
+const timesFormatter = ({ timeZone }: Event) => {
   const clock = clockFor(timeZone);
   const day = new Intl.DateTimeFormat("en-GB", {
     timeZone,
@@ -91,10 +91,16 @@ const slotFormatter = ({ slotMinutes, timeZone }: Event) => {
     year: "numeric",
   });
 
-  return (startsAt: Date): string => {
-    const endsAt = new Date(startsAt.getTime() + slotMinutes * MS_PER_MINUTE);
+  return ({ endsAt, startsAt }: TimeRange): string => {
+    const startDay = day.format(startsAt);
+    // Ending at midnight is still the day before.
+    const endDay = day.format(endsAt.getTime() - 1);
+    const end =
+      endDay === startDay
+        ? clock.format(endsAt)
+        : `${day.format(endsAt)} ${clock.format(endsAt)}`;
 
-    return `${day.format(startsAt)} ${clock.format(startsAt)} – ${clock.format(endsAt)}`;
+    return `${startDay} ${clock.format(startsAt)} – ${end}`;
   };
 };
 
@@ -102,7 +108,7 @@ const toRow = (
   found: GuestView,
   context: {
     answers: Map<string, AnswerValue> | undefined;
-    formatSlot: (startsAt: Date) => string;
+    formatTimes: (range: TimeRange) => string;
     questions: FormItem[];
     teamNames: Map<string, string>;
     timeZone: string;
@@ -113,7 +119,7 @@ const toRow = (
   STATUS_LABELS[found.status],
   found.teamIds.map((id) => context.teamNames.get(id) ?? "").join(", "),
   found.submittedAt ? serialDateOf(found.submittedAt, context.timeZone) : "",
-  found.slotStarts.map(context.formatSlot).join(", "),
+  found.times.map(context.formatTimes).join(", "),
   ...context.questions.map(({ id }) => toText(context.answers?.get(id))),
 ];
 
@@ -131,7 +137,7 @@ export const responseTable = async (
   ]);
   const questions = form.filter(({ kind }) => kind !== FormItemKind.Section);
   const context = {
-    formatSlot: slotFormatter(found),
+    formatTimes: timesFormatter(found),
     questions,
     teamNames: new Map(teams.map(({ id, name }) => [id, name])),
     timeZone: found.timeZone,

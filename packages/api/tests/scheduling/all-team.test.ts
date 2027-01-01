@@ -76,10 +76,11 @@ describe("the All team", () => {
   });
 
   it("drafts a meeting with no teams and a host from All", () => {
-    const draft = assignImmediate(snapshot({ members: [member("x")] }), {
-      teamIds: [],
-      slotStarts: [at("10:00")],
-    });
+    const draft = assignImmediate(
+      snapshot({ members: [member("x")] }),
+      { teamIds: [], times: [slot] },
+      at("00:00")
+    );
 
     expect(draft).toMatchObject({
       meetingId: null,
@@ -101,7 +102,8 @@ describe("the All team", () => {
         members: [member("x")],
         meetings: [open],
       }),
-      { teamIds: [], slotStarts: [at("10:00")] }
+      { teamIds: [], times: [slot] },
+      at("00:00")
     );
 
     expect(draft?.meetingId).toBe("m1");

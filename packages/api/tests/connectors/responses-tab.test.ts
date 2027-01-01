@@ -32,7 +32,7 @@ import { fakeGoogleSheets } from "../helpers/fake-google-sheets";
 import { fakeMicrosoftExcel } from "../helpers/fake-microsoft-excel";
 import type { FakeSpreadsheets } from "../helpers/fake-spreadsheets";
 import type { BookableEvent } from "../helpers/guest";
-import { setUpBookableEvent } from "../helpers/guest";
+import { setTimes, setUpBookableEvent, slot } from "../helpers/guest";
 
 const FIXED_COLUMNS = [
   "Name",
@@ -238,6 +238,20 @@ describe.each(services)("the Responses tab in $name", (service) => {
         ],
         ["", "guest2@example.com", "Invited", "", "", "", "", "", "", ""],
       ]);
+    });
+
+    it("shows each range of times picked from its start to its end", async () => {
+      const gina = await addGuest({});
+      await setTimes(db, gina.id, [
+        { startsAt: slot("01:30"), endsAt: slot("04:00") },
+        { startsAt: slot("06:00"), endsAt: slot("06:45") },
+      ]);
+
+      await sync();
+
+      expect(responses()[1]?.[FIXED_COLUMNS.indexOf("Times picked")]).toBe(
+        "11/01/2027 09:30 – 12:00, 11/01/2027 14:00 – 14:45"
+      );
     });
 
     it("names each status as organisers see it", async () => {

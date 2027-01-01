@@ -1,14 +1,24 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import { EventMode, EventStatus } from "@bmc/models/event";
+import type { OfferedTimes } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import type { ScheduleResult } from "@bmc/models/meeting";
+import type { TimeRange } from "@bmc/models/time-range";
+
 import { noSlotFoundEmail } from "../emails/no-slot-found";
 import { moduleError } from "../lib/errors";
-import { assignImmediate, feasibleStarts } from "../scheduling/assign";
+import { chosenTimes, toRange, toTimeRange } from "../lib/guest-times";
+import {
+  assignImmediate,
+  feasibleStarts,
+  feasibleTimes,
+} from "../scheduling/assign";
 import { assignBulk } from "../scheduling/bulk";
-import { areOpenStarts, openStarts } from "../scheduling/open-times";
-import type { DraftMeeting, Snapshot } from "../scheduling/types";
+import { openStarts, openTimes } from "../scheduling/open-times";
+import { intersect, roundUp, START_STEP } from "../scheduling/ranges";
+import { covers, slotLength } from "../scheduling/slots";
+import type { DraftMeeting, Range, Snapshot } from "../scheduling/types";
 import type { BookableEvent } from "./event.service";
 import {
   eventNotFound,
@@ -41,8 +51,11 @@ import { countEventTeams } from "./team.service";
 const MODULE = "guestSlot";
 
 export interface Choices {
-  slotStarts: Date[];
+  // From a web app from before times were ranges: each the start of an interview. Only used
+  // without `times`.
+  slotStarts?: Date[];
   teamIds: string[];
+  times?: TimeRange[];
 }
 
 export const findPublicEvent = async (
@@ -182,6 +195,28 @@ const writeDraft = async (
   ]);
 };
 
+const lasts = ({ endsAt, startsAt }: Range, length: number): boolean =>
+  endsAt - startsAt >= length;
+
+// When a guest with these teams could be interviewed or, while that is never, whenever the
+// event is open.
+const offeredTimes = (
+  snapshot: Snapshot,
+  teamIds: string[],
+  from: number
+): { isNoneFree: boolean; times: Range[] } => {
+  const free = feasibleTimes(snapshot, teamIds, from);
+
+  if (free.length > 0) {
+    return { isNoneFree: false, times: free };
+  }
+
+  return { isNoneFree: true, times: openTimes(snapshot.event, from) };
+};
+
+const areInside = (offered: Range[], ranges: Range[]): boolean =>
+  ranges.every((range) => covers(offered, range));
+
 // Stores a guest's choices and, in immediate mode, drafts their meeting. While their teams
 // have no free time at all, any open time is taken and the guest waits. Takes the
 // assignment locks itself, then checks the event and the teams under them, so a member
@@ -195,10 +230,6 @@ export const placeChoices = async (
   choices: Choices & { now: Date; previousStatus?: GuestStatus }
 ): Promise<void> => {
   const from = choices.now.getTime();
-  const starts = [
-    ...new Set(choices.slotStarts.map((start) => start.getTime())),
-  ].sort((a, b) => a - b);
-
   const wanted = [...new Set(choices.teamIds)];
 
   // One round trip: the reads and the draft cleanup are sent behind the locks, and run once
@@ -219,23 +250,42 @@ export const placeChoices = async (
   assertMayChoose(found, choices.now, choices.previousStatus);
   assertTeamCount(found, wanted, counted);
 
+  const times = chosenTimes(choices, found);
+  const length = slotLength(found);
+
+  if (!times.map(toRange).some((range) => lasts(range, length))) {
+    throw moduleError(
+      MODULE,
+      "BAD_REQUEST",
+      `Choose a time at least ${found.slotMinutes} minutes long`
+    );
+  }
+
+  // No meeting starts between now and the next step, so that time is past too.
+  const upcoming = intersect(times.map(toRange), [
+    {
+      startsAt: roundUp(from, START_STEP),
+      endsAt: Number.POSITIVE_INFINITY,
+    },
+  ]);
+
+  if (!upcoming.some((range) => lasts(range, length))) {
+    throw moduleError(MODULE, "CONFLICT", "Those times are no longer free");
+  }
+
   const snapshot = await loadSnapshot(db, found.id, found);
   const replaceChoices = (status: GuestStatus) =>
     replaceGuestChoices(db, guestId, {
       teamIds: wanted,
-      slotStarts: starts.map((start) => new Date(start)),
+      times,
       status,
       submittedAt: choices.now,
     });
 
   if (found.mode === EventMode.Bulk) {
-    const feasible = new Set(feasibleStarts(snapshot, choices.teamIds, from));
-    const allOffered =
-      feasible.size === 0
-        ? areOpenStarts(snapshot.event, starts, from)
-        : starts.every((start) => feasible.has(start));
+    const offered = offeredTimes(snapshot, wanted, from);
 
-    if (!allOffered) {
+    if (!areInside(offered.times, upcoming)) {
       throw moduleError(
         MODULE,
         "CONFLICT",
@@ -248,19 +298,16 @@ export const placeChoices = async (
     return;
   }
 
-  const upcoming = starts.filter((start) => start >= from);
-  const draft = assignImmediate(snapshot, {
-    teamIds: choices.teamIds,
-    slotStarts: upcoming,
-  });
+  const draft = assignImmediate(
+    snapshot,
+    { teamIds: wanted, times: upcoming },
+    from
+  );
 
   if (!draft) {
-    const canWait =
-      upcoming.length > 0 &&
-      areOpenStarts(snapshot.event, upcoming, from) &&
-      feasibleStarts(snapshot, choices.teamIds, from).length === 0;
+    const offered = offeredTimes(snapshot, wanted, from);
 
-    if (!canWait) {
+    if (!(offered.isNoneFree && areInside(offered.times, upcoming))) {
       throw moduleError(MODULE, "CONFLICT", "Those times are no longer free");
     }
 
@@ -311,7 +358,7 @@ export const scheduleWaitingGuests = async (
       waiting.map((guest) => ({
         id: guest.id,
         teamIds: guest.teamIds,
-        slotStarts: guest.slotStarts.map((start) => start.getTime()),
+        times: guest.times.map(toRange),
       })),
       { from, newMeetingId: () => newId("mtg") }
     );
@@ -405,11 +452,11 @@ const withoutGuest = (snapshot: Snapshot, meetingIds: string[]): Snapshot => {
   return { ...snapshot, meetings };
 };
 
-// Checks that these teams' times may be asked for, then finds the free ones.
-const findFreeStarts = async (
+// Checks that these teams' times may be asked for, then loads what they depend on.
+const loadForTimes = async (
   db: Database,
   request: SlotRequest
-): Promise<{ event: Snapshot["event"]; free: number[] }> => {
+): Promise<Snapshot> => {
   const found = await findPublicEvent(db, request.slug);
   const caller = request.token
     ? await findEventGuestByToken(db, found.id, request.token)
@@ -427,24 +474,37 @@ const findFreeStarts = async (
 
   assertTeamCount(found, wanted, wanted.filter((id) => known.has(id)).length);
 
-  const snapshot = withoutGuest(loaded, draftIds);
+  return withoutGuest(loaded, draftIds);
+};
 
-  return {
-    event: snapshot.event,
-    free: feasibleStarts(snapshot, request.teamIds, request.now.getTime()),
-  };
+// The times to choose ranges from.
+export const listOfferedTimes = async (
+  db: Database,
+  request: SlotRequest
+): Promise<OfferedTimes> => {
+  const snapshot = await loadForTimes(db, request);
+  const { isNoneFree, times } = offeredTimes(
+    snapshot,
+    request.teamIds,
+    request.now.getTime()
+  );
+
+  return { isNoneFree, times: times.map(toTimeRange) };
 };
 
 const toDates = (starts: number[]): Date[] =>
   starts.map((start) => new Date(start));
 
+// The two below serve the web app from before times were ranges, which picks whole slots.
 export const listSlots = async (
   db: Database,
   request: SlotRequest
 ): Promise<Date[]> => {
-  const { free } = await findFreeStarts(db, request);
+  const snapshot = await loadForTimes(db, request);
 
-  return toDates(free);
+  return toDates(
+    feasibleStarts(snapshot, request.teamIds, request.now.getTime())
+  );
 };
 
 // Every time the event allows, for teams with no free time at all; none while they have any.
@@ -452,11 +512,12 @@ export const listOpenSlots = async (
   db: Database,
   request: SlotRequest
 ): Promise<Date[]> => {
-  const { event, free } = await findFreeStarts(db, request);
+  const snapshot = await loadForTimes(db, request);
+  const from = request.now.getTime();
 
-  if (free.length > 0) {
+  if (feasibleTimes(snapshot, request.teamIds, from).length > 0) {
     return [];
   }
 
-  return toDates(openStarts(event, request.now.getTime()));
+  return toDates(openStarts(snapshot.event, from));
 };

@@ -23,6 +23,7 @@ import {
   NOW,
   setUpBookableEvent,
   slot,
+  span,
   submitAs,
 } from "../helpers/guest";
 
@@ -135,6 +136,7 @@ describe("guest service", () => {
           submittedAt: NOW,
           teamIds: [techId],
           slotStarts: [slot("01:00")],
+          times: [span("01:00", "01:30")],
           meetingId: drafted?.id,
         },
       ]);

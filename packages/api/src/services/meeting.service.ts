@@ -11,11 +11,13 @@ import { ConnectorKind } from "@bmc/models/connector";
 import { MemberStatus } from "@bmc/models/event-member";
 import type { MeetingView } from "@bmc/models/meeting";
 import { MeetingStatus } from "@bmc/models/meeting";
+import type { TimeRange } from "@bmc/models/time-range";
 import type { AnyColumn, SQL } from "drizzle-orm";
 import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import type { MeetingTime } from "../emails/meeting-time";
+import { guestTimesQuery, timesOf } from "../lib/guest-times";
 import type { CalendarKind } from "./connection.service";
 import { enqueueCalendarSync } from "./connection.service";
 import { enqueueEmails } from "./job.service";
@@ -78,21 +80,22 @@ export const listLiveMeetings = async (db: Database, eventId: string) => {
   }));
 };
 
-// The times each guest of each draft or sent meeting chose, keyed by meeting ID.
+// When each guest of each draft or sent meeting is free, keyed by meeting ID.
 export const listChosenTimes = async (
   db: Database,
   eventId: string
-): Promise<Map<string, Date[][]>> => {
+): Promise<Map<string, TimeRange[][]>> => {
   const meetings = await db.query.meeting.findMany({
     where: { eventId, status: { ne: MeetingStatus.Cancelled } },
     columns: { id: true },
     with: {
+      event: { columns: { slotMinutes: true } },
       meetingGuests: {
         columns: {},
         with: {
           guest: {
             columns: {},
-            with: { slotChoices: { columns: { startsAt: true } } },
+            with: guestTimesQuery,
           },
         },
       },
@@ -100,11 +103,9 @@ export const listChosenTimes = async (
   });
 
   return new Map(
-    meetings.map(({ id, meetingGuests }) => [
+    meetings.map(({ event, id, meetingGuests }) => [
       id,
-      meetingGuests.map(({ guest }) =>
-        guest.slotChoices.map(({ startsAt }) => startsAt)
-      ),
+      meetingGuests.map(({ guest }) => timesOf(guest, event)),
     ])
   );
 };

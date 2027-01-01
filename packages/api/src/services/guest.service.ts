@@ -1,6 +1,7 @@
 import type { Database } from "@bmc/db";
 import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
+import { guestAvailability } from "@bmc/db/schema/guest-availability";
 import { guestEmailCode } from "@bmc/db/schema/guest-email-code";
 import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import { guestTeam } from "@bmc/db/schema/guest-team";
@@ -12,12 +13,14 @@ import type {
 } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
+import type { TimeRange } from "@bmc/models/time-range";
 import type { AnyColumn, SQL } from "drizzle-orm";
 import { and, count, EmptyFilter, eq, gt, inArray, ne, sql } from "drizzle-orm";
 
 import { guestInvitationEmail } from "../emails/guest-invitation";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
+import { guestTimesQuery, timesOf, timesView } from "../lib/guest-times";
 import { joinUrlOf } from "../lib/join-url";
 import { hashToken, newToken } from "../lib/token";
 import { calendarLinksQuery } from "./connection.service";
@@ -25,6 +28,7 @@ import type { BookableEvent } from "./event.service";
 import {
   bookableColumns,
   eventNotFound,
+  findEngineEvent,
   findEvent,
   guestsMayChange,
   isPublished,
@@ -178,36 +182,47 @@ export const listGuests = async (
   db: Database,
   eventId: string
 ): Promise<GuestView[]> => {
-  const guests = await db.query.guest.findMany({
-    where: { eventId, ...notDraft },
-    columns: {
-      id: true,
-      eventId: true,
-      name: true,
-      email: true,
-      status: true,
-      submittedAt: true,
-    },
-    orderBy: { createdAt: "asc", id: "asc" },
-    with: {
-      guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
-      slotChoices: {
-        columns: { startsAt: true },
-        orderBy: { startsAt: "asc" },
+  const [event, guests] = await Promise.all([
+    findEngineEvent(db, eventId),
+    db.query.guest.findMany({
+      where: { eventId, ...notDraft },
+      columns: {
+        id: true,
+        eventId: true,
+        name: true,
+        email: true,
+        status: true,
+        submittedAt: true,
       },
-      meetingGuests: {
-        columns: { meetingId: true },
-        where: { meeting: { status: { ne: MeetingStatus.Cancelled } } },
+      orderBy: { createdAt: "asc", id: "asc" },
+      with: {
+        guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
+        ...guestTimesQuery,
+        meetingGuests: {
+          columns: { meetingId: true },
+          where: { meeting: { status: { ne: MeetingStatus.Cancelled } } },
+        },
       },
-    },
-  });
+    }),
+  ]);
+
+  if (!event) {
+    return [];
+  }
 
   return guests.map(
-    ({ guestTeams, slotChoices, meetingGuests, status, ...listed }) => ({
+    ({
+      availability,
+      guestTeams,
+      slotChoices,
+      meetingGuests,
+      status,
+      ...listed
+    }) => ({
       ...listed,
       status: visibleStatus(status),
       teamIds: guestTeams.map(({ teamId }) => teamId),
-      slotStarts: slotChoices.map(({ startsAt }) => startsAt),
+      ...timesView({ availability, slotChoices }, event),
       meetingId: meetingGuests[0]?.meetingId ?? null,
     })
   );
@@ -224,10 +239,7 @@ const readBooking = async (
       event: publicEventQuery,
       answers: { columns: { itemId: true, value: true } },
       guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
-      slotChoices: {
-        columns: { startsAt: true },
-        orderBy: { startsAt: "asc" },
-      },
+      ...guestTimesQuery,
       meetingGuests: {
         columns: {},
         where: { meeting: { status: MeetingStatus.Sent } },
@@ -282,7 +294,7 @@ const toBooking = (found: FoundBooking): Booking => {
     eventName: found.event.name,
     publicSlug: found.event.publicSlug,
     teamIds: found.guestTeams.map(({ teamId }) => teamId),
-    slotStarts: found.slotChoices.map(({ startsAt }) => startsAt),
+    ...timesView(found, found.event),
     meeting: sent
       ? {
           startsAt: sent.startsAt,
@@ -333,7 +345,7 @@ export const insertGuest = async (
     status: VisibleGuestStatus;
   }
 ): Promise<
-  Omit<GuestView, "teamIds" | "slotStarts" | "meetingId"> | undefined
+  Omit<GuestView, "teamIds" | "slotStarts" | "times" | "meetingId"> | undefined
 > => {
   // Sent together, in this order.
   const [, [created]] = await Promise.all([
@@ -372,11 +384,11 @@ export const setGuestName = async (
   await db.update(guest).set({ name }).where(eq(guest.id, guestId));
 };
 
-// Replaces the guest's teams and times. Neither may name one twice.
+// Replaces the guest's teams and times. No team may be named twice, nor times overlap.
 export const replaceTeamsAndTimes = async (
   db: Database,
   guestId: string,
-  { slotStarts, teamIds }: { slotStarts: Date[]; teamIds: string[] }
+  { teamIds, times }: { teamIds: string[]; times: TimeRange[] }
 ): Promise<void> => {
   // Sent together: they run in this order on the one connection, the deletes first.
   // No teams is the All team, which has no rows.
@@ -390,12 +402,17 @@ export const replaceTeamsAndTimes = async (
             .insert(guestTeam)
             .values(teamIds.map((teamId) => ({ guestId, teamId }))),
         ]),
-    ...(slotStarts.length === 0
+    db.delete(guestAvailability).where(eq(guestAvailability.guestId, guestId)),
+    ...(times.length === 0
       ? []
       : [
-          db
-            .insert(guestSlotChoice)
-            .values(slotStarts.map((startsAt) => ({ guestId, startsAt }))),
+          db.insert(guestAvailability).values(
+            times.map(({ startsAt, endsAt }) => ({
+              guestId,
+              startsAt,
+              endsAt,
+            }))
+          ),
         ]),
   ]);
 };
@@ -405,10 +422,10 @@ export const replaceGuestChoices = async (
   db: Database,
   guestId: string,
   choices: {
-    slotStarts: Date[];
     status: GuestStatus;
     submittedAt: Date;
     teamIds: string[];
+    times: TimeRange[];
   }
 ): Promise<void> => {
   await Promise.all([
@@ -474,9 +491,9 @@ export const listWaitingGuests = async (
 ): Promise<
   {
     id: string;
-    slotStarts: Date[];
     status: GuestStatus;
     teamIds: string[];
+    times: TimeRange[];
   }[]
 > => {
   const waiting = await db.query.guest.findMany({
@@ -489,15 +506,16 @@ export const listWaitingGuests = async (
     orderBy: { submittedAt: "asc", id: "asc" },
     with: {
       guestTeams: { columns: { teamId: true } },
-      slotChoices: { columns: { startsAt: true } },
+      event: { columns: { slotMinutes: true } },
+      ...guestTimesQuery,
     },
   });
 
-  return waiting.map(({ id, status, guestTeams, slotChoices }) => ({
+  return waiting.map(({ event, id, status, guestTeams, ...stored }) => ({
     id,
     status,
     teamIds: guestTeams.map(({ teamId }) => teamId),
-    slotStarts: slotChoices.map(({ startsAt }) => startsAt),
+    times: timesOf(stored, event),
   }));
 };
 
@@ -656,7 +674,13 @@ export const inviteGuest = async (
       replyToId: invite.inviter.memberId,
     });
 
-    return { ...created, teamIds: [], slotStarts: [], meetingId: null };
+    return {
+      ...created,
+      teamIds: [],
+      slotStarts: [],
+      times: [],
+      meetingId: null,
+    };
   });
 };
 

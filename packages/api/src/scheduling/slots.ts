@@ -1,7 +1,14 @@
 import { MemberStatus } from "@bmc/models/event-member";
 
+import { subtract } from "./ranges";
 import { indexOf } from "./snapshot-index";
-import type { EngineEvent, EngineMember, Range, Snapshot } from "./types";
+import type {
+  EngineEvent,
+  EngineMember,
+  EngineRoom,
+  Range,
+  Snapshot,
+} from "./types";
 
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
@@ -10,18 +17,18 @@ const MS_PER_DAY = MINUTES_PER_DAY * MS_PER_MINUTE;
 const DISAMBIGUATIONS = ["earlier", "later"] as const;
 const ACTIVE = MemberStatus.Active;
 
-interface DayGrid {
-  // No clock change: the first start is midnight, and wall time and elapsed time agree.
+// What the grid of old starts depends on.
+type Grid = Pick<EngineEvent, "slotMinutes" | "timeZone">;
+
+interface LocalDay extends Range {
+  // No clock change: it starts at 00:00, and wall time and elapsed time agree.
   isPlain: boolean;
-  starts: number[];
 }
 
 // Each day's slot starts, per event object, so every block on a day shares one grid.
-const dayGrids = new WeakMap<EngineEvent, Map<string, DayGrid>>();
-// Starts already checked, per event object: guests choose from the same few hundred.
-const gridStarts = new WeakMap<EngineEvent, Map<number, boolean>>();
+const dayGrids = new WeakMap<Grid, Map<string, number[]>>();
 
-export const slotLength = (event: EngineEvent): number =>
+export const slotLength = (event: Pick<EngineEvent, "slotMinutes">): number =>
   event.slotMinutes * MS_PER_MINUTE;
 
 export const overlaps = (a: Range, b: Range): boolean =>
@@ -40,13 +47,28 @@ export const localDate = (
     .toZonedDateTimeISO(timeZone)
     .toPlainDate();
 
+// A day from its first moment to the next day's.
+export const localDay = (
+  date: Temporal.PlainDate,
+  timeZone: string
+): LocalDay => {
+  const midnight = date.toZonedDateTime(timeZone);
+  const startsAt = midnight.epochMilliseconds;
+  const endsAt = date
+    .add({ days: 1 })
+    .toZonedDateTime(timeZone).epochMilliseconds;
+  const isPlain =
+    midnight.hour === 0 &&
+    midnight.minute === 0 &&
+    endsAt - startsAt === MS_PER_DAY;
+
+  return { startsAt, endsAt, isPlain };
+};
+
 // The slow path, for a day when the clocks change: each wall time is converted on its own.
 // A wall time skipped by the clocks going forward has no slot; one repeated by the clocks
 // going back has two.
-const changeDayStarts = (
-  date: Temporal.PlainDate,
-  event: EngineEvent
-): number[] => {
+const changeDayStarts = (date: Temporal.PlainDate, event: Grid): number[] => {
   const starts = new Set<number>();
 
   for (
@@ -74,19 +96,11 @@ const changeDayStarts = (
 // Slot starts on one local day: every slotMinutes of wall-clock time from midnight, none
 // crossing the next midnight. On a day with no clock change (a 24-hour day starting at
 // 00:00) wall time and elapsed time agree, so the starts are simple steps from midnight.
-const computeDayGrid = (
-  date: Temporal.PlainDate,
-  event: EngineEvent
-): DayGrid => {
-  const midnight = date.toZonedDateTime(event.timeZone);
-  const next = date.add({ days: 1 }).toZonedDateTime(event.timeZone);
-  const plainDay =
-    midnight.hour === 0 &&
-    midnight.minute === 0 &&
-    next.epochMilliseconds - midnight.epochMilliseconds === MS_PER_DAY;
+const computeDayGrid = (date: Temporal.PlainDate, event: Grid): number[] => {
+  const { isPlain, startsAt } = localDay(date, event.timeZone);
 
-  if (!plainDay) {
-    return { isPlain: false, starts: changeDayStarts(date, event) };
+  if (!isPlain) {
+    return changeDayStarts(date, event);
   }
 
   const starts: number[] = [];
@@ -96,16 +110,13 @@ const computeDayGrid = (
     minute + event.slotMinutes <= MINUTES_PER_DAY;
     minute += event.slotMinutes
   ) {
-    starts.push(midnight.epochMilliseconds + minute * MS_PER_MINUTE);
+    starts.push(startsAt + minute * MS_PER_MINUTE);
   }
 
-  return { isPlain: true, starts };
+  return starts;
 };
 
-export const dayGrid = (
-  date: Temporal.PlainDate,
-  event: EngineEvent
-): DayGrid => {
+const dayGrid = (date: Temporal.PlainDate, event: Grid): number[] => {
   let grids = dayGrids.get(event);
 
   if (!grids) {
@@ -144,8 +155,9 @@ const firstAtOrAfter = (starts: number[], instant: number): number => {
   return low;
 };
 
-// Step 1: the grid slots lying wholly inside a range.
-export const gridSlots = (event: EngineEvent, within: Range): Range[] => {
+// The slots on the old grid, every slotMinutes from local midnight, lying wholly inside a
+// range. New meetings are not tied to it: it serves the web app from before times were ranges.
+export const gridSlots = (event: Grid, within: Range): Range[] => {
   const length = slotLength(event);
   const last = localDate(within.endsAt, event.timeZone);
   const slots: Range[] = [];
@@ -155,7 +167,7 @@ export const gridSlots = (event: EngineEvent, within: Range): Range[] => {
     Temporal.PlainDate.compare(date, last) <= 0;
     date = date.add({ days: 1 })
   ) {
-    const { starts } = dayGrid(date, event);
+    const starts = dayGrid(date, event);
 
     // Starts are ascending, so the first one past the range ends the day.
     for (
@@ -177,66 +189,58 @@ export const gridSlots = (event: EngineEvent, within: Range): Range[] => {
   return slots;
 };
 
-// Whether an instant starts a grid slot: on the slot grid of its local day, ending by the
-// next midnight. Cheaper than building the day's grid to look one start up.
-const checkGridStart = (event: EngineEvent, startsAt: number): boolean => {
-  const zoned = Temporal.Instant.fromEpochMilliseconds(
-    startsAt
-  ).toZonedDateTimeISO(event.timeZone);
-  const minute = zoned.hour * MINUTES_PER_HOUR + zoned.minute;
+const remembered = (
+  known: Map<string, Range[]>,
+  id: string,
+  find: () => Range[]
+): Range[] => {
+  const found = known.get(id);
 
-  return (
-    zoned.second === 0 &&
-    zoned.millisecond === 0 &&
-    minute % event.slotMinutes === 0 &&
-    minute + event.slotMinutes <= MINUTES_PER_DAY
+  if (found) {
+    return found;
+  }
+
+  const free = find();
+  known.set(id, free);
+
+  return free;
+};
+
+// A host's availability less their live meetings, in this event or any other. None unless they
+// are active.
+export const hostFreeTime = (
+  snapshot: Snapshot,
+  member: EngineMember
+): Range[] => {
+  const { id, userId } = member;
+
+  if (member.status !== ACTIVE || userId === null) {
+    return [];
+  }
+
+  const { byHost, hostTimes } = indexOf(snapshot);
+
+  return remembered(hostTimes, id, () =>
+    subtract(member.blocks, [
+      ...(byHost.get(id) ?? []),
+      ...(snapshot.busy[userId] ?? []),
+    ])
   );
 };
 
-// Active members whose availability covers the slot and who are on no overlapping
-// live meeting, in this event or any other. `among` narrows the members considered.
+// A room's availability less the live meetings in it.
+export const roomFreeTime = (snapshot: Snapshot, room: EngineRoom): Range[] => {
+  const { byRoom, roomTimes } = indexOf(snapshot);
+
+  return remembered(roomTimes, room.id, () =>
+    subtract(room.blocks, byRoom.get(room.id) ?? [])
+  );
+};
+
+// The hosts free for the whole slot. `among` narrows the members considered.
 export const freeHosts = (
   snapshot: Snapshot,
   slot: Range,
   among: EngineMember[] = snapshot.members
-): EngineMember[] => {
-  const { byHost } = indexOf(snapshot);
-
-  return among.filter((member) => {
-    if (member.status !== ACTIVE || member.userId === null) {
-      return false;
-    }
-
-    if (!covers(member.blocks, slot)) {
-      return false;
-    }
-
-    const inEvent = byHost.get(member.id) ?? [];
-    const elsewhere = snapshot.busy[member.userId] ?? [];
-
-    return !(
-      inEvent.some((range) => overlaps(range, slot)) ||
-      elsewhere.some((range) => overlaps(range, slot))
-    );
-  });
-};
-
-export const isGridStart = (event: EngineEvent, startsAt: number): boolean => {
-  let checked = gridStarts.get(event);
-
-  if (!checked) {
-    checked = new Map();
-    gridStarts.set(event, checked);
-  }
-
-  const known = checked.get(startsAt);
-
-  if (known !== undefined) {
-    return known;
-  }
-
-  const result = checkGridStart(event, startsAt);
-  checked.set(startsAt, result);
-
-  return result;
-};
+): EngineMember[] =>
+  among.filter((member) => covers(hostFreeTime(snapshot, member), slot));
