@@ -16,9 +16,7 @@
   "dependencies": {
     "@base-ui/react": "catalog:",
     "@floating-ui/dom": "catalog:",
-    "@shadcn/react": "catalog:",
     "@tiptap/core": "catalog:",
-    "@tiptap/extension-link": "catalog:",
     "@tiptap/pm": "catalog:",
     "@tiptap/react": "catalog:",
     "class-variance-authority": "catalog:",
