@@ -79,8 +79,8 @@ export const GridCell = ({
         // One solid block, whatever cells it covers.
         (blockTime || joinsAbove) &&
           (isPainting
-            ? "border-t-painting bg-painting"
-            : "border-t-primary bg-primary transition-colors duration-300")
+            ? "border-t-painting max-sm:border-t-painting bg-painting"
+            : "border-t-primary max-sm:border-t-primary bg-primary transition-colors duration-300")
       )}
     >
       {blockTime}
@@ -93,6 +93,9 @@ export const GridCell = ({
           free && !isPainting && "transition-colors duration-300",
           isPainting &&
             "aria-pressed:bg-painting aria-pressed:hover:bg-painting",
+          // The fill runs on over the line a phone leaves out, or a gap would show there.
+          lines.betweenHours &&
+            "max-sm:relative max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:-top-px max-sm:before:h-px max-sm:before:bg-inherit",
           // The margins keep a focused cell clear of the pinned headings and the save bar.
           lines.pansSideways && "max-sm:scroll-mt-48 max-sm:scroll-mb-20",
           tint

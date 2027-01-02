@@ -194,6 +194,7 @@ export const CalendarFrame = ({
                       col,
                       day,
                       lines: {
+                        betweenHours: hourly && !onHour,
                         lastCol: col === strip.length - 1,
                         onHour,
                         pansSideways,
