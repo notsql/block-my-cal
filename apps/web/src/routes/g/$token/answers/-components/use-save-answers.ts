@@ -21,12 +21,7 @@ export const useSaveAnswers = (onSaved: () => void) => {
         onSaved();
       },
       onError: async (error) => {
-        // An older server does not have the procedure, and its own words for that help nobody.
-        toast.error(
-          isRefusal(error, "NOT_FOUND")
-            ? COULD_NOT_SAVE
-            : errorMessage(error, COULD_NOT_SAVE)
-        );
+        toast.error(errorMessage(error, COULD_NOT_SAVE));
 
         // The form may have changed since the page loaded, so its new questions are fetched.
         if (isRefusal(error, "BAD_REQUEST")) {

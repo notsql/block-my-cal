@@ -11,7 +11,7 @@ import { click } from "../../click";
 
 type Title = "Add link" | "Edit link";
 
-export const findLinkDialog = async (title: Title = "Add link") =>
+const findLinkDialog = async (title: Title = "Add link") =>
   await screen.findByRole("dialog", { name: title });
 
 export const openLinkDialog = async (title?: Title) => {

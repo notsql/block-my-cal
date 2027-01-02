@@ -38,9 +38,6 @@ export const DetailsStep = ({
       <CodeBox
         email={askedEmail}
         emailCode={emailCode}
-        onAlreadyBooked={(message) => {
-          booking.refuseCode(askedEmail, message);
-        }}
         onChangeEmail={booking.changeEmail}
         onVerified={() => {
           booking.focusAfterCode(askedEmail);

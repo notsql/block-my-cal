@@ -60,7 +60,6 @@ const renderGuest = (
         meeting: null,
         name: "Grace Hopper",
         publicSlug: SLUG,
-        slotStarts: [],
         status: "invited",
         teamIds: [],
         times: [],

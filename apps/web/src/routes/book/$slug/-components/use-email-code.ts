@@ -70,7 +70,6 @@ export const useEmailCode = (slug: string) => {
         return null;
       }
 
-      // Left out by a server older than this page.
       if (hasBooking) {
         return { bookingToken: proof };
       }

@@ -20,8 +20,8 @@ import {
 import { TEN_TO_ELEVEN } from "../../../components/booking/time-ranges";
 
 export const TOKEN = "tok_abc";
-export const TEN = new Date("2027-01-09T02:00:00Z");
-export const HALF_TEN = new Date("2027-01-09T02:30:00Z");
+const TEN = new Date("2027-01-09T02:00:00Z");
+const HALF_TEN = new Date("2027-01-09T02:30:00Z");
 
 export const SENT_MEETING = {
   endsAt: HALF_TEN,
@@ -43,7 +43,6 @@ export const guestBookingFixture = (
   meeting: null,
   name: "Grace Hopper",
   publicSlug: SLUG,
-  slotStarts: [],
   status: "submitted",
   teamIds: [SOFTWARE],
   times: [TEN_TO_ELEVEN],

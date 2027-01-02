@@ -112,12 +112,6 @@ describe("what guests can change", () => {
     });
   });
 
-  it("is times and answers when the released server does not say", async () => {
-    await openBooking({ changeScope: undefined, verifyEmail: true });
-
-    expect(picked()).toEqual([TIMES_AND_ANSWERS]);
-  });
-
   it("is nothing and out of reach while nobody's email is verified, keeping what is stored", async () => {
     await openBooking({ changeScope: "times_only", verifyEmail: false });
 

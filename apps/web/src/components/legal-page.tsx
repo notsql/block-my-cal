@@ -8,7 +8,7 @@ import { PageFrame } from "@/components/page-frame";
 import { SiteFooter } from "@/components/site-footer";
 import { Wordmark } from "@/components/wordmark";
 
-export const LEGAL_CONTACT = "dev@notdns.me";
+const LEGAL_CONTACT = "dev@notdns.me";
 
 export const proseLink =
   "text-foreground font-medium underline underline-offset-4 hover:decoration-2";

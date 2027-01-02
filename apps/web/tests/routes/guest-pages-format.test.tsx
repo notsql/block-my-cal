@@ -116,7 +116,6 @@ describe("guest pages keep to DD/MM/YYYY and 24-hour times for a signed-in visit
           meeting: null,
           name: "Grace Hopper",
           publicSlug: SLUG,
-          slotStarts: [],
           status: "submitted",
           teamIds: [SOFTWARE],
           times: [

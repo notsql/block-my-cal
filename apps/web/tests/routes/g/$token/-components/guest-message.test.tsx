@@ -66,7 +66,6 @@ const bookingWith = (overrides: Partial<GuestBooking> = {}): GuestBooking => ({
   meeting: null,
   name: "Grace Hopper",
   publicSlug: SLUG,
-  slotStarts: [],
   status: "invited",
   teamIds: [],
   times: [],

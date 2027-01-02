@@ -168,7 +168,7 @@ export const useBooking = (event: PublicEvent) => {
   const explainUnsent = async (error: unknown) => {
     const message = errorMessage(error, COULD_NOT_SEND);
 
-    if (isRefusal(error, "FORBIDDEN") || isRefusal(error, "CONFLICT")) {
+    if (isRefusal(error, "FORBIDDEN")) {
       refuseEmail(message);
       return;
     }
@@ -397,11 +397,6 @@ export const useBooking = (event: PublicEvent) => {
     isVerified,
     offeredDraft,
     part,
-    refuseCode: (email: string, message: string) => {
-      if (isStillTyped(email)) {
-        refuseEmail(message);
-      }
-    },
     startNew,
     stepId,
     stepIndex,

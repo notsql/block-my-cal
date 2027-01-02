@@ -41,7 +41,7 @@ export const optionNamesIn = (list: HTMLElement): string[] =>
       (option) => option.getAttribute("aria-label") ?? option.textContent ?? ""
     );
 
-export const closeClock = async (name: string) => {
+const closeClock = async (name: string) => {
   fireEvent.keyDown(await clockInput(name), { key: "Escape" });
 
   await waitFor(() => {

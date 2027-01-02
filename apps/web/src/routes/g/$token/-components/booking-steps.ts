@@ -36,18 +36,12 @@ export const canChangeTimes = (status: GuestStatus, event: PublicEvent) =>
   !isFixed(status, event) &&
   (isTakingChoices(event, new Date()) || allowsLateChange(status, event));
 
-// The released server leaves the scope out, and lets guests change both.
-const FIXED_ANSWERS: ChangeScope[] = [
-  ChangeScope.Nothing,
-  ChangeScope.TimesOnly,
-];
-
 // An invited guest's first answers are not a change. An unassigned guest can choose times again
 // whatever the scope, but their answers follow it.
 export const canChangeAnswers = (status: GuestStatus, event: PublicEvent) =>
   canChangeTimes(status, event) &&
   (status === GuestStatus.Invited ||
-    !FIXED_ANSWERS.includes(event.changeScope));
+    event.changeScope === ChangeScope.TimesAndAnswers);
 
 // Nothing to match a meeting to: invited and yet to choose, or none of their times fitted.
 export const needsTimes = ({ meeting, status }: GuestBooking) =>

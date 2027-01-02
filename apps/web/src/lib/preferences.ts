@@ -13,7 +13,7 @@ const knownOr = <Value extends string>(
 ): Value =>
   Object.values(options).find((option) => option === value) ?? fallback;
 
-// A session from before there were preferences lacks them.
+// The defaults stand in while nobody is signed in, and for any value not listed.
 export const preferencesOf = (user: Partial<Preferences>): Preferences => ({
   dateFormat: knownOr(
     DateFormat,

@@ -1,4 +1,4 @@
-import type { SavedGuestDraft } from "@bmc/models/guest";
+import type { GuestDraft } from "@bmc/models/guest";
 import {
   act,
   fireEvent,
@@ -88,12 +88,9 @@ const SETTLED = 2500;
 const NEXT_SAVE = 21_000;
 const LONG_AFTER = 60_000;
 
-const draftFixture = (
-  overrides: Partial<SavedGuestDraft> = {}
-): SavedGuestDraft => ({
+const draftFixture = (overrides: Partial<GuestDraft> = {}): GuestDraft => ({
   answers: [{ itemId: studentNumber().id, value: "A0123456X" }],
   name: "Grace Hopper",
-  slotStarts: [],
   teamIds: [],
   times: [TEN_TO_HALF_PAST],
   ...overrides,
@@ -107,7 +104,7 @@ const eventWith = (overrides: Partial<PublicEvent> = {}) =>
     ...overrides,
   });
 
-const answerDraft = (draft: SavedGuestDraft | null, proof = "proof-1") => {
+const answerDraft = (draft: GuestDraft | null, proof = "proof-1") => {
   calls.verifyCode.mockResolvedValue({ draft, hasBooking: false, proof });
 };
 

@@ -303,21 +303,6 @@ describe("verifying a guest's email", () => {
     await expectCodeAwaited(ADA);
   });
 
-  it("says beside the email that its address has booked, when an older server refuses it", async () => {
-    const message = "This email has already booked; use the link we sent to it";
-    calls.verifyCode.mockRejectedValueOnce(refusal("CONFLICT", message));
-    await renderBooking(verifiedEvent);
-    await toCode();
-
-    await verifyCode();
-
-    await expectEmailRefused(message);
-    expectCodeOffered();
-
-    await toCode(ADA);
-    expect(calls.sendCode.mock.lastCall).toEqual([{ slug: SLUG, email: ADA }]);
-  });
-
   it("alerts when the code cannot be sent", async () => {
     calls.sendCode.mockRejectedValueOnce(
       refusal("TOO_MANY_REQUESTS", TOO_MANY)
@@ -352,7 +337,6 @@ describe("verifying a guest's email", () => {
         draft: {
           answers: [],
           name: "Grace",
-          slotStarts: [],
           teamIds: [],
           times: [],
         },

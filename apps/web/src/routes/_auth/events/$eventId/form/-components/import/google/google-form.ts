@@ -14,7 +14,7 @@ import { googleFormSchema } from "./google-schema";
 
 const UNTITLED_QUESTION = "Untitled question";
 
-export type { ImportedForm, SkippedItem } from "@bmc/models/imported-form";
+export type { ImportedForm } from "@bmc/models/imported-form";
 
 type Imported = Pick<ImportedForm, "items" | "skipped">;
 

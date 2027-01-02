@@ -1,7 +1,7 @@
 import type { FormItem, FormItemKind } from "@bmc/models/form-item";
 
 // One item of an event's form: an optional short text question unless told otherwise.
-export const itemFixture = (overrides: Partial<FormItem> = {}): FormItem => ({
+const itemFixture = (overrides: Partial<FormItem> = {}): FormItem => ({
   allowOther: false,
   description: "",
   id: "itm_01jh0000000000000000000001",

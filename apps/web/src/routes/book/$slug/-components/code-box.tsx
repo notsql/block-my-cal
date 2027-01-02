@@ -5,7 +5,6 @@ import { StepHeading } from "@/components/booking/step-heading";
 import { useCodeEntry } from "@/components/form/use-code-entry";
 import type { AuthFailure } from "@/lib/auth-answer";
 import { errorMessage } from "@/lib/error-message";
-import { isRefusal } from "@/lib/is-refusal";
 import { COULD_NOT_CHECK, COULD_NOT_SEND } from "./booking-copy";
 import { ChangeEmailButton } from "./change-email-button";
 import type { EmailCode } from "./use-email-code";
@@ -15,14 +14,12 @@ import type { EmailCode } from "./use-email-code";
 export const CodeBox = ({
   email,
   emailCode,
-  onAlreadyBooked,
   onChangeEmail,
   onVerified,
 }: {
   // Where the code was sent.
   email: string;
   emailCode: EmailCode;
-  onAlreadyBooked: (message: string) => void;
   onChangeEmail: () => void;
   onVerified: () => void;
 }) => {
@@ -61,11 +58,6 @@ export const CodeBox = ({
       return null;
     } catch (failure) {
       const message = errorMessage(failure, COULD_NOT_CHECK);
-
-      if (isRefusal(failure, "CONFLICT")) {
-        onAlreadyBooked(message);
-        return null;
-      }
 
       // Ready for another code.
       form.setFieldValue("code", "");

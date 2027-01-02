@@ -1,5 +1,4 @@
 import type { EventSettings } from "@bmc/models/event";
-import { ChangeScope } from "@bmc/models/event";
 
 import { toZonedClockTime } from "@/lib/zoned-clock-time";
 
@@ -29,7 +28,6 @@ export const eventToSettings = (event: EventDetail): EventSettings => ({
   allowedEmails: event.allowedEmails,
   verifyEmail: event.verifyEmail,
   allowLateChanges: event.allowLateChanges,
-  // The released server leaves it out, and lets guests change both.
-  changeScope: event.changeScope ?? ChangeScope.TimesAndAnswers,
+  changeScope: event.changeScope,
   thankYouMessage: event.thankYouMessage,
 });

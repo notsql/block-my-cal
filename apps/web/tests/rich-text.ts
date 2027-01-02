@@ -27,7 +27,7 @@ export const pressKey = (box: HTMLElement, key: string, modifiers = {}) =>
 export const pressShortcut = (box: HTMLElement, key: string, modifiers = {}) =>
   pressKey(box, key, { [IS_MAC ? "metaKey" : "ctrlKey"]: true, ...modifiers });
 
-export const selectAll = (box: HTMLElement) => {
+const selectAll = (box: HTMLElement) => {
   focus(box);
   pressShortcut(box, "a");
 };
