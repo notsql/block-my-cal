@@ -19,6 +19,7 @@ Keep them short: the result, what the human must do, and any problem. A few sent
 - **Dependencies.** Don't install. Add the version to `catalog:` in `pnpm-workspace.yaml`, reference `"catalog:"`, and tell the human. It must be over a day old.
 - **Database.** Dev is shared. Ask before `pnpm db:migrate`.
 - **Deploys.** CI deploys `main`, each Worker separately, so a change must work with the old version of the others.
+- **CLI over MCP.** Use a service's CLI (`gh`, `neon`, `cf`, `infisical`, `resend`) before its MCP server. Use MCP only when the CLI is missing or can't do the job.
 - **Secrets.** Infisical only. No `.env` files, hardcoded secrets or base URLs.
 - **Generated.** Never hand-edit `routeTree.gen.ts` or `packages/db/src/migrations/`.
 
