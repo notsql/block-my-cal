@@ -1,5 +1,8 @@
 import { useState } from "react";
 
+import { SlideFrom } from "@/components/slide-from";
+import { StepSlide } from "@/components/step-slide";
+
 import { CodeStep } from "./code-step";
 import { EmailStep } from "./email-step";
 import { LoginStep } from "./login-steps";
@@ -8,6 +11,11 @@ import { arrivalMessage } from "./sign-in-errors";
 const STEPS = {
   [LoginStep.Email]: EmailStep,
   [LoginStep.Code]: CodeStep,
+};
+
+const SLIDES = {
+  [LoginStep.Email]: SlideFrom.Start,
+  [LoginStep.Code]: SlideFrom.End,
 };
 
 export const LoginPanel = ({
@@ -33,13 +41,15 @@ export const LoginPanel = ({
   };
 
   return (
-    <Step
-      email={email}
-      formError={formError}
-      onError={setFormError}
-      onStep={goTo}
-      redirect={redirect}
-      takesFocus={moved}
-    />
+    <StepSlide from={moved ? SLIDES[step] : undefined} key={step}>
+      <Step
+        email={email}
+        formError={formError}
+        onError={setFormError}
+        onStep={goTo}
+        redirect={redirect}
+        takesFocus={moved}
+      />
+    </StepSlide>
   );
 };

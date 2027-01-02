@@ -1,5 +1,5 @@
 import type { PointerEvent } from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { useFormat } from "@/components/use-format";
 
@@ -23,23 +23,24 @@ import type { CellHandlers } from "./grid-cell";
 import { GridCell } from "./grid-cell";
 import { daysSwipe } from "./grid-columns";
 import { movedPoint } from "./grid-keys";
+import { pointKey } from "./point-key";
 import type { Range } from "./ranges";
 import { intersectRanges, mergeRanges, removeRange } from "./ranges";
 import { revealCell } from "./reveal-cell";
 import { RowHeading } from "./row-heading";
 import { runTime } from "./run-time";
+import { useDayStrip } from "./use-day-strip";
 import type { Point } from "./use-drag-paint";
 import { useDragPaint } from "./use-drag-paint";
 import { BlockEdge, useResizeBlock } from "./use-resize-block";
 import type { Block } from "./use-selected-block";
 import { useSelectedBlock } from "./use-selected-block";
+import { useTabStop } from "./use-tab-stop";
 import { useTap } from "./use-tap";
 import { useWideTimetable } from "./use-wide-timetable";
 
 const PAINT_ACTIONS = { clear: "clear all day", fill: "mark all day" };
 const PICK_ACTIONS = { clear: "clear", fill: "pick all" };
-
-const pointKey = (point: Point): string => `${point.col}:${point.row}`;
 
 // Paints any time free by default; given `offered`, picks only from those times, where a cell
 // stands for as much of it as is on offer. A mouse or pen drags out a box, while a finger taps a block to select it and drags the handles on its edges.
@@ -71,12 +72,12 @@ export const AvailabilityGrid = ({
   // How much a finger's tap on an unmarked cell marks; left out, the cell alone.
   interviewMinutes?: number;
   label: string;
-  // The days `onNextDays` moves to, to see while sliding there.
+  // The days `onNextDays` moves to, which a phone scrolls on into.
   nextDays?: string[];
   offered?: Range[];
   onChange: (blocks: Range[]) => void;
-  // Moves to the days after or before these, when there are any. On a phone, a swipe past
-  // the last or first day does so.
+  // Moves to the days after or before these, when there are any. On a phone, scrolling on to
+  // them does so.
   onNextDays?: () => void;
   onPreviousDays?: () => void;
   previousDays?: string[];
@@ -87,12 +88,13 @@ export const AvailabilityGrid = ({
 }) => {
   const { formatDayHeading, formatTime } = useFormat();
   const wide = useWideTimetable();
-  const [focused, setFocused] = useState<Point>({ col: 0, row: 0 });
+  const { before, strip } = useDayStrip({ days, nextDays, previousDays });
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const { moveTabStop, tabStop } = useTabStop({ before, days, strip }, buttons);
 
   const spans = useMemo(
-    () => cellSpans({ cell, days, rows, timeZone }),
-    [cell, days, rows, timeZone]
+    () => cellSpans({ cell, days: strip, rows, timeZone }),
+    [cell, strip, rows, timeZone]
   );
   const spanOf = useCallback(
     (point: Point): Range => {
@@ -123,7 +125,7 @@ export const AvailabilityGrid = ({
     spanOf,
   });
   const resize = useResizeBlock({ blocks, onChange: change, spanOf });
-  const tap = useTap(days[0]);
+  const tap = useTap(strip[0]);
   const preview = resize.preview ?? paint.preview;
   const shown =
     offered === undefined
@@ -271,19 +273,19 @@ export const AvailabilityGrid = ({
     return intersectRanges(offered, shownSpan(daySpans));
   };
 
-  // Every day's time in a row that is on offer, so its label can pick or clear them all.
+  // This week's time in a row that is on offer, so its label can pick or clear them all.
   const offeredAcross = (row: number): Range[] => {
     if (offered === undefined) {
       return [];
     }
 
-    return days.flatMap((_day, col) => partsOf({ col, row }));
+    return days.flatMap((_day, index) => partsOf({ col: before + index, row }));
   };
 
   // Only one cell takes Tab; the arrow keys move between the rest.
   const handlers: CellHandlers = {
     onClick: (point, event) => {
-      setFocused(point);
+      moveTabStop(point);
 
       if (!isOffered(point)) {
         return;
@@ -301,7 +303,7 @@ export const AvailabilityGrid = ({
     },
     onKeyDown: (from, event) => {
       const to = movedPoint(event.key, from, {
-        cols: days.length,
+        cols: strip.length,
         rows: rows.length,
       });
 
@@ -310,7 +312,7 @@ export const AvailabilityGrid = ({
       }
 
       event.preventDefault();
-      setFocused(to);
+      moveTabStop(to);
       buttons.current.get(pointKey(to))?.focus();
       revealCell(buttons.current.get(pointKey(to)));
     },
@@ -359,9 +361,10 @@ export const AvailabilityGrid = ({
     <GridCell
       blockTime={blockTimeAt({ col, row })}
       endHandle={handleAt(BlockEdge.End, { col, row })}
-      focusable={focused.col === col && focused.row === row}
+      focusable={tabStop.col === col && tabStop.row === row}
       free={runs[col]?.[row] !== undefined}
       handlers={handlers}
+      isPainting={paint.isPainting({ col, row })}
       joinsAbove={runs[col]?.[row]?.isFirst === false}
       label={`${formatDayHeading(day)}, ${formatTime(start)} to ${formatTime(start + cell)}`}
       lines={lines}

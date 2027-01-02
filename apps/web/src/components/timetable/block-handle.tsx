@@ -1,6 +1,6 @@
 import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
-import type { PointerEvent, TouchEvent } from "react";
+import type { PointerEvent } from "react";
 
 import { BlockEdge } from "./use-resize-block";
 
@@ -23,11 +23,6 @@ const TARGET_AT_LIMIT = {
 const GRIP = {
   [BlockEdge.End]: "left-3.75 -bottom-1.75",
   [BlockEdge.Start]: "right-3.75 -top-1.75",
-};
-
-// A swipe over the grid changes days; one that starts here does not.
-const keepFromSwipe = (event: TouchEvent) => {
-  event.stopPropagation();
 };
 
 // Drags one edge of the selected block. While it does, the grip moves on to the edge's new cell,
@@ -75,7 +70,6 @@ export const BlockHandle = ({
             (atLimit ? TARGET_AT_LIMIT : TARGET)[edge]
           )}
           onPointerDown={handlePointerDown}
-          onTouchStart={keepFromSwipe}
           tabIndex={-1}
           type="button"
           variant="link"

@@ -33,7 +33,8 @@ export const RemoveGuestsDialog = ({
 }: {
   guests: Guest[];
   onOpenChange: (open: boolean) => void;
-  onRemoved?: () => void;
+  // The list is asked for again only once this is done.
+  onRemoved?: () => Promise<void> | void;
   open: boolean;
 }) => {
   const refresh = useRefreshGuests();
@@ -47,10 +48,10 @@ export const RemoveGuestsDialog = ({
             await removeGuest.mutateAsync({ eventId, guestId: id })
         )
       ),
-    onSuccess: () => {
+    onSuccess: async () => {
       onOpenChange(false);
-      onRemoved?.();
       toast.success(`${count} removed`);
+      await onRemoved?.();
     },
     onError: (error) => {
       toast.error(errorMessage(error, "We couldn't remove every guest."));

@@ -8,6 +8,8 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --motion-page: 180ms;
+  --motion-slide: 320ms;
   --background: oklch(1 0 0);
   --foreground: oklch(0.2 0.012 265);
   --ground: oklch(0.9825 0.002 260);
@@ -120,6 +122,8 @@
     6 +
     env(safe-area-inset-bottom, 0px)
   );
+  /* A time being dragged out, before it sets. */
+  --color-painting: color-mix(in oklab, var(--primary) 78%, var(--background));
   --color-grid-line: var(--grid-line);
   --color-selection: var(--selection);
   --color-team-1: var(--team-1);
@@ -201,6 +205,54 @@
       --rte-toolbar-fade-end: 0px;
     }
   }
+}
+
+/* Motion settles into place, and never bounces. */
+@theme {
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* What keeps its place, or glides to a new one, as one page gives way to another. */
+@utility view-transition-app-bar {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: app-bar;
+}
+
+@utility view-transition-tab-line {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: tab-line;
+}
+
+/* A title that grows or shrinks into its place on the next page. Only the title of the page
+   being opened or left has a name, which index.css gives it; the others move with their page. */
+@utility view-transition-title-general {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: var(--title-general, none);
+}
+
+@utility view-transition-title-interviews {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: var(--title-interviews, none);
+}
+
+@utility view-transition-title-booking {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: var(--title-booking, none);
+}
+
+@utility view-transition-title-teams {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: var(--title-teams, none);
+}
+
+@utility view-transition-title-rooms {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: var(--title-rooms, none);
+}
+
+@utility view-transition-title-connectors {
+  /* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+  view-transition-name: var(--title-connectors, none);
 }
 
 /* Circles and pills stay truly round; a squircle would flatten them. */

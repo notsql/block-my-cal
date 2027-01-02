@@ -1,8 +1,10 @@
+import type { SettingsTitle } from "./settings-title-class";
+
 export type SettingsFormPage = "general" | "interviews" | "booking";
 
 export const PAGE_INTROS: Record<
   SettingsFormPage,
-  { description: string; title: string }
+  { description: string; title: SettingsTitle }
 > = {
   general: {
     description: "The event's name, dates and time zone.",

@@ -98,7 +98,7 @@ export const SlotCalendar = ({
       ) : null}
       <CalendarBox>
         {/* Pinned with the day headings from sm up, so paging stays in reach down a long
-            day. A phone swipes for that, and keeps the height for the grid. */}
+            day. A phone scrolls for that, and keeps the height for the grid. */}
         <div className="bg-card sm:sticky sm:top-0 sm:z-30">
           <CalendarToolbar
             className="px-4"

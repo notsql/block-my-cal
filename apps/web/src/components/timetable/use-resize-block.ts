@@ -46,7 +46,14 @@ const followed = (
     return resize;
   }
 
-  return { ...resize, hasMoved, row: rowAt(clientX, clientY) ?? resize.row };
+  const row = rowAt(clientX, clientY) ?? resize.row;
+
+  // The same object, so that moving within a row redraws nothing.
+  if (resize.hasMoved && row === resize.row) {
+    return resize;
+  }
+
+  return { ...resize, hasMoved, row };
 };
 
 // The rows the block now covers, always one at least.

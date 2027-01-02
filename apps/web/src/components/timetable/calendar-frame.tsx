@@ -12,7 +12,7 @@ import { columnWidths, daysOverflow, daysSwipe } from "./grid-columns";
 import { gridHours } from "./grid-hours";
 import { GridScroller } from "./grid-scroller";
 import { TimeLabel } from "./time-label";
-import { useOpeningDay } from "./use-opening-day";
+import { useDayStrip } from "./use-day-strip";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -72,10 +72,10 @@ export const CalendarFrame = ({
   // Where the day headings pin.
   headerTop: string;
   label: string;
-  // The days `onNextDays` moves to, to see while sliding there.
+  // The days `onNextDays` moves to, which a phone scrolls on into.
   nextDays?: string[];
-  // Moves to the days after or before these, when there are any. On a phone, a swipe past
-  // the last or first day does so.
+  // Moves to the days after or before these, when there are any. On a phone, scrolling on to
+  // them does so.
   onNextDays?: () => void;
   onPreviousDays?: () => void;
   // The day a phone scrolls to when the calendar first appears, if it is one of `days`.
@@ -89,7 +89,8 @@ export const CalendarFrame = ({
   timeZone: string;
 }) => {
   const { formatRowTime, timeFormat } = useFormat();
-  const { opensAt, swipeBack } = useOpeningDay(days, opensOn);
+  const { before, strip } = useDayStrip({ days, nextDays, previousDays });
+  const opensAt = days.indexOf(opensOn ?? "");
 
   const [today] = toZonedClockTime(new Date(), timeZone).split("T");
   // Short cells label the hours only; the rest keep their time for screen readers.
@@ -102,25 +103,19 @@ export const CalendarFrame = ({
 
   const endsAt = (rows.at(-1) ?? 0) + cell;
 
-  const showPreviousDays =
-    onPreviousDays === undefined
-      ? undefined
-      : () => {
-          swipeBack();
-          onPreviousDays();
-        };
-
   return (
     <GridScroller
+      before={before}
       dayHeading={pinnedDay}
       dayStates={dayStates}
       days={days}
       headerTop={headerTop}
       nextDays={nextDays}
       onNextDays={onNextDays}
-      onPreviousDays={showPreviousDays}
-      opensAt={opensAt}
+      onPreviousDays={onPreviousDays}
+      opensAt={Math.max(opensAt, 0)}
       previousDays={previousDays}
+      strip={strip}
       widths={widths}
     >
       <table
@@ -137,14 +132,14 @@ export const CalendarFrame = ({
             >
               <span className="sr-only">Time</span>
             </th>
-            {days.map((day, col) => (
+            {strip.map((day, col) => (
               <th
                 aria-current={day === today ? "date" : undefined}
                 className={cn(
                   HEADING_CLASS,
                   COLUMN_RULE,
                   headerTop,
-                  daysOverflow(days) && widths.phoneDay
+                  daysOverflow(strip) && widths.phoneDay
                 )}
                 // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
                 key={col}
@@ -165,7 +160,7 @@ export const CalendarFrame = ({
               It scrolls away, so the pinned headings stay compact. */}
           <tr>
             <td aria-hidden="true" className="h-3 p-0 max-sm:h-2" />
-            {days.map((_day, col) => (
+            {strip.map((_day, col) => (
               <td
                 aria-hidden="true"
                 className="border-l-grid-line max-sm:last:border-r-grid-line border-l p-0 max-sm:last:border-r"
@@ -192,14 +187,14 @@ export const CalendarFrame = ({
                     time: formatRowTime(start),
                   })}
                 </th>
-                {days.map((day, col) => (
+                {strip.map((day, col) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
                   <Fragment key={col}>
                     {renderCell({
                       col,
                       day,
                       lines: {
-                        lastCol: col === days.length - 1,
+                        lastCol: col === strip.length - 1,
                         onHour,
                         pansSideways,
                       },
@@ -213,7 +208,7 @@ export const CalendarFrame = ({
           })}
         </tbody>
         <CalendarFoot
-          days={days}
+          days={strip}
           time={!hourly || endsAt % MINUTES_PER_HOUR === 0 ? endsAt : undefined}
         />
       </table>

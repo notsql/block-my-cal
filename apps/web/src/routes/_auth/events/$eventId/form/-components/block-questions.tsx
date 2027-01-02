@@ -2,6 +2,8 @@ import { Button } from "@bmc/ui/components/button";
 import { cn } from "@bmc/ui/lib/utils";
 import { ListPlusIcon } from "lucide-react";
 
+import { useListMotion } from "@/components/use-list-motion";
+
 import { addButtonId } from "./element-ids";
 import type { FormBlock } from "./form-blocks";
 import { ItemForm } from "./item-form";
@@ -17,6 +19,7 @@ export const BlockQuestions = ({
   builder: Builder;
 }) => {
   const { heading, id, lastId, questions } = block;
+  const list = useListMotion<HTMLUListElement>(questions);
   const addId = addButtonId(id);
 
   const add = () => {
@@ -25,7 +28,7 @@ export const BlockQuestions = ({
 
   return (
     <>
-      <ul className="empty:hidden">
+      <ul className="empty:hidden" ref={list}>
         {questions.map((item) => (
           <QuestionRow
             block={block}

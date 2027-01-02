@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AvailabilityGrid } from "@/components/timetable/availability-grid";
 import type { Range } from "@/components/timetable/ranges";
 
-import { stubPhone } from "../../stub-phone";
 import { touchDown, touchUp } from "../../swipe";
 
 const WED = "2027-01-20";
@@ -27,8 +26,6 @@ const range = (day: string, from: string, to: string): Range => ({
 
 const LATER = range(WED, "12:00", "12:30");
 const TEN_TO_ELEVEN = range(WED, "10:00", "11:00");
-
-const onNextDays = vi.fn();
 
 // Half hours from 09:00 to 12:30, keeping each change as the screens that use it do.
 const Grid = ({
@@ -61,7 +58,6 @@ const Grid = ({
         label="Your availability"
         offered={offered}
         onChange={change}
-        onNextDays={onNextDays}
         rows={[540, 570, 600, 630, 660, 690, 720]}
         timeZone="Asia/Singapore"
       />
@@ -118,8 +114,6 @@ const release = () => {
 describe("AvailabilityGrid by touch", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    onNextDays.mockReset();
   });
 
   it("marks one cell with a tap and selects it, and clears it with another", () => {
@@ -241,23 +235,6 @@ describe("AvailabilityGrid by touch", () => {
     expect(next.getAttribute("aria-pressed")).toBe("false");
     release();
     expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("changes no days when a handle is dragged sideways", () => {
-    stubPhone();
-    renderGrid([TEN_TO_ELEVEN]);
-    tap(cell("10:00 to 10:30"));
-    const handle = screen.getByRole("button", { name: END });
-
-    touchDown(handle);
-    touchUp(handle, -120);
-    expect(onNextDays).not.toHaveBeenCalled();
-
-    // The same swipe on a cell does.
-    const from = cell("09:00 to 09:30");
-    touchDown(from);
-    touchUp(from, -120);
-    expect(onNextDays).toHaveBeenCalledOnce();
   });
 
   it("marks only times on offer", () => {

@@ -10,7 +10,10 @@ export const BlockTime = ({
   time: string;
 }) => (
   // Anchored here, not to the table cell: a positioned cell paints over its own lines.
-  <span aria-hidden="true" className="pointer-events-none relative z-15 block">
+  <span
+    aria-hidden="true"
+    className="animate-in fade-in-0 pointer-events-none relative z-15 block duration-200"
+  >
     <span
       className={cn(
         "text-primary-foreground absolute inset-x-0 top-0 px-0.5 text-left text-xs font-medium tabular-nums",

@@ -7,10 +7,25 @@ import { LoadedPart } from "@/components/loaded-part";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
 import { ResponsiveDialogContent } from "@/components/responsive-dialog-content";
 
+import { SlideFrom } from "@/components/slide-from";
+import { StepSlide } from "@/components/step-slide";
+
 import type { EventDetail } from "./event-detail";
 import { shareContentCode } from "./load-share-content";
 import { ShareView } from "./share-views";
 import { useStatusAction } from "./use-status-action";
+
+// The overview lies before the views it opens.
+const slideFrom = (
+  view: ShareView,
+  leftView: ShareView | null
+): SlideFrom | undefined => {
+  if (view !== ShareView.Overview) {
+    return SlideFrom.End;
+  }
+
+  return leftView === null ? undefined : SlideFrom.Start;
+};
 
 // The booking link and whether it takes bookings, in one place.
 export const ShareDialog = ({ event }: { event: EventDetail }) => {
@@ -55,15 +70,21 @@ export const ShareDialog = ({ event }: { event: EventDetail }) => {
           title="Share"
         >
           {(ShareContent) => (
-            <ShareContent
-              event={event}
-              isOpen={isOpen}
-              leftView={leftView}
-              onBack={goBack}
-              onOpenView={setView}
-              status={status}
-              view={view}
-            />
+            <StepSlide
+              className="grid grid-cols-1 gap-6"
+              from={slideFrom(view, leftView)}
+              key={view}
+            >
+              <ShareContent
+                event={event}
+                isOpen={isOpen}
+                leftView={leftView}
+                onBack={goBack}
+                onOpenView={setView}
+                status={status}
+                view={view}
+              />
+            </StepSlide>
           )}
         </LoadedPart>
       </ResponsiveDialogContent>

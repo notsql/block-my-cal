@@ -23,15 +23,10 @@ import {
 } from "../../column-widths";
 import { stubPhone } from "../../stub-phone";
 import {
-  cancelledSwipe,
   comeToRest,
   fakeSidewaysScroll,
   scrollSideways,
   swipe,
-  swipeCell,
-  swipeWithTwoFingers,
-  touchDown,
-  touchUp,
 } from "../../swipe";
 
 // Asia/Singapore runs 8 hours ahead of UTC all year.
@@ -829,15 +824,19 @@ describe("AvailabilityGrid", () => {
   describe("the row of days above a painting grid on a phone", () => {
     const threeDays = ["2027-01-20", "2027-01-21", "2027-01-22"];
 
-    const gridOf = (days: string[], { onChange = vi.fn() } = {}) => (
+    const gridOf = (
+      days: string[],
+      props: Partial<Parameters<typeof AvailabilityGrid>[0]> = {}
+    ) => (
       <AvailabilityGrid
         blocks={[]}
         cell={30}
         days={days}
         label="Your availability"
-        onChange={onChange}
+        onChange={vi.fn()}
         rows={[540, 570, 600]}
         timeZone="Asia/Singapore"
+        {...props}
       />
     );
     const dayRow = () => screen.getByRole("group", { name: "Days" });
@@ -897,6 +896,24 @@ describe("AvailabilityGrid", () => {
       expect(screen.queryByRole("group", { name: "Days" })).toBeNull();
     });
 
+    it.each([
+      { count: 1, callback: "onPreviousDays" },
+      { count: 2, callback: "onPreviousDays" },
+      { count: 1, callback: "onNextDays" },
+      { count: 2, callback: "onNextDays" },
+    ])(
+      "is kept for $count of them when given $callback",
+      ({ count, callback }) => {
+        render(gridOf(threeDays.slice(0, count), { [callback]: vi.fn() }));
+
+        expect(
+          within(dayRow())
+            .getAllByRole("button")
+            .map((button) => button.getAttribute("aria-current"))
+        ).toEqual(Array.from({ length: count }, () => "true"));
+      }
+    );
+
     it("leaves the marked time alone when a day is pressed", () => {
       const onChange = vi.fn();
       render(gridOf(threeDays, { onChange }));
@@ -910,236 +927,6 @@ describe("AvailabilityGrid", () => {
     });
   });
 
-  describe("swiping the grid to other days on a phone", () => {
-    const threeDays = ["2027-01-20", "2027-01-21", "2027-01-22"];
-    const LEFT = -120;
-    const RIGHT = 120;
-
-    const gridOf = (
-      props: Partial<Parameters<typeof AvailabilityGrid>[0]> = {}
-    ) => (
-      <AvailabilityGrid
-        blocks={[]}
-        cell={30}
-        days={threeDays}
-        label="Your availability"
-        onChange={vi.fn()}
-        rows={[540, 570, 600]}
-        timeZone="Asia/Singapore"
-        {...props}
-      />
-    );
-    const renderSwipeable = () => {
-      const calls = {
-        onChange: vi.fn(),
-        onNextDays: vi.fn(),
-        onPreviousDays: vi.fn(),
-      };
-      render(gridOf(calls));
-
-      return calls;
-    };
-    const dayRow = () => screen.getByRole("group", { name: "Days" });
-    const firstCell = () => cell("Wed 20/01, 09:00 to 09:30");
-
-    // jsdom has no layout. This makes everything 700px wide in a 300px window, `left` along.
-    const scrolledTo = (left: number) => {
-      vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(700);
-      vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
-      vi.spyOn(Element.prototype, "scrollLeft", "get").mockReturnValue(left);
-    };
-
-    beforeEach(() => {
-      stubPhone();
-    });
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-    });
-
-    it("takes 50px sideways on the grid as a swipe, but not 49px", () => {
-      const calls = renderSwipeable();
-
-      swipe(firstCell(), -49);
-      expect(calls.onNextDays).not.toHaveBeenCalled();
-
-      swipe(firstCell(), -50);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-    });
-
-    // Each ends with a real swipe, which must be the only one that counts.
-    it.each([
-      {
-        touch: "a mostly vertical move",
-        make: (touched: Element) => {
-          swipe(touched, -80, 100);
-        },
-      },
-      {
-        touch: "a move as vertical as it is sideways",
-        make: (touched: Element) => {
-          swipe(touched, -80, -80);
-        },
-      },
-      {
-        touch: "a two-finger touch",
-        make: (touched: Element) => {
-          swipeWithTwoFingers(touched, LEFT);
-        },
-      },
-      {
-        touch: "a cancelled touch",
-        make: (touched: Element) => {
-          cancelledSwipe(touched, LEFT);
-        },
-      },
-    ])("ignores $touch on the grid", ({ make }) => {
-      const calls = renderSwipeable();
-
-      make(firstCell());
-      expect(calls.onNextDays).not.toHaveBeenCalled();
-      expect(calls.onPreviousDays).not.toHaveBeenCalled();
-
-      swipe(firstCell(), LEFT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-    });
-
-    it("does nothing when swiped towards days that aren't there", () => {
-      const onNextDays = vi.fn();
-      const onChange = vi.fn();
-      render(gridOf({ onChange, onNextDays }));
-
-      swipeCell(firstCell(), RIGHT);
-      expect(onNextDays).not.toHaveBeenCalled();
-      expect(onChange).not.toHaveBeenCalled();
-
-      swipe(firstCell(), LEFT);
-      expect(onNextDays).toHaveBeenCalledOnce();
-    });
-
-    it("changes days from the grid either way when every day fits", () => {
-      const calls = renderSwipeable();
-      const touched = cell("Wed 20/01, 09:00 to 09:30");
-
-      swipeCell(touched, LEFT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-      expect(calls.onPreviousDays).not.toHaveBeenCalled();
-
-      swipeCell(touched, RIGHT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-      expect(calls.onPreviousDays).toHaveBeenCalledOnce();
-      expect(calls.onChange).not.toHaveBeenCalled();
-    });
-
-    it("scrolls the grid on from its first days, and swipes back past them", () => {
-      const calls = renderSwipeable();
-      const touched = cell("Wed 20/01, 09:00 to 09:30");
-      scrolledTo(0);
-
-      swipeCell(touched, LEFT);
-      expect(calls.onNextDays).not.toHaveBeenCalled();
-
-      swipeCell(touched, RIGHT);
-      expect(calls.onPreviousDays).toHaveBeenCalledOnce();
-    });
-
-    it("scrolls the grid back from its last days, and swipes on past them", () => {
-      const calls = renderSwipeable();
-      const touched = cell("Fri 22/01, 09:00 to 09:30");
-      scrolledTo(400);
-
-      swipeCell(touched, RIGHT);
-      expect(calls.onPreviousDays).not.toHaveBeenCalled();
-
-      swipeCell(touched, LEFT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-    });
-
-    it("stays on these days when a swipe only just reaches the last of them", () => {
-      const calls = renderSwipeable();
-      const touched = cell("Thu 21/01, 09:00 to 09:30");
-      scrolledTo(200);
-
-      swipeCell(touched, LEFT, () => {
-        scrolledTo(400);
-      });
-      expect(calls.onNextDays).not.toHaveBeenCalled();
-
-      swipeCell(touched, LEFT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-    });
-
-    it("neither paints nor changes days when a finger is dragged down the grid", () => {
-      const calls = renderSwipeable();
-      const from = cell("Wed 20/01, 09:00 to 09:30");
-      const to = cell("Wed 20/01, 10:00 to 10:30");
-      Object.defineProperty(document, "elementFromPoint", {
-        configurable: true,
-        value: () => to,
-      });
-
-      fireEvent.pointerDown(from, { button: 0, pointerType: "touch" });
-      touchDown(from);
-      const lifted = { clientX: -60, clientY: 90, pointerType: "touch" };
-      fireEvent.pointerMove(from, lifted);
-      fireEvent.pointerUp(from, lifted);
-      touchUp(from, -60, 90);
-
-      expect(calls.onChange).not.toHaveBeenCalled();
-      expect(calls.onNextDays).not.toHaveBeenCalled();
-      expect(calls.onPreviousDays).not.toHaveBeenCalled();
-
-      swipeCell(from, LEFT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-    });
-
-    it.each([
-      { count: 1, callback: "onPreviousDays" },
-      { count: 2, callback: "onPreviousDays" },
-      { count: 1, callback: "onNextDays" },
-      { count: 2, callback: "onNextDays" },
-    ])(
-      "keeps the row of days for $count of them when given $callback",
-      ({ count, callback }) => {
-        render(
-          gridOf({ days: threeDays.slice(0, count), [callback]: vi.fn() })
-        );
-
-        expect(
-          within(dayRow())
-            .getAllByRole("button")
-            .map((button) => button.getAttribute("aria-current"))
-        ).toEqual(Array.from({ length: count }, () => "true"));
-      }
-    );
-
-    it("shows two days at a time and changes days with a swipe when picking too", () => {
-      const calls = {
-        onChange: vi.fn(),
-        onNextDays: vi.fn(),
-        onPreviousDays: vi.fn(),
-      };
-      render(
-        gridOf({ ...calls, offered: [range("2027-01-20", "09:00", "10:30")] })
-      );
-      expect(
-        within(dayRow())
-          .getAllByRole("button")
-          .map((button) => button.getAttribute("aria-current"))
-      ).toEqual(["true", "true", null]);
-
-      swipeCell(firstCell(), LEFT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-      expect(calls.onPreviousDays).not.toHaveBeenCalled();
-
-      swipeCell(firstCell(), RIGHT);
-      expect(calls.onNextDays).toHaveBeenCalledOnce();
-      expect(calls.onPreviousDays).toHaveBeenCalledOnce();
-      expect(calls.onChange).not.toHaveBeenCalled();
-    });
-  });
-
   describe("sliding the row of days to another week on a phone", () => {
     const WIDTH = 390;
     // Longer than any pause that could still count as part of one scroll.
@@ -1149,7 +936,6 @@ describe("AvailabilityGrid", () => {
     const nextDays = ["2027-01-27", "2027-01-28", "2027-01-29"];
 
     let layout: ReturnType<typeof fakeSidewaysScroll>;
-    const scrollEnd = Object.getOwnPropertyDescriptor(window, "onscrollend");
 
     const renderRow = ({
       next = true,
@@ -1190,34 +976,17 @@ describe("AvailabilityGrid", () => {
         vi.advanceTimersByTime(ms);
       });
     };
-    const setScrollEndSupport = (supported: boolean) => {
-      Reflect.deleteProperty(window, "onscrollend");
-
-      if (supported) {
-        Object.defineProperty(window, "onscrollend", {
-          configurable: true,
-          value: null,
-          writable: true,
-        });
-      }
-    };
 
     beforeEach(() => {
       stubPhone();
       vi.useFakeTimers();
       layout = fakeSidewaysScroll(WIDTH);
-      setScrollEndSupport(true);
     });
 
     afterEach(() => {
       vi.unstubAllGlobals();
       vi.useRealTimers();
       layout.restore();
-      Reflect.deleteProperty(window, "onscrollend");
-
-      if (scrollEnd !== undefined) {
-        Object.defineProperty(window, "onscrollend", scrollEnd);
-      }
     });
 
     it("lays the weeks either side around this one, for sight only", () => {
@@ -1350,7 +1119,7 @@ describe("AvailabilityGrid", () => {
     });
 
     it("takes a pause in scrolling as rest where the browser has no scrollend", () => {
-      setScrollEndSupport(false);
+      layout.setScrollEndSupport(false);
       const calls = renderRow();
 
       for (const left of [450, 550, 650, 750, 780]) {

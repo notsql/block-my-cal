@@ -5,7 +5,7 @@ import { Wordmark } from "@/components/wordmark";
 
 // `children` is the account menu, or its outline.
 export const AppHeader = ({ children }: { children: ReactNode }) => (
-  <header className="bg-background border-b">
+  <header className="bg-background view-transition-app-bar border-b">
     <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-5 sm:px-8">
       <Link to="/events">
         <Wordmark />

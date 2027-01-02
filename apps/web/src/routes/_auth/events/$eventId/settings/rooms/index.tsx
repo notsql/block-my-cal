@@ -5,6 +5,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { loadEarly } from "@/lib/load-early";
 import { orpc } from "@/utils/orpc";
 
+import { SettingsLoading } from "../-components/settings-loading";
+import { roomsDescription } from "./-components/rooms-description";
 import { RoomsSection } from "./-components/rooms-section";
 
 const RoomsPage = () => {
@@ -12,8 +14,18 @@ const RoomsPage = () => {
   const event = useQuery(orpc.event.get.queryOptions({ input: { eventId } }));
   const rooms = useQuery(orpc.room.list.queryOptions({ input: { eventId } }));
 
-  if (event.data === undefined || rooms.data === undefined) {
+  if (event.data === undefined) {
     return <Skeleton className="h-64 md:m-8" />;
+  }
+
+  if (rooms.data === undefined) {
+    return (
+      <SettingsLoading
+        description={roomsDescription(event.data.requireRoom)}
+        eventId={eventId}
+        title="Rooms"
+      />
+    );
   }
 
   return (

@@ -3,7 +3,7 @@ import { cn } from "@bmc/ui/lib/utils";
 export interface CellLines {
   lastCol: boolean;
   onHour: boolean;
-  // On a phone, a sideways swipe scrolls the days, which come to rest on these cells.
+  // On a phone, the days scroll sideways and come to rest on these cells.
   pansSideways: boolean;
 }
 

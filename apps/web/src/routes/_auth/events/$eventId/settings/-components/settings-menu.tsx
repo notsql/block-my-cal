@@ -10,10 +10,12 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 
 import type { EventDetail } from "../../-components/event-detail";
+import type { SettingsTitle } from "./settings-title-class";
+import { SETTINGS_TITLE_CLASS } from "./settings-title-class";
 
 interface SettingsPage {
   description: string;
-  title: string;
+  title: SettingsTitle;
   to:
     | "/events/$eventId/settings/general"
     | "/events/$eventId/settings/interviews"
@@ -89,7 +91,9 @@ export const SettingsMenu = ({ event }: { event: EventDetail }) => {
               render={<Link params={{ eventId: event.id }} to={page.to} />}
             >
               <ItemContent>
-                <ItemTitle>{page.title}</ItemTitle>
+                <ItemTitle className={SETTINGS_TITLE_CLASS[page.title]}>
+                  {page.title}
+                </ItemTitle>
                 <ItemDescription>{page.description}</ItemDescription>
               </ItemContent>
               <ItemActions>

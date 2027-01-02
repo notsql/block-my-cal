@@ -9,12 +9,15 @@ import {
   markingRows,
 } from "@/components/timetable/grid-geometry";
 import { useDayPages } from "@/components/timetable/use-day-pages";
+import { useDayStrip } from "@/components/timetable/use-day-strip";
+import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
 import { useFormat } from "@/components/use-format";
 import { toZonedClockTime } from "@/lib/zoned-clock-time";
 import { orpc } from "@/utils/orpc";
 
 import type { EventDetail } from "../../-components/event-detail";
 import { AvailabilityFailed } from "./availability-failed";
+import { AvailabilityKey } from "./availability-key";
 import { AvailabilityLegend } from "./availability-legend";
 import { AvailabilityLoading } from "./availability-loading";
 import { compareAvailability } from "./compare-availability";
@@ -24,6 +27,7 @@ import { HoursBar } from "./hours-bar";
 import { hoursNote } from "./hours-note";
 import { HoursSwitch } from "./hours-switch";
 import { HoveredSlotProvider } from "./hovered-slot-provider";
+import { createTappedSlot } from "./tapped-slot";
 
 // Everyone's saved times together on one calendar, to look at only.
 export const EveryoneAvailability = ({
@@ -34,10 +38,15 @@ export const EveryoneAvailability = ({
   people: ComparisonPerson[];
 }) => {
   const format = useFormat();
+  const wide = useWideTimetable();
   const [allHours, setAllHours] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   // The person under the mouse in the legend, whose times alone are on show.
   const [previewId, setPreviewId] = useState<string | null>(null);
+  // Shades fade as the people compared change, but not as the days do: the cells stay and take
+  // on other days, so a fade would show the old ones over the new.
+  const [fading, setFading] = useState(false);
+  const [tappedSlot] = useState(createTappedSlot);
   const today = toZonedClockTime(new Date(), event.timeZone).slice(0, 10);
   const {
     days,
@@ -48,6 +57,7 @@ export const EveryoneAvailability = ({
     showNext,
     showPrevious,
   } = useDayPages({ ...event, opensOn: today });
+  const { strip } = useDayStrip({ days, nextDays, previousDays });
   const saved = useQueries({
     queries: people.map(({ id }) => ({
       ...orpc.availabilityBlock.list.queryOptions({
@@ -82,16 +92,37 @@ export const EveryoneAvailability = ({
   const byDay = loaded
     ? cellSpans({
         cell: CELL_MINUTES,
-        days,
+        days: strip,
         rows,
         timeZone: event.timeZone,
       }).map((spans) => compareAvailability(blocks, spans, shown))
     : [];
 
+  const changePreview = (id: string | null) => {
+    setFading(true);
+    setPreviewId(id);
+  };
   const changeChecked = (id: string, isChecked: boolean) => {
+    setFading(true);
     setHiddenIds((ids) =>
       isChecked ? ids.filter((hidden) => hidden !== id) : [...ids, id]
     );
+  };
+
+  const changeAllHours = (isOn: boolean) => {
+    setFading(false);
+    tappedSlot.clear();
+    setAllHours(isOn);
+  };
+  const moveToNext = () => {
+    setFading(false);
+    tappedSlot.clear();
+    showNext();
+  };
+  const moveToPrevious = () => {
+    setFading(false);
+    tappedSlot.clear();
+    showPrevious();
   };
 
   const retry = () => {
@@ -104,14 +135,44 @@ export const EveryoneAvailability = ({
     return <AvailabilityFailed onRetry={retry} />;
   }
 
+  const hoursSwitch = (
+    <HoursSwitch checked={allHours} onCheckedChange={changeAllHours} />
+  );
+  const legend = (
+    <AvailabilityLegend
+      blocks={blocks}
+      byDay={byDay}
+      checked={checked}
+      // Room for a focus ring, which scrolling would cut off. A phone has two rows at most.
+      className="-m-1 max-h-20 p-1 sm:max-h-24"
+      onCheckedChange={changeChecked}
+      onPreviewChange={changePreview}
+      people={people}
+      previewId={previewId}
+    />
+  );
+
   return (
-    <div className="flex flex-1 flex-col">
-      <HoveredSlotProvider>
+    <div
+      className="flex flex-1 flex-col"
+      data-fading={fading ? true : undefined}
+    >
+      <HoveredSlotProvider rows={rows} strip={strip} tappedSlot={tappedSlot}>
         <CalendarPanel
           footer={
             <HoursBar
               leading={
-                <HoursSwitch checked={allHours} onCheckedChange={setAllHours} />
+                wide ? (
+                  hoursSwitch
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {loaded ? legend : null}
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      {hoursSwitch}
+                      {loaded ? <AvailabilityKey /> : null}
+                    </div>
+                  </div>
+                )
               }
               note={hoursNote(event, format)}
             />
@@ -124,19 +185,14 @@ export const EveryoneAvailability = ({
                 days={days}
                 hasNext={hasNext}
                 hasPrevious={hasPrevious}
-                onNext={showNext}
-                onPrevious={showPrevious}
+                onNext={moveToNext}
+                onPrevious={moveToPrevious}
               />
-              {loaded ? (
-                <AvailabilityLegend
-                  blocks={blocks}
-                  byDay={byDay}
-                  checked={checked}
-                  onCheckedChange={changeChecked}
-                  onPreviewChange={setPreviewId}
-                  people={people}
-                  previewId={previewId}
-                />
+              {wide && loaded ? (
+                <div className="flex shrink-0 flex-col gap-2 border-b px-6 pt-2 pb-3">
+                  {legend}
+                  <AvailabilityKey />
+                </div>
               ) : null}
             </>
           }
@@ -147,13 +203,14 @@ export const EveryoneAvailability = ({
               cell={CELL_MINUTES}
               days={days}
               nextDays={nextDays}
-              onNextDays={hasNext ? showNext : undefined}
-              onPreviousDays={hasPrevious ? showPrevious : undefined}
+              onNextDays={hasNext ? moveToNext : undefined}
+              onPreviousDays={hasPrevious ? moveToPrevious : undefined}
               opensOn={today}
               people={people}
               previousDays={previousDays}
               rows={rows}
               shown={shown}
+              tappedSlot={tappedSlot}
               timeZone={event.timeZone}
             />
           ) : (

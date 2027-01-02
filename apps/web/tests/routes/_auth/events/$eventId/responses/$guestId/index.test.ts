@@ -1,5 +1,6 @@
 import type { GuestAnswer } from "@bmc/models/form-item";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Guest } from "@/routes/_auth/events/$eventId/-components/schedule/guest-types";
@@ -48,6 +49,8 @@ vi.mock(
 const RESPONSES = `/events/${EVENT_ID}/responses`;
 const NOT_FOUND = /find|found|removed|deleted/iu;
 const ZONE = /Singapore/u;
+const ANY_ACTIONS = /actions/iu;
+const MEETING = "Sat 09/01 10:00–10:30";
 
 // 09:00 to 10:10 on Saturday 9 January in Singapore, then 07:30 to 08:15 on Sunday, which starts
 // on Saturday in UTC.
@@ -146,7 +149,7 @@ const openGuest = async ({
     form.map((item) => ({ ...item, answerCount: 0 }))
   );
 
-  await openRoute({
+  const { router } = await openRoute({
     address: `${RESPONSES}/${guestId}${view}`,
     blank: ["/events/$eventId/responses"],
     id: "/_auth/events/$eventId/responses/$guestId/",
@@ -154,6 +157,25 @@ const openGuest = async ({
     queryClient,
     route: Route,
   });
+
+  return { href: () => router.state.location.href };
+};
+
+const openMenu = async (name: string) => {
+  // Questions have arrived too by then, so every item there will be is there.
+  await section("Answers");
+  fireEvent.click(await screen.findByRole("button", { name }));
+
+  return await screen.findByRole("menu");
+};
+
+const confirmRemoval = async () => {
+  const menu = await openMenu("Guest actions, Grace Hopper");
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "Remove guest" }));
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Remove 1 guest?",
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Remove guest" }));
 };
 
 const section = async (name: "Answers" | "Times") =>
@@ -500,6 +522,105 @@ describe("a guest's response", () => {
     });
   });
 
+  describe("actions", () => {
+    const shared = meetingFixture({
+      guests: [grace, ada].map(({ email, id, name }) => ({
+        acceptedAt: null,
+        email,
+        id,
+        name,
+      })),
+    });
+
+    it.each([
+      [
+        "a guest who is waiting",
+        "Guest actions, Grace Hopper",
+        { guests: [grace] },
+        ["Schedule guest", "Remove guest"],
+      ],
+      [
+        "a guest who has not submitted",
+        "Guest actions, Grace Hopper",
+        {
+          guests: [{ ...grace, status: "invited" as const, submittedAt: null }],
+        },
+        ["Remove guest"],
+      ],
+      [
+        "a guest with a meeting",
+        `Meeting actions, ${MEETING}`,
+        { guests: [metGrace], meetings: [graceMeeting] },
+        ["Find a new panel", "Release Grace Hopper", "Cancel meeting"],
+      ],
+      [
+        "a guest who shares a meeting",
+        `Meeting actions, ${MEETING}`,
+        {
+          guests: [metGrace, { ...ada, meetingId: shared.id }],
+          meetings: [shared],
+        },
+        [
+          "View Ada Lovelace's answers",
+          "Find a new panel",
+          "Release Grace Hopper",
+          "Release Ada Lovelace",
+          "Cancel meeting",
+        ],
+      ],
+    ])(
+      "are those of the list for %s, without their own answers",
+      async (_case, name, page, items) => {
+        await openGuest(page);
+
+        const menu = await openMenu(name);
+
+        expect(
+          within(menu)
+            .getAllByRole("menuitem")
+            .map(({ textContent }) => textContent)
+        ).toEqual(items);
+      }
+    );
+
+    it("lead back to the view it was opened from once the guest is removed", async () => {
+      const { href } = await openGuest({
+        guests: [grace, alan],
+        view: "?view=calendar",
+      });
+      api("guest.remove").mockImplementation(() => {
+        api("guest.list").mockResolvedValue([alan]);
+
+        return Promise.resolve();
+      });
+
+      await confirmRemoval();
+
+      await waitFor(() => {
+        expect(href()).toBe(`${RESPONSES}?view=calendar`);
+      });
+      expect(api("guest.remove").mock.calls).toEqual([
+        [{ eventId: EVENT_ID, guestId: grace.id }],
+      ]);
+    });
+
+    it("stay on the guest when they could not be removed", async () => {
+      vi.mocked(toast.error).mockClear();
+      api("guest.remove").mockRejectedValue(
+        refusal("INTERNAL_SERVER_ERROR", "[guest] Down")
+      );
+      const { href } = await openGuest();
+
+      await confirmRemoval();
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalled();
+      });
+      expect(href()).toBe(`${RESPONSES}/${grace.id}`);
+      screen.getByText("grace@example.com");
+    });
+  });
+
   it("opens for a host, from their own meetings", async () => {
     const meeting = meetingFixture();
     api("guest.answers").mockResolvedValue([
@@ -514,6 +635,8 @@ describe("a guest's response", () => {
     const times = await section("Times");
     expect(times.textContent).toContain("Hedy Lamarr");
     await screen.findByText("A0123456X");
+    // A host's menu only ever led here.
+    expect(screen.queryByRole("button", { name: ANY_ACTIONS })).toBeNull();
   });
 
   it("says when there is no such guest, with the way back", async () => {

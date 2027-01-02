@@ -12,6 +12,7 @@ import { useCallback } from "react";
 import { DrivePicker } from "@/components/drive-picker/drive-picker";
 import { LoadedPart } from "@/components/loaded-part";
 import { MODAL_WIDTH } from "@/components/modal-width";
+import { SmoothHeight } from "@/components/smooth-height";
 import { orpc } from "@/utils/orpc";
 
 import { useGoogleImport } from "./google/use-google-import";
@@ -71,19 +72,21 @@ export const ImportDialog = ({
     <Dialog onOpenChange={closeUnlessAdding} open>
       {/* A long form's preview needs scrolling. */}
       <DialogContent className={cn("max-h-dvh overflow-y-auto", MODAL_WIDTH)}>
-        <DialogHeader>
-          <DialogTitle>Import questions</DialogTitle>
-        </DialogHeader>
-        <LoadedPart code={importContentCode} skeletonClass="h-80 w-full">
-          {(ImportContent) => (
-            <ImportContent
-              eventId={eventId}
-              google={google}
-              onClose={close}
-              source={source}
-            />
-          )}
-        </LoadedPart>
+        <SmoothHeight className="grid grid-cols-1 gap-6">
+          <DialogHeader>
+            <DialogTitle>Import questions</DialogTitle>
+          </DialogHeader>
+          <LoadedPart code={importContentCode} skeletonClass="h-80 w-full">
+            {(ImportContent) => (
+              <ImportContent
+                eventId={eventId}
+                google={google}
+                onClose={close}
+                source={source}
+              />
+            )}
+          </LoadedPart>
+        </SmoothHeight>
       </DialogContent>
     </Dialog>
   );

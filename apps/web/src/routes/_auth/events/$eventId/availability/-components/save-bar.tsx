@@ -29,7 +29,7 @@ export const SaveBar = ({
   return (
     <HoursBar leading={leading} note={note}>
       {wide && hasChanges ? (
-        <p className="text-muted-foreground shrink-0 text-sm">
+        <p className="text-muted-foreground animate-in fade-in-0 shrink-0 text-sm duration-200">
           Unsaved changes
         </p>
       ) : null}

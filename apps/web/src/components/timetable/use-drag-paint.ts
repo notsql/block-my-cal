@@ -18,6 +18,13 @@ interface Drag {
 
 export type SpanOf = (point: Point) => Range;
 
+const isBetween = (at: number, one: number, other: number): boolean =>
+  at >= Math.min(one, other) && at <= Math.max(one, other);
+
+const isInBox = ({ anchor, current }: Drag, { col, row }: Point): boolean =>
+  isBetween(col, anchor.col, current.col) &&
+  isBetween(row, anchor.row, current.row);
+
 // Each day in the box gets one unbroken span, from its top cell to its bottom one.
 const paint = (blocks: Range[], drag: Drag, spanOf: SpanOf): Range[] => {
   const top = Math.min(drag.anchor.row, drag.current.row);
@@ -126,8 +133,13 @@ export const useDragPaint = ({
     );
   };
 
+  // Whether a cell is in the box being filled, which sets once the drag ends.
+  const isPainting = (point: Point): boolean =>
+    drag?.fill === true && isInBox(drag, point);
+
   return {
     extend,
+    isPainting,
     preview: drag === null ? blocks : paint(blocks, drag, spanOf),
     start,
     toggle,

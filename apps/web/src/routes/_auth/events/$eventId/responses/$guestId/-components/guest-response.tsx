@@ -1,3 +1,5 @@
+import { MemberRole } from "@bmc/models/event-member";
+
 import type { EventDetail } from "../../../-components/event-detail";
 import type { Team } from "../../../-components/people-types";
 import { guestLabel } from "../../../-components/schedule/guest-label";
@@ -6,6 +8,7 @@ import { ScheduleNote } from "../../../-components/schedule/schedule-note";
 import type { ScheduleRow } from "../../../-components/schedule/schedule-rows";
 import { useAsksQuestions } from "../../../-components/schedule/use-asks-questions";
 import { AnswersList } from "./answers-list";
+import { GuestResponseMenu } from "./guest-response-menu";
 import { GuestTimes } from "./guest-times";
 import { ResponseSection } from "./response-section";
 
@@ -47,8 +50,18 @@ export const GuestResponse = ({
             </p>
           )}
         </div>
-        <span className="flex h-8 items-center">
+        <span className="flex h-8 items-center gap-1">
           <GuestStatusBadge status={guest.status} />
+          {event.role === MemberRole.Organiser ? (
+            <span className="-mr-2 flex">
+              {/* Keyed, so a dialog left open never turns to the next guest. */}
+              <GuestResponseMenu
+                key={guest.id}
+                row={row}
+                timeZone={event.timeZone}
+              />
+            </span>
+          ) : null}
         </span>
       </div>
       <ResponseSection

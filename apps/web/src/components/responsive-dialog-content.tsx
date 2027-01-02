@@ -10,6 +10,7 @@ import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { MODAL_WIDTH } from "@/components/modal-width";
+import { SmoothHeight } from "@/components/smooth-height";
 import { useWideTimetable } from "@/components/timetable/use-wide-timetable";
 
 // What a ResponsiveDialog holds, scrolling when it is taller than the screen.
@@ -23,16 +24,20 @@ export const ResponsiveDialogContent = ({
   if (wide) {
     return (
       <DialogContent className={cn("max-h-dvh overflow-y-auto", MODAL_WIDTH)}>
-        {children}
+        <SmoothHeight className="grid grid-cols-1 gap-6">
+          {children}
+        </SmoothHeight>
       </DialogContent>
     );
   }
 
   return (
     <DrawerContent>
-      <DrawerSwipeHandle />
+      <DrawerSwipeHandle className="group-data-[swipe-axis=y]/drawer-popup:after:h-1 group-data-[swipe-axis=y]/drawer-popup:after:w-10" />
       <div className="pb-sheet-bottom relative grid min-h-0 grid-cols-1 gap-6 overflow-y-auto overscroll-contain px-6 pt-5">
-        {children}
+        <SmoothHeight className="grid grid-cols-1 gap-6">
+          {children}
+        </SmoothHeight>
         <DrawerClose
           render={
             <Button

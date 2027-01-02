@@ -12,7 +12,7 @@ export const EventBarFrame = ({
   name: ReactNode;
   tabs: ReactNode;
 }) => (
-  <header className="bg-background sticky top-0 z-30 border-b">
+  <header className="bg-background view-transition-app-bar sticky top-0 z-30 border-b">
     <div className="flex w-full flex-wrap items-center gap-x-2 px-3 sm:px-4">
       <div className="flex h-14 min-w-0 flex-1 items-center gap-2">
         {back}

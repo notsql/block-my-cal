@@ -1,3 +1,6 @@
+import { SlideFrom } from "@/components/slide-from";
+import { StepSlide } from "@/components/step-slide";
+
 import { ImportPreview } from "../import-preview";
 import { ReadingForm } from "../reading-form";
 import { Working } from "../working";
@@ -43,12 +46,14 @@ export const ImportQuestions = ({
   }
 
   return (
-    <ImportPreview
-      eventId={eventId}
-      form={read.data}
-      onAdded={onClose}
-      onCancel={onClose}
-      onChooseAnother={chooseAnother}
-    />
+    <StepSlide from={SlideFrom.End}>
+      <ImportPreview
+        eventId={eventId}
+        form={read.data}
+        onAdded={onClose}
+        onCancel={onClose}
+        onChooseAnother={chooseAnother}
+      />
+    </StepSlide>
   );
 };

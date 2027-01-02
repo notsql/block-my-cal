@@ -31,11 +31,14 @@ export const MeetingActionsMenu = ({
   meeting,
   name,
   onSelect,
+  openGuestId,
 }: {
   meeting: Meeting;
   name: string;
   // Starts selecting with the row's guest; only the phone's list has it.
   onSelect?: () => void;
+  // The guest whose page the menu is on, if any.
+  openGuestId?: string;
 }) => {
   const reassign = useReassignMeeting(meeting);
   const asksQuestions = useAsksQuestions(meeting.eventId);
@@ -87,6 +90,7 @@ export const MeetingActionsMenu = ({
               <ViewAnswersItems
                 eventId={meeting.eventId}
                 guests={meeting.guests}
+                openGuestId={openGuestId}
               />
             ) : null}
             <DropdownMenuItem

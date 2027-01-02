@@ -26,6 +26,7 @@ export const GridCell = ({
   focusable,
   free,
   handlers,
+  isPainting = false,
   joinsAbove = false,
   label,
   lines,
@@ -42,6 +43,8 @@ export const GridCell = ({
   focusable: boolean;
   free: boolean;
   handlers: CellHandlers;
+  // Being dragged out: a paler fill, which sets to solid once let go.
+  isPainting?: boolean;
   // Part of the same block as the cell above, so there is no line between them.
   joinsAbove?: boolean;
   label: string;
@@ -74,7 +77,10 @@ export const GridCell = ({
         cellLinesClass(lines),
         "p-0",
         // One solid block, whatever cells it covers.
-        (blockTime || joinsAbove) && "border-t-primary bg-primary"
+        (blockTime || joinsAbove) &&
+          (isPainting
+            ? "border-t-painting bg-painting"
+            : "border-t-primary bg-primary transition-colors duration-300")
       )}
     >
       {blockTime}
@@ -84,6 +90,9 @@ export const GridCell = ({
         aria-label={label}
         className={cn(
           "aria-pressed:bg-primary aria-pressed:hover:bg-primary aria-disabled:bg-foreground/10 aria-disabled:hover:bg-foreground/10 h-grid-cell flex w-full min-w-0 touch-manipulation rounded-none px-0 transition-none focus-visible:relative focus-visible:z-10 aria-disabled:cursor-not-allowed",
+          free && !isPainting && "transition-colors duration-300",
+          isPainting &&
+            "aria-pressed:bg-painting aria-pressed:hover:bg-painting",
           // The margins keep a focused cell clear of the pinned headings and the save bar.
           lines.pansSideways && "max-sm:scroll-mt-48 max-sm:scroll-mb-20",
           tint

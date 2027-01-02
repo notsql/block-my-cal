@@ -1,3 +1,5 @@
+import { cn } from "@bmc/ui/lib/utils";
+
 const MAX_LABELLED = 4;
 
 const COLUMNS: Record<number, string> = {
@@ -37,12 +39,15 @@ export const BookingSteps = ({
         >
           <span
             aria-hidden="true"
-            className={
-              index <= current
-                ? "bg-foreground h-1 rounded-full"
-                : "bg-border h-1 rounded-full"
-            }
-          />
+            className="bg-border h-1 overflow-hidden rounded-full"
+          >
+            <span
+              className={cn(
+                "bg-foreground ease-settle block h-full origin-left rounded-full transition-transform duration-500",
+                index > current && "scale-x-0"
+              )}
+            />
+          </span>
           <span
             className={labelled ? "line-clamp-2 wrap-break-word" : "sr-only"}
           >

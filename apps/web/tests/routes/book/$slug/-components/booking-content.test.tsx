@@ -60,6 +60,7 @@ const MONDAY = timeRange("11:00", "11:30", "2027-01-11");
 const MONDAY_TEN = timeRange("10:00", "10:30", "2027-01-11");
 const NEXT_TUESDAY = timeRange("10:00", "10:30", "2027-01-19");
 const FEBRUARY = timeRange("10:00", "10:30", "2027-02-02");
+const SHOWN_DAY = /^Show (?<weekday>\w+) 0?(?<date>\d+).*$/u;
 const DATE_RANGE = /^\d{2}\/\d{2} – \d{2}\/\d{2}$/u;
 const ALREADY_BOOKED = /already booked/u;
 const NOT_TAKING = /not taking bookings/u;
@@ -524,13 +525,22 @@ describe("BookingContent", () => {
       renderContent();
       await pickSoftware();
       await slot(TEN);
-      const headings = () =>
-        screen
-          .getAllByRole("columnheader")
-          .map((heading) => heading.textContent);
+      // A phone's grid runs on into the weeks either side, and its row of days names the week.
+      const week = () =>
+        size === "phone"
+          ? within(screen.getByRole("group", { name: "Days" }))
+              .getAllByRole("button")
+              .map((button) =>
+                button
+                  .getAttribute("aria-label")
+                  ?.replace(SHOWN_DAY, "$<weekday> $<date>")
+              )
+          : screen
+              .getAllByRole("columnheader")
+              .slice(1)
+              .map((heading) => heading.textContent);
 
-      expect(headings()).toEqual([
-        "Time",
+      expect(week()).toEqual([
         "Sat 9",
         "Sun 10",
         "Mon 11",
@@ -545,23 +555,17 @@ describe("BookingContent", () => {
 
       const nextDays = screen.getByRole("button", { name: "Next days" });
       fireEvent.click(nextDays);
-      expect(headings()[1]).toBe("Sat 16");
+      expect(week()[0]).toBe("Sat 16");
       fireEvent.click(nextDays);
       fireEvent.click(nextDays);
 
-      expect(headings()).toEqual([
-        "Time",
-        "Sat 30",
-        "Sun 31",
-        "Mon 1",
-        "Tue 2",
-      ]);
+      expect(week()).toEqual(["Sat 30", "Sun 31", "Mon 1", "Tue 2"]);
       screen.getByText("January – February 2027");
       expect(screen.queryByText(DATE_RANGE)).toBeNull();
       expect(nextDays.hasAttribute("disabled")).toBe(true);
 
       fireEvent.click(screen.getByRole("button", { name: "Previous days" }));
-      expect(headings()[1]).toBe("Sat 23");
+      expect(week()[0]).toBe("Sat 23");
     });
   });
 

@@ -28,3 +28,176 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Between pages: the new page fades in over the old one, which stays solid beneath it, so that
+   whatever is the same on both never dims. What the new page lacks fades out. The line under an event's tabs glides to the new tab. */
+/* biome-ignore lint/suspicious/useBaseline: browsers without view transitions just change page. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-page);
+  animation-timing-function: ease;
+}
+
+::view-transition-old(*):not(:only-child) {
+  animation-name: none;
+}
+
+/* The browser's own fade also adds the two sides' colours together, which would bleach them. */
+::view-transition-new(*) {
+  mix-blend-mode: normal;
+  animation-name: page-fade-in;
+}
+
+/* The bar is taller on some pages, and what it loses goes as it shrinks. */
+::view-transition-group(app-bar) {
+  overflow: clip;
+}
+
+/* On a phone, an event's settings slide: a page comes in from the right over the list, and goes
+   back out the same way, while its title moves between its row and the heading. The types are
+   set in settings-drill.ts. */
+:root:active-view-transition-type(title-general) {
+  --title-general: page-title;
+}
+
+:root:active-view-transition-type(title-interviews) {
+  --title-interviews: page-title;
+}
+
+:root:active-view-transition-type(title-booking) {
+  --title-booking: page-title;
+}
+
+:root:active-view-transition-type(title-teams) {
+  --title-teams: page-title;
+}
+
+:root:active-view-transition-type(title-rooms) {
+  --title-rooms: page-title;
+}
+
+:root:active-view-transition-type(title-connectors) {
+  --title-connectors: page-title;
+}
+
+@media (width < 48rem) and (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(page-title) {
+    animation-duration: var(--motion-slide);
+    animation-timing-function: var(--ease-settle);
+  }
+
+  :root:active-view-transition-type(drill-in, drill-out) {
+    &::view-transition-old(root),
+    &::view-transition-new(root) {
+      animation-duration: var(--motion-slide);
+      animation-timing-function: var(--ease-settle);
+    }
+  }
+
+  :root:active-view-transition-type(drill-in) {
+    &::view-transition-old(root):not(:only-child) {
+      animation-name: drill-under;
+    }
+
+    &::view-transition-new(root) {
+      animation-name: slide-in-right;
+    }
+  }
+
+  :root:active-view-transition-type(drill-out) {
+    &::view-transition-old(root):not(:only-child) {
+      z-index: 1;
+      animation-name: slide-out-right;
+    }
+
+    &::view-transition-new(root) {
+      animation-name: drill-under-in;
+    }
+  }
+}
+
+/* On a phone, the pages of an event's tabs slide together, the way the tabs lie. */
+@media (width < 48rem) and (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(tab-right, tab-left) {
+    &::view-transition-group(tab-line),
+    &::view-transition-old(root),
+    &::view-transition-new(root) {
+      animation-duration: var(--motion-slide);
+      animation-timing-function: var(--ease-settle);
+    }
+  }
+
+  :root:active-view-transition-type(tab-right) {
+    &::view-transition-old(root):not(:only-child) {
+      animation-name: slide-out-left;
+    }
+
+    &::view-transition-new(root) {
+      animation-name: slide-in-right;
+    }
+  }
+
+  :root:active-view-transition-type(tab-left) {
+    &::view-transition-old(root):not(:only-child) {
+      animation-name: slide-out-right;
+    }
+
+    &::view-transition-new(root) {
+      animation-name: slide-in-left;
+    }
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes drill-under-in {
+  from {
+    transform: translateX(-25%);
+  }
+}
+
+@keyframes slide-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes drill-under {
+  to {
+    transform: translateX(-25%);
+  }
+}
+
+/* The universal selector above misses these. Only the fades are left. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-duration: 0.01ms;
+  }
+}

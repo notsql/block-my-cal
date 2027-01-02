@@ -1,5 +1,7 @@
 import { UsersIcon } from "lucide-react";
 
+import { useListMotion } from "@/components/use-list-motion";
+
 import type { Team } from "../../../-components/people-types";
 import { SettingsCard } from "../../-components/settings-card";
 import { SettingsEmpty } from "../../-components/settings-empty";
@@ -7,6 +9,7 @@ import { SettingsHeader } from "../../-components/settings-header";
 import { useWideSettings } from "../../-components/use-wide-settings";
 import { AddTeamDialog } from "./add-team-dialog";
 import { TeamRow } from "./team-row";
+import { TEAMS_DESCRIPTION } from "./teams-description";
 
 export const TeamsSection = ({
   eventId,
@@ -16,6 +19,7 @@ export const TeamsSection = ({
   teams: Team[];
 }) => {
   const wide = useWideSettings();
+  const list = useListMotion<HTMLUListElement>(teams);
   const isEmpty = teams.length === 0;
 
   return (
@@ -28,7 +32,7 @@ export const TeamsSection = ({
           <SettingsCard className={isEmpty ? "flex-1" : undefined}>
             <SettingsHeader
               action={wide && !isEmpty ? addButton : null}
-              description="Guests choose the teams they want to meet. Each meeting has hosts from every team the guest picked. Hosts in All fill in when a team is short, and take every booking while there are no teams."
+              description={TEAMS_DESCRIPTION}
               eventId={eventId}
               id="teams-heading"
               title="Teams"
@@ -41,7 +45,7 @@ export const TeamsSection = ({
                 title="No teams yet"
               />
             ) : (
-              <ul className="divide-y border-t">
+              <ul className="divide-y border-t" ref={list}>
                 {teams.map((team, index) => (
                   <TeamRow index={index} key={team.id} team={team} />
                 ))}

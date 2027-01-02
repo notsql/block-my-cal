@@ -21,6 +21,7 @@ export const WeekRow = ({
   days: string[];
   // Marks each day with a dot, where there is something to say.
   dayStates?: DayStates;
+  // The day at the grid's left edge; outside these days when it is a neighbour's.
   firstShown: number;
   nextDays?: string[];
   onNextDays?: () => void;
@@ -34,7 +35,8 @@ export const WeekRow = ({
     onNext: onNextDays,
     onPrevious: onPreviousDays,
   });
-  const lastShown = Math.min(firstShown + DAYS_ON_SCREEN, days.length) - 1;
+  const pillStart = Math.max(firstShown, 0);
+  const pillEnd = Math.min(firstShown + DAYS_ON_SCREEN, days.length) - 1;
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset groups form fields, and these are not.
@@ -56,9 +58,9 @@ export const WeekRow = ({
             // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
             key={index}
             onShow={onShow}
-            pillEnd={index === lastShown}
-            pillStart={index === firstShown}
-            shown={index >= firstShown && index <= lastShown}
+            pillEnd={index === pillEnd}
+            pillStart={index === pillStart}
+            shown={index >= pillStart && index <= pillEnd}
             state={dayStates && stateOn(dayStates, day)}
           />
         ))}

@@ -6,7 +6,7 @@ export const DAYS_ON_SCREEN = 2;
 export const daysOverflow = (days: string[]): boolean =>
   days.length > DAYS_ON_SCREEN;
 
-// Whether a sideways swipe has anywhere to go, in these days or beyond them.
+// Whether a phone has more days to scroll to, in these days or beyond them.
 export const daysSwipe = (
   days: string[],
   beyond: { onNextDays?: () => void; onPreviousDays?: () => void }

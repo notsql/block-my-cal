@@ -2,6 +2,8 @@ import { MemberRole } from "@bmc/models/event-member";
 import { Separator } from "@bmc/ui/components/separator";
 import { Skeleton } from "@bmc/ui/components/skeleton";
 
+import { useListMotion } from "@/components/use-list-motion";
+
 import { canRemoveMember, isOrganiser } from "../member-access";
 import type { Member, Team } from "../people-types";
 import { InviteForm } from "./invite-form";
@@ -20,6 +22,7 @@ export const CollaboratorsContent = ({
   teams: Team[] | undefined;
   userId: string;
 }) => {
+  const list = useListMotion<HTMLUListElement>(members);
   const youOrganise = isOrganiser(members, userId);
 
   return (
@@ -29,7 +32,10 @@ export const CollaboratorsContent = ({
       {teams === undefined || members === undefined ? (
         <Skeleton className="h-32 w-full" />
       ) : (
-        <ul className="-mx-4 divide-y sm:max-h-80 sm:overflow-y-auto">
+        <ul
+          className="-mx-4 divide-y sm:max-h-80 sm:overflow-y-auto"
+          ref={list}
+        >
           {members.map((member) => (
             <MemberRow
               canChangeRole={youOrganise}

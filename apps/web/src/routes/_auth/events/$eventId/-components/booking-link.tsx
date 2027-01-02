@@ -1,11 +1,15 @@
 import { EventAccess, EventStatus } from "@bmc/models/event";
 import { Button } from "@bmc/ui/components/button";
-import { CopyIcon } from "lucide-react";
+
+import { CopyIcon } from "@/components/copy-icon";
+import { useCopied } from "@/components/use-copied";
 
 import { bookingUrl, copyBookingLink } from "./copy-booking-link";
 import type { EventDetail } from "./event-detail";
 
 export const BookingLink = ({ event }: { event: EventDetail }) => {
+  const { isCopied, showCopied } = useCopied();
+
   if (event.access !== EventAccess.Open) {
     return (
       <p className="text-muted-foreground text-sm">
@@ -25,7 +29,9 @@ export const BookingLink = ({ event }: { event: EventDetail }) => {
 
   const url = bookingUrl(event.publicSlug);
   const copy = async () => {
-    await copyBookingLink(url);
+    if (await copyBookingLink(url)) {
+      showCopied();
+    }
   };
 
   return (
@@ -37,7 +43,7 @@ export const BookingLink = ({ event }: { event: EventDetail }) => {
         onClick={copy}
         variant={event.status === EventStatus.Open ? "default" : "outline"}
       >
-        <CopyIcon aria-hidden="true" />
+        <CopyIcon isCopied={isCopied} />
         Copy link
       </Button>
     </div>

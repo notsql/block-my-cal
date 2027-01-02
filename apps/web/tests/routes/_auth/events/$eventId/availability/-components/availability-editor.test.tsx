@@ -11,9 +11,11 @@ import { renderWithPreferences } from "../../../../../../render-with-preferences
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../stub-phone";
 import {
+  dayWidth,
   fakeSidewaysScroll,
+  finishGlide,
+  scrollToRest,
   slidePages,
-  swipeCell,
 } from "../../../../../../swipe";
 import { eventFixture } from "../../-components/event-fixture";
 
@@ -83,27 +85,26 @@ const currentDays = () =>
   dayButtons().map((button) => button.getAttribute("aria-current"));
 
 const FIRST_TWO = ["true", "true", null, null, null, null, null];
-const LAST_TWO = [null, null, null, null, null, "true", "true"];
-const LEFT = -120;
-const RIGHT = 120;
-const TEN_O_CLOCK = /, 10:00 to 10:15$/u;
+// As wide as the phone's screen.
+const WIDTH = 390;
 
 const dayRow = () => screen.getByRole("group", { name: "Days" });
+const scroller = () => screen.getByRole("table").parentElement as Element;
 const slideToNextWeek = () => {
   slidePages(dayRow(), 1);
+  finishGlide(scroller());
 };
 const slideToPreviousWeek = () => {
   slidePages(dayRow(), -1);
+  finishGlide(scroller());
 };
-const swipeGrid = (x: number) => {
-  const [cell] = screen.getAllByRole("button", { name: TEN_O_CLOCK });
-
-  if (cell === undefined) {
-    throw new Error("No cell to swipe");
-  }
-
-  swipeCell(cell, x);
+const pressArrow = (name: "Next days" | "Previous days") => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  finishGlide(scroller());
 };
+// The week's own days; the grid runs on into the weeks either side.
+const week = () =>
+  dayButtons().map((button) => button.getAttribute("aria-label"));
 
 describe("AvailabilityEditor", () => {
   beforeEach(() => {
@@ -746,7 +747,7 @@ describe("AvailabilityEditor", () => {
 
     beforeEach(() => {
       stubPhone();
-      layout = fakeSidewaysScroll(390);
+      layout = fakeSidewaysScroll(WIDTH);
     });
 
     afterEach(() => {
@@ -755,7 +756,7 @@ describe("AvailabilityEditor", () => {
       vi.useRealTimers();
     });
 
-    it("shows a full week in one table, naming each day once", async () => {
+    it("shows a full week and the next in one table, naming each day once", async () => {
       renderEditor();
 
       await screen.findByRole("table", { name: "Your availability" });
@@ -769,6 +770,13 @@ describe("AvailabilityEditor", () => {
         "Wed 13",
         "Thu 14",
         "Fri 15",
+        "Sat 16",
+        "Sun 17",
+        "Mon 18",
+        "Tue 19",
+        "Wed 20",
+        "Thu 21",
+        "Fri 22",
       ]);
       screen.getByRole("button", { name: "Fri 15/01, 10:00 to 10:15" });
     });
@@ -863,26 +871,17 @@ describe("AvailabilityEditor", () => {
 
       await screen.findByRole("table", { name: "Your availability" });
       const next = screen.getByRole("button", { name: "Next days" });
-      const previous = screen.getByRole("button", { name: "Previous days" });
 
-      fireEvent.click(next);
-      expect(headings()).toEqual([
-        "Time",
-        "Sat 16",
-        "Sun 17",
-        "Mon 18",
-        "Tue 19",
-        "Wed 20",
-        "Thu 21",
-        "Fri 22",
-      ]);
+      pressArrow("Next days");
+      expect(week()).toHaveLength(7);
+      expect(week()[0]).toBe("Show Sat 16/01");
 
-      fireEvent.click(next);
-      expect(headings()).toEqual(["Time", "Sat 23"]);
+      pressArrow("Next days");
+      expect(week()).toEqual(["Show Sat 23/01"]);
       expect(next.hasAttribute("disabled")).toBe(true);
 
-      fireEvent.click(previous);
-      expect(headings()[1]).toBe("Sat 16");
+      pressArrow("Previous days");
+      expect(week()[0]).toBe("Show Sat 16/01");
     });
 
     it("leaves nothing to save when a touch turns into a scroll", async () => {
@@ -931,7 +930,7 @@ describe("AvailabilityEditor", () => {
       renderEditor();
 
       await screen.findByRole("button", { name: "Show Sat 09/01" });
-      fireEvent.click(screen.getByRole("button", { name: "Next days" }));
+      pressArrow("Next days");
 
       expect(dayButtons()[0]).toBe(
         screen.getByRole("button", { name: "Show Sat 16/01" })
@@ -953,60 +952,55 @@ describe("AvailabilityEditor", () => {
       ]);
     });
 
-    it.each([
-      {
-        move: "sliding the row of days",
-        goOn: slideToNextWeek,
-        goBack: slideToPreviousWeek,
-      },
-      {
-        move: "swiping the grid",
-        goOn: () => {
-          swipeGrid(LEFT);
-        },
-        goBack: () => {
-          swipeGrid(RIGHT);
-        },
-      },
-    ])(
-      "runs on to the next week and back by $move",
-      async ({ goBack, goOn }) => {
-        renderEditor();
-        await screen.findByRole("button", { name: "Show Sat 09/01" });
+    it("runs on to the next week and back by sliding the row of days", async () => {
+      renderEditor();
+      await screen.findByRole("button", { name: "Show Sat 09/01" });
 
-        goOn();
-        expect(headings()).toHaveLength(8);
-        expect(headings()[1]).toBe("Sat 16");
-        expect(currentDays()).toEqual(FIRST_TWO);
+      slideToNextWeek();
+      expect(week()).toHaveLength(7);
+      expect(week()[0]).toBe("Show Sat 16/01");
+      expect(currentDays()).toEqual(FIRST_TWO);
 
-        goBack();
-        expect(headings()).toHaveLength(8);
-        expect(headings()[1]).toBe("Sat 9");
-        expect(currentDays()).toEqual(LAST_TWO);
-      }
-    );
+      slideToPreviousWeek();
+      expect(week()).toHaveLength(7);
+      expect(week()[0]).toBe("Show Sat 09/01");
+      expect(currentDays()).toEqual(FIRST_TWO);
+    });
 
     it("stops at the event's first and last weeks, and slides back from a short one", async () => {
       renderEditor();
       await screen.findByRole("button", { name: "Show Sat 09/01" });
-
-      swipeGrid(RIGHT);
-      expect(headings()[1]).toBe("Sat 9");
       expect(within(dayRow()).queryByText("8")).toBeNull();
-      expect(currentDays()).toEqual(FIRST_TWO);
 
       slideToNextWeek();
       slideToNextWeek();
-      expect(headings()).toEqual(["Time", "Sat 23"]);
+      expect(week()).toEqual(["Show Sat 23/01"]);
       expect(currentDays()).toEqual(["true"]);
-
-      swipeGrid(LEFT);
-      expect(headings()).toEqual(["Time", "Sat 23"]);
       expect(within(dayRow()).queryByText("24")).toBeNull();
+      expect(headings().at(-1)).toBe("Sat 23");
 
       slideToPreviousWeek();
-      expect(headings()[1]).toBe("Sat 16");
-      expect(currentDays()).toEqual(LAST_TWO);
+      expect(week()[0]).toBe("Show Sat 16/01");
+      expect(currentDays()).toEqual(FIRST_TWO);
+    });
+
+    it("keeps a mark made in the next week once scrolled there, ready to save", async () => {
+      renderEditor();
+      const name = "Sun 17/01, 10:00 to 10:15";
+      fireEvent.click(await screen.findByRole("button", { name }));
+      expect(week()[0]).toBe("Show Sat 09/01");
+
+      scrollToRest(scroller(), 7 * dayWidth(WIDTH));
+
+      expect(week()[0]).toBe("Show Sat 16/01");
+      expect(
+        screen.getByRole("button", { name }).getAttribute("aria-pressed")
+      ).toBe("true");
+      expect(
+        screen
+          .getByRole("button", { name: "Save availability" })
+          .hasAttribute("disabled")
+      ).toBe(false);
     });
 
     it("keeps unsaved marks when slid to another week and back", async () => {
@@ -1016,7 +1010,7 @@ describe("AvailabilityEditor", () => {
       );
 
       slideToNextWeek();
-      expect(headings()[1]).toBe("Sat 16");
+      expect(week()[0]).toBe("Show Sat 16/01");
       slideToPreviousWeek();
 
       expect(
@@ -1029,22 +1023,6 @@ describe("AvailabilityEditor", () => {
           .getByRole("button", { name: "Save availability" })
           .hasAttribute("disabled")
       ).toBe(false);
-    });
-
-    it("opens a week at its first two days from the buttons, even after sliding back", async () => {
-      renderEditor();
-      await screen.findByRole("button", { name: "Show Sat 09/01" });
-      slideToNextWeek();
-      slideToPreviousWeek();
-      expect(currentDays()).toEqual(LAST_TWO);
-
-      fireEvent.click(screen.getByRole("button", { name: "Next days" }));
-      expect(headings()[1]).toBe("Sat 16");
-      expect(currentDays()).toEqual(FIRST_TWO);
-
-      fireEvent.click(screen.getByRole("button", { name: "Previous days" }));
-      expect(headings()[1]).toBe("Sat 9");
-      expect(currentDays()).toEqual(FIRST_TWO);
     });
   });
 });
