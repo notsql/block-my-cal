@@ -31,7 +31,7 @@ export interface EngineTeam {
 
 export interface EngineMember {
   allTeams: boolean;
-  // Merged and sorted, as availabilityBlock stores them.
+  // Merged and sorted, as memberAvailability stores them.
   blocks: Range[];
   id: string;
   status: MemberStatus;

@@ -3,7 +3,6 @@ import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import { relations } from "@bmc/db/relations";
 import { account, session, user } from "@bmc/db/schema/auth";
-import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { Event, NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import { eventConnection } from "@bmc/db/schema/event-connection";
@@ -19,6 +18,7 @@ import { meetingCalendarEvent } from "@bmc/db/schema/meeting-calendar-event";
 import { meetingGuest } from "@bmc/db/schema/meeting-guest";
 import { meetingHost } from "@bmc/db/schema/meeting-host";
 import { meetingTeam } from "@bmc/db/schema/meeting-team";
+import { memberAvailability } from "@bmc/db/schema/member-availability";
 import { memberTeam } from "@bmc/db/schema/member-team";
 import type { Room } from "@bmc/db/schema/room";
 import { room } from "@bmc/db/schema/room";
@@ -388,7 +388,7 @@ export const insertBlock = async (
     startsAt: string;
   }
 ): Promise<void> => {
-  await db.insert(availabilityBlock).values({
+  await db.insert(memberAvailability).values({
     eventId: values.eventId,
     memberId: values.memberId ?? null,
     roomId: values.roomId ?? null,

@@ -1,5 +1,5 @@
 import type { Database } from "@bmc/db";
-import { availabilityBlock } from "@bmc/db/schema/availability-block";
+import { memberAvailability } from "@bmc/db/schema/member-availability";
 import type { BlockView, Owner } from "@bmc/models/availability-block";
 import type { TimeRange } from "@bmc/models/time-range";
 import { and, eq } from "drizzle-orm";
@@ -12,9 +12,9 @@ import { findRoom } from "./room.service";
 const MODULE = "availabilityBlock";
 
 const viewColumns = {
-  id: availabilityBlock.id,
-  startsAt: availabilityBlock.startsAt,
-  endsAt: availabilityBlock.endsAt,
+  id: memberAvailability.id,
+  startsAt: memberAvailability.startsAt,
+  endsAt: memberAvailability.endsAt,
 };
 
 const ownerColumns = (
@@ -37,10 +37,10 @@ const ownerFilter = (owner: Owner) => {
 
 const ownerCondition = (owner: Owner) => {
   if ("memberId" in owner) {
-    return eq(availabilityBlock.memberId, owner.memberId);
+    return eq(memberAvailability.memberId, owner.memberId);
   }
 
-  return eq(availabilityBlock.roomId, owner.roomId);
+  return eq(memberAvailability.roomId, owner.roomId);
 };
 
 const readBlocks = async (
@@ -48,7 +48,7 @@ const readBlocks = async (
   eventId: string,
   owner: Owner
 ): Promise<BlockView[]> =>
-  await db.query.availabilityBlock.findMany({
+  await db.query.memberAvailability.findMany({
     where: { eventId, ...ownerFilter(owner) },
     columns: { id: true, startsAt: true, endsAt: true },
     orderBy: { startsAt: "asc" },
@@ -62,8 +62,8 @@ const replaceBlocks = async (
   blocks: TimeRange[]
 ): Promise<BlockView[]> => {
   const cleared = db
-    .delete(availabilityBlock)
-    .where(and(eq(availabilityBlock.eventId, eventId), ownerCondition(owner)));
+    .delete(memberAvailability)
+    .where(and(eq(memberAvailability.eventId, eventId), ownerCondition(owner)));
 
   if (blocks.length === 0) {
     await cleared;
@@ -74,7 +74,7 @@ const replaceBlocks = async (
   const [, inserted] = await Promise.all([
     cleared,
     db
-      .insert(availabilityBlock)
+      .insert(memberAvailability)
       .values(
         blocks.map((block) => ({ ...block, ...ownerColumns(owner), eventId }))
       )

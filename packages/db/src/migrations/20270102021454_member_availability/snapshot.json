@@ -1,0 +1,234 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c52e7533-5441-4d60-b376-e7719fa98404",
+  "prevIds": [
+    "70a4bb73-f579-4490-bf6f-022ff8384589"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "availability_block"
+      ],
+      "writes": [
+        "s|tbl|public.availability_block",
+        "n|tbl|public.availability_block",
+        "n|rel|public.availability_block",
+        "n|type|public.availability_block",
+        "s|tbl|public.member_availability",
+        "n|tbl|public.member_availability",
+        "n|rel|public.member_availability",
+        "n|type|public.member_availability"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_slot_choice"
+      ],
+      "writes": [
+        "s|tbl|public.guest_slot_choice",
+        "n|tbl|public.guest_slot_choice",
+        "e|tbl|public.guest_slot_choice",
+        "n|rel|public.guest_slot_choice",
+        "n|type|public.guest_slot_choice"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_availability"
+      ],
+      "writes": [
+        "s|ck|public.member_availability.availability_block_one_owner_check",
+        "n|ck|public.member_availability.availability_block_one_owner_check",
+        "n|con|public.member_availability.availability_block_one_owner_check",
+        "s|ck|public.member_availability.member_availability_one_owner_check",
+        "n|ck|public.member_availability.member_availability_one_owner_check",
+        "n|con|public.member_availability.member_availability_one_owner_check"
+      ],
+      "reads": [
+        "n|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.member_id",
+        "e|col|public.member_availability.room_id"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_availability"
+      ],
+      "writes": [
+        "s|ck|public.member_availability.availability_block_range_check",
+        "n|ck|public.member_availability.availability_block_range_check",
+        "n|con|public.member_availability.availability_block_range_check",
+        "s|ck|public.member_availability.member_availability_range_check",
+        "n|ck|public.member_availability.member_availability_range_check",
+        "n|con|public.member_availability.member_availability_range_check"
+      ],
+      "reads": [
+        "n|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.ends_at",
+        "e|col|public.member_availability.starts_at"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_availability",
+        "availability_block_event_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_event_id_idx",
+        "n|idx|public.availability_block_event_id_idx",
+        "n|rel|public.availability_block_event_id_idx",
+        "s|idx|public.member_availability_event_id_idx",
+        "n|idx|public.member_availability_event_id_idx",
+        "n|rel|public.member_availability_event_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.event_id"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_availability",
+        "availability_block_member_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_member_id_starts_at_idx",
+        "n|idx|public.availability_block_member_id_starts_at_idx",
+        "n|rel|public.availability_block_member_id_starts_at_idx",
+        "s|idx|public.member_availability_member_id_starts_at_idx",
+        "n|idx|public.member_availability_member_id_starts_at_idx",
+        "n|rel|public.member_availability_member_id_starts_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.member_id",
+        "e|col|public.member_availability.starts_at"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_availability",
+        "availability_block_room_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.availability_block_room_id_starts_at_idx",
+        "n|idx|public.availability_block_room_id_starts_at_idx",
+        "n|rel|public.availability_block_room_id_starts_at_idx",
+        "s|idx|public.member_availability_room_id_starts_at_idx",
+        "n|idx|public.member_availability_room_id_starts_at_idx",
+        "n|rel|public.member_availability_room_id_starts_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.room_id",
+        "e|col|public.member_availability.starts_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"availability_block\"]",
+      "set": {
+        "name": "member_availability"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"member_availability\",\"availability_block_one_owner_check\"]",
+      "set": {
+        "name": "member_availability_one_owner_check"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"member_availability\",\"availability_block_range_check\"]",
+      "set": {
+        "name": "member_availability_range_check"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"availability_block_event_id_idx\"]",
+      "set": {
+        "name": "member_availability_event_id_idx"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"availability_block_member_id_starts_at_idx\"]",
+      "set": {
+        "name": "member_availability_member_id_starts_at_idx"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"availability_block_room_id_starts_at_idx\"]",
+      "set": {
+        "name": "member_availability_room_id_starts_at_idx"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"guest_slot_choice\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"guest_slot_choice\",\"guest_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"guest_slot_choice\",\"starts_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"guest_slot_choice\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"guest_slot_choice\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"guest_slot_choice\",\"guest_slot_choice_guest_id_guest_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"guest_slot_choice\",\"guest_slot_choice_pkey\"]"
+    }
+  ]
+}

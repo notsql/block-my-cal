@@ -56,7 +56,7 @@ const findDraft = async (
     name: found.name,
     answers: found.answers,
     teamIds: found.guestTeams.map(({ teamId }) => teamId),
-    ...timesView(found, found.event),
+    ...timesView(found.availability, found.event),
   };
 };
 

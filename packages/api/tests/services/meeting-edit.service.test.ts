@@ -1,10 +1,10 @@
 import type { Database } from "@bmc/db";
-import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import { meeting } from "@bmc/db/schema/meeting";
 import { meetingGuest } from "@bmc/db/schema/meeting-guest";
+import { memberAvailability } from "@bmc/db/schema/member-availability";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -166,8 +166,8 @@ describe("meeting edit service", () => {
 
     it("allows a host outside their availability, with a warning", async () => {
       await db
-        .delete(availabilityBlock)
-        .where(eq(availabilityBlock.memberId, bobHost.id));
+        .delete(memberAvailability)
+        .where(eq(memberAvailability.memberId, bobHost.id));
 
       const edited = await swap();
 
@@ -553,8 +553,8 @@ describe("meeting edit service", () => {
   describe("reassignMeeting", () => {
     it("forms a new panel when a host can no longer make it", async () => {
       await db
-        .delete(availabilityBlock)
-        .where(eq(availabilityBlock.memberId, aliceHost.id));
+        .delete(memberAvailability)
+        .where(eq(memberAvailability.memberId, aliceHost.id));
       await db.update(meeting).set({ needsAttention: true });
 
       const edited = await reassignMeeting(db, {
@@ -570,7 +570,7 @@ describe("meeting edit service", () => {
     });
 
     it("refuses when no panel fits the meeting's time", async () => {
-      await db.delete(availabilityBlock);
+      await db.delete(memberAvailability);
 
       await expect(
         reassignMeeting(db, {

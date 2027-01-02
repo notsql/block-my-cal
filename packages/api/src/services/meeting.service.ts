@@ -17,7 +17,7 @@ import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import type { MeetingTime } from "../emails/meeting-time";
-import { guestTimesQuery, timesOf } from "../lib/guest-times";
+import { guestTimesQuery } from "../lib/guest-times";
 import type { CalendarKind } from "./connection.service";
 import { enqueueCalendarSync } from "./connection.service";
 import { enqueueEmails } from "./job.service";
@@ -89,7 +89,6 @@ export const listChosenTimes = async (
     where: { eventId, status: { ne: MeetingStatus.Cancelled } },
     columns: { id: true },
     with: {
-      event: { columns: { slotMinutes: true } },
       meetingGuests: {
         columns: {},
         with: {
@@ -103,9 +102,9 @@ export const listChosenTimes = async (
   });
 
   return new Map(
-    meetings.map(({ event, id, meetingGuests }) => [
+    meetings.map(({ id, meetingGuests }) => [
       id,
-      meetingGuests.map(({ guest }) => timesOf(guest, event)),
+      meetingGuests.map(({ guest }) => guest.availability),
     ])
   );
 };

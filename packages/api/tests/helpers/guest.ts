@@ -2,7 +2,6 @@ import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
-import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import type { Booking } from "@bmc/models/guest";
 import { sql } from "drizzle-orm";
 import { expect } from "vitest";
@@ -45,9 +44,6 @@ export const setTimes = async (
   times: { endsAt: Date; startsAt: Date }[]
 ): Promise<void> => {
   await db.execute(
-    sql`delete from guest_slot_choice where guest_id = ${guestId}`
-  );
-  await db.execute(
     sql`delete from guest_availability where guest_id = ${guestId}`
   );
 
@@ -57,17 +53,6 @@ export const setTimes = async (
       sql`insert into guest_availability (guest_id, starts_at, ends_at) values (${guestId}, ${startsAt.toISOString()}, ${endsAt.toISOString()})`
     );
   }
-};
-
-// The times of a guest who chose before times were ranges: only the start of each.
-export const insertOldTimes = async (
-  db: Database,
-  guestId: string,
-  starts: Date[]
-): Promise<void> => {
-  await db
-    .insert(guestSlotChoice)
-    .values(starts.map((startsAt) => ({ guestId, startsAt })));
 };
 
 export const DEADLINE_PASSED = {

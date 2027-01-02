@@ -1,9 +1,9 @@
 import type { Database } from "@bmc/db";
-import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
 import { meeting } from "@bmc/db/schema/meeting";
+import { memberAvailability } from "@bmc/db/schema/member-availability";
 import { call } from "@orpc/server";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -183,8 +183,8 @@ describe("who replies go to", () => {
       act: async () => {
         // Alice can no longer make it, so Carol takes her place.
         await db
-          .delete(availabilityBlock)
-          .where(eq(availabilityBlock.memberId, aliceHost.id));
+          .delete(memberAvailability)
+          .where(eq(memberAvailability.memberId, aliceHost.id));
         await call(
           appRouter.meetingEdit.reassign,
           { eventId, meetingId },

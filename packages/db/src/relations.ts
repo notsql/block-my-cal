@@ -1,7 +1,6 @@
 import { defineRelations } from "drizzle-orm";
 
 import { account, session, user, verification } from "./schema/auth";
-import { availabilityBlock } from "./schema/availability-block";
 import { event } from "./schema/event";
 import { eventConnection } from "./schema/event-connection";
 import { eventMember } from "./schema/event-member";
@@ -10,7 +9,6 @@ import { guest } from "./schema/guest";
 import { guestAnswer } from "./schema/guest-answer";
 import { guestAvailability } from "./schema/guest-availability";
 import { guestEmailCode } from "./schema/guest-email-code";
-import { guestSlotChoice } from "./schema/guest-slot-choice";
 import { guestTeam } from "./schema/guest-team";
 import { job } from "./schema/job";
 import { meeting } from "./schema/meeting";
@@ -18,6 +16,7 @@ import { meetingCalendarEvent } from "./schema/meeting-calendar-event";
 import { meetingGuest } from "./schema/meeting-guest";
 import { meetingHost } from "./schema/meeting-host";
 import { meetingTeam } from "./schema/meeting-team";
+import { memberAvailability } from "./schema/member-availability";
 import { memberTeam } from "./schema/member-team";
 import { room } from "./schema/room";
 import { team } from "./schema/team";
@@ -27,7 +26,7 @@ const schema = {
   session,
   account,
   verification,
-  availabilityBlock,
+  memberAvailability,
   event,
   eventConnection,
   eventMember,
@@ -36,7 +35,6 @@ const schema = {
   guestAnswer,
   guestAvailability,
   guestEmailCode,
-  guestSlotChoice,
   guestTeam,
   job,
   meeting,
@@ -146,9 +144,9 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.eventMember.id,
       to: r.memberTeam.memberId,
     }),
-    blocks: r.many.availabilityBlock({
+    blocks: r.many.memberAvailability({
       from: r.eventMember.id,
-      to: r.availabilityBlock.memberId,
+      to: r.memberAvailability.memberId,
     }),
   },
   memberTeam: {
@@ -176,22 +174,22 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.event.id,
       optional: false,
     }),
-    blocks: r.many.availabilityBlock({
+    blocks: r.many.memberAvailability({
       from: r.room.id,
-      to: r.availabilityBlock.roomId,
+      to: r.memberAvailability.roomId,
     }),
   },
-  availabilityBlock: {
+  memberAvailability: {
     event: r.one.event({
-      from: r.availabilityBlock.eventId,
+      from: r.memberAvailability.eventId,
       to: r.event.id,
       optional: false,
     }),
     member: r.one.eventMember({
-      from: r.availabilityBlock.memberId,
+      from: r.memberAvailability.memberId,
       to: r.eventMember.id,
     }),
-    room: r.one.room({ from: r.availabilityBlock.roomId, to: r.room.id }),
+    room: r.one.room({ from: r.memberAvailability.roomId, to: r.room.id }),
   },
   guest: {
     event: r.one.event({
@@ -206,10 +204,6 @@ export const relations = defineRelations(schema, (r) => ({
     availability: r.many.guestAvailability({
       from: r.guest.id,
       to: r.guestAvailability.guestId,
-    }),
-    slotChoices: r.many.guestSlotChoice({
-      from: r.guest.id,
-      to: r.guestSlotChoice.guestId,
     }),
     answers: r.many.guestAnswer({
       from: r.guest.id,
@@ -235,13 +229,6 @@ export const relations = defineRelations(schema, (r) => ({
   guestAvailability: {
     guest: r.one.guest({
       from: r.guestAvailability.guestId,
-      to: r.guest.id,
-      optional: false,
-    }),
-  },
-  guestSlotChoice: {
-    guest: r.one.guest({
-      from: r.guestSlotChoice.guestId,
       to: r.guest.id,
       optional: false,
     }),

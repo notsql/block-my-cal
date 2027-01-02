@@ -1,9 +1,9 @@
 import type { Database } from "@bmc/db";
-import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import { guestTeam } from "@bmc/db/schema/guest-team";
+import { memberAvailability } from "@bmc/db/schema/member-availability";
 import type { PGlite } from "@electric-sql/pglite";
 import { call } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +22,6 @@ import {
 import {
   DEADLINE_PASSED,
   emailsSent,
-  insertOldTimes,
   meetingsOf,
   requireVerifiedEmails,
   setTimes,
@@ -75,7 +74,7 @@ describe("the ranges of time a guest is free", () => {
     await call(appRouter.guest.list, { eventId }, asAlice());
 
   const freeOnly = async (start: string, end: string) => {
-    await db.delete(availabilityBlock);
+    await db.delete(memberAvailability);
     await insertBlock(db, {
       eventId,
       memberId: host.id,
@@ -324,23 +323,13 @@ describe("the ranges of time a guest is free", () => {
         slotStarts: [at("01:30"), at("02:00")],
       });
     });
-
-    it("come back when saved as starts before times were ranges", async () => {
-      const { id } = await insertGuest(db, { eventId, status: "draft" });
-      await insertOldTimes(db, id, [at("01:00"), at("01:30")]);
-
-      expect((await verify()).draft).toMatchObject({
-        times: [from("01:00", "02:00")],
-        slotStarts: [at("01:00"), at("01:30")],
-      });
-    });
   });
 
-  describe("for a guest who chose before times were ranges", () => {
-    const OLD_STARTS = ["01:00", "01:30", "02:30"].map(at);
-    const AS_RANGES = [from("01:00", "02:00"), from("02:30", "03:00")];
+  describe("for a guest who has chosen", () => {
+    const STARTS = ["01:00", "01:30", "02:30"].map(at);
+    const TIMES = [from("01:00", "02:00"), from("02:30", "03:00")];
 
-    const insertOldGuest = async (status: "drafted" | "submitted") => {
+    const insertChosenGuest = async (status: "drafted" | "submitted") => {
       const added = await insertGuest(db, {
         eventId,
         status,
@@ -348,21 +337,21 @@ describe("the ranges of time a guest is free", () => {
         tokenHash: await hashToken(TOKEN),
       });
       await db.insert(guestTeam).values({ guestId: added.id, teamId: techId });
-      await insertOldTimes(db, added.id, OLD_STARTS);
+      await setTimes(db, added.id, TIMES);
 
       return added.id;
     };
 
     it("shows them to the guest and the organisers", async () => {
-      await insertOldGuest("submitted");
+      await insertChosenGuest("submitted");
 
-      const shown = { times: AS_RANGES, slotStarts: OLD_STARTS };
+      const shown = { times: TIMES, slotStarts: STARTS };
       expect(await getMine(TOKEN)).toMatchObject(shown);
       expect(await listGuests()).toMatchObject([shown]);
     });
 
-    it("schedules them inside those times, not only at the old starts", async () => {
-      const guestId = await insertOldGuest("submitted");
+    it("schedules them inside those times, not only at their starts", async () => {
+      const guestId = await insertChosenGuest("submitted");
       await freeOnly("01:10", "01:45");
 
       expect(
@@ -379,7 +368,7 @@ describe("the ranges of time a guest is free", () => {
     });
 
     it("offers their meeting those times", async () => {
-      const guestId = await insertOldGuest("drafted");
+      const guestId = await insertChosenGuest("drafted");
       await insertMeeting(db, {
         eventId,
         startsAt: at("01:00").toISOString(),
@@ -401,7 +390,7 @@ describe("the ranges of time a guest is free", () => {
     });
 
     it("replaces them when the guest chooses again, leaving none of the old", async () => {
-      await insertOldGuest("submitted");
+      await insertChosenGuest("submitted");
       await requireVerifiedEmails(db);
 
       const changed = await call(
@@ -415,41 +404,10 @@ describe("the ranges of time a guest is free", () => {
         times: [from("02:05", "02:50")],
         slotStarts: [],
       });
-      expect(await db.query.guestSlotChoice.findMany()).toEqual([]);
       const { rows } = await client.query(
         "select count(*)::int as total from guest_availability"
       );
       expect(rows).toEqual([{ total: 1 }]);
-    });
-
-    // As when the old server takes a change while a new version is being deployed.
-    it("goes by old starts written after ranges, until the guest chooses again", async () => {
-      const { id } = await insertGuest(db, {
-        eventId,
-        status: "submitted",
-        tokenHash: await hashToken(TOKEN),
-      });
-      await setTimes(db, id, [from("01:00", "01:45")]);
-      await insertOldTimes(db, id, [at("02:00"), at("02:30")]);
-      await requireVerifiedEmails(db);
-
-      const old = {
-        times: [from("02:00", "03:00")],
-        slotStarts: [at("02:00"), at("02:30")],
-      };
-      expect(await getMine(TOKEN)).toMatchObject(old);
-      expect(await listGuests()).toMatchObject([old]);
-
-      const chosen = { times: [from("01:10", "01:50")] };
-      await call(
-        appRouter.guestBooking.changeSlots,
-        { token: TOKEN, teamIds: [techId], ...chosen },
-        anyone()
-      );
-
-      expect(await getMine(TOKEN)).toMatchObject(chosen);
-      expect(await listGuests()).toMatchObject([chosen]);
-      expect(await db.query.guestSlotChoice.findMany()).toEqual([]);
     });
   });
 });

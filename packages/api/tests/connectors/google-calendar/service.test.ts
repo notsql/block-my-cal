@@ -1,9 +1,9 @@
 import type { Database } from "@bmc/db";
-import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import { eventConnection } from "@bmc/db/schema/event-connection";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import { job } from "@bmc/db/schema/job";
 import { meeting } from "@bmc/db/schema/meeting";
+import { memberAvailability } from "@bmc/db/schema/member-availability";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -438,8 +438,8 @@ describe("calendar service", () => {
     const { bob } = await addBob();
     await runCalendarJobs(db, calendar);
     await db
-      .delete(availabilityBlock)
-      .where(eq(availabilityBlock.memberId, setUp.host.id));
+      .delete(memberAvailability)
+      .where(eq(memberAvailability.memberId, setUp.host.id));
     await db.update(meeting).set({ needsAttention: true });
 
     await reassignMeeting(db, { eventId, meetingId, replyToId: setUp.host.id });

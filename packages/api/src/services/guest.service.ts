@@ -3,7 +3,6 @@ import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
 import { guestAvailability } from "@bmc/db/schema/guest-availability";
 import { guestEmailCode } from "@bmc/db/schema/guest-email-code";
-import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import { guestTeam } from "@bmc/db/schema/guest-team";
 import type {
   Booking,
@@ -20,7 +19,7 @@ import { and, count, EmptyFilter, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { guestInvitationEmail } from "../emails/guest-invitation";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
-import { guestTimesQuery, timesOf, timesView } from "../lib/guest-times";
+import { guestTimesQuery, timesView } from "../lib/guest-times";
 import { joinUrlOf } from "../lib/join-url";
 import { hashToken, newToken } from "../lib/token";
 import { calendarLinksQuery } from "./connection.service";
@@ -211,18 +210,11 @@ export const listGuests = async (
   }
 
   return guests.map(
-    ({
-      availability,
-      guestTeams,
-      slotChoices,
-      meetingGuests,
-      status,
-      ...listed
-    }) => ({
+    ({ availability, guestTeams, meetingGuests, status, ...listed }) => ({
       ...listed,
       status: visibleStatus(status),
       teamIds: guestTeams.map(({ teamId }) => teamId),
-      ...timesView({ availability, slotChoices }, event),
+      ...timesView(availability, event),
       meetingId: meetingGuests[0]?.meetingId ?? null,
     })
   );
@@ -294,7 +286,7 @@ const toBooking = (found: FoundBooking): Booking => {
     eventName: found.event.name,
     publicSlug: found.event.publicSlug,
     teamIds: found.guestTeams.map(({ teamId }) => teamId),
-    ...timesView(found, found.event),
+    ...timesView(found.availability, found.event),
     meeting: sent
       ? {
           startsAt: sent.startsAt,
@@ -394,7 +386,6 @@ export const replaceTeamsAndTimes = async (
   // No teams is the All team, which has no rows.
   await Promise.all([
     db.delete(guestTeam).where(eq(guestTeam.guestId, guestId)),
-    db.delete(guestSlotChoice).where(eq(guestSlotChoice.guestId, guestId)),
     ...(teamIds.length === 0
       ? []
       : [
@@ -506,16 +497,15 @@ export const listWaitingGuests = async (
     orderBy: { submittedAt: "asc", id: "asc" },
     with: {
       guestTeams: { columns: { teamId: true } },
-      event: { columns: { slotMinutes: true } },
       ...guestTimesQuery,
     },
   });
 
-  return waiting.map(({ event, id, status, guestTeams, ...stored }) => ({
+  return waiting.map(({ availability, id, status, guestTeams }) => ({
     id,
     status,
     teamIds: guestTeams.map(({ teamId }) => teamId),
-    times: timesOf(stored, event),
+    times: availability,
   }));
 };
 

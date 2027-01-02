@@ -5,8 +5,9 @@ import { event } from "./event";
 import { eventMember } from "./event-member";
 import { room } from "./room";
 
-export const availabilityBlock = pgTable(
-  "availability_block",
+// When a member or a room is free: each row belongs to one of them, never both.
+export const memberAvailability = pgTable(
+  "member_availability",
   {
     id: primaryId("blk"),
     eventId: foreignId("event_id", () => event.id, "cascade").notNull(),
@@ -17,25 +18,25 @@ export const availabilityBlock = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("availability_block_event_id_idx").on(table.eventId),
-    index("availability_block_member_id_starts_at_idx").on(
+    index("member_availability_event_id_idx").on(table.eventId),
+    index("member_availability_member_id_starts_at_idx").on(
       table.memberId,
       table.startsAt
     ),
-    index("availability_block_room_id_starts_at_idx").on(
+    index("member_availability_room_id_starts_at_idx").on(
       table.roomId,
       table.startsAt
     ),
     check(
-      "availability_block_one_owner_check",
+      "member_availability_one_owner_check",
       sql`(${table.memberId} is null) <> (${table.roomId} is null)`
     ),
     check(
-      "availability_block_range_check",
+      "member_availability_range_check",
       sql`${table.endsAt} > ${table.startsAt}`
     ),
   ]
 );
 
-export type AvailabilityBlock = typeof availabilityBlock.$inferSelect;
-export type NewAvailabilityBlock = typeof availabilityBlock.$inferInsert;
+export type MemberAvailability = typeof memberAvailability.$inferSelect;
+export type NewMemberAvailability = typeof memberAvailability.$inferInsert;

@@ -1,7 +1,7 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
-import { availabilityBlock } from "@bmc/db/schema/availability-block";
 import type { Event } from "@bmc/db/schema/event";
+import { memberAvailability } from "@bmc/db/schema/member-availability";
 import { team } from "@bmc/db/schema/team";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -380,7 +380,7 @@ describe("event service", () => {
       await addAvailableMember(id);
       await openEvent(db, id);
 
-      await db.delete(availabilityBlock);
+      await db.delete(memberAvailability);
 
       expect((await getEvent(db, id)).status).toBe("open");
       expect((await closeEvent(db, id)).status).toBe("closed");

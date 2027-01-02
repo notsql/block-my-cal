@@ -3,7 +3,6 @@ import { formItem } from "@bmc/db/schema/form-item";
 import type { Guest, NewGuest } from "@bmc/db/schema/guest";
 import { guest } from "@bmc/db/schema/guest";
 import { guestAnswer } from "@bmc/db/schema/guest-answer";
-import { guestSlotChoice } from "@bmc/db/schema/guest-slot-choice";
 import { guestTeam } from "@bmc/db/schema/guest-team";
 import { job } from "@bmc/db/schema/job";
 import type { AnswerValue, FormItemKind } from "@bmc/models/form-item";
@@ -202,9 +201,12 @@ describe.each(services)("the Responses tab in $name", (service) => {
         { guestId: gina.id, teamId: setUp.techId },
         { guestId: gina.id, teamId: design.id },
       ]);
-      await db.insert(guestSlotChoice).values([
-        { guestId: gina.id, startsAt: new Date("2027-01-11T02:00:00Z") },
-        { guestId: gina.id, startsAt: new Date("2027-01-10T23:00:00Z") },
+      await setTimes(db, gina.id, [
+        { startsAt: slot("02:00"), endsAt: slot("02:30") },
+        {
+          startsAt: slot("23:00", "2027-01-10"),
+          endsAt: slot("23:30", "2027-01-10"),
+        },
       ]);
       // Saved on the open link and not booked, so not in the tab.
       await addGuest(
