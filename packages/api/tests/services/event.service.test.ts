@@ -426,7 +426,6 @@ describe("event service", () => {
           thankYouMessage: "Thanks!",
         });
         const tech = await insertTeam(db, created.id, "Tech");
-        const design = await insertTeam(db, created.id, "Design");
 
         expect(await getPublicEvent(db, created.publicSlug)).toEqual({
           name: created.name,
@@ -447,15 +446,34 @@ describe("event service", () => {
           endTime: "17:00",
           thankYouMessage: "Thanks!",
           status,
-          teams: [
-            { id: design.id, name: "Design" },
-            { id: tech.id, name: "Tech" },
-          ],
+          teams: [{ id: tech.id, name: "Tech" }],
           form: [],
           verifyEmail: true,
         });
       }
     );
+
+    it("lists its teams oldest first, then by ID", async () => {
+      const created = await insertEvent(db, { status: "open" });
+      const [lowId = "", highId = ""] = [newId("team"), newId("team")].sort();
+      const first = new Date("2026-12-01T00:00:00Z");
+      const later = new Date("2026-12-02T00:00:00Z");
+      await db.insert(team).values(
+        [
+          { id: highId, name: "Business", createdAt: later },
+          { id: lowId, name: "Design", createdAt: later },
+          { name: "Tech", createdAt: first },
+        ].map((values) => ({ ...values, eventId: created.id }))
+      );
+
+      const { teams } = await getPublicEvent(db, created.publicSlug);
+
+      expect(teams.map(({ name }) => name)).toEqual([
+        "Tech",
+        "Design",
+        "Business",
+      ]);
+    });
 
     it.each([
       ["neither is set", { verifyEmail: false, allowedEmails: [] }, false],

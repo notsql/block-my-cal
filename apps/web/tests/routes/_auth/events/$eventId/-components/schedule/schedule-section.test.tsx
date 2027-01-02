@@ -145,6 +145,8 @@ const DIALOG_TIME_ZONE_NOTE = "Times are in Asia/Singapore.";
 // Either wording, so a leftover note counts as a second one.
 const ANY_TIME_ZONE_NOTE = /Times (?:are )?in /u;
 const COUNT_THEN_MIDDOT = /Showing 1–4 of 4\s*·/u;
+const INVALID_DATE = /invalid|NaN|undefined/iu;
+const CREATED = /Created/u;
 const HOSTS_TOLD = /hosts/u;
 const CANCELLED_EMAIL = /email them that it is cancelled/u;
 const ANY_ACTIONS = /(?:Guest|Meeting) actions/u;
@@ -208,8 +210,10 @@ const sent = meetingFixture({
   ],
 });
 
+// Newest first: Ada, Linus, Grace, Alan. No other order of theirs is the same.
 const grace = guestFixture({ meetingId: draft.id, status: "drafted" });
 const alan = guestFixture({
+  createdAt: new Date("2027-01-01T02:00:00Z"),
   email: "alan@example.com",
   id: "gst_01jh0000000000000000000002",
   meetingId: flagged.id,
@@ -217,6 +221,7 @@ const alan = guestFixture({
   status: "drafted",
 });
 const ada = guestFixture({
+  createdAt: new Date("2027-01-05T02:00:00Z"),
   email: "ada@example.com",
   id: "gst_01jh0000000000000000000003",
   meetingId: sent.id,
@@ -224,6 +229,7 @@ const ada = guestFixture({
   status: "accepted",
 });
 const linus = guestFixture({
+  createdAt: new Date("2027-01-04T02:00:00Z"),
   email: "linus@example.com",
   id: "gst_01jh0000000000000000000004",
   name: "Linus Torvalds",
@@ -344,8 +350,10 @@ const invited = guestFixture({
   teamIds: [],
 });
 
+// Guest 00 is the newest, so they are listed in order of their numbers.
 const waitingGuest = (index: number): Guest =>
   guestFixture({
+    createdAt: new Date(Date.UTC(2027, 0, 3, 2, -index)),
     email: `guest${index}@example.com`,
     id: `gst_01jh00000000000000000001${String(index).padStart(2, "0")}`,
     name: `Guest ${String(index).padStart(2, "0")}`,
@@ -403,6 +411,17 @@ const NO_TEAMS = {
   teams: [],
 };
 
+// 01:30 on 5 January in Singapore, but still the 4th in UTC and for the viewer.
+const LATE_ON_4TH = new Date("2027-01-04T17:30:00Z");
+const ROLES = ["organiser", "host"] as const;
+
+// As an API from before guests had their created date sends them.
+const withoutCreatedAt = (guest: Guest): Guest => {
+  const { createdAt: _createdAt, ...old } = guest;
+
+  return old as Guest;
+};
+
 const rowOf = async (guestName: string): Promise<HTMLElement> => {
   const row = (await screen.findByText(guestName)).closest("tr");
 
@@ -430,6 +449,9 @@ const guestCells = (): string[] =>
 
       return `${nameLine?.firstElementChild?.textContent ?? ""}${email?.textContent ?? ""}`;
     });
+
+const ariaSort = (name: string): string | null =>
+  screen.getByRole("columnheader", { name }).getAttribute("aria-sort");
 
 const cell = (guest: Guest): string => `${guest.name}${guest.email}`;
 
@@ -620,10 +642,71 @@ describe("ScheduleSection", () => {
     within(await rowOf("Linus Torvalds")).getByText("2 times picked");
   });
 
-  it("puts meetings in time order, then guests still waiting", async () => {
+  it("opens with the newest guest first, with or without a meeting", async () => {
     renderSection();
 
     await rowOf("Grace Hopper");
+
+    expect(guestCells()).toEqual([ada, linus, grace, alan].map(cell));
+    expect(ariaSort("Created")).toBe("descending");
+  });
+
+  it("flips the created order, and starts it at newest first from another column", async () => {
+    renderSection();
+    const pressCreated = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Created" }));
+    };
+    await rowOf("Grace Hopper");
+
+    pressCreated();
+    expect(guestCells()).toEqual([alan, grace, linus, ada].map(cell));
+    expect(ariaSort("Created")).toBe("ascending");
+
+    pressCreated();
+    expect(guestCells()).toEqual([ada, linus, grace, alan].map(cell));
+    expect(ariaSort("Created")).toBe("descending");
+
+    fireEvent.click(screen.getByRole("button", { name: "Guest" }));
+    expect(ariaSort("Created")).toBe("none");
+    pressCreated();
+    expect(guestCells()).toEqual([ada, linus, grace, alan].map(cell));
+    expect(ariaSort("Created")).toBe("descending");
+  });
+
+  it.each(ROLES)(
+    "shows the %s the day each guest was created, in the event's time zone",
+    async (role) => {
+      renderSection({
+        event: eventFixture({ role }),
+        guests: [{ ...ada, createdAt: LATE_ON_4TH }],
+      });
+
+      within(await rowOf("Ada Lovelace")).getByText("05/01/2027");
+      const headings = columnHeadings();
+      expect(headings.slice(headings.indexOf("Guest")).slice(0, 3)).toEqual([
+        "Guest",
+        "Created",
+        "When",
+      ]);
+    }
+  );
+
+  it("still lists every guest, in the order they came, when none has a created date", async () => {
+    renderSection({
+      guests: [grace, alan, ada, linus].map(withoutCreatedAt),
+    });
+
+    await rowOf("Grace Hopper");
+    expect(ariaSort("Created")).toBe("descending");
+    expect(guestCells()).toEqual([grace, alan, ada, linus].map(cell));
+    expect(screen.queryByText(INVALID_DATE)).toBeNull();
+  });
+
+  it("sorts by When with meetings in time order, then guests still waiting", async () => {
+    renderSection();
+
+    await rowOf("Grace Hopper");
+    fireEvent.click(screen.getByRole("button", { name: "When" }));
 
     expect(guestCells()).toEqual([grace, alan, ada, linus].map(cell));
     within(await rowOf("Linus Torvalds")).getByText("Unscheduled");
@@ -1454,8 +1537,8 @@ describe("ScheduleSection", () => {
         .getAllByRole("button", { name: ANY_ACTIONS })
         .map((button) => button.getAttribute("aria-label"))
     ).toEqual([
-      `Meeting actions, ${DRAFT_NAME}`,
       "Guest actions, Linus Torvalds",
+      `Meeting actions, ${DRAFT_NAME}`,
     ]);
   });
 
@@ -1709,6 +1792,35 @@ describe("ScheduleSection", () => {
     }
   });
 
+  it("keeps meetings at the same time in the API's order on the calendar, whoever is newest", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-09T04:00:00Z"));
+    const alongside = {
+      ...flagged,
+      endsAt: draft.endsAt,
+      startsAt: draft.startsAt,
+    };
+
+    try {
+      renderSection({
+        guests: [
+          grace,
+          { ...alan, createdAt: new Date("2027-01-06T02:00:00Z") },
+        ],
+        meetings: [draft, alongside],
+        view: "calendar",
+      });
+
+      await screen.findByRole("table", { name: "Meetings by day and time" });
+      expectInOrder([
+        screen.getByRole("button", { name: `Grace Hopper, ${DRAFT_NAME}` }),
+        screen.getByRole("button", { name: `Alan Turing, ${DRAFT_NAME}` }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("swaps an interviewer on a draft straight away", async () => {
     renderSection();
 
@@ -1911,19 +2023,11 @@ describe("ScheduleSection", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Guest" }));
     expect(guestCells()).toEqual([ada, alan, grace, linus].map(cell));
-    expect(
-      screen
-        .getByRole("columnheader", { name: "Guest" })
-        .getAttribute("aria-sort")
-    ).toBe("ascending");
+    expect(ariaSort("Guest")).toBe("ascending");
 
     fireEvent.click(screen.getByRole("button", { name: "Guest" }));
     expect(guestCells()).toEqual([linus, grace, alan, ada].map(cell));
-    expect(
-      screen
-        .getByRole("columnheader", { name: "Guest" })
-        .getAttribute("aria-sort")
-    ).toBe("descending");
+    expect(ariaSort("Guest")).toBe("descending");
   });
 
   it("shows 25 guests a page", async () => {
@@ -2642,6 +2746,11 @@ describe("ScheduleSection", () => {
         .getAllByRole("menuitemradio")
         .map((item) => item.textContent);
 
+    const checkedItems = (menu: HTMLElement): (string | null)[] =>
+      within(menu)
+        .getAllByRole("menuitemradio", { checked: true })
+        .map((item) => item.textContent);
+
     it("lists each guest as an item, with no table or column headings", async () => {
       renderSection();
 
@@ -2716,6 +2825,69 @@ describe("ScheduleSection", () => {
       screen.getByRole("button", { name: "Filter, Scheduled" });
     });
 
+    it.each(ROLES)(
+      "shows the %s the day each guest was created, in the event's time zone",
+      async (role) => {
+        renderSection({
+          event: eventFixture({ role }),
+          guests: [{ ...ada, createdAt: LATE_ON_4TH }],
+        });
+
+        expect((await itemOf("Ada Lovelace")).textContent).toContain(
+          "Created 05/01/2027"
+        );
+      }
+    );
+
+    it("still lists every guest, without a date, when none has a created date", async () => {
+      renderSection({
+        guests: [grace, alan, ada, linus].map(withoutCreatedAt),
+      });
+
+      await itemOf("Grace Hopper");
+      expect(guestNames()).toEqual(
+        [grace, alan, ada, linus].map(({ name }) => name)
+      );
+      expect(screen.queryByText(CREATED)).toBeNull();
+      expect(screen.queryByText(INVALID_DATE)).toBeNull();
+    });
+
+    it("opens with the newest guest first, and flips from the sort menu", async () => {
+      renderSection();
+
+      await itemOf("Grace Hopper");
+      expect(guestNames()).toEqual(
+        [ada, linus, grace, alan].map(({ name }) => name)
+      );
+
+      const menu = await openMenu("Sort");
+      expect(checkedItems(menu)).toEqual(["Created", "Descending"]);
+      press(within(menu).getByRole("menuitemradio", { name: "Ascending" }));
+      await waitFor(() => {
+        expect(guestNames()).toEqual(
+          [alan, grace, linus, ada].map(({ name }) => name)
+        );
+      });
+    });
+
+    it("keeps the direction between other fields, but starts Created at newest first", async () => {
+      renderSection();
+      const menu = await openMenu("Sort");
+      const pick = async (name: string, checked: string[]) => {
+        press(within(menu).getByRole("menuitemradio", { name }));
+        await waitFor(() => {
+          expect(checkedItems(menu)).toEqual(checked);
+        });
+      };
+
+      await pick("Guest", ["Guest", "Ascending"]);
+      await pick("Status", ["Status", "Ascending"]);
+      await pick("Created", ["Created", "Descending"]);
+      await pick("Status", ["Status", "Ascending"]);
+      await pick("Descending", ["Status", "Descending"]);
+      await pick("Guest", ["Guest", "Descending"]);
+    });
+
     it("sorts by a field from a menu, then reverses it", async () => {
       renderSection();
 
@@ -2723,7 +2895,7 @@ describe("ScheduleSection", () => {
       // The menu stays open, so a field and its order can be picked in one go.
       const menu = await openMenu("Sort");
       expect(menuItems(menu)).toEqual([
-        "Default",
+        "Created",
         "Guest",
         "When",
         "Status",

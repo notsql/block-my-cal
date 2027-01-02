@@ -136,6 +136,7 @@ export const interviewerHeading = (seat: number, count: number): string =>
   count === 1 ? "Interviewer" : `Interviewer ${seat}`;
 
 export const SortColumn = {
+  Created: "created",
   Guest: "guest",
   When: "when",
   Status: "status",
@@ -153,6 +154,18 @@ export interface RowSort {
   direction: SortDirection;
 }
 
+// Newest guest first.
+export const DEFAULT_SORT: RowSort = {
+  column: SortColumn.Created,
+  direction: SortDirection.Descending,
+};
+
+// The way round a column starts when it is picked.
+export const firstDirection = (column: SortColumn): SortDirection =>
+  column === SortColumn.Created
+    ? SortDirection.Descending
+    : SortDirection.Ascending;
+
 const STATUS_ORDER = GUEST_STATUS_LABELS.map(([status]) => status);
 
 // Guests with no meeting sort after every time, whichever way the column runs.
@@ -160,8 +173,13 @@ const compareWhen = (a: ScheduleRow, b: ScheduleRow): number =>
   (a.meeting?.startsAt.getTime() ?? Number.POSITIVE_INFINITY) -
   (b.meeting?.startsAt.getTime() ?? Number.POSITIVE_INFINITY);
 
+// An API from before guests had their created date sends none: they all tie, and keep their order.
+const createdTime = ({ guest }: ScheduleRow): number =>
+  (guest.createdAt as Date | undefined)?.getTime() ?? 0;
+
 const COMPARE: Record<SortColumn, (a: ScheduleRow, b: ScheduleRow) => number> =
   {
+    [SortColumn.Created]: (a, b) => createdTime(a) - createdTime(b),
     [SortColumn.Guest]: (a, b) => byLabel(a.guest, b.guest),
     [SortColumn.When]: compareWhen,
     [SortColumn.Status]: (a, b) =>
@@ -169,15 +187,8 @@ const COMPARE: Record<SortColumn, (a: ScheduleRow, b: ScheduleRow) => number> =
       STATUS_ORDER.indexOf(b.guest.status),
   };
 
-// No sort keeps the schedule's own order: meetings by time, then guests waiting.
-export const sortRows = (
-  rows: ScheduleRow[],
-  sort: RowSort | null
-): ScheduleRow[] => {
-  if (sort === null) {
-    return rows;
-  }
-
+// Ties keep the order of scheduleRows: meetings by time, then guests waiting.
+export const sortRows = (rows: ScheduleRow[], sort: RowSort): ScheduleRow[] => {
   const compare = COMPARE[sort.column];
   const sign = sort.direction === SortDirection.Ascending ? 1 : -1;
 

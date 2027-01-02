@@ -21,8 +21,10 @@ import { ScheduleFilters } from "./schedule-filters";
 import { ScheduleGuests } from "./schedule-guests";
 import type { RowSort, SortColumn } from "./schedule-rows";
 import {
+  DEFAULT_SORT,
   filterCounts,
   filterRows,
+  firstDirection,
   pageCount,
   RowFilter,
   rowMeetings,
@@ -60,7 +62,7 @@ export const ScheduleSection = ({
 }) => {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RowFilter>(RowFilter.All);
-  const [sort, setSort] = useState<RowSort | null>(null);
+  const [sort, setSort] = useState<RowSort>(DEFAULT_SORT);
   const [page, setPage] = useState(1);
 
   const wide = useWideSchedule();
@@ -78,7 +80,8 @@ export const ScheduleSection = ({
   const selection = useGuestSelection(
     canManage && !wide && view === ScheduleView.Table && rows.length > 0
   );
-  const shown = sortRows(filterRows(rows, query, filter), sort);
+  const matching = filterRows(rows, query, filter);
+  const shown = sortRows(matching, sort);
   const isCalendar = view === ScheduleView.Calendar;
   const isUnmatched = rows.length > 0 && shown.length === 0;
   const pages = pageCount(shown, pageSize.size);
@@ -99,8 +102,8 @@ export const ScheduleSection = ({
     setQuery(next);
     setPage(1);
   };
-  // The phone's sort menu sets the whole sort, either way round.
-  const changeSort = (next: RowSort | null) => {
+  // The phone's sort menu calls this itself; the table's headings go through sortBy.
+  const changeSort = (next: RowSort) => {
     setSort(next);
     setPage(1);
   };
@@ -117,14 +120,18 @@ export const ScheduleSection = ({
     setPage(1);
   };
   const sortBy = (column: SortColumn) => {
-    const reverse =
-      sort?.column === column && sort.direction === SortDirection.Ascending;
+    if (sort.column !== column) {
+      changeSort({ column, direction: firstDirection(column) });
+      return;
+    }
 
-    setSort({
+    changeSort({
       column,
-      direction: reverse ? SortDirection.Descending : SortDirection.Ascending,
+      direction:
+        sort.direction === SortDirection.Ascending
+          ? SortDirection.Descending
+          : SortDirection.Ascending,
     });
-    setPage(1);
   };
 
   return (
@@ -172,7 +179,7 @@ export const ScheduleSection = ({
           <MeetingCalendar
             event={event}
             isFlat={wide}
-            meetings={rowMeetings(shown)}
+            meetings={rowMeetings(matching)}
             teams={teams}
           />
           <CalendarNote hasPhoneBar={canManage} timeZone={event.timeZone} />

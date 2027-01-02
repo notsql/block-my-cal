@@ -23,5 +23,12 @@ export const GuestItemMenu = ({
     return <GuestActionsMenu guest={guest} onSelect={select} />;
   }
 
-  return <MeetingActionsMenu meeting={meeting} name={name} onSelect={select} />;
+  return (
+    <MeetingActionsMenu
+      guestId={guest.id}
+      meeting={meeting}
+      name={name}
+      onSelect={select}
+    />
+  );
 };

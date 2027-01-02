@@ -143,8 +143,9 @@ export const EveryoneAvailability = ({
       blocks={blocks}
       byDay={byDay}
       checked={checked}
-      // Room for a focus ring, which scrolling would cut off. A phone has two rows at most.
-      className="-m-1 max-h-20 p-1 sm:max-h-24"
+      // Room for a focus ring, which scrolling would cut off. A phone has one row, swiped
+      // sideways and run to the screen's edges.
+      className="max-sm:no-scrollbar -my-1 py-1 max-sm:-mx-5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:px-5 sm:-mx-1 sm:max-h-24 sm:px-1"
       onCheckedChange={changeChecked}
       onPreviewChange={changePreview}
       people={people}

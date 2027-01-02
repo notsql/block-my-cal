@@ -103,6 +103,7 @@ const viewColumns = {
   email: guest.email,
   status: guest.status,
   submittedAt: guest.submittedAt,
+  createdAt: guest.createdAt,
 };
 
 export const findGuest = async (
@@ -183,6 +184,7 @@ export const listGuests = async (
       email: true,
       status: true,
       submittedAt: true,
+      createdAt: true,
     },
     orderBy: { createdAt: "asc", id: "asc" },
     with: {

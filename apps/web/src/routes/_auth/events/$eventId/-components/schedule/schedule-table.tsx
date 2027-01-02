@@ -42,7 +42,7 @@ export const ScheduleTable = ({
   rooms: Room[];
   rows: Row[];
   selected: Set<string>;
-  sort: RowSort | null;
+  sort: RowSort;
   showRoom: boolean;
   teams: Team[];
 }) => {
@@ -74,6 +74,12 @@ export const ScheduleTable = ({
             <SortHeader
               column={SortColumn.Guest}
               label="Guest"
+              onSort={onSort}
+              sort={sort}
+            />
+            <SortHeader
+              column={SortColumn.Created}
+              label="Created"
               onSort={onSort}
               sort={sort}
             />

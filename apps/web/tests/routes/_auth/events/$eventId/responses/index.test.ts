@@ -55,12 +55,29 @@ const invited = guestFixture({
   teamIds: [],
 });
 
+const ada = guestFixture({
+  email: "ada@example.com",
+  id: "gst_01jh0000000000000000000003",
+  name: "Ada Lovelace",
+});
+
 const seat = ({ email, id, name }: Guest) => ({
   acceptedAt: null,
   email,
   id,
   name,
 });
+
+// Grace and Ada on one meeting.
+const sharedMeeting = meetingFixture({ guests: [grace, ada].map(seat) });
+const shared = {
+  guests: [grace, ada].map((guest) => ({
+    ...guest,
+    meetingId: sharedMeeting.id,
+    status: "drafted" as const,
+  })),
+  meetings: [sharedMeeting],
+};
 
 const RESPONSES = `/events/${EVENT_ID}/responses`;
 const pageOf = ({ id }: Guest) => `${RESPONSES}/${id}`;
@@ -182,6 +199,59 @@ describe("viewing answers from Responses", () => {
       await expectPageOf(page, grace);
     });
 
+    it.each([grace, ada])(
+      "is offered with release for only the row's guest on a shared meeting, $name",
+      async (guest) => {
+        api("meeting.release").mockResolvedValue(undefined);
+        await openResponses(shared);
+        const link = await screen.findByRole("link", { name: guest.name });
+        const row = link.closest<HTMLElement>("tr, [role=listitem]");
+        if (row === null) {
+          throw new Error("The guest is in no row");
+        }
+
+        fireEvent.click(
+          within(row).getByRole("button", {
+            name: `Meeting actions, ${MEETING}`,
+          })
+        );
+        const menu = await screen.findByRole("menu");
+        await within(menu).findAllByRole("menuitem", { name: ANY_ANSWERS });
+        expect(itemsIn(menu)).toEqual([
+          ...(size === "phone" ? ["Select guest"] : []),
+          VIEW_ANSWERS,
+          "Find a new panel",
+          `Release ${guest.name}`,
+          "Cancel meeting",
+        ]);
+        expect(
+          within(menu)
+            .getByRole("menuitem", { name: VIEW_ANSWERS })
+            .getAttribute("href")
+        ).toBe(pageOf(guest));
+
+        fireEvent.click(
+          within(menu).getByRole("menuitem", { name: `Release ${guest.name}` })
+        );
+        const dialog = await screen.findByRole("alertdialog");
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Release guest" })
+        );
+
+        await waitFor(() => {
+          expect(api("meeting.release").mock.calls).toEqual([
+            [
+              {
+                eventId: EVENT_ID,
+                guestId: guest.id,
+                meetingId: sharedMeeting.id,
+              },
+            ],
+          ]);
+        });
+      }
+    );
+
     it("is all that a host's menu has", async () => {
       const page = await openResponses({
         guests: [
@@ -233,45 +303,27 @@ describe("viewing answers from Responses", () => {
     expect(page.search()).toBe("?view=calendar");
   });
 
-  it.each([
-    ["table", ""],
-    ["calendar", "?view=calendar"],
-  ])("offers each of a group's answers in the %s", async (view, search) => {
-    const ada = guestFixture({
-      email: "ada@example.com",
-      id: "gst_01jh0000000000000000000003",
-      name: "Ada Lovelace",
-    });
-    const group = [grace, ada];
-    const meeting = meetingFixture({ guests: group.map(seat) });
-    const page = await openResponses({
-      guests: group.map((guest) => ({
-        ...guest,
-        meetingId: meeting.id,
-        status: "drafted" as const,
-      })),
-      meetings: [meeting],
-      view: search,
-    });
-    if (view === "calendar") {
-      fireEvent.click(
-        await screen.findByRole("button", {
-          name: `Grace Hopper, Ada Lovelace, ${MEETING}`,
-        })
-      );
-    }
-    const [trigger] = await screen.findAllByRole("button", {
-      name: `Meeting actions, ${MEETING}`,
-    });
-
-    fireEvent.click(trigger as HTMLElement);
-    await screen.findByRole("menuitem", {
-      name: "View Grace Hopper's answers",
-    });
-    expect(screen.queryByRole("menuitem", { name: VIEW_ANSWERS })).toBeNull();
+  it("offers every guest of a shared meeting in the calendar", async () => {
+    const page = await openResponses({ ...shared, view: "?view=calendar" });
     fireEvent.click(
-      screen.getByRole("menuitem", { name: "View Ada Lovelace's answers" })
+      await screen.findByRole("button", {
+        name: `Grace Hopper, Ada Lovelace, ${MEETING}`,
+      })
     );
+
+    const menu = await openMenu(`Meeting actions, ${MEETING}`);
+    const answers = await within(menu).findByRole("menuitem", {
+      name: "View Ada Lovelace's answers",
+    });
+    expect(itemsIn(menu)).toEqual([
+      "View Grace Hopper's answers",
+      "View Ada Lovelace's answers",
+      "Find a new panel",
+      "Release Grace Hopper",
+      "Release Ada Lovelace",
+      "Cancel meeting",
+    ]);
+    fireEvent.click(answers);
 
     await expectPageOf(page, ada);
   });

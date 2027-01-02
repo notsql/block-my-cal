@@ -75,6 +75,7 @@ describe("guest service", () => {
         eventId,
         name: "Gina",
         email: "gina@example.com",
+        createdAt: expect.any(Date) as Date,
         status: "invited",
         teamIds: [],
         times: [],
@@ -132,6 +133,7 @@ describe("guest service", () => {
       expect(await listGuests(db, eventId)).toEqual([
         {
           id: expect.any(String) as string,
+          createdAt: expect.any(Date) as Date,
           eventId,
           name: "Gina",
           email: "gina@example.com",

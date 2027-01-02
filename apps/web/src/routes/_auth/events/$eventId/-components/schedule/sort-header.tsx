@@ -20,9 +20,9 @@ export const SortHeader = ({
   column: SortColumn;
   label: string;
   onSort: (column: SortColumn) => void;
-  sort: RowSort | null;
+  sort: RowSort;
 }) => {
-  const direction = sort?.column === column ? sort.direction : null;
+  const direction = sort.column === column ? sort.direction : null;
   const Icon = direction === null ? ArrowUpDownIcon : ICON[direction];
 
   const handleClick = () => {

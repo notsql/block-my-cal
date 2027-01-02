@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { Member } from "@/routes/_auth/events/$eventId/-components/people-types";
 import {
   openSeats,
-  scheduleRows,
   sortRows,
 } from "@/routes/_auth/events/$eventId/-components/schedule/schedule-rows";
 
@@ -51,16 +50,8 @@ describe("a guest with no name", () => {
     guestFixture({ id: "gst_2", name: "Ada Lovelace" }),
     guestFixture({ id: "gst_3", name: "Grace Hopper" }),
   ];
-  const idsOf = (rows: ReturnType<typeof scheduleRows>) =>
+  const idsOf = (rows: ReturnType<typeof sortRows>) =>
     rows.map(({ guest }) => guest.id);
-
-  it("waits in line by their email", () => {
-    expect(idsOf(scheduleRows(guests, [], true))).toEqual([
-      "gst_2",
-      "gst_1",
-      "gst_3",
-    ]);
-  });
 
   it.each([
     ["ascending", ["gst_2", "gst_1", "gst_3"]],

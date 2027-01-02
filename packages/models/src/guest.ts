@@ -45,6 +45,7 @@ export type GuestStatus = (typeof GuestStatus)[keyof typeof GuestStatus];
 
 // What organisers and hosts see of a guest: never the token hash.
 export interface GuestView {
+  createdAt: Date;
   email: string;
   eventId: string;
   id: string;

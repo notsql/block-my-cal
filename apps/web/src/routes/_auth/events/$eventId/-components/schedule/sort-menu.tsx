@@ -14,21 +14,24 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
+  CalendarPlusIcon,
   CircleDotIcon,
   ClockIcon,
-  ListIcon,
   UserRoundIcon,
 } from "lucide-react";
 
 import { WithTooltip } from "@/components/with-tooltip";
 
 import type { RowSort } from "./schedule-rows";
-import { SortColumn, SortDirection } from "./schedule-rows";
-
-// The default order (meetings by time, then guests still waiting) is no sort at all.
-const DEFAULT = "default";
+import {
+  DEFAULT_SORT,
+  firstDirection,
+  SortColumn,
+  SortDirection,
+} from "./schedule-rows";
 
 const FIELDS: [SortColumn, string, LucideIcon][] = [
+  [SortColumn.Created, "Created", CalendarPlusIcon],
   [SortColumn.Guest, "Guest", UserRoundIcon],
   [SortColumn.When, "When", ClockIcon],
   [SortColumn.Status, "Status", CircleDotIcon],
@@ -40,33 +43,41 @@ const isColumn = (value: unknown): value is SortColumn =>
 const isDirection = (value: unknown): value is SortDirection =>
   Object.values<unknown>(SortDirection).includes(value);
 
-// Orders the guests by a field, either way round; the order only applies once a field is
-// picked.
+// Going to or from Created starts the new field its own way round; the others keep the order.
+const nextDirection = (sort: RowSort, column: SortColumn): SortDirection => {
+  if (column === SortColumn.Created || sort.column === SortColumn.Created) {
+    return firstDirection(column);
+  }
+
+  return sort.direction;
+};
+
+// Orders the guests by a field, either way round.
 export const SortMenu = ({
   onSortChange,
   sort,
 }: {
-  onSortChange: (sort: RowSort | null) => void;
-  sort: RowSort | null;
+  onSortChange: (sort: RowSort) => void;
+  sort: RowSort;
 }) => {
   const handleField = (value: unknown) => {
-    if (!isColumn(value)) {
-      onSortChange(null);
+    if (!isColumn(value) || value === sort.column) {
       return;
     }
 
-    onSortChange({
-      column: value,
-      direction: sort?.direction ?? SortDirection.Ascending,
-    });
+    onSortChange({ column: value, direction: nextDirection(sort, value) });
   };
   const handleDirection = (value: unknown) => {
-    if (sort === null || !isDirection(value)) {
+    if (!isDirection(value)) {
       return;
     }
 
     onSortChange({ column: sort.column, direction: value });
   };
+
+  const isDefault =
+    sort.column === DEFAULT_SORT.column &&
+    sort.direction === DEFAULT_SORT.direction;
 
   return (
     <DropdownMenu>
@@ -76,7 +87,7 @@ export const SortMenu = ({
             <Button
               aria-label="Sort"
               size="icon"
-              variant={sort === null ? "outline" : "secondary"}
+              variant={isDefault ? "outline" : "secondary"}
             />
           }
         >
@@ -88,12 +99,8 @@ export const SortMenu = ({
           <DropdownMenuLabel>Sort by</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             onValueChange={handleField}
-            value={sort?.column ?? DEFAULT}
+            value={sort.column}
           >
-            <DropdownMenuRadioItem value={DEFAULT}>
-              <ListIcon aria-hidden="true" />
-              Default
-            </DropdownMenuRadioItem>
             {FIELDS.map(([value, label, Icon]) => (
               <DropdownMenuRadioItem key={value} value={value}>
                 <Icon aria-hidden="true" />
@@ -107,19 +114,13 @@ export const SortMenu = ({
           <DropdownMenuLabel>Order</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             onValueChange={handleDirection}
-            value={sort?.direction ?? null}
+            value={sort.direction}
           >
-            <DropdownMenuRadioItem
-              disabled={sort === null}
-              value={SortDirection.Ascending}
-            >
+            <DropdownMenuRadioItem value={SortDirection.Ascending}>
               <ArrowUpIcon aria-hidden="true" />
               Ascending
             </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem
-              disabled={sort === null}
-              value={SortDirection.Descending}
-            >
+            <DropdownMenuRadioItem value={SortDirection.Descending}>
               <ArrowDownIcon aria-hidden="true" />
               Descending
             </DropdownMenuRadioItem>

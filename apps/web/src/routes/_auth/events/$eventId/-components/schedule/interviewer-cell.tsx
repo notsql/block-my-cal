@@ -18,6 +18,7 @@ import { ClearHostDialog } from "./clear-host-dialog";
 import { CURRENT_ITEM, CurrentChoice } from "./current-choice";
 import { HostGroupItems, HostSwatches } from "./host-group-items";
 import { hostGroups, nameOf, swatchIndexes } from "./host-groups";
+import { HostName } from "./host-name";
 import { EMPTY_TAG, TAG_TRIGGER, TAG_VALUE } from "./inline-trigger";
 import type { Meeting } from "./meeting-types";
 import { eligibleHosts, otherTeamHosts } from "./schedule-rows";
@@ -202,7 +203,13 @@ const ManagedSeat = ({
                 busy ? "text-destructive" : undefined
               )}
               placeholder={<span className="sr-only">No interviewer</span>}
-            />
+            >
+              {current === null ? null : (
+                <span className="truncate" title={current}>
+                  {current}
+                </span>
+              )}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent
             align="start"
@@ -226,7 +233,7 @@ const ManagedSeat = ({
                       }
                       teams={teams}
                     />
-                    {current}
+                    <HostName host={host} />
                   </span>
                 </CurrentChoice>
               </SelectItem>

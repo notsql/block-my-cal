@@ -67,7 +67,8 @@ const grace = guestFixture({
   ],
 });
 
-// Grace meets first, then Ada; Alan and Zoe wait. The API lists them in another order.
+// Newest first: Zoe, Grace, Ada, Alan. Grace meets before Ada; Alan and Zoe wait. The API lists
+// them in another order.
 const graceMeeting = meetingFixture();
 const adaMeeting = meetingFixture({
   endsAt: new Date("2027-01-12T06:30:00Z"),
@@ -77,10 +78,12 @@ const adaMeeting = meetingFixture({
 });
 const metGrace: Guest = {
   ...grace,
+  createdAt: new Date("2027-01-04T02:00:00Z"),
   meetingId: graceMeeting.id,
   status: "drafted",
 };
 const ada = guestFixture({
+  createdAt: new Date("2027-01-03T02:00:00Z"),
   email: "ada@example.com",
   id: "gst_01jh0000000000000000000002",
   meetingId: adaMeeting.id,
@@ -94,11 +97,13 @@ const ada = guestFixture({
   status: "drafted",
 });
 const alan = guestFixture({
+  createdAt: new Date("2027-01-02T02:00:00Z"),
   email: "alan@example.com",
   id: "gst_01jh0000000000000000000003",
   name: "Alan Turing",
 });
 const zoe = guestFixture({
+  createdAt: new Date("2027-01-05T02:00:00Z"),
   email: "zoe@example.com",
   id: "gst_01jh0000000000000000000004",
   name: "Zoe Zhang",
@@ -246,12 +251,12 @@ describe("a guest's response", () => {
 
   describe("moving between guests", () => {
     it.each([
-      ["first", metGrace, "1 of 4", null, ada],
-      ["second", ada, "2 of 4", metGrace, alan],
-      ["third", alan, "3 of 4", ada, zoe],
-      ["last", zoe, "4 of 4", alan, null],
+      ["first", zoe, "1 of 4", null, metGrace],
+      ["second", metGrace, "2 of 4", zoe, ada],
+      ["third", ada, "3 of 4", metGrace, alan],
+      ["last", alan, "4 of 4", ada, null],
     ])(
-      "goes by meeting time, then by name, from the %s",
+      "goes from the newest guest to the oldest, from the %s",
       async (_case, guest, place, previous, next) => {
         await openGuest({ ...everyone, guestId: guest.id });
 
@@ -298,7 +303,7 @@ describe("a guest's response", () => {
       const times = await section("Times");
       expect(times.textContent).toContain("12/01");
       expect(times.textContent).not.toContain("09/01");
-      expect((await guestNavigation()).textContent).toContain("2 of 4");
+      expect((await guestNavigation()).textContent).toContain("3 of 4");
 
       adaAnswers.resolve([answer(studentNumber(), "Ada's answer")]);
       await screen.findByText("Ada's answer");
@@ -560,18 +565,14 @@ describe("a guest's response", () => {
           guests: [metGrace, { ...ada, meetingId: shared.id }],
           meetings: [shared],
         },
-        [
-          "View Ada Lovelace's answers",
-          "Find a new panel",
-          "Release Grace Hopper",
-          "Release Ada Lovelace",
-          "Cancel meeting",
-        ],
+        ["Find a new panel", "Release Grace Hopper", "Cancel meeting"],
       ],
     ])(
-      "are those of the list for %s, without their own answers",
+      "are those of the list for %s, without answers or other guests",
       async (_case, name, page, items) => {
         await openGuest(page);
+        // Any item for answers would come with the form.
+        await screen.findByRole("region", { name: "Answers" });
 
         const menu = await openMenu(name);
 

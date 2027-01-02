@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { appRouter } from "../../src/router";
 import type { TestUser } from "../helpers/db";
-import { contextFor, createTestDb, createUser, refusing } from "../helpers/db";
+import {
+  contextFor,
+  createTestDb,
+  createUser,
+  insertGuest,
+  refusing,
+} from "../helpers/db";
 import {
   emailsSent,
   interviewsAt,
@@ -59,6 +65,19 @@ describe("guest controller", () => {
       );
 
       expect(guests.map(({ email }) => email)).toEqual(["gina@example.com"]);
+    });
+
+    it("says when each guest was created", async () => {
+      const createdAt = new Date("2026-12-20T17:30:00Z");
+      await insertGuest(db, { eventId, createdAt });
+
+      const guests = await call(
+        appRouter.guest.list,
+        { eventId },
+        { context: contextFor(db, alice) }
+      );
+
+      expect(guests.map((listed) => listed.createdAt)).toEqual([createdAt]);
     });
   });
 

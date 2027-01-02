@@ -35,12 +35,12 @@ export const ScheduleTools = ({
   filter: RowFilter;
   onFilterChange: (filter: RowFilter) => void;
   onQueryChange: (query: string) => void;
-  onSortChange: (sort: RowSort | null) => void;
+  onSortChange: (sort: RowSort) => void;
   onViewChange: (view: ScheduleView) => void;
   query: string;
   selectedCount: number;
   selection: ReturnType<typeof useGuestSelection>;
-  sort: RowSort | null;
+  sort: RowSort;
   view: ScheduleView;
 }) => {
   const changeView = (next: ScheduleView) => {

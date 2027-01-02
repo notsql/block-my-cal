@@ -203,10 +203,17 @@ describe("account procedures", () => {
       ]);
     });
 
-    it("names the events each login connects, by name, even ones the person has left", async () => {
+    it("names the events each login connects, newest first, even ones the person has left", async () => {
       const [robotics, archery] = [
-        await insertEvent(db, { name: "Robotics" }),
-        await insertEvent(db, { name: "Archery", status: "closed" }),
+        await insertEvent(db, {
+          name: "Robotics",
+          createdAt: new Date("2026-12-02T00:00:00Z"),
+        }),
+        await insertEvent(db, {
+          name: "Archery",
+          createdAt: new Date("2026-12-01T00:00:00Z"),
+          status: "closed",
+        }),
       ];
       await insertMember(db, {
         eventId: archery.id,
@@ -243,14 +250,14 @@ describe("account procedures", () => {
           id: first,
           events: [
             {
-              id: archery.id,
-              name: "Archery",
-              connections: ["google-calendar"],
-            },
-            {
               id: robotics.id,
               name: "Robotics",
               connections: ["google-calendar", "google-meet"],
+            },
+            {
+              id: archery.id,
+              name: "Archery",
+              connections: ["google-calendar"],
             },
           ],
         },
@@ -450,6 +457,9 @@ describe("account procedures", () => {
   });
 
   describe("deletion", () => {
+    let joined = 0;
+
+    // Each event is a day newer than the one before it.
     const join = async (
       name: string,
       member: {
@@ -458,7 +468,12 @@ describe("account procedures", () => {
       },
       eventStatus: "closed" | "draft" | "open" = "open"
     ) => {
-      const { id } = await insertEvent(db, { name, status: eventStatus });
+      joined += 1;
+      const { id } = await insertEvent(db, {
+        name,
+        createdAt: new Date(Date.UTC(2026, 11, joined)),
+        status: eventStatus,
+      });
       await insertMember(db, { eventId: id, user: bob, ...member });
 
       return { id, name };
@@ -484,7 +499,7 @@ describe("account procedures", () => {
       });
     });
 
-    it("lists events of any status that nobody else actively organises, by name", async () => {
+    it("lists events of any status that nobody else actively organises, newest first", async () => {
       const open = await join("Drama", organiser);
       const draft = await join("Chess", organiser, "draft");
       const closed = await join("Archery", organiser, "closed");
@@ -495,12 +510,12 @@ describe("account procedures", () => {
 
       const found = await deletionOf(await signInAs(db, bob));
 
-      expect(found.soleOrganiserOf).toEqual([closed, invited, draft, open]);
+      expect(found.soleOrganiserOf).toEqual([invited, closed, draft, open]);
       expect(found.leaves).toEqual([]);
     });
 
-    it("lists the other events the caller is active in, by name", async () => {
-      const shared = await join("Rowing", organiser);
+    it("lists the other events the caller is active in, newest first", async () => {
+      const shared = await join("Archery", organiser);
       const hosted = await join("Fencing", { role: "host", status: "active" });
       await addAlice(shared.id, "organiser", "active");
       await addAlice(hosted.id, "organiser", "active");

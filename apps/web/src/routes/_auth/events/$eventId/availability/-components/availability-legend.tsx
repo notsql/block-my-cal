@@ -61,7 +61,7 @@ export const AvailabilityLegend = ({
 
         return (
           <li
-            className="flex max-w-full"
+            className="flex max-w-full max-sm:shrink-0"
             data-free={isFree ? true : undefined}
             data-previewed={id === previewId ? true : undefined}
             key={id}

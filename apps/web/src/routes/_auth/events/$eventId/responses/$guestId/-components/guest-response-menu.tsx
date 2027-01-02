@@ -32,20 +32,15 @@ export const GuestResponseMenu = ({
   };
 
   if (meeting === null) {
-    return (
-      <GuestActionsMenu
-        guest={guest}
-        onRemoved={leave}
-        openGuestId={guest.id}
-      />
-    );
+    return <GuestActionsMenu guest={guest} onGuestPage onRemoved={leave} />;
   }
 
   return (
     <MeetingActionsMenu
+      guestId={guest.id}
       meeting={meeting}
       name={meetingName(meeting, timeZone, format)}
-      openGuestId={guest.id}
+      onGuestPage
     />
   );
 };

@@ -7,7 +7,11 @@ import { BACK_LINK_CLASS } from "@/components/back-link-class";
 import { SheetCard } from "@/components/sheet-card";
 import { orpc } from "@/utils/orpc";
 import { loadResponses } from "../../-components/schedule/load-responses";
-import { scheduleRows } from "../../-components/schedule/schedule-rows";
+import {
+  DEFAULT_SORT,
+  scheduleRows,
+  sortRows,
+} from "../../-components/schedule/schedule-rows";
 import {
   keepView,
   viewSearchSchema,
@@ -29,12 +33,16 @@ const GuestPage = () => {
     teams.data !== undefined &&
     guests.data !== undefined &&
     meetings !== undefined;
-  // Only those on the Responses page, which for a host are the guests they meet.
+  // Only those on the Responses page, in the order it opens in. For a host they are the
+  // guests they meet.
   const rows = isLoaded
-    ? scheduleRows(
-        guests.data,
-        meetings,
-        event.data.role === MemberRole.Organiser
+    ? sortRows(
+        scheduleRows(
+          guests.data,
+          meetings,
+          event.data.role === MemberRole.Organiser
+        ),
+        DEFAULT_SORT
       )
     : [];
 

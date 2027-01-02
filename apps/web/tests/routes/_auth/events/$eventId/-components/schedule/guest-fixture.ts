@@ -3,6 +3,7 @@ import type { Guest } from "@/routes/_auth/events/$eventId/-components/schedule/
 const EVENT_ID = "evt_01jh0000000000000000000000";
 
 export const guestFixture = (overrides: Partial<Guest> = {}): Guest => ({
+  createdAt: new Date("2027-01-03T02:00:00Z"),
   email: "grace@example.com",
   eventId: EVENT_ID,
   id: "gst_01jh0000000000000000000001",

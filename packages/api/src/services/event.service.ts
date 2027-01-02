@@ -257,7 +257,7 @@ export interface Membership {
   role: MemberRole;
 }
 
-// The person's active memberships, by event name.
+// The person's active memberships, newest event first.
 export const listMemberships = async (
   db: Database,
   userId: string
@@ -275,7 +275,7 @@ export const listMemberships = async (
         orderBy: { createdAt: "asc", id: "asc" },
       },
     },
-    orderBy: { name: "asc", id: "asc" },
+    orderBy: { createdAt: "desc", id: "desc" },
   });
 
   return events.flatMap(({ members, ...found }) => {
@@ -292,8 +292,8 @@ export const listMemberships = async (
   });
 };
 
-// Every event with a connection through one of the person's logins, by name, whether or not
-// they are still on it.
+// Every event with a connection through one of the person's logins, newest first, whether
+// or not they are still on it.
 export const listConnectedEvents = async (
   db: Database,
   userId: string
@@ -312,7 +312,7 @@ export const listConnectedEvents = async (
         orderBy: { kind: "asc" },
       },
     },
-    orderBy: { name: "asc", id: "asc" },
+    orderBy: { createdAt: "desc", id: "desc" },
   });
 
 export const getEvent = async (
@@ -501,7 +501,7 @@ export const publicEventQuery = {
     },
     teams: {
       columns: { id: true, name: true },
-      orderBy: { name: "asc" },
+      orderBy: { createdAt: "asc", id: "asc" },
     },
   },
 } as const;

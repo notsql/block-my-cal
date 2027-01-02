@@ -5,6 +5,7 @@ import { useFormat } from "@/components/use-format";
 
 import type { EventDetail } from "../event-detail";
 import type { Member, Team } from "../people-types";
+import { createdDay } from "./created-day";
 import { meetingName, needsAttention } from "./filter-meetings";
 import { GuestActionsMenu } from "./guest-actions-menu";
 import { GuestCell } from "./guest-cell";
@@ -89,7 +90,7 @@ export const ScheduleRow = ({
     meeting === null || name === null ? (
       <GuestActionsMenu guest={guest} />
     ) : (
-      <MeetingActionsMenu meeting={meeting} name={name} />
+      <MeetingActionsMenu guestId={guest.id} meeting={meeting} name={name} />
     );
   const menu = canManage ? manageMenu : <HostGuestMenu guest={guest} />;
 
@@ -110,6 +111,9 @@ export const ScheduleRow = ({
         </TableCell>
       ) : null}
       <GuestCell guest={guest} meeting={meeting} teams={teams} />
+      <TableCell className="text-muted-foreground tabular-nums">
+        {createdDay(guest, event.timeZone, format)}
+      </TableCell>
       <TableCell>
         {meeting === null || name === null ? (
           <WaitingSlot picked={guest.times.length} />

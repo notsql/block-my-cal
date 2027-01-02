@@ -26,16 +26,16 @@ import { ViewAnswersItems } from "./view-answers-items";
 // For a guest with no meeting; one with a meeting has MeetingActionsMenu.
 export const GuestActionsMenu = ({
   guest,
+  onGuestPage = false,
   onRemoved,
   onSelect,
-  openGuestId,
 }: {
   guest: Guest;
+  // Whether the guest's answers are already on the page, so need no item.
+  onGuestPage?: boolean;
   onRemoved?: () => Promise<void>;
   // Starts selecting with this guest; only the phone's list has it.
   onSelect?: () => void;
-  // The guest whose page the menu is on, if any.
-  openGuestId?: string;
 }) => {
   const [removing, setRemoving] = useState(false);
   const { run } = useScheduleGuests(guest.eventId);
@@ -66,12 +66,8 @@ export const GuestActionsMenu = ({
         </WithTooltip>
         <DropdownMenuContent align="end" className="min-w-52">
           <SelectGuestItem onSelect={onSelect} />
-          {asksQuestions && guest.submittedAt !== null ? (
-            <ViewAnswersItems
-              eventId={guest.eventId}
-              guests={[guest]}
-              openGuestId={openGuestId}
-            />
+          {asksQuestions && !onGuestPage && guest.submittedAt !== null ? (
+            <ViewAnswersItems eventId={guest.eventId} guests={[guest]} />
           ) : null}
           {isWaiting(guest) ? (
             <DropdownMenuItem onClick={schedule}>

@@ -113,6 +113,7 @@ export const GuestItem = ({
         nameId={nameId}
         selecting={selecting}
         teams={teams}
+        timeZone={event.timeZone}
       />
       <ItemActions className="gap-1">
         <span className="flex h-7 items-center gap-1">

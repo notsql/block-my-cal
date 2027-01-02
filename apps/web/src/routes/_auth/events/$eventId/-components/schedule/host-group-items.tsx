@@ -10,7 +10,8 @@ import { WithTooltip } from "@/components/with-tooltip";
 import type { Member, Team } from "../people-types";
 import { BusyLabel } from "./busy-label";
 import type { HostGroup } from "./host-groups";
-import { nameOf, swatchIndexes } from "./host-groups";
+import { swatchIndexes } from "./host-groups";
+import { HostName } from "./host-name";
 
 // A host's dots, one per team they would cover, each named on hover; hollow when they
 // cover none. The group heading already names the team to screen readers.
@@ -53,9 +54,11 @@ export const HostGroupItems = ({
               teams={teams}
             />
             {isBusy(member) ? (
-              <BusyLabel>{nameOf(member)}</BusyLabel>
+              <BusyLabel>
+                <HostName host={member} />
+              </BusyLabel>
             ) : (
-              nameOf(member)
+              <HostName host={member} />
             )}
           </span>
         </SelectItem>

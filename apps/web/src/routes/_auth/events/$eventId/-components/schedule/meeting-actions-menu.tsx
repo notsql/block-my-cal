@@ -28,17 +28,20 @@ import { useReassignMeeting } from "./use-reassign-meeting";
 import { ViewAnswersItems } from "./view-answers-items";
 
 export const MeetingActionsMenu = ({
+  guestId,
   meeting,
   name,
+  onGuestPage = false,
   onSelect,
-  openGuestId,
 }: {
+  // The only guest to offer answers and release for; every guest without it.
+  guestId?: string;
   meeting: Meeting;
   name: string;
+  // Whether the guest's answers are already on the page, so need no item.
+  onGuestPage?: boolean;
   // Starts selecting with the row's guest; only the phone's list has it.
   onSelect?: () => void;
-  // The guest whose page the menu is on, if any.
-  openGuestId?: string;
 }) => {
   const reassign = useReassignMeeting(meeting);
   const asksQuestions = useAsksQuestions(meeting.eventId);
@@ -46,6 +49,10 @@ export const MeetingActionsMenu = ({
   const [cancelling, setCancelling] = useState(false);
   const [releasing, setReleasing] = useState<MeetingGuest | null>(null);
   const isSent = meeting.status === MeetingStatus.Sent;
+  const guests =
+    guestId === undefined
+      ? meeting.guests
+      : meeting.guests.filter(({ id }) => id === guestId);
 
   const askToReassign = () => {
     if (isSent) {
@@ -86,12 +93,8 @@ export const MeetingActionsMenu = ({
           <DropdownMenuGroup>
             <SelectGuestItem onSelect={onSelect} />
             {/* A guest is on a meeting only once they have submitted. */}
-            {asksQuestions ? (
-              <ViewAnswersItems
-                eventId={meeting.eventId}
-                guests={meeting.guests}
-                openGuestId={openGuestId}
-              />
+            {asksQuestions && !onGuestPage ? (
+              <ViewAnswersItems eventId={meeting.eventId} guests={guests} />
             ) : null}
             <DropdownMenuItem
               disabled={reassign.pending}
@@ -100,7 +103,7 @@ export const MeetingActionsMenu = ({
               <RefreshCwIcon aria-hidden="true" />
               Find a new panel
             </DropdownMenuItem>
-            {meeting.guests.map((guest) => (
+            {guests.map((guest) => (
               <ReleaseGuestItem
                 guest={guest}
                 key={guest.id}
