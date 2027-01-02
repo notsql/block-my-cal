@@ -31,6 +31,7 @@ import {
   follows,
   question,
 } from "../../../../components/booking/question-queries";
+import { drag } from "../../../../drag";
 import { renderWithRouter } from "../../../../render-with-router";
 import {
   emailField,
@@ -214,8 +215,9 @@ describe("when bookings close", () => {
     fillDetails();
     await nextTo(WHEN);
     getMessage(closes);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sat 09/01, 02:00 to 02:15" })
+    drag(
+      await screen.findByRole("button", { name: "Sat 09/01, 02:00 to 02:15" }),
+      screen.getByRole("button", { name: "Sat 09/01, 02:15 to 02:30" })
     );
     await toReview();
     getMessage(closes);

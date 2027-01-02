@@ -25,6 +25,7 @@ import {
   TEN_TO_HALF_PAST,
   timeRange,
 } from "../../../../components/booking/time-ranges";
+import { drag } from "../../../../drag";
 import { renderWithRouter } from "../../../../render-with-router";
 import { guestBookingFixture, press, SENT_MEETING, TOKEN } from "../guest-page";
 
@@ -242,8 +243,9 @@ describe("GuestBookingView", () => {
       name: "Sat 09/01, 09:00 to 09:15",
     });
     expect(first.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(
-      screen.getByRole("button", { name: "Sat 09/01, 14:00 to 14:15" })
+    drag(
+      screen.getByRole("button", { name: "Sat 09/01, 14:00 to 14:15" }),
+      screen.getByRole("button", { name: "Sat 09/01, 14:30 to 14:45" })
     );
     screen.getByText("2 times on 1 day");
     press("Save");
@@ -299,7 +301,10 @@ describe("GuestBookingView", () => {
       name: TEN_LABEL,
     });
     expect(ten.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: HALF_TEN_LABEL }));
+    drag(
+      screen.getByRole("button", { name: HALF_TEN_LABEL }),
+      screen.getByRole("button", { name: LAST_QUARTER_LABEL })
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save times" }));
 
     await waitFor(() => {

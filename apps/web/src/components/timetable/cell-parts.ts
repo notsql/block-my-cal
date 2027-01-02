@@ -39,9 +39,9 @@ export const isAllMarked = (marks: Range[], parts: Range[]): boolean =>
 export const marksAround = (marks: Range[], span: Range): Range[] =>
   marks.filter((mark) => overlaps(mark, span));
 
-// What one press on a cell marks: its own time and, given an interview's length, as much from
+// What a finger's tap on a cell marks: its own time and, given an interview's length, as much from
 // its start, or from earlier where the stretch it is in ends too soon.
-export const pressedRanges = ({
+export const tappedRanges = ({
   interviewMinutes,
   parts,
   span,

@@ -30,6 +30,7 @@ import {
   offering,
   TEN_TO_HALF_PAST,
 } from "../../../../components/booking/time-ranges";
+import { drag } from "../../../../drag";
 import {
   guestBookingFixture,
   openGuestPage,
@@ -359,7 +360,10 @@ describe("a guest's answers", () => {
     });
     expect(calls.changeSlots).not.toHaveBeenCalled();
 
-    fireEvent.click(time);
+    drag(
+      time,
+      screen.getByRole("button", { name: "Sat 09/01, 10:15 to 10:30" })
+    );
     press("Save changes");
     await waitFor(() => {
       expect(calls.changeSlots.mock.calls[0]?.[0]).toMatchObject({

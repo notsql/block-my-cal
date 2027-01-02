@@ -26,6 +26,7 @@ import {
   offering,
   TEN_TO_HALF_PAST,
 } from "../../../../components/booking/time-ranges";
+import { drag } from "../../../../drag";
 import { openGuestPage } from "../guest-page";
 
 vi.mock("sonner", () => ({
@@ -173,7 +174,10 @@ describe("the organiser's message on an invited guest's page", () => {
   it("is gone once they have booked, and when changing their times", async () => {
     await renderInvited();
     getMessage(MESSAGE);
-    fireEvent.click(await screen.findByRole("button", { name: TEN_LABEL }));
+    drag(
+      await screen.findByRole("button", { name: TEN_LABEL }),
+      screen.getByRole("button", { name: "Sat 09/01, 10:15 to 10:30" })
+    );
     calls.getMine.mockResolvedValue(
       bookingWith({ times: [TEN_TO_HALF_PAST], status: "submitted" })
     );

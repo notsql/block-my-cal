@@ -131,7 +131,7 @@ export const SlotPicker = ({
       <div className="flex flex-col gap-3">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
           {wide
-            ? "Drag across every time you could make, or click to mark one interview's length"
+            ? "Drag across every time you could make, or click to mark 15 minutes"
             : "Tap every time you could make and drag its handles to change it"}
           , or tap a date to pick its whole day. The more you pick, the sooner
           we can find you a meeting.

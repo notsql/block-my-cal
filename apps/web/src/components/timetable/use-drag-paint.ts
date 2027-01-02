@@ -2,7 +2,7 @@ import type { MouseEvent, PointerEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import type { Range } from "./ranges";
-import { addRange, mergeRanges, removeRange } from "./ranges";
+import { addRange, removeRange } from "./ranges";
 import { headsSideways } from "./sideways";
 
 export interface Point {
@@ -14,25 +14,12 @@ interface Drag {
   anchor: Point;
   current: Point;
   fill: boolean;
-  // Whether it has reached another cell; until then it is a press.
-  hasLeft: boolean;
 }
 
 export type SpanOf = (point: Point) => Range;
 
-// What a press on an unmarked cell marks.
-export type PressedAt = (point: Point) => Range[];
-
 // Each day in the box gets one unbroken span, from its top cell to its bottom one.
-const paint = (
-  blocks: Range[],
-  drag: Drag,
-  { pressedAt, spanOf }: { pressedAt: PressedAt; spanOf: SpanOf }
-): Range[] => {
-  if (drag.fill && !drag.hasLeft) {
-    return mergeRanges([...blocks, ...pressedAt(drag.anchor)]);
-  }
-
+const paint = (blocks: Range[], drag: Drag, spanOf: SpanOf): Range[] => {
   const top = Math.min(drag.anchor.row, drag.current.row);
   const bottom = Math.max(drag.anchor.row, drag.current.row);
   const left = Math.min(drag.anchor.col, drag.current.col);
@@ -57,14 +44,12 @@ export const useDragPaint = ({
   isMarked,
   onChange,
   pansSideways,
-  pressedAt,
   spanOf,
 }: {
   blocks: Range[];
   isMarked: (point: Point) => boolean;
   onChange: (blocks: Range[]) => void;
   pansSideways: boolean;
-  pressedAt: PressedAt;
   spanOf: SpanOf;
 }) => {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -77,7 +62,7 @@ export const useDragPaint = ({
     }
 
     const commit = () => {
-      onChange(paint(blocks, drag, { pressedAt, spanOf }));
+      onChange(paint(blocks, drag, spanOf));
       setDrag(null);
     };
     const abandon = () => {
@@ -107,7 +92,7 @@ export const useDragPaint = ({
       window.removeEventListener("pointercancel", abandon);
       window.removeEventListener("touchmove", keepFromScrolling);
     };
-  }, [blocks, drag, onChange, pansSideways, pressedAt, spanOf]);
+  }, [blocks, drag, onChange, pansSideways, spanOf]);
 
   const start = (point: Point, event: PointerEvent) => {
     pointerType.current = event.pointerType;
@@ -117,26 +102,12 @@ export const useDragPaint = ({
     }
 
     from.current = { x: event.clientX, y: event.clientY };
-    setDrag({
-      anchor: point,
-      current: point,
-      fill: !isMarked(point),
-      hasLeft: false,
-    });
+    setDrag({ anchor: point, current: point, fill: !isMarked(point) });
   };
 
   const extend = (point: Point) => {
     setDrag((current) =>
-      current === null
-        ? null
-        : {
-            ...current,
-            current: point,
-            hasLeft:
-              current.hasLeft ||
-              point.col !== current.anchor.col ||
-              point.row !== current.anchor.row,
-          }
+      current === null ? null : { ...current, current: point }
     );
   };
 
@@ -151,14 +122,13 @@ export const useDragPaint = ({
     onChange(
       isMarked(point)
         ? removeRange(blocks, spanOf(point))
-        : mergeRanges([...blocks, ...pressedAt(point)])
+        : addRange(blocks, spanOf(point))
     );
   };
 
   return {
     extend,
-    preview:
-      drag === null ? blocks : paint(blocks, drag, { pressedAt, spanOf }),
+    preview: drag === null ? blocks : paint(blocks, drag, spanOf),
     start,
     toggle,
   };

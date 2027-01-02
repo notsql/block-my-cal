@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AvailabilityEditor } from "@/routes/_auth/events/$eventId/availability/-components/availability-editor";
 
 import { blockTimes } from "../../../../../../block-times";
-import { click } from "../../../../../../click";
+import { click, mouseDown } from "../../../../../../click";
+import { pressSpace } from "../../../../../../press-space";
 import { renderWithPreferences } from "../../../../../../render-with-preferences";
 import { renderWithRouter } from "../../../../../../render-with-router";
 import { stubPhone } from "../../../../../../stub-phone";
@@ -183,31 +184,57 @@ describe("AvailabilityEditor", () => {
     expect(calls.set.mock.calls[0]?.[0]).toEqual({
       eventId: event.id,
       owner: { memberId: MEMBER_ID },
-      blocks: [{ startsAt: at("09:00"), endsAt: at("10:30") }],
+      blocks: [{ startsAt: at("09:00"), endsAt: at("10:15") }],
     });
   });
 
-  it.each([
-    { from: "10:00", pressed: "10:00 to 10:15", to: "10:45", where: "there" },
-    {
-      from: "19:15",
-      pressed: "19:45 to 20:00",
-      to: "20:00",
-      where: "earlier, where the day shown ends sooner",
-    },
-  ])(
-    "marks and saves a whole interview with one click, from $where",
-    async ({ from, pressed, to }) => {
+  describe("for interviews of an hour", () => {
+    const renderHourly = () => {
       calls.list.mockResolvedValue([]);
       renderWithRouter(
         <AvailabilityEditor
-          event={eventFixture({ slotMinutes: 45 })}
+          event={eventFixture({ slotMinutes: 60 })}
           label="Your availability"
           owner={{ memberId: MEMBER_ID }}
         />
       );
+    };
+    const tap = (target: Element) => {
+      const touch = { button: 0, pointerId: 1, pointerType: "touch" };
+      fireEvent.pointerDown(target, touch);
+      fireEvent.pointerUp(target, touch);
+      fireEvent.click(target, { detail: 1 });
+    };
 
-      click(
+    it.each([
+      {
+        does: "only the cell clicked",
+        mark: click,
+        pressed: "08:00 to 08:15",
+        saved: { startsAt: at("08:00"), endsAt: at("08:15") },
+      },
+      {
+        does: "only the day's last cell when clicked",
+        mark: click,
+        pressed: "19:45 to 20:00",
+        saved: { startsAt: at("19:45"), endsAt: at("20:00") },
+      },
+      {
+        does: "only the cell pressed from the keyboard",
+        mark: pressSpace,
+        pressed: "10:00 to 10:15",
+        saved: { startsAt: at("10:00"), endsAt: at("10:15") },
+      },
+      {
+        does: "a whole interview with a finger's tap, earlier where the day ends too soon",
+        mark: tap,
+        pressed: "19:45 to 20:00",
+        saved: { startsAt: at("19:00"), endsAt: at("20:00") },
+      },
+    ])("marks and saves $does", async ({ mark, pressed, saved }) => {
+      renderHourly();
+
+      mark(
         await screen.findByRole("button", { name: `Sat 09/01, ${pressed}` })
       );
       fireEvent.click(
@@ -217,11 +244,27 @@ describe("AvailabilityEditor", () => {
       await waitFor(() => {
         expect(calls.set).toHaveBeenCalledOnce();
       });
-      expect(calls.set.mock.calls[0]?.[0].blocks).toEqual([
-        { startsAt: at(from), endsAt: at(to) },
-      ]);
-    }
-  );
+      expect(calls.set.mock.calls[0]?.[0].blocks).toEqual([saved]);
+    });
+
+    it("shows only the first cell while the mouse is held, then those dragged across", async () => {
+      renderHourly();
+      const first = await screen.findByRole("button", {
+        name: "Sat 09/01, 10:00 to 10:15",
+      });
+
+      mouseDown(first);
+      expect(screen.getAllByRole("button", { pressed: true })).toEqual([first]);
+
+      fireEvent.pointerEnter(
+        screen.getByRole("button", { name: "Sat 09/01, 10:15 to 10:30" }),
+        { pointerType: "mouse" }
+      );
+      expect(blockTimes()).toEqual({
+        "Sat 09/01, 10:00 to 10:15": "10:00 – 10:30",
+      });
+    });
+  });
 
   it("puts unsaved changes back when discarded", async () => {
     renderEditor();
@@ -398,7 +441,7 @@ describe("AvailabilityEditor", () => {
 
     await waitFor(() => {
       expect(calls.set.mock.calls[0]?.[0]).toMatchObject({
-        blocks: [{ startsAt: at("09:00"), endsAt: at("10:30") }],
+        blocks: [{ startsAt: at("09:00"), endsAt: at("10:15") }],
       });
     });
   });
@@ -500,7 +543,7 @@ describe("AvailabilityEditor", () => {
       await press("Sat 09/01, 10:00 to 10:15");
 
       expect(blockTimes()).toEqual({
-        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:30",
+        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:15",
       });
     });
 
@@ -640,7 +683,6 @@ describe("AvailabilityEditor", () => {
       screen.getByText("Unsaved changes");
 
       await press("Sat 09/01, 10:00 to 10:15");
-      await press("Sat 09/01, 10:15 to 10:30");
       expect(screen.queryByText("Unsaved changes")).toBeNull();
     });
 
@@ -661,7 +703,7 @@ describe("AvailabilityEditor", () => {
       await press("Sat 09/01, 10:00 to 10:15");
       screen.getByText("Unsaved changes");
 
-      calls.list.mockResolvedValue([block(at("09:00"), at("10:30"))]);
+      calls.list.mockResolvedValue([block(at("09:00"), at("10:15"))]);
       await press("Save availability");
 
       await waitFor(() => {
@@ -770,7 +812,7 @@ describe("AvailabilityEditor", () => {
       }
       expect(headings()[1]).toBe("Sat 9");
       expect(blockTimes()).toEqual({
-        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:30",
+        "Sat 09/01, 09:00 to 09:15": "09:00 – 10:15",
       });
       expect(screen.queryByText("Unsaved changes")).toBeNull();
       screen.getByRole("rowheader", { name: "08:00" });

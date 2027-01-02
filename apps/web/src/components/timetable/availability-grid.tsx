@@ -11,8 +11,8 @@ import {
   cellParts,
   isAllMarked,
   marksAround,
-  pressedRanges,
   shownSpan,
+  tappedRanges,
 } from "./cell-parts";
 import type { CellRun } from "./cell-runs";
 import { cellRuns } from "./cell-runs";
@@ -68,7 +68,7 @@ export const AvailabilityGrid = ({
   dayStates?: DayStates;
   // Where the day headings pin; the default sits under the event bar.
   headerTop?: string;
-  // How much a press on one unmarked cell marks; left out, the cell alone.
+  // How much a finger's tap on an unmarked cell marks; left out, the cell alone.
   interviewMinutes?: number;
   label: string;
   // The days `onNextDays` moves to, to see while sliding there.
@@ -107,21 +107,8 @@ export const AvailabilityGrid = ({
     [spans]
   );
   const parts = useMemo(() => cellParts(spans, offered), [spans, offered]);
-  const partsOf = useCallback(
-    ({ col, row }: Point): Range[] => parts[col]?.[row] ?? [],
-    [parts]
-  );
+  const partsOf = ({ col, row }: Point): Range[] => parts[col]?.[row] ?? [];
   const isOffered = (point: Point): boolean => partsOf(point).length > 0;
-  const pressedAt = useCallback(
-    (point: Point): Range[] =>
-      pressedRanges({
-        interviewMinutes,
-        parts: partsOf(point),
-        span: spanOf(point),
-        stretches: offered ?? shownSpan(spans[point.col] ?? []),
-      }),
-    [interviewMinutes, offered, partsOf, spanOf, spans]
-  );
   const change = useCallback(
     (next: Range[]) => {
       onChange(offered === undefined ? next : intersectRanges(next, offered));
@@ -133,7 +120,6 @@ export const AvailabilityGrid = ({
     isMarked: (point) => isAllMarked(blocks, partsOf(point)),
     onChange: change,
     pansSideways: !wide && daysSwipe(days, { onNextDays, onPreviousDays }),
-    pressedAt,
     spanOf,
   });
   const resize = useResizeBlock({ blocks, onChange: change, spanOf });
@@ -180,7 +166,14 @@ export const AvailabilityGrid = ({
     const run = runs[point.col]?.[point.row];
 
     if (run === undefined) {
-      change(mergeRanges([...blocks, ...pressedAt(point)]));
+      const tapped = tappedRanges({
+        interviewMinutes,
+        parts: partsOf(point),
+        span: spanOf(point),
+        stretches: offered ?? shownSpan(spans[point.col] ?? []),
+      });
+
+      change(mergeRanges([...blocks, ...tapped]));
       select(point);
       return;
     }

@@ -16,6 +16,7 @@ import {
   offering,
   TEN_TO_HALF_PAST,
 } from "../../../../components/booking/time-ranges";
+import { drag } from "../../../../drag";
 import { isDisabled } from "../../../../is-disabled";
 import { renderWithRouter } from "../../../../render-with-router";
 
@@ -94,8 +95,12 @@ export const backTo = async (heading: string) => {
   await atStep(heading);
 };
 
+// The half hour from 10:00, a whole interview.
 export const pickTen = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: TEN_LABEL }));
+  drag(
+    await screen.findByRole("button", { name: TEN_LABEL }),
+    screen.getByRole("button", { name: "Sat 09/01, 10:15 to 10:30" })
+  );
 };
 
 // From the times to the last step, the only one that can book.

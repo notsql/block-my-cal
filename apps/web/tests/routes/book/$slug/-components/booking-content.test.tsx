@@ -35,6 +35,7 @@ import {
   TEN_TO_HALF_PAST,
   timeRange,
 } from "../../../../components/booking/time-ranges";
+import { drag } from "../../../../drag";
 import { pressSpace } from "../../../../press-space";
 import { renderWithRouter } from "../../../../render-with-router";
 import { stubPhone } from "../../../../stub-phone";
@@ -64,6 +65,7 @@ const ALREADY_BOOKED = /already booked/u;
 const NOT_TAKING = /not taking bookings/u;
 const INVITATION = /link in your invitation/u;
 const TEN = "Sat 09/01, 10:00 to 10:15";
+const QUARTER_PAST_TEN = "Sat 09/01, 10:15 to 10:30";
 const HALF_TEN = "Sat 09/01, 10:30 to 10:45";
 
 const renderContent = (event: PublicEvent = publicEventFixture()) =>
@@ -115,7 +117,7 @@ const pickSoftware = async () => {
 
 const pickSoftwareAt10 = async () => {
   await pickSoftware();
-  fireEvent.click(await slot(TEN));
+  drag(await slot(TEN), await slot(QUARTER_PAST_TEN));
 };
 
 const NO_TEAMS = publicEventFixture({ teams: [] });
@@ -233,6 +235,16 @@ describe("BookingContent", () => {
     await screen.findByText("1 time on 1 day");
   });
 
+  it("says how to mark times with a mouse", async () => {
+    renderContent();
+
+    await pickSoftware();
+
+    await screen.findByText(
+      "Drag across every time you could make, or click to mark 15 minutes, or tap a date to pick its whole day. The more you pick, the sooner we can find you a meeting."
+    );
+  });
+
   it("asks for a team before fetching times", async () => {
     renderContent();
 
@@ -284,7 +296,7 @@ describe("BookingContent", () => {
     expect(screen.queryByText("Who")).toBeNull();
     fillDetails();
     next();
-    fireEvent.click(await slot(TEN));
+    drag(await slot(TEN), await slot(QUARTER_PAST_TEN));
     await book();
 
     await waitFor(() => {
@@ -458,7 +470,10 @@ describe("BookingContent", () => {
 
     await pickSoftware();
     fireEvent.click(await slot("Sat 09/01, pick all"));
-    fireEvent.click(await slot("Mon 11/01, 11:00 to 11:15"));
+    drag(
+      await slot("Mon 11/01, 11:00 to 11:15"),
+      await slot("Mon 11/01, 11:15 to 11:30")
+    );
 
     const picks = await screen.findByRole("list", { name: "Your times" });
     within(picks).getByText("Sat 09/01");
@@ -642,7 +657,7 @@ describe("BookingContent", () => {
     renderContent();
 
     await pickSoftwareAt10();
-    fireEvent.click(await slot(HALF_TEN));
+    drag(await slot(HALF_TEN), await slot("Sat 09/01, 10:45 to 11:00"));
     await book();
 
     await waitFor(() => {
@@ -763,46 +778,62 @@ describe("BookingContent", () => {
       fireEvent.pointerUp(target, touch);
       fireEvent.click(target, { detail: 1 });
     };
-    const drag = (from: Element, to: Element) => {
-      const mouse = { button: 0, pointerId: 1, pointerType: "mouse" };
-      fireEvent.pointerDown(from, mouse);
-      fireEvent.pointerEnter(to, mouse);
-      fireEvent.pointerUp(to, mouse);
-    };
+
+    it("picks the whole of an offer off the quarter hour with a tap, and books just that", async () => {
+      calls.listTimes.mockResolvedValue(offering(EARLY));
+      await toTimes();
+
+      tap(await slot("Sat 09/01, 09:45 to 10:00"));
+
+      for (const time of [
+        "09:00 to 09:15",
+        "09:15 to 09:30",
+        "09:30 to 09:45",
+        "09:45 to 10:00",
+      ]) {
+        const cell = screen.getByRole("button", { name: `Sat 09/01, ${time}` });
+        expect(isPressed(cell), time).toBe(true);
+      }
+      expect(blockTimes()).toEqual({
+        "Sat 09/01, 09:00 to 09:15": "09:10 – 09:55",
+      });
+      await book();
+
+      await waitFor(() => {
+        expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
+          times: [EARLY],
+        });
+      });
+    });
 
     it.each([
-      { how: "a tap", mark: tap, on: "09:45 to 10:00" },
-      { how: "a mouse click", mark: click, on: "09:00 to 09:15" },
-      { how: "the keyboard", mark: pressSpace, on: "09:30 to 09:45" },
+      {
+        how: "a mouse click",
+        mark: click,
+        on: "09:00 to 09:15",
+        picked: "09:10–09:15",
+      },
+      {
+        how: "the keyboard",
+        mark: pressSpace,
+        on: "09:45 to 10:00",
+        picked: "09:45–09:55",
+      },
     ])(
-      "picks the whole of an offer off the quarter hour with $how, and books just that",
-      async ({ mark, on }) => {
+      "picks only the part of one cell that is on offer with $how",
+      async ({ mark, on, picked }) => {
         calls.listTimes.mockResolvedValue(offering(EARLY));
         await toTimes();
+        const pressed = await slot(`Sat 09/01, ${on}`);
 
-        mark(await slot(`Sat 09/01, ${on}`));
+        mark(pressed);
 
-        for (const time of [
-          "09:00 to 09:15",
-          "09:15 to 09:30",
-          "09:30 to 09:45",
-          "09:45 to 10:00",
-        ]) {
-          const cell = screen.getByRole("button", {
-            name: `Sat 09/01, ${time}`,
-          });
-          expect(isPressed(cell), time).toBe(true);
-        }
-        expect(blockTimes()).toEqual({
-          "Sat 09/01, 09:00 to 09:15": "09:10 – 09:55",
-        });
-        await book();
-
-        await waitFor(() => {
-          expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
-            times: [EARLY],
-          });
-        });
+        within(
+          await screen.findByRole("list", { name: "Your times" })
+        ).getByText(picked);
+        expect(screen.getAllByRole("button", { pressed: true })).toEqual([
+          pressed,
+        ]);
       }
     );
 
@@ -813,11 +844,11 @@ describe("BookingContent", () => {
         picked: "10:15–11:00",
         where: "earlier when the offer ends too soon",
       },
-    ])("marks 45 minutes $where", async ({ on, picked }) => {
+    ])("marks 45 minutes with a tap, $where", async ({ on, picked }) => {
       calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN));
       await toTimes();
 
-      fireEvent.click(await slot(`Sat 09/01, ${on}`));
+      tap(await slot(`Sat 09/01, ${on}`));
 
       within(await screen.findByRole("list", { name: "Your times" })).getByText(
         picked
@@ -828,7 +859,7 @@ describe("BookingContent", () => {
       calls.listTimes.mockResolvedValue(offering(TEN_TO_ELEVEN));
       await toTimes();
 
-      drag(await slot(TEN), await slot("Sat 09/01, 10:15 to 10:30"));
+      drag(await slot(TEN), await slot(QUARTER_PAST_TEN));
       within(await screen.findByRole("list", { name: "Your times" })).getByText(
         "10:00–10:30"
       );
@@ -845,7 +876,7 @@ describe("BookingContent", () => {
       await book();
       await waitFor(() => {
         expect(calls.submit.mock.calls[0]?.[0]).toMatchObject({
-          times: [TEN_TO_ELEVEN],
+          times: [timeRange("10:00", "10:45")],
         });
       });
     });
@@ -903,7 +934,7 @@ describe("BookingContent", () => {
       expect(screen.queryByText(NO_TIMES)).toBeNull();
       expect(screen.queryByText("No free times", { exact: false })).toBeNull();
 
-      fireEvent.click(await slot(TEN));
+      drag(await slot(TEN), await slot(QUARTER_PAST_TEN));
       await book();
 
       await waitFor(() => {
