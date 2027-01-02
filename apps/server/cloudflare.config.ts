@@ -48,7 +48,7 @@ export default defineConfig({
           period: 60,
         },
       }),
-      // Limit on guestSlot.list, the most expensive unauthenticated read, per caller IP.
+      // Limit on guestSlot.listTimes, the most expensive unauthenticated read, per caller IP.
       SLOTS_IP_LIMITER: bindings.rateLimit({
         namespace: "1003",
         simple: {

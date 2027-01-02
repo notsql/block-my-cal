@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { batchedReads } from "@bmc/api/lib/batch";
 import { csrfProtection } from "@bmc/api/lib/csrf";
-import { logUnexpectedError } from "@bmc/api/lib/errors";
+import { explainInvalidInput, logUnexpectedError } from "@bmc/api/lib/errors";
 import { trackQueuedJobs } from "@bmc/api/lib/queued-jobs";
 import { appRouter } from "@bmc/api/router";
 import type { Auth } from "@bmc/auth";
@@ -27,7 +27,7 @@ interface AppEnv {
 
 const rpcHandler = new RPCHandler(appRouter, {
   plugins: [batchedReads(), csrfProtection()],
-  interceptors: [onError(logUnexpectedError)],
+  interceptors: [onError(logUnexpectedError), onError(explainInvalidInput)],
 });
 
 const codeRequest = z.object({ email: z.string() });
