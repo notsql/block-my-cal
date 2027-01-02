@@ -1,7 +1,44 @@
-import { ORPCError } from "@orpc/server";
+import { ORPCError, onError } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { logUnexpectedError } from "../../src/lib/errors";
+import { explainInvalidInput, logUnexpectedError } from "../../src/lib/errors";
+import { appRouter } from "../../src/router";
+import { contextFor, createTestDb } from "../helpers/db";
+
+describe("explainInvalidInput", () => {
+  // As sent by a page opened before guests could choose ranges of time.
+  it("asks for a refresh when a page sends what the server no longer takes", async () => {
+    const handler = new RPCHandler(appRouter, {
+      interceptors: [onError(explainInvalidInput)],
+    });
+
+    const { response } = await handler.handle(
+      new Request("http://localhost:3000/rpc/guestBooking/submit", {
+        body: JSON.stringify({
+          json: { slug: "fair", teamIds: [], slotStarts: [] },
+        }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      }),
+      { prefix: "/rpc", context: contextFor(await createTestDb(), null) }
+    );
+
+    expect(response?.status).toBe(400);
+    expect(await response?.json()).toMatchObject({
+      json: {
+        code: "BAD_REQUEST",
+        message: "That didn't work. Refresh the page and try again.",
+      },
+    });
+  });
+
+  it("leaves other refusals as they are", () => {
+    expect(() =>
+      explainInvalidInput(new ORPCError("BAD_REQUEST", { message: "Closed" }))
+    ).not.toThrow();
+  });
+});
 
 describe("logUnexpectedError", () => {
   afterEach(() => {

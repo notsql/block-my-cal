@@ -14,12 +14,12 @@ import { GuestStatus } from "@bmc/models/guest";
 import { MeetingStatus } from "@bmc/models/meeting";
 import type { TimeRange } from "@bmc/models/time-range";
 import type { AnyColumn, SQL } from "drizzle-orm";
-import { and, count, EmptyFilter, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { and, EmptyFilter, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { guestInvitationEmail } from "../emails/guest-invitation";
 import { meetingCancelledEmail } from "../emails/meeting-cancelled";
 import { moduleError } from "../lib/errors";
-import { guestTimesQuery, timesView } from "../lib/guest-times";
+import { guestTimesQuery } from "../lib/guest-times";
 import { joinUrlOf } from "../lib/join-url";
 import { hashToken, newToken } from "../lib/token";
 import { calendarLinksQuery } from "./connection.service";
@@ -27,7 +27,6 @@ import type { BookableEvent } from "./event.service";
 import {
   bookableColumns,
   eventNotFound,
-  findEngineEvent,
   findEvent,
   guestsMayChange,
   isPublished,
@@ -106,12 +105,6 @@ const viewColumns = {
   submittedAt: guest.submittedAt,
 };
 
-const findGuestByTokenHash = async (
-  db: Database,
-  tokenHash: string
-): Promise<Guest | undefined> =>
-  await db.query.guest.findFirst({ where: { tokenHash, ...notDraft } });
-
 export const findGuest = async (
   db: Database,
   guestId: string
@@ -181,40 +174,33 @@ export const listGuests = async (
   db: Database,
   eventId: string
 ): Promise<GuestView[]> => {
-  const [event, guests] = await Promise.all([
-    findEngineEvent(db, eventId),
-    db.query.guest.findMany({
-      where: { eventId, ...notDraft },
-      columns: {
-        id: true,
-        eventId: true,
-        name: true,
-        email: true,
-        status: true,
-        submittedAt: true,
+  const guests = await db.query.guest.findMany({
+    where: { eventId, ...notDraft },
+    columns: {
+      id: true,
+      eventId: true,
+      name: true,
+      email: true,
+      status: true,
+      submittedAt: true,
+    },
+    orderBy: { createdAt: "asc", id: "asc" },
+    with: {
+      guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
+      ...guestTimesQuery,
+      meetingGuests: {
+        columns: { meetingId: true },
+        where: { meeting: { status: { ne: MeetingStatus.Cancelled } } },
       },
-      orderBy: { createdAt: "asc", id: "asc" },
-      with: {
-        guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
-        ...guestTimesQuery,
-        meetingGuests: {
-          columns: { meetingId: true },
-          where: { meeting: { status: { ne: MeetingStatus.Cancelled } } },
-        },
-      },
-    }),
-  ]);
-
-  if (!event) {
-    return [];
-  }
+    },
+  });
 
   return guests.map(
     ({ availability, guestTeams, meetingGuests, status, ...listed }) => ({
       ...listed,
       status: visibleStatus(status),
       teamIds: guestTeams.map(({ teamId }) => teamId),
-      ...timesView(availability, event),
+      times: availability,
       meetingId: meetingGuests[0]?.meetingId ?? null,
     })
   );
@@ -286,7 +272,7 @@ const toBooking = (found: FoundBooking): Booking => {
     eventName: found.event.name,
     publicSlug: found.event.publicSlug,
     teamIds: found.guestTeams.map(({ teamId }) => teamId),
-    ...timesView(found.availability, found.event),
+    times: found.availability,
     meeting: sent
       ? {
           startsAt: sent.startsAt,
@@ -336,9 +322,7 @@ export const insertGuest = async (
   values: Pick<NewGuest, "eventId" | "name" | "email" | "tokenHash"> & {
     status: VisibleGuestStatus;
   }
-): Promise<
-  Omit<GuestView, "teamIds" | "slotStarts" | "times" | "meetingId"> | undefined
-> => {
+): Promise<Omit<GuestView, "teamIds" | "times" | "meetingId"> | undefined> => {
   // Sent together, in this order.
   const [, [created]] = await Promise.all([
     db
@@ -445,33 +429,6 @@ export const teamChosenByGuests = async (
   });
 
   return chosen !== undefined;
-};
-
-// An aggregate, so a select with GROUP BY rather than the relational query API.
-export const countGuestsByStatus = async (
-  db: Database,
-  eventId: string
-): Promise<Record<VisibleGuestStatus, number>> => {
-  const rows = await db
-    .select({ status: guest.status, total: count() })
-    .from(guest)
-    .where(and(eq(guest.eventId, eventId), ne(guest.status, GuestStatus.Draft)))
-    .groupBy(guest.status);
-  const counts: Record<VisibleGuestStatus, number> = {
-    [GuestStatus.Invited]: 0,
-    [GuestStatus.Submitted]: 0,
-    [GuestStatus.Drafted]: 0,
-    [GuestStatus.Sent]: 0,
-    [GuestStatus.Accepted]: 0,
-    [GuestStatus.Unassigned]: 0,
-    [GuestStatus.Cancelled]: 0,
-  };
-
-  for (const { status, total } of rows) {
-    counts[visibleStatus(status)] = total;
-  }
-
-  return counts;
 };
 
 // Guests with choices but no meeting, in the order they made their choices.
@@ -588,12 +545,6 @@ export const rotateGuestTokens = async (
   return new Map(issued.map(({ guestId, token }) => [guestId, token]));
 };
 
-export const findGuestByToken = async (
-  db: Database,
-  token: string
-): Promise<Guest | undefined> =>
-  await findGuestByTokenHash(db, await hashToken(token));
-
 // The event's guest whom the token opens, if it is one's.
 export const findEventGuestByToken = async (
   db: Database,
@@ -667,7 +618,6 @@ export const inviteGuest = async (
     return {
       ...created,
       teamIds: [],
-      slotStarts: [],
       times: [],
       meetingId: null,
     };

@@ -84,7 +84,6 @@ export const eventController = {
       async ({ context }) =>
         await closeEvent(context.db, context.member.eventId)
     ),
-  // Phase 2 has no sent meetings yet; cancelling them before the delete lands with the meeting module.
   delete: organiserProcedure
     .input(eventIdInput)
     .handler(async ({ context }) => {

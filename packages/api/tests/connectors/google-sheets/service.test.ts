@@ -26,7 +26,12 @@ import {
   insertJob,
 } from "../../helpers/db";
 import type { BookableEvent } from "../../helpers/guest";
-import { setUpBookableEvent, slot, submitAs } from "../../helpers/guest";
+import {
+  interviewsAt,
+  setUpBookableEvent,
+  slot,
+  submitAs,
+} from "../../helpers/guest";
 
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const COLUMN_NAMES = [
@@ -73,7 +78,7 @@ describe("sheet service", () => {
       slug: setUp.slug,
       email: "gina@example.com",
       teamIds: [setUp.techId],
-      slotStarts: [slot("01:00")],
+      times: interviewsAt(slot("01:00")),
     });
 
   // Brings retries forward so the next run picks them up.

@@ -8,14 +8,11 @@ import type { TimeRange } from "@bmc/models/time-range";
 
 import { noSlotFoundEmail } from "../emails/no-slot-found";
 import { moduleError } from "../lib/errors";
-import { chosenTimes, toRange, toTimeRange } from "../lib/guest-times";
-import {
-  assignImmediate,
-  feasibleStarts,
-  feasibleTimes,
-} from "../scheduling/assign";
+import { toRange, toTimeRange } from "../lib/guest-times";
+import { mergeRanges } from "../lib/time";
+import { assignImmediate, feasibleTimes } from "../scheduling/assign";
 import { assignBulk } from "../scheduling/bulk";
-import { openStarts, openTimes } from "../scheduling/open-times";
+import { openTimes } from "../scheduling/open-times";
 import { intersect, roundUp, START_STEP } from "../scheduling/ranges";
 import { covers, slotLength } from "../scheduling/slots";
 import type { DraftMeeting, Range, Snapshot } from "../scheduling/types";
@@ -51,11 +48,8 @@ import { countEventTeams } from "./team.service";
 const MODULE = "guestSlot";
 
 export interface Choices {
-  // From a web app from before times were ranges: each the start of an interview. Only used
-  // without `times`.
-  slotStarts?: Date[];
   teamIds: string[];
-  times?: TimeRange[];
+  times: TimeRange[];
 }
 
 export const findPublicEvent = async (
@@ -250,7 +244,7 @@ export const placeChoices = async (
   assertMayChoose(found, choices.now, choices.previousStatus);
   assertTeamCount(found, wanted, counted);
 
-  const times = chosenTimes(choices, found);
+  const times = mergeRanges(choices.times);
   const length = slotLength(found);
 
   if (!times.map(toRange).some((range) => lasts(range, length))) {
@@ -490,34 +484,4 @@ export const listOfferedTimes = async (
   );
 
   return { isNoneFree, times: times.map(toTimeRange) };
-};
-
-const toDates = (starts: number[]): Date[] =>
-  starts.map((start) => new Date(start));
-
-// The two below serve the web app from before times were ranges, which picks whole slots.
-export const listSlots = async (
-  db: Database,
-  request: SlotRequest
-): Promise<Date[]> => {
-  const snapshot = await loadForTimes(db, request);
-
-  return toDates(
-    feasibleStarts(snapshot, request.teamIds, request.now.getTime())
-  );
-};
-
-// Every time the event allows, for teams with no free time at all; none while they have any.
-export const listOpenSlots = async (
-  db: Database,
-  request: SlotRequest
-): Promise<Date[]> => {
-  const snapshot = await loadForTimes(db, request);
-  const from = request.now.getTime();
-
-  if (feasibleTimes(snapshot, request.teamIds, from).length > 0) {
-    return [];
-  }
-
-  return toDates(openStarts(snapshot.event, from));
 };

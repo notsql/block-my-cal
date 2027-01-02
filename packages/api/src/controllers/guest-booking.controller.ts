@@ -21,9 +21,8 @@ import { sendEmailCode } from "../services/guest-email-code.service";
 import { acceptMeeting } from "../services/meeting-status.service";
 import { teamIdsSchema } from "./guest-slot.controller";
 
-const MAX_SLOT_CHOICES = 200;
-// In all. Every view of the guest lists the old starts inside their times, so what they cover
-// has to be bounded as well as how many there are.
+const MAX_TIMES = 200;
+// In all, so that what they cover is bounded as well as how many there are.
 const MAX_DAYS_CHOSEN = 366;
 const MS_PER_DAY = 86_400_000;
 
@@ -49,47 +48,33 @@ const answersSchema = z
   )
   .max(MAX_ANSWERS);
 
-// An older web app sends only the starts.
-const timesShape = {
-  slotStarts: z.array(z.date()).max(MAX_SLOT_CHOICES).optional(),
-  times: z
-    .array(
-      z
-        .object({ startsAt: z.date(), endsAt: z.date() })
-        .refine(
-          ({ endsAt, startsAt }) => endsAt > startsAt,
-          "End each time after it starts"
-        )
-    )
-    .max(MAX_SLOT_CHOICES)
-    .refine(
-      (times) =>
-        times.reduce(
-          (total, { endsAt, startsAt }) =>
-            total + endsAt.getTime() - startsAt.getTime(),
-          0
-        ) <=
-        MAX_DAYS_CHOSEN * MS_PER_DAY,
-      "Choose less time"
-    )
-    .optional(),
-};
+const timesSchema = z
+  .array(
+    z
+      .object({ startsAt: z.date(), endsAt: z.date() })
+      .refine(
+        ({ endsAt, startsAt }) => endsAt > startsAt,
+        "End each time after it starts"
+      )
+  )
+  .max(MAX_TIMES)
+  .refine(
+    (times) =>
+      times.reduce(
+        (total, { endsAt, startsAt }) =>
+          total + endsAt.getTime() - startsAt.getTime(),
+        0
+      ) <=
+      MAX_DAYS_CHOSEN * MS_PER_DAY,
+    "Choose less time"
+  );
 
 const choicesShape = {
   answers: answersSchema.optional(),
   teamIds: teamIdsSchema,
-  ...timesShape,
+  times: timesSchema.min(1, "Choose at least one time"),
 };
 
-const hasTimes = ({
-  slotStarts = [],
-  times = [],
-}: {
-  slotStarts?: unknown[];
-  times?: unknown[];
-}): boolean => slotStarts.length > 0 || times.length > 0;
-
-const NO_TIMES = { message: "Choose at least one time", path: ["times"] };
 const MODULE = "guestBooking";
 
 const tokenInput = z.object({ token: z.string().min(1) });
@@ -134,7 +119,7 @@ export const guestBookingController = {
         name: draftNameSchema,
         answers: answersSchema,
         teamIds: teamIdsSchema,
-        ...timesShape,
+        times: timesSchema,
       })
     )
     .handler(async ({ context, input }) => {
@@ -144,13 +129,11 @@ export const guestBookingController = {
     }),
   submit: publicProcedure
     .input(
-      emailInput
-        .extend({
-          name: guestNameSchema,
-          proof: z.string().max(MAX_PROOF).optional(),
-          ...choicesShape,
-        })
-        .refine(hasTimes, NO_TIMES)
+      emailInput.extend({
+        name: guestNameSchema,
+        proof: z.string().max(MAX_PROOF).optional(),
+        ...choicesShape,
+      })
     )
     .handler(async ({ context, input }) => {
       await limitSubmits(context, input);
@@ -172,9 +155,7 @@ export const guestBookingController = {
   changeSlots: guestProcedure
     .use(syncsGuestSheet)
     .input(
-      tokenInput
-        .extend({ ...choicesShape, name: guestNameSchema.optional() })
-        .refine(hasTimes, NO_TIMES)
+      tokenInput.extend({ ...choicesShape, name: guestNameSchema.optional() })
     )
     .handler(
       async ({ context, input }) =>
@@ -184,7 +165,6 @@ export const guestBookingController = {
           name: input.name,
           token: input.token,
           teamIds: input.teamIds,
-          slotStarts: input.slotStarts,
           times: input.times,
           answers: input.answers,
           now: new Date(),

@@ -7,7 +7,7 @@ import type {
   Snapshot,
 } from "../../src/scheduling/types";
 
-export const DAY = "2027-01-11";
+const DAY = "2027-01-11";
 
 // An instant on the test day (or another day), written as UTC wall-clock time.
 export const at = (time: string, day = DAY): number =>

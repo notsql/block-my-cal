@@ -660,23 +660,6 @@ export const clearAcceptance = async (
     .where(eq(meetingGuest.meetingId, meetingId));
 };
 
-export const listMeetingIdsNeedingAttention = async (
-  db: Database,
-  eventId: string
-): Promise<string[]> => {
-  const flagged = await db.query.meeting.findMany({
-    where: {
-      eventId,
-      needsAttention: true,
-      status: { ne: MeetingStatus.Cancelled },
-    },
-    columns: { id: true },
-    orderBy: { startsAt: "asc", id: "asc" },
-  });
-
-  return flagged.map(({ id }) => id);
-};
-
 export const flagMeetings = async (
   db: Database,
   meetingIds: string[]

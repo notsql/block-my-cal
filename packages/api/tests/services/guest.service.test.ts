@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmailSender } from "../../src/emails/email";
 import { runEmailJobs } from "../../src/services/email-job.service";
 import {
-  findGuestByToken,
+  findGuestIdentityByToken,
   inviteGuest,
   listGuests,
   removeGuest,
@@ -18,6 +18,7 @@ import { createTestDb, insertEvent, insertGuest, WEB_URL } from "../helpers/db";
 import {
   emailRecipients,
   emailsSent,
+  interviewsAt,
   lastEmailedGuest,
   meetingsOf,
   NOW,
@@ -42,11 +43,13 @@ describe("guest service", () => {
     ));
   };
 
-  const submit = async (
-    email: string,
-    slotStarts: Date[],
-    teamIds = [techId]
-  ) => await submitAs(db, { slug, email, slotStarts, teamIds });
+  const submit = async (email: string, starts: Date[], teamIds = [techId]) =>
+    await submitAs(db, {
+      slug,
+      email,
+      teamIds,
+      times: interviewsAt(...starts),
+    });
 
   const guestByToken = async () => await lastEmailedGuest(db);
 
@@ -74,7 +77,7 @@ describe("guest service", () => {
         email: "gina@example.com",
         status: "invited",
         teamIds: [],
-        slotStarts: [],
+        times: [],
       });
       expect((await guestByToken()).id).toBe(invited.id);
       expect(await emailsSent(db)).toMatchObject([
@@ -135,7 +138,6 @@ describe("guest service", () => {
           status: "drafted",
           submittedAt: NOW,
           teamIds: [techId],
-          slotStarts: [slot("01:00")],
           times: [span("01:00", "01:30")],
           meetingId: drafted?.id,
         },
@@ -260,12 +262,12 @@ describe("guest service", () => {
 
       const tokens = await rotateGuestTokens(db, [gina.id, hal.id]);
 
-      expect((await findGuestByToken(db, tokens.get(gina.id) ?? ""))?.id).toBe(
-        gina.id
-      );
-      expect((await findGuestByToken(db, tokens.get(hal.id) ?? ""))?.id).toBe(
-        hal.id
-      );
+      expect(
+        (await findGuestIdentityByToken(db, tokens.get(gina.id) ?? ""))?.id
+      ).toBe(gina.id);
+      expect(
+        (await findGuestIdentityByToken(db, tokens.get(hal.id) ?? ""))?.id
+      ).toBe(hal.id);
     });
   });
 });

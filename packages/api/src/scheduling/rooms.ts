@@ -40,6 +40,3 @@ export const placeAmong = (
 
   return { format: MeetingFormat.InPerson, roomId: null };
 };
-
-export const choosePlace = (snapshot: Snapshot, slot: Range): Place | null =>
-  placeAmong(snapshot.event, freeRooms(snapshot, slot));

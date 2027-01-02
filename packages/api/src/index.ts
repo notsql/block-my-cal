@@ -15,7 +15,7 @@ import {
   invalidGuestLink,
 } from "./services/guest.service";
 
-export const o = os.$context<Context>();
+const o = os.$context<Context>();
 
 export const publicProcedure = o;
 

@@ -38,6 +38,7 @@ import {
   DAY,
   emailRecipients,
   emailsSent,
+  interviewsAt,
   lastEmailedGuest,
   meetingsOf,
   NOW,
@@ -148,7 +149,7 @@ describe("meeting edit service", () => {
       slug,
       email: "gina@example.com",
       teamIds: [techId],
-      slotStarts: [slot("01:00")],
+      times: interviewsAt(slot("01:00")),
     });
     guest = await lastEmailedGuest(db);
     meetingId = (await meetingsOf(db, eventId))[0]?.id ?? "";

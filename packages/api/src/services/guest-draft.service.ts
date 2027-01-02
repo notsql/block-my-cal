@@ -1,11 +1,12 @@
 import type { Database } from "@bmc/db";
 import { guest } from "@bmc/db/schema/guest";
-import type { GuestDraft, SavedGuestDraft } from "@bmc/models/guest";
+import type { GuestDraft } from "@bmc/models/guest";
 import { GuestStatus } from "@bmc/models/guest";
 import { eq } from "drizzle-orm";
 
 import { moduleError } from "../lib/errors";
-import { chosenTimes, guestTimesQuery, timesView } from "../lib/guest-times";
+import { guestTimesQuery } from "../lib/guest-times";
+import { mergeRanges } from "../lib/time";
 import { newToken } from "../lib/token";
 import {
   eventNotFound,
@@ -36,14 +37,13 @@ const findDraft = async (
   db: Database,
   eventId: string,
   email: string
-): Promise<SavedGuestDraft | null> => {
+): Promise<GuestDraft | null> => {
   const found = await db.query.guest.findFirst({
     where: { eventId, email, status: GuestStatus.Draft },
     columns: { name: true },
     with: {
       answers: { columns: { itemId: true, value: true } },
       guestTeams: { columns: { teamId: true }, orderBy: { teamId: "asc" } },
-      event: { columns: { slotMinutes: true, timeZone: true } },
       ...guestTimesQuery,
     },
   });
@@ -56,7 +56,7 @@ const findDraft = async (
     name: found.name,
     answers: found.answers,
     teamIds: found.guestTeams.map(({ teamId }) => teamId),
-    ...timesView(found.availability, found.event),
+    times: found.availability,
   };
 };
 
@@ -87,7 +87,7 @@ export const verifyCodeForDraft = async (
   db: Database,
   request: { code: string; email: string; now: Date; slug: string }
 ): Promise<{
-  draft: SavedGuestDraft | null;
+  draft: GuestDraft | null;
   hasBooking: boolean;
   proof: string;
 }> => {
@@ -152,7 +152,7 @@ export const saveDraft = async (
     // A stale page may name teams that have gone since, which are dropped.
     await replaceTeamsAndTimes(tx, saved.id, {
       teamIds: teams.map(({ id }) => id).filter((id) => wanted.has(id)),
-      times: chosenTimes(request, current),
+      times: mergeRanges(request.times),
     });
   });
 };

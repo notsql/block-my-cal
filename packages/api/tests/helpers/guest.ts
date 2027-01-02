@@ -3,9 +3,11 @@ import type { NewEvent } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
 import type { Guest } from "@bmc/db/schema/guest";
 import type { Booking } from "@bmc/models/guest";
+import type { TimeRange } from "@bmc/models/time-range";
 import { sql } from "drizzle-orm";
 import { expect } from "vitest";
-import { findGuestByToken } from "../../src/services/guest.service";
+import { mergeRanges } from "../../src/lib/time";
+import { hashToken } from "../../src/lib/token";
 import { submitBooking } from "../../src/services/guest-booking.service";
 import type { TestUser } from "./db";
 import {
@@ -35,6 +37,17 @@ export const span = (from: string, to: string, day = DAY) => ({
   startsAt: slot(from, day),
   endsAt: slot(to, day),
 });
+
+const INTERVIEW_MS = 30 * 60_000;
+
+// The time 30-minute interviews with these starts take up, merged.
+export const interviewsAt = (...starts: Date[]) =>
+  mergeRanges(
+    starts.map((startsAt) => ({
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + INTERVIEW_MS),
+    }))
+  );
 
 // Gives a guest these times in place of any they have. In SQL, so that only the tests using it
 // need the table.
@@ -127,9 +140,9 @@ export const submitAs = async (
   db: Database,
   booking: {
     email: string;
-    slotStarts: Date[];
     slug: string;
     teamIds: string[];
+    times: TimeRange[];
   }
 ): Promise<Booking> =>
   await submitBooking(db, {
@@ -199,7 +212,8 @@ export const lastEmailedToken = async (db: Database): Promise<string> => {
 };
 
 export const lastEmailedGuest = async (db: Database): Promise<Guest> => {
-  const found = await findGuestByToken(db, await lastEmailedToken(db));
+  const tokenHash = await hashToken(await lastEmailedToken(db));
+  const found = await db.query.guest.findFirst({ where: { tokenHash } });
 
   if (!found) {
     throw new Error("Token did not find the guest");

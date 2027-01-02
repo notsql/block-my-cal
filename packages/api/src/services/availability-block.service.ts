@@ -1,5 +1,6 @@
 import type { Database } from "@bmc/db";
 import { memberAvailability } from "@bmc/db/schema/member-availability";
+import { roomAvailability } from "@bmc/db/schema/room-availability";
 import type { BlockView, Owner } from "@bmc/models/availability-block";
 import type { TimeRange } from "@bmc/models/time-range";
 import { and, eq } from "drizzle-orm";
@@ -11,48 +12,82 @@ import { findRoom } from "./room.service";
 
 const MODULE = "availabilityBlock";
 
-const viewColumns = {
-  id: memberAvailability.id,
-  startsAt: memberAvailability.startsAt,
-  endsAt: memberAvailability.endsAt,
-};
-
-const ownerColumns = (
-  owner: Owner
-): { memberId: string; roomId: null } | { memberId: null; roomId: string } => {
-  if ("memberId" in owner) {
-    return { memberId: owner.memberId, roomId: null };
-  }
-
-  return { memberId: null, roomId: owner.roomId };
-};
-
-const ownerFilter = (owner: Owner) => {
-  if ("memberId" in owner) {
-    return { memberId: owner.memberId };
-  }
-
-  return { roomId: owner.roomId };
-};
-
-const ownerCondition = (owner: Owner) => {
-  if ("memberId" in owner) {
-    return eq(memberAvailability.memberId, owner.memberId);
-  }
-
-  return eq(memberAvailability.roomId, owner.roomId);
-};
+const blockQuery = {
+  columns: { id: true, startsAt: true, endsAt: true },
+  orderBy: { startsAt: "asc" },
+} as const;
 
 const readBlocks = async (
   db: Database,
   eventId: string,
   owner: Owner
-): Promise<BlockView[]> =>
-  await db.query.memberAvailability.findMany({
-    where: { eventId, ...ownerFilter(owner) },
-    columns: { id: true, startsAt: true, endsAt: true },
-    orderBy: { startsAt: "asc" },
+): Promise<BlockView[]> => {
+  if ("memberId" in owner) {
+    return await db.query.memberAvailability.findMany({
+      ...blockQuery,
+      where: { eventId, memberId: owner.memberId },
+    });
+  }
+
+  return await db.query.roomAvailability.findMany({
+    ...blockQuery,
+    where: { eventId, roomId: owner.roomId },
   });
+};
+
+// Not yet sent, as is the insert below, so that the caller can send both together.
+const deleteBlocks = (db: Database, eventId: string, owner: Owner) => {
+  if ("memberId" in owner) {
+    return db
+      .delete(memberAvailability)
+      .where(
+        and(
+          eq(memberAvailability.eventId, eventId),
+          eq(memberAvailability.memberId, owner.memberId)
+        )
+      );
+  }
+
+  return db
+    .delete(roomAvailability)
+    .where(
+      and(
+        eq(roomAvailability.eventId, eventId),
+        eq(roomAvailability.roomId, owner.roomId)
+      )
+    );
+};
+
+const insertBlocks = (
+  db: Database,
+  eventId: string,
+  owner: Owner,
+  blocks: TimeRange[]
+) => {
+  if ("memberId" in owner) {
+    const { memberId } = owner;
+
+    return db
+      .insert(memberAvailability)
+      .values(blocks.map((block) => ({ ...block, memberId, eventId })))
+      .returning({
+        id: memberAvailability.id,
+        startsAt: memberAvailability.startsAt,
+        endsAt: memberAvailability.endsAt,
+      });
+  }
+
+  const { roomId } = owner;
+
+  return db
+    .insert(roomAvailability)
+    .values(blocks.map((block) => ({ ...block, roomId, eventId })))
+    .returning({
+      id: roomAvailability.id,
+      startsAt: roomAvailability.startsAt,
+      endsAt: roomAvailability.endsAt,
+    });
+};
 
 // Replaces the owner's whole list with the given blocks.
 const replaceBlocks = async (
@@ -61,9 +96,7 @@ const replaceBlocks = async (
   owner: Owner,
   blocks: TimeRange[]
 ): Promise<BlockView[]> => {
-  const cleared = db
-    .delete(memberAvailability)
-    .where(and(eq(memberAvailability.eventId, eventId), ownerCondition(owner)));
+  const cleared = deleteBlocks(db, eventId, owner);
 
   if (blocks.length === 0) {
     await cleared;
@@ -73,12 +106,7 @@ const replaceBlocks = async (
   // Sent together: the insert runs after the delete on the same connection.
   const [, inserted] = await Promise.all([
     cleared,
-    db
-      .insert(memberAvailability)
-      .values(
-        blocks.map((block) => ({ ...block, ...ownerColumns(owner), eventId }))
-      )
-      .returning(viewColumns),
+    insertBlocks(db, eventId, owner, blocks),
   ]);
 
   return inserted;
@@ -136,7 +164,6 @@ export const listBlocks = async (
   return blocks;
 };
 
-// Withdrawn availability will also repair existing meetings once the meeting module exists.
 export const setBlocks = async (
   db: Database,
   change: { blocks: TimeRange[]; eventId: string; owner: Owner }

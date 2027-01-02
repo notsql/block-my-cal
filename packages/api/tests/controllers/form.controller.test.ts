@@ -19,7 +19,12 @@ import {
 import { takesEventLock } from "../helpers/event-lock";
 import type { NewItem } from "../helpers/form";
 import { addItem, getForm } from "../helpers/form";
-import { lastEmailedToken, setUpBookableEvent, slot } from "../helpers/guest";
+import {
+  interviewsAt,
+  lastEmailedToken,
+  setUpBookableEvent,
+  slot,
+} from "../helpers/guest";
 
 const ITEM_ID = /^itm_[0-9a-hjkmnp-tv-z]{26}$/u;
 // Far enough ahead that the slots stay in the future.
@@ -73,7 +78,7 @@ describe("form controller", () => {
         name: "Gina",
         email,
         teamIds: [techId],
-        slotStarts: [slot(time, DAY)],
+        times: interviewsAt(slot(time, DAY)),
         answers,
       },
       { context: contextFor(db, null) }

@@ -39,8 +39,7 @@ const at = (time: string) => slot(time, DAY);
 const from = (start: string, end: string) => span(start, end, DAY);
 
 interface Times {
-  slotStarts?: Date[];
-  times?: { endsAt: Date; startsAt: Date }[];
+  times: { endsAt: Date; startsAt: Date }[];
 }
 
 // Interviews last 30 minutes, and the only host is free from 01:00Z to 03:00Z on the day.
@@ -103,7 +102,7 @@ describe("the ranges of time a guest is free", () => {
   });
 
   describe("booking with them", () => {
-    it("merges them, and gives them back with the old starts they hold", async () => {
+    it("merges them, and gives them back", async () => {
       const choices = {
         times: [
           from("01:50", "02:05"),
@@ -111,10 +110,7 @@ describe("the ranges of time a guest is free", () => {
           from("01:10", "01:50"),
         ],
       };
-      const merged = {
-        times: [from("01:10", "02:40")],
-        slotStarts: [at("01:30"), at("02:00")],
-      };
+      const merged = { times: [from("01:10", "02:40")] };
 
       const { token, ...booked } = await submit(choices);
 
@@ -123,31 +119,8 @@ describe("the ranges of time a guest is free", () => {
       expect(await listGuests()).toMatchObject([merged]);
     });
 
-    it("still takes old starts, each as long as an interview", async () => {
-      const booked = await submit({
-        slotStarts: [at("02:30"), at("01:30"), at("01:00")],
-      });
-
-      expect(booked).toMatchObject({
-        times: [from("01:00", "02:00"), from("02:30", "03:00")],
-        slotStarts: [at("01:00"), at("01:30"), at("02:30")],
-      });
-    });
-
-    it("goes by the ranges when sent both", async () => {
-      const booked = await submit({
-        slotStarts: [at("01:00")],
-        times: [from("02:10", "02:40")],
-      });
-
-      expect(booked.times).toEqual([from("02:10", "02:40")]);
-      expect(await meetingsOf(db, eventId)).toMatchObject([
-        from("02:10", "02:40"),
-      ]);
-    });
-
-    // Sent with an old start that is free, so that only the ranges can be at fault.
     it.each([
+      ["no ranges", []],
       ["a range that ends before it starts", [from("02:00", "01:00")]],
       ["a range with no length", [from("01:00", "01:00")]],
       [
@@ -159,9 +132,9 @@ describe("the ranges of time a guest is free", () => {
         Array.from({ length: 201 }, () => from("01:00", "02:00")),
       ],
     ])("refuses %s", async (_case, times) => {
-      await expect(
-        submit({ slotStarts: [at("01:00")], times })
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(submit({ times })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
       expect(await listGuests()).toEqual([]);
     });
 
@@ -225,20 +198,13 @@ describe("the ranges of time a guest is free", () => {
         anyone()
       );
 
-    it("gives every time an interview could be held, off the old grid too", async () => {
+    it("gives every time an interview could be held, to five minutes", async () => {
       await freeOnly("01:10", "02:25");
 
       expect(await list()).toEqual({
         isNoneFree: false,
         times: [from("01:10", "02:25")],
       });
-      expect(
-        await call(
-          appRouter.guestSlot.list,
-          { slug, teamIds: [techId] },
-          anyone()
-        )
-      ).toEqual([at("01:30")]);
     });
 
     it("counts a guest's own draft as free, for their own link only", async () => {
@@ -263,7 +229,7 @@ describe("the ranges of time a guest is free", () => {
       expect(times.at(-1)).toEqual(span("01:00", "02:15", "2099-01-24"));
     });
 
-    it("has the same limit and deadline as the old list", async () => {
+    it("is limited by the caller's IP, and by the deadline", async () => {
       const keys: string[] = [];
 
       await expect(
@@ -320,13 +286,11 @@ describe("the ranges of time a guest is free", () => {
 
       expect((await verify()).draft).toMatchObject({
         times: [from("01:10", "02:40")],
-        slotStarts: [at("01:30"), at("02:00")],
       });
     });
   });
 
   describe("for a guest who has chosen", () => {
-    const STARTS = ["01:00", "01:30", "02:30"].map(at);
     const TIMES = [from("01:00", "02:00"), from("02:30", "03:00")];
 
     const insertChosenGuest = async (status: "drafted" | "submitted") => {
@@ -345,7 +309,7 @@ describe("the ranges of time a guest is free", () => {
     it("shows them to the guest and the organisers", async () => {
       await insertChosenGuest("submitted");
 
-      const shown = { times: TIMES, slotStarts: STARTS };
+      const shown = { times: TIMES };
       expect(await getMine(TOKEN)).toMatchObject(shown);
       expect(await listGuests()).toMatchObject([shown]);
     });
@@ -402,7 +366,6 @@ describe("the ranges of time a guest is free", () => {
       expect(changed).toMatchObject({
         status: "drafted",
         times: [from("02:05", "02:50")],
-        slotStarts: [],
       });
       const { rows } = await client.query(
         "select count(*)::int as total from guest_availability"

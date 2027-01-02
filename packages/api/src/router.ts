@@ -31,5 +31,4 @@ export const appRouter = {
   meetingEdit: meetingEditController,
   connection: connectionController,
 };
-export type AppRouter = typeof appRouter;
 export type AppRouterClient = RouterClient<typeof appRouter>;

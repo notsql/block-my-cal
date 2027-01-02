@@ -9,6 +9,7 @@ import type { TestUser } from "../helpers/db";
 import { contextFor, createTestDb, refusing } from "../helpers/db";
 import {
   DEADLINE_PASSED,
+  interviewsAt,
   lastEmailedToken,
   meetingsOf,
   setLateChanges,
@@ -33,7 +34,7 @@ describe("guest booking controller", () => {
     name: "Gina",
     email: " Gina@Example.com ",
     teamIds: [techId],
-    slotStarts: [START],
+    times: interviewsAt(START),
   });
 
   const submitAnonymously = async (overrides = {}) =>
@@ -73,7 +74,7 @@ describe("guest booking controller", () => {
       );
       expect(mine).toMatchObject({
         email: "gina@example.com",
-        slotStarts: [START],
+        times: interviewsAt(START),
       });
       expect(mine).not.toHaveProperty("token");
     });
@@ -116,7 +117,7 @@ describe("guest booking controller", () => {
           ...booking(),
           email: "hal@example.com",
           teamIds: [],
-          slotStarts: [slot("01:30", DAY)],
+          times: interviewsAt(slot("01:30", DAY)),
         },
         { context: contextFor(db, null) }
       );
@@ -126,7 +127,7 @@ describe("guest booking controller", () => {
     });
 
     it.each([
-      ["no times", { slotStarts: [] }],
+      ["no times", { times: [] }],
       ["an empty name", { name: " " }],
       ["an invalid email", { email: "gina" }],
     ])("rejects %s", async (_case, change) => {
@@ -209,7 +210,7 @@ describe("guest booking controller", () => {
       const changeSlots = async (token: string) =>
         await call(
           appRouter.guestBooking.changeSlots,
-          { token, teamIds: [techId], slotStarts: [slot("02:00", DAY)] },
+          { token, teamIds: [techId], times: interviewsAt(slot("02:00", DAY)) },
           { context: contextFor(db, null) }
         );
 
@@ -219,7 +220,7 @@ describe("guest booking controller", () => {
         await close();
 
         expect(await changeSlots(token)).toMatchObject({
-          slotStarts: [slot("02:00", DAY)],
+          times: interviewsAt(slot("02:00", DAY)),
           status: "drafted",
         });
         await expect(
@@ -265,7 +266,12 @@ describe("guest booking controller", () => {
 
         const booked = await call(
           appRouter.guestBooking.changeSlots,
-          { token, name: "  Gina  ", teamIds: [techId], slotStarts: [START] },
+          {
+            token,
+            name: "  Gina  ",
+            teamIds: [techId],
+            times: interviewsAt(START),
+          },
           { context: contextFor(db, null) }
         );
 
@@ -278,7 +284,7 @@ describe("guest booking controller", () => {
         await expect(
           call(
             appRouter.guestBooking.changeSlots,
-            { token, name: " ", teamIds: [techId], slotStarts: [START] },
+            { token, name: " ", teamIds: [techId], times: interviewsAt(START) },
             { context: contextFor(db, null) }
           )
         ).rejects.toMatchObject({ code: "BAD_REQUEST" });

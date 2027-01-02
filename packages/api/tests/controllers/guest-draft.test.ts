@@ -4,7 +4,8 @@ import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import { team } from "@bmc/db/schema/team";
 import type { FormAnswer } from "@bmc/models/form-item";
-import type { SavedGuestDraft } from "@bmc/models/guest";
+import type { GuestDraft } from "@bmc/models/guest";
+import type { TimeRange } from "@bmc/models/time-range";
 import type { PGlite } from "@electric-sql/pglite";
 import { call } from "@orpc/server";
 import { eq } from "drizzle-orm";
@@ -12,7 +13,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Context, RateLimiter } from "../../src/context";
 import { appRouter } from "../../src/router";
-import { countGuestsByStatus } from "../../src/services/guest.service";
 import type { TestUser } from "../helpers/db";
 import {
   contextFor,
@@ -27,6 +27,7 @@ import { addItem, getForm } from "../helpers/form";
 import {
   DEADLINE_PASSED,
   emailsSent,
+  interviewsAt,
   setUpBookableEvent,
   slot,
   span,
@@ -98,7 +99,7 @@ describe("a guest's draft", () => {
     name: "",
     answers: [],
     teamIds: [],
-    slotStarts: [],
+    times: [],
   });
 
   const save = async (
@@ -117,7 +118,7 @@ describe("a guest's draft", () => {
       answers?: FormAnswer[];
       email?: string;
       proof?: string;
-      slotStarts?: Date[];
+      times?: TimeRange[];
     } = {}
   ) =>
     await call(
@@ -127,7 +128,7 @@ describe("a guest's draft", () => {
         name: "Gina",
         email: GINA,
         teamIds: [techId],
-        slotStarts: [slot("01:00", DAY)],
+        times: interviewsAt(slot("01:00", DAY)),
         ...change,
       },
       publicContext()
@@ -174,22 +175,12 @@ describe("a guest's draft", () => {
   });
 
   describe("asking for a code", () => {
-    // Pages opened before the change still send `forDraft`.
-    it.each([{}, { forDraft: true }])(
-      "is refused by an event that does not verify emails, when sent with %o",
-      async (extra) => {
-        await setEvent({ verifyEmail: false });
+    it("is refused by an event that does not verify emails", async () => {
+      await setEvent({ verifyEmail: false });
 
-        await expect(
-          call(
-            appRouter.guestBooking.sendCode,
-            { slug, email: GINA, ...extra },
-            publicContext()
-          )
-        ).rejects.toMatchObject(NO_CODES);
-        expect(await emailsSent(db)).toEqual([]);
-      }
-    );
+      await expect(sendCode()).rejects.toMatchObject(NO_CODES);
+      expect(await emailsSent(db)).toEqual([]);
+    });
 
     it.each<[string, Partial<NewEvent>, object]>([
       [
@@ -218,7 +209,7 @@ describe("a guest's draft", () => {
       name: "Gina",
       answers: [{ itemId, value: "Two" }],
       teamIds: [techId],
-      slotStarts: [slot("01:00", DAY)],
+      times: interviewsAt(slot("01:00", DAY)),
     };
     const { draft, proof } = await verify();
     expect(draft).toBeNull();
@@ -235,10 +226,10 @@ describe("a guest's draft", () => {
       name: "Gina Tan",
       answers: [],
       teamIds: [],
-      slotStarts: [],
+      times: [],
     };
     await save(resumed.proof, second);
-    expect((await verify()).draft).toEqual({ ...second, times: [] });
+    expect((await verify()).draft).toEqual(second);
     expect(await storedDrafts()).toEqual([
       { id: expect.stringMatching(GUEST_ID), email: GINA },
     ]);
@@ -254,7 +245,6 @@ describe("a guest's draft", () => {
       name: "",
       answers: [],
       teamIds: [],
-      slotStarts: [],
       times: [],
     });
   });
@@ -430,14 +420,13 @@ describe("a guest's draft", () => {
       await save(proof, {
         answers: [answer, answer],
         teamIds: [techId, techId],
-        slotStarts: [slot("01:00", DAY), slot("01:00", DAY)],
+        times: [span("01:00", "01:30", DAY), span("01:00", "01:30", DAY)],
       });
 
       expect((await verify()).draft).toEqual({
         name: "",
         answers: [answer],
         teamIds: [techId],
-        slotStarts: [slot("01:00", DAY)],
         times: [span("01:00", "01:30", DAY)],
       });
     });
@@ -489,7 +478,9 @@ describe("a guest's draft", () => {
       ["a name over 200 characters", { name: "a".repeat(201) }],
       [
         "over 200 times",
-        { slotStarts: Array.from({ length: 201 }, () => slot("01:00", DAY)) },
+        {
+          times: Array.from({ length: 201 }, () => span("01:00", "01:30", DAY)),
+        },
       ],
     ])("refuses %s", async (_case, change) => {
       const { proof } = await verify();
@@ -555,7 +546,7 @@ describe("a guest's draft", () => {
     let itemId: string;
     let designId: string;
     let proof: string;
-    let saved: SavedGuestDraft;
+    let saved: GuestDraft;
 
     beforeEach(async () => {
       ({ id: itemId } = await addItem(db, alice, eventId));
@@ -564,7 +555,6 @@ describe("a guest's draft", () => {
         name: "Unfinished",
         answers: [{ itemId, value: "Unfinished" }],
         teamIds: [designId],
-        slotStarts: [slot("01:30", DAY), slot("02:00", DAY)],
         times: [span("01:30", "02:30", DAY)],
       };
       ({ proof } = await verify());
@@ -606,7 +596,7 @@ describe("a guest's draft", () => {
           name: "Gina",
           email: GINA,
           teamIds: [techId],
-          slotStarts: [slot("01:00", DAY)],
+          times: interviewsAt(slot("01:00", DAY)),
         },
       ]);
       expect(await answersOf(guests[0]?.id ?? "")).toEqual([null]);
@@ -621,7 +611,7 @@ describe("a guest's draft", () => {
         submit({
           proof,
           answers: [{ itemId, value: "Final" }],
-          slotStarts: [slot("05:00", DAY)],
+          times: interviewsAt(slot("05:00", DAY)),
         })
       ).rejects.toMatchObject({ code: "CONFLICT" });
 
@@ -644,7 +634,7 @@ describe("a guest's draft", () => {
         status: "invited",
         submittedAt: null,
         teamIds: [],
-        slotStarts: [],
+        times: [],
       };
       expect(invited).toMatchObject(blank);
       expect(await listGuests()).toMatchObject([blank]);
@@ -652,20 +642,10 @@ describe("a guest's draft", () => {
       expect(await storedDrafts()).not.toContainEqual({ id, email: GINA });
     });
 
-    it("is not in the list of guests, nor in the counts of them", async () => {
+    it("is not in the list of guests", async () => {
       await draftId();
 
       expect(await listGuests()).toEqual([]);
-
-      expect(await countGuestsByStatus(db, eventId)).toEqual({
-        invited: 0,
-        submitted: 0,
-        drafted: 0,
-        sent: 0,
-        accepted: 0,
-        unassigned: 0,
-        cancelled: 0,
-      });
     });
 
     it("is not found by its ID, to read its answers or to remove it", async () => {
@@ -715,7 +695,7 @@ describe("a guest's draft", () => {
         await submit({
           email: HAL,
           proof: hals.proof,
-          slotStarts: [slot("01:30", DAY)],
+          times: interviewsAt(slot("01:30", DAY)),
         })
       ).toMatchObject({ status: "drafted" });
     });

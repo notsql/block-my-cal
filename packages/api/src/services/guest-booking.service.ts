@@ -34,7 +34,7 @@ import {
   setGuestName,
   setGuestStatus,
 } from "./guest.service";
-import { hasSameAnswers, saveAnswers } from "./guest-answer.service";
+import { saveAnswers } from "./guest-answer.service";
 import {
   alreadyBooked,
   assertMayBook,
@@ -248,7 +248,7 @@ const answersAreFixed = () =>
   moduleError(
     MODULE,
     "FORBIDDEN",
-    "This event doesn't let guests change their answers"
+    "This event doesn't let guests change their answers. Refresh the page and try again."
   );
 
 // Through the guest's own link, or the proof of their address. An invited guest's first
@@ -276,26 +276,20 @@ export const changeChoices = async (
       throw moduleError(MODULE, "BAD_REQUEST", "Enter your name");
     }
 
-    const answers = {
-      answers: request.answers ?? [],
-      eventId: current.event.id,
-      guestId: request.guestId,
-    };
-
-    if (mayChangeAnswers(current)) {
-      // An invited guest has answered nothing yet, so what is required is missing without a set.
-      if (
-        request.answers !== undefined ||
-        current.status === GuestStatus.Invited
-      ) {
-        await saveAnswers(tx, answers);
-      }
-    } else if (
-      // An older page sends the stored answers back with the times.
-      request.answers !== undefined &&
-      !(await hasSameAnswers(tx, answers))
-    ) {
+    if (request.answers !== undefined && !mayChangeAnswers(current)) {
       throw answersAreFixed();
+    }
+
+    // An invited guest has answered nothing yet, so what is required is missing without a set.
+    if (
+      request.answers !== undefined ||
+      current.status === GuestStatus.Invited
+    ) {
+      await saveAnswers(tx, {
+        answers: request.answers ?? [],
+        eventId: current.event.id,
+        guestId: request.guestId,
+      });
     }
 
     await placeChoices(tx, current.event.id, request.guestId, {

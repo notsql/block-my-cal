@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assignImmediate, feasibleStarts } from "../../src/scheduling/assign";
+import { assignImmediate, feasibleTimes } from "../../src/scheduling/assign";
 import { checkMeeting } from "../../src/scheduling/check";
 import { formPanel } from "../../src/scheduling/panel";
 import { at, meeting, member, range, snapshot } from "./helpers";
@@ -60,7 +60,7 @@ describe("the All team", () => {
   });
 
   it("offers the times hosts in All are free when no team is chosen", () => {
-    const starts = feasibleStarts(
+    const times = feasibleTimes(
       snapshot({
         teams,
         members: [
@@ -72,7 +72,7 @@ describe("the All team", () => {
       at("00:00")
     );
 
-    expect(starts).toEqual([at("10:00")]);
+    expect(times).toEqual([slot]);
   });
 
   it("drafts a meeting with no teams and a host from All", () => {

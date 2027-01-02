@@ -16,6 +16,7 @@ const addresses = (count: number): string[] =>
 it.each([
   "allowLateChanges",
   "allowedEmails",
+  "changeScope",
   "endTime",
   "startTime",
   "thankYouMessage",

@@ -53,6 +53,7 @@ import {
   DAY,
   emailRecipients,
   emailsSent,
+  interviewsAt,
   lastEmailedGuest,
   meetingsOf,
   NOW,
@@ -101,7 +102,7 @@ describe("calendar service", () => {
       slug: setUp.slug,
       email: "gina@example.com",
       teamIds: [setUp.techId],
-      slotStarts: [slot("01:00")],
+      times: interviewsAt(slot("01:00")),
     });
     const guest = await lastEmailedGuest(db);
     const [drafted] = await meetingsOf(db, eventId);

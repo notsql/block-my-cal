@@ -18,6 +18,7 @@ import {
 import { addItem } from "../helpers/form";
 import type { BookableEvent } from "../helpers/guest";
 import {
+  interviewsAt,
   lastEmailedToken,
   meetingsOf,
   requireVerifiedEmails,
@@ -54,7 +55,7 @@ describe("an event's linked Google Sheet", () => {
   const bookMeeting = async () => {
     await submitAs(db, {
       email: "gina@example.com",
-      slotStarts: [slot("01:00", DAY)],
+      times: interviewsAt(slot("01:00", DAY)),
       slug: setUp.slug,
       teamIds: [setUp.techId],
     });
@@ -255,7 +256,7 @@ describe("an event's linked Google Sheet", () => {
       const { id } = await addItem(db, alice, eventId, { label: "Year" });
       await submitAs(db, {
         email: "gina@example.com",
-        slotStarts: [slot("01:00", DAY)],
+        times: interviewsAt(slot("01:00", DAY)),
         slug: setUp.slug,
         teamIds: [setUp.techId],
       });
@@ -282,7 +283,7 @@ describe("an event's linked Google Sheet", () => {
           name: "Gina",
           email: "gina@example.com",
           teamIds: [setUp.techId],
-          slotStarts: [slot("01:00", DAY)],
+          times: interviewsAt(slot("01:00", DAY)),
         },
         { context: contextFor(db, null) }
       );

@@ -25,7 +25,12 @@ import {
   insertMember,
 } from "../../helpers/db";
 import type { BookableEvent } from "../../helpers/guest";
-import { setUpBookableEvent, slot, submitAs } from "../../helpers/guest";
+import {
+  interviewsAt,
+  setUpBookableEvent,
+  slot,
+  submitAs,
+} from "../../helpers/guest";
 
 const PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 const BOOK_URL = "https://contoso.test/created-1";
@@ -196,7 +201,7 @@ describe("excel service", () => {
         slug: setUp.slug,
         email: "gina@example.com",
         teamIds: [setUp.techId],
-        slotStarts: [slot("01:00")],
+        times: interviewsAt(slot("01:00")),
       });
 
       await runExcelJobs(db, excel);

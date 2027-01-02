@@ -22,6 +22,7 @@ import { memberAvailability } from "@bmc/db/schema/member-availability";
 import { memberTeam } from "@bmc/db/schema/member-team";
 import type { Room } from "@bmc/db/schema/room";
 import { room } from "@bmc/db/schema/room";
+import { roomAvailability } from "@bmc/db/schema/room-availability";
 import type { Team } from "@bmc/db/schema/team";
 import { team } from "@bmc/db/schema/team";
 import type { ConnectorKind, ConnectorSettings } from "@bmc/models/connector";
@@ -303,6 +304,7 @@ export const eventSettings = {
   autoReassign: false,
   allowedEmails: [] as string[],
   verifyEmail: false,
+  changeScope: "times_and_answers",
   allowLateChanges: false,
   startTime: null,
   endTime: null,
@@ -380,21 +382,25 @@ export const addToTeams = async (
 
 export const insertBlock = async (
   db: Database,
-  values: {
-    endsAt: string;
-    eventId: string;
-    memberId?: string;
-    roomId?: string;
-    startsAt: string;
-  }
+  values: { endsAt: string; eventId: string; startsAt: string } & (
+    | { memberId: string }
+    | { roomId: string }
+  )
 ): Promise<void> => {
-  await db.insert(memberAvailability).values({
+  const block = {
     eventId: values.eventId,
-    memberId: values.memberId ?? null,
-    roomId: values.roomId ?? null,
     startsAt: new Date(values.startsAt),
     endsAt: new Date(values.endsAt),
-  });
+  };
+
+  if ("memberId" in values) {
+    await db
+      .insert(memberAvailability)
+      .values({ ...block, memberId: values.memberId });
+    return;
+  }
+
+  await db.insert(roomAvailability).values({ ...block, roomId: values.roomId });
 };
 
 export const insertGuest = async (

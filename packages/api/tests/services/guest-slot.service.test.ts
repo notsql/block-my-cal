@@ -10,8 +10,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { hashToken } from "../../src/lib/token";
 import {
-  listOpenSlots,
-  listSlots,
+  listOfferedTimes,
   placeChoices,
   scheduleWaitingGuests,
 } from "../../src/services/guest-slot.service";
@@ -30,6 +29,7 @@ import {
   DEADLINE_PASSED,
   emailRecipients,
   emailsSent,
+  interviewsAt,
   lastEmailedGuest,
   lastEmailedToken,
   meetingsOf,
@@ -39,9 +39,25 @@ import {
   setLateChanges,
   setUpBookableEvent,
   slot,
+  span,
   submitAs,
   TOKEN_IN_LINK,
 } from "../helpers/guest";
+
+type Request = Parameters<typeof listOfferedTimes>[1];
+
+// The times somebody is free, and those the event is open when nobody is.
+const listFree = async (db: Database, request: Request) => {
+  const { isNoneFree, times } = await listOfferedTimes(db, request);
+
+  return isNoneFree ? [] : times;
+};
+
+const listOpenTimes = async (db: Database, request: Request) => {
+  const { isNoneFree, times } = await listOfferedTimes(db, request);
+
+  return isNoneFree ? times : [];
+};
 
 describe("guest slot service", () => {
   let db: Database;
@@ -63,25 +79,25 @@ describe("guest slot service", () => {
     db = await createTestDb();
   });
 
-  describe("listSlots", () => {
+  describe("the times somebody is free", () => {
     beforeEach(async () => {
       await setUp();
     });
 
     it("lists the times a guest choosing these teams could book", async () => {
-      expect(
-        await listSlots(db, { slug, teamIds: [techId], now: NOW })
-      ).toEqual([slot("01:00"), slot("01:30"), slot("02:00"), slot("02:30")]);
+      expect(await listFree(db, { slug, teamIds: [techId], now: NOW })).toEqual(
+        interviewsAt(slot("01:00"), slot("01:30"), slot("02:00"), slot("02:30"))
+      );
     });
 
     it("leaves out times that have started", async () => {
       expect(
-        await listSlots(db, {
+        await listFree(db, {
           slug,
           teamIds: [techId],
           now: slot("01:45"),
         })
-      ).toEqual([slot("02:00"), slot("02:30")]);
+      ).toEqual([span("01:45", "03:00")]);
     });
 
     it("refuses a team from another event", async () => {
@@ -89,7 +105,7 @@ describe("guest slot service", () => {
       const other = await insertTeam(db, otherEvent.id, "Other");
 
       await expect(
-        listSlots(db, { slug, teamIds: [other.id], now: NOW })
+        listFree(db, { slug, teamIds: [other.id], now: NOW })
       ).rejects.toMatchObject({
         code: "NOT_FOUND",
         message: "[guestSlot] Team not found",
@@ -101,7 +117,7 @@ describe("guest slot service", () => {
       const design = await insertTeam(db, eventId, "Design");
 
       await expect(
-        listSlots(db, { slug, teamIds: [techId, design.id], now: NOW })
+        listFree(db, { slug, teamIds: [techId, design.id], now: NOW })
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
@@ -109,14 +125,14 @@ describe("guest slot service", () => {
       await db.update(event).set({ status: "draft" });
 
       await expect(
-        listSlots(db, { slug, teamIds: [techId], now: NOW })
+        listFree(db, { slug, teamIds: [techId], now: NOW })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
 
-  describe("listSlots on an event with working hours", () => {
+  describe("the times offered on an event with working hours", () => {
     const list = async (now = NOW) =>
-      await listSlots(db, { slug, teamIds: [techId], now });
+      await listFree(db, { slug, teamIds: [techId], now });
 
     const freeOn = async (day: string, from: string, to: string) => {
       await insertBlock(db, {
@@ -136,7 +152,7 @@ describe("guest slot service", () => {
         endTime: "10:45",
       });
 
-      expect(await list()).toEqual([slot("01:30"), slot("02:00")]);
+      expect(await list()).toEqual([span("01:30", "02:45")]);
     });
 
     it("limits every day to them, and offers nothing before the first or after the last", async () => {
@@ -150,24 +166,28 @@ describe("guest slot service", () => {
       await freeOn("2027-01-12", "01:00", "03:00");
       await freeOn("2027-01-13", "01:00", "03:00");
 
-      expect(await list()).toEqual([
-        slot("01:30"),
-        slot("02:00"),
-        slot("01:30", "2027-01-12"),
-        slot("02:00", "2027-01-12"),
-      ]);
+      expect(await list()).toEqual(
+        interviewsAt(
+          slot("01:30"),
+          slot("02:00"),
+          slot("01:30", "2027-01-12"),
+          slot("02:00", "2027-01-12")
+        )
+      );
     });
 
     it("opens at the start time each day when only that is set", async () => {
       await setUp({ endsOn: null, startTime: "10:00" });
       await freeOn("2027-01-12", "01:00", "03:00");
 
-      expect(await list()).toEqual([
-        slot("02:00"),
-        slot("02:30"),
-        slot("02:00", "2027-01-12"),
-        slot("02:30", "2027-01-12"),
-      ]);
+      expect(await list()).toEqual(
+        interviewsAt(
+          slot("02:00"),
+          slot("02:30"),
+          slot("02:00", "2027-01-12"),
+          slot("02:30", "2027-01-12")
+        )
+      );
     });
 
     it("offers nothing running into the next day when only an end time is set", async () => {
@@ -175,11 +195,9 @@ describe("guest slot service", () => {
       // 23:00 to 01:00 in Singapore.
       await freeOn("2027-01-11", "15:00", "17:00");
 
-      expect(await list()).toEqual([
-        slot("01:00"),
-        slot("16:00"),
-        slot("16:30"),
-      ]);
+      expect(await list()).toEqual(
+        interviewsAt(slot("01:00"), slot("16:00"), slot("16:30"))
+      );
     });
 
     it("keeps to the same local hours across a clock change", async () => {
@@ -196,12 +214,14 @@ describe("guest slot service", () => {
       await freeOn(after, "07:00", "11:00");
 
       // London is on UTC until 28 March, then an hour ahead of it.
-      expect(await list(slot("00:00", "2027-03-26"))).toEqual([
-        slot("09:00", before),
-        slot("09:30", before),
-        slot("08:00", after),
-        slot("08:30", after),
-      ]);
+      expect(await list(slot("00:00", "2027-03-26"))).toEqual(
+        interviewsAt(
+          slot("09:00", before),
+          slot("09:30", before),
+          slot("08:00", after),
+          slot("08:30", after)
+        )
+      );
     });
 
     it("offers no group meeting an organiser put outside it", async () => {
@@ -214,13 +234,13 @@ describe("guest slot service", () => {
         teamIds: [techId],
       });
 
-      expect(await list()).toEqual([slot("02:00"), slot("02:30")]);
+      expect(await list()).toEqual(interviewsAt(slot("02:00"), slot("02:30")));
     });
   });
 
-  describe("listOpenSlots", () => {
+  describe("the times offered while nobody is free", () => {
     const listOpen = async (now = NOW, teamIds = [techId]) =>
-      await listOpenSlots(db, { slug, teamIds, now });
+      await listOpenTimes(db, { slug, teamIds, now });
 
     it("lists nothing while the teams have any free time", async () => {
       await setUp();
@@ -247,10 +267,8 @@ describe("guest slot service", () => {
 
       // London is on UTC until 28 March, then an hour ahead of it.
       expect(await listOpen()).toEqual([
-        slot("09:00", before),
-        slot("09:30", before),
-        slot("08:00", after),
-        slot("08:30", after),
+        span("09:00", "10:15", before),
+        span("08:00", "09:15", after),
       ]);
     });
 
@@ -260,13 +278,10 @@ describe("guest slot service", () => {
       const all = await listOpen();
 
       // 11 January in Singapore runs from 16:00Z the day before.
-      expect(all).toHaveLength(48);
-      expect(all[0]).toEqual(slot("16:00", "2027-01-10"));
-      expect(all.at(-1)).toEqual(slot("15:30"));
-      expect(await listOpen(slot("14:45"))).toEqual([
-        slot("15:00"),
-        slot("15:30"),
+      expect(all).toEqual([
+        { startsAt: slot("16:00", "2027-01-10"), endsAt: slot("16:00") },
       ]);
+      expect(await listOpen(slot("14:45"))).toEqual([span("14:45", "16:00")]);
       expect(await listOpen(slot("16:00"))).toEqual([]);
     });
 
@@ -304,12 +319,12 @@ describe("guest slot service", () => {
         const open = await listOpen(now);
 
         expect(open).toHaveLength(days);
-        expect(open[0]).toEqual(slot("01:00", first));
-        expect(open.at(-1)).toEqual(slot("01:00", last));
+        expect(open[0]).toEqual(span("01:00", "01:30", first));
+        expect(open.at(-1)).toEqual(span("01:00", "01:30", last));
       }
     );
 
-    it("refuses what listSlots refuses", async () => {
+    it("refuses what it refuses when somebody is", async () => {
       const deadline = new Date("2027-01-10T12:00:00Z");
       await setUp({ bulkDeadline: deadline, maxTeams: 1 }, PAST_DAY);
       const design = await insertTeam(db, eventId, "Design");
@@ -329,16 +344,16 @@ describe("guest slot service", () => {
 
   describe("the times for a guest who has a draft meeting", () => {
     const list = async (token?: string, teamIds = [techId]) =>
-      await listSlots(db, { slug, teamIds, now: NOW, token });
+      await listFree(db, { slug, teamIds, now: NOW, token });
     const listOpen = async (token?: string, teamIds = [techId]) =>
-      await listOpenSlots(db, { slug, teamIds, now: NOW, token });
+      await listOpenTimes(db, { slug, teamIds, now: NOW, token });
 
     const book = async (email: string) => {
       await submitAs(db, {
         slug,
         email,
         teamIds: [techId],
-        slotStarts: [slot("01:00")],
+        times: interviewsAt(slot("01:00")),
       });
 
       return await lastEmailedToken(db);
@@ -359,12 +374,12 @@ describe("guest slot service", () => {
       await setUpOneSlot();
       const token = await book("gina@example.com");
 
-      expect(await list(token)).toEqual([slot("01:00")]);
+      expect(await list(token)).toEqual(interviewsAt(slot("01:00")));
       expect(await listOpen(token)).toEqual([]);
       for (const other of [undefined, "tok_unknown"]) {
         // biome-ignore lint/performance/noAwaitInLoops: one link after another.
         expect(await list(other)).toEqual([]);
-        expect(await listOpen(other)).toEqual([slot("01:00")]);
+        expect(await listOpen(other)).toEqual(interviewsAt(slot("01:00")));
       }
       // Looking does not take them out of it.
       expect(await meetingsOf(db, eventId)).toMatchObject([
@@ -380,27 +395,24 @@ describe("guest slot service", () => {
       await book("hal@example.com");
 
       // Their seat is free again, but the host cannot also meet them for Design.
-      expect(await list(token)).toEqual([slot("01:00")]);
+      expect(await list(token)).toEqual(interviewsAt(slot("01:00")));
       expect(await list(token, [design.id])).toEqual([]);
-      expect(await listOpen(token, [design.id])).toEqual([slot("01:00")]);
+      expect(await listOpen(token, [design.id])).toEqual(
+        interviewsAt(slot("01:00"))
+      );
     });
   });
 
   describe.each(["immediate", "bulk"] as const)(
-    "listSlots around the deadline in %s mode",
+    "the times offered around the deadline in %s mode",
     (mode) => {
       const DEADLINE = new Date("2027-01-10T12:00:00Z");
       const BEFORE = new Date("2027-01-10T11:59:59Z");
       const TOKEN = "tok_from_the_email";
-      const SLOTS = [
-        slot("01:00"),
-        slot("01:30"),
-        slot("02:00"),
-        slot("02:30"),
-      ];
+      const FREE = [span("01:00", "03:00")];
 
       const list = async (now: Date, token?: string) =>
-        await listSlots(db, { slug, teamIds: [techId], now, token });
+        await listFree(db, { slug, teamIds: [techId], now, token });
 
       const insertWithToken = async (
         status: Guest["status"],
@@ -417,17 +429,17 @@ describe("guest slot service", () => {
       });
 
       it("lists until the deadline is reached, then refuses", async () => {
-        expect(await list(BEFORE)).toEqual(SLOTS);
+        expect(await list(BEFORE)).toEqual(FREE);
         await expect(list(DEADLINE)).rejects.toMatchObject(DEADLINE_PASSED);
 
         await db.update(event).set({ bulkDeadline: null });
-        expect(await list(DEADLINE)).toEqual(SLOTS);
+        expect(await list(DEADLINE)).toEqual(FREE);
       });
 
       it("refuses a booked guest's link after it when changes are not allowed", async () => {
         await insertWithToken("submitted");
 
-        expect(await list(BEFORE, TOKEN)).toEqual(SLOTS);
+        expect(await list(BEFORE, TOKEN)).toEqual(FREE);
         await expect(list(DEADLINE, TOKEN)).rejects.toMatchObject(
           DEADLINE_PASSED
         );
@@ -443,7 +455,7 @@ describe("guest slot service", () => {
           async (status) => {
             await insertWithToken(status);
 
-            expect(await list(DEADLINE, TOKEN)).toEqual(SLOTS);
+            expect(await list(DEADLINE, TOKEN)).toEqual(FREE);
           }
         );
 
@@ -467,7 +479,7 @@ describe("guest slot service", () => {
         it("refuses an unknown link, which makes no difference before it", async () => {
           await insertWithToken("submitted");
 
-          expect(await list(BEFORE, "tok_unknown")).toEqual(SLOTS);
+          expect(await list(BEFORE, "tok_unknown")).toEqual(FREE);
           for (const token of ["tok_unknown", ""]) {
             // biome-ignore lint/performance/noAwaitInLoops: one link after another.
             await expect(list(DEADLINE, token)).rejects.toMatchObject(
@@ -481,7 +493,7 @@ describe("guest slot service", () => {
           await setLateChanges(db, true);
           await insertWithToken("submitted", other.id);
 
-          expect(await list(BEFORE, TOKEN)).toEqual(SLOTS);
+          expect(await list(BEFORE, TOKEN)).toEqual(FREE);
           await expect(list(DEADLINE, TOKEN)).rejects.toMatchObject(
             DEADLINE_PASSED
           );
@@ -523,7 +535,7 @@ describe("guest slot service", () => {
           async (tx) =>
             await placeChoices(tx, eventId, guest.id, {
               teamIds: [techId],
-              slotStarts: [slot("01:00")],
+              times: interviewsAt(slot("01:00")),
               now: NOW,
             })
         )
@@ -543,7 +555,7 @@ describe("guest slot service", () => {
           async (tx) =>
             await placeChoices(tx, eventId, guest.id, {
               teamIds: [techId, design.id],
-              slotStarts: [slot("01:00")],
+              times: interviewsAt(slot("01:00")),
               now: NOW,
             })
         )
@@ -552,8 +564,13 @@ describe("guest slot service", () => {
   });
 
   describe("scheduleWaitingGuests", () => {
-    const submit = async (email: string, slotStarts: Date[]) => {
-      await submitAs(db, { slug, email, teamIds: [techId], slotStarts });
+    const submit = async (email: string, starts: Date[]) => {
+      await submitAs(db, {
+        slug,
+        email,
+        teamIds: [techId],
+        times: interviewsAt(...starts),
+      });
 
       const found = await db.query.guest.findFirst({ where: { email } });
 

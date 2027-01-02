@@ -4,13 +4,7 @@ import { mergeRanges } from "../lib/time";
 import { isDuringEvent } from "./event-bounds";
 import { intersect, START_STEP, startsInside, timesFrom } from "./ranges";
 import { placeAmong } from "./rooms";
-import {
-  covers,
-  gridSlots,
-  hostFreeTime,
-  roomFreeTime,
-  slotLength,
-} from "./slots";
+import { covers, hostFreeTime, roomFreeTime, slotLength } from "./slots";
 import {
   compareIds,
   indexOf,
@@ -180,34 +174,6 @@ export const feasibleTimes = (
       endsAt: Math.max(endsAt, startsAt + length),
     })),
   ]);
-};
-
-// Of the starts on the old grid, those where a guest choosing these teams could be placed.
-export const feasibleStarts = (
-  snapshot: Snapshot,
-  teamIds: string[],
-  from: number
-): number[] => {
-  const { event } = snapshot;
-  const { joinable, starts } = findFeasible(snapshot, teamIds, from);
-  const length = slotLength(event);
-  const found = new Set<number>();
-
-  for (const range of timesFrom(starts, length)) {
-    for (const { startsAt } of gridSlots(event, range)) {
-      found.add(startsAt);
-    }
-  }
-
-  for (const { startsAt, endsAt } of joinable) {
-    const slot = { startsAt, endsAt: startsAt + length };
-
-    if (endsAt <= slot.endsAt && gridSlots(event, slot).length > 0) {
-      found.add(startsAt);
-    }
-  }
-
-  return [...found].sort((a, b) => a - b);
 };
 
 // Counts the starts at which each guest could be placed, as bulk mode weighs who is hardest to

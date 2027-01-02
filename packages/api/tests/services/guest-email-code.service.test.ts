@@ -1,6 +1,7 @@
 import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
+import type { TimeRange } from "@bmc/models/time-range";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EmailSender } from "../../src/emails/email";
@@ -25,6 +26,7 @@ import type { BookableEvent } from "../helpers/guest";
 import {
   DEADLINE_PASSED,
   emailsSent,
+  interviewsAt,
   lastEmailedToken,
   NOW,
   setLateChanges,
@@ -117,7 +119,7 @@ describe("guest email codes", () => {
       email?: string;
       now?: Date;
       proof?: string;
-      slotStarts?: Date[];
+      times?: TimeRange[];
     } = {}
   ) =>
     await submitBooking(db, {
@@ -125,7 +127,7 @@ describe("guest email codes", () => {
       name: "Gina",
       email: GINA,
       teamIds: [booked.techId],
-      slotStarts: [slot("02:00")],
+      times: interviewsAt(slot("02:00")),
       now: NOW,
       webUrl: WEB_URL,
       ...request,
@@ -469,7 +471,7 @@ describe("guest email codes", () => {
       });
 
       expect(
-        await submit({ proof, slotStarts: [slot("01:00")] })
+        await submit({ proof, times: interviewsAt(slot("01:00")) })
       ).toMatchObject({ status: "drafted" });
     });
 
@@ -520,7 +522,7 @@ describe("guest email codes", () => {
       guestId: id,
       token: await lastEmailedToken(db),
       teamIds: [booked.techId],
-      slotStarts: [slot("01:00")],
+      times: interviewsAt(slot("01:00")),
       now: NOW,
       webUrl: WEB_URL,
     });

@@ -1,7 +1,7 @@
 import type { Database } from "@bmc/db";
 import { newId } from "@bmc/db/lib/id";
 import { meeting } from "@bmc/db/schema/meeting";
-import { memberAvailability } from "@bmc/db/schema/member-availability";
+import { roomAvailability } from "@bmc/db/schema/room-availability";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -127,7 +127,7 @@ describe("room service", () => {
   describe("deleteRoom", () => {
     it("removes the room and its availability", async () => {
       const roomA = await addRoom("Room A");
-      await db.insert(memberAvailability).values({
+      await db.insert(roomAvailability).values({
         eventId,
         roomId: roomA.id,
         startsAt: new Date("2027-01-11T01:00:00Z"),
@@ -137,7 +137,7 @@ describe("room service", () => {
       await deleteRoom(db, { eventId, roomId: roomA.id });
 
       expect(await listRooms(db, eventId)).toEqual([]);
-      expect(await db.query.memberAvailability.findMany()).toEqual([]);
+      expect(await db.query.roomAvailability.findMany()).toEqual([]);
     });
 
     it.each(["draft", "sent"] as const)(

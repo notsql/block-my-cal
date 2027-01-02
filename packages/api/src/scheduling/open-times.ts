@@ -1,7 +1,7 @@
 import { mergeRanges } from "../lib/time";
 import { localTimeOf } from "./event-bounds";
 import { intersect, startsInside, timesFrom } from "./ranges";
-import { gridSlots, localDate, localDay, slotLength } from "./slots";
+import { localDate, localDay, slotLength } from "./slots";
 import type { EngineEvent, Range } from "./types";
 
 // The times an event allows, whoever is free: on its dates and inside its working hours.
@@ -124,9 +124,3 @@ export const openTimes = (event: EngineEvent, from: number): Range[] => {
 
   return mergeRanges(timesFrom(startsInside(open, length), length));
 };
-
-// The starts on the old grid within them.
-export const openStarts = (event: EngineEvent, from: number): number[] =>
-  openTimes(event, from).flatMap((range) =>
-    gridSlots(event, range).map(({ startsAt }) => startsAt)
-  );

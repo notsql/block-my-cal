@@ -7,10 +7,12 @@ import { appRouter } from "../../src/router";
 import { contextFor, createTestDb, refusing } from "../helpers/db";
 import {
   DEADLINE_PASSED,
+  interviewsAt,
   lastEmailedToken,
   setLateChanges,
   setUpBookableEvent,
   slot,
+  span,
 } from "../helpers/guest";
 
 // Far enough ahead that the slots stay in the future.
@@ -31,20 +33,18 @@ describe("guest slot controller", () => {
     ));
   });
 
-  describe("list", () => {
+  describe("listTimes", () => {
     it("needs no session", async () => {
-      const slots = await call(
-        appRouter.guestSlot.list,
+      const offered = await call(
+        appRouter.guestSlot.listTimes,
         { slug, teamIds: [techId] },
         { context: contextFor(db, null) }
       );
 
-      expect(slots).toEqual([
-        slot("01:00", DAY),
-        slot("01:30", DAY),
-        slot("02:00", DAY),
-        slot("02:30", DAY),
-      ]);
+      expect(offered).toEqual({
+        isNoneFree: false,
+        times: [span("01:00", "03:00", DAY)],
+      });
     });
 
     it("is limited by the caller's IP", async () => {
@@ -52,7 +52,7 @@ describe("guest slot controller", () => {
 
       await expect(
         call(
-          appRouter.guestSlot.list,
+          appRouter.guestSlot.listTimes,
           { slug, teamIds: [techId] },
           {
             context: contextFor(db, null, {
@@ -65,8 +65,8 @@ describe("guest slot controller", () => {
     });
 
     it("is not limited when the caller's IP is unknown", async () => {
-      const slots = await call(
-        appRouter.guestSlot.list,
+      const offered = await call(
+        appRouter.guestSlot.listTimes,
         { slug, teamIds: [techId] },
         {
           context: contextFor(db, null, {
@@ -76,13 +76,13 @@ describe("guest slot controller", () => {
         }
       );
 
-      expect(slots).toHaveLength(4);
+      expect(offered.times).toHaveLength(1);
     });
 
     it("opens after the deadline only to the link of a guest who has booked", async () => {
       const list = async (guestToken?: string) =>
         await call(
-          appRouter.guestSlot.list,
+          appRouter.guestSlot.listTimes,
           { slug, teamIds: [techId], token: guestToken },
           { context: contextFor(db, null) }
         );
@@ -93,7 +93,7 @@ describe("guest slot controller", () => {
           name: "Gina",
           email: "gina@example.com",
           teamIds: [techId],
-          slotStarts: [slot("01:00", DAY)],
+          times: interviewsAt(slot("01:00", DAY)),
         },
         { context: contextFor(db, null) }
       );
@@ -103,53 +103,29 @@ describe("guest slot controller", () => {
         .set({ bulkDeadline: new Date("2020-01-01T00:00:00Z") });
       await setLateChanges(db, true);
 
-      expect(await list(token)).toContainEqual(slot("02:00", DAY));
+      expect((await list(token)).times).toEqual([span("01:00", "03:00", DAY)]);
       await expect(list()).rejects.toMatchObject(DEADLINE_PASSED);
       await expect(list("tok_unknown")).rejects.toMatchObject(DEADLINE_PASSED);
     });
 
     // No teams is the All team, and the only host here is on Tech alone.
-    it("lists the All team's times for no teams", async () => {
-      const slots = await call(
-        appRouter.guestSlot.list,
-        { slug, teamIds: [] },
-        { context: contextFor(db, null) }
-      );
-
-      expect(slots).toEqual([]);
-    });
-  });
-
-  describe("listOpen", () => {
-    // No teams is the All team, whose times nobody here is free for.
-    it("lists the event's times when nobody is free, without a session", async () => {
-      const slots = await call(
-        appRouter.guestSlot.listOpen,
+    it("lists the event's times for the All team, which nobody here is on", async () => {
+      const offered = await call(
+        appRouter.guestSlot.listTimes,
         { slug, teamIds: [] },
         { context: contextFor(db, null) }
       );
 
       // Two whole days in Singapore.
-      expect(slots).toHaveLength(96);
-      expect(slots[0]).toEqual(slot("16:00", "2099-01-10"));
-      expect(slots.at(-1)).toEqual(slot("15:30", "2099-01-12"));
-    });
-
-    it("is limited by the caller's IP", async () => {
-      const keys: string[] = [];
-
-      await expect(
-        call(
-          appRouter.guestSlot.listOpen,
-          { slug, teamIds: [] },
+      expect(offered).toEqual({
+        isNoneFree: true,
+        times: [
           {
-            context: contextFor(db, null, {
-              slotLimits: { byIp: refusing(keys) },
-            }),
-          }
-        )
-      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
-      expect(keys).toEqual(["203.0.113.7"]);
+            startsAt: slot("16:00", "2099-01-10"),
+            endsAt: slot("16:00", "2099-01-12"),
+          },
+        ],
+      });
     });
   });
 });

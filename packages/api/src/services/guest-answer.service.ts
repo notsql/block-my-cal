@@ -31,9 +31,6 @@ const trimmed = (item: FormItem, value: AnswerValue): AnswerValue => {
     : value;
 };
 
-const trimmedText = (value: string | boolean): string | boolean =>
-  typeof value === "string" ? value.trim() : value;
-
 // A blank answer is the same as none; `false` is an answer.
 const isBlank = (value: AnswerValue | undefined): boolean =>
   value === undefined ||
@@ -150,44 +147,6 @@ export const saveAnswers = async (
   const form = await listForm(db, eventId);
 
   await replaceAnswers(db, guestId, checkAnswers(form, request.answers));
-};
-
-// Text without the spaces around it, and picks in no particular order.
-const comparable = (value: AnswerValue): string =>
-  JSON.stringify(
-    Array.isArray(value)
-      ? value.map((pick) => pick.trim()).sort()
-      : trimmedText(value)
-  );
-
-// Whether these are the answers the guest already has. They are not checked against the form,
-// which may ask for more now; one to a question it no longer has is ignored, as when saving.
-export const hasSameAnswers = async (
-  db: Database,
-  request: { answers: FormAnswer[]; eventId: string; guestId: string }
-): Promise<boolean> => {
-  const [form, stored] = await Promise.all([
-    listForm(db, request.eventId),
-    db.query.guestAnswer.findMany({
-      where: { guestId: request.guestId },
-      columns: { itemId: true, value: true },
-    }),
-  ]);
-  const onForm = new Set(form.map(({ id }) => id));
-  const given = new Map(
-    request.answers
-      .filter(
-        ({ itemId, value }) =>
-          onForm.has(itemId) &&
-          !isBlank(Array.isArray(value) ? value : trimmedText(value))
-      )
-      .map(({ itemId, value }) => [itemId, comparable(value)])
-  );
-
-  return (
-    given.size === stored.length &&
-    stored.every(({ itemId, value }) => given.get(itemId) === comparable(value))
-  );
 };
 
 // As saveAnswers, but for a draft: unfinished and invalid answers are stored as given.

@@ -35,6 +35,7 @@ import type { BookableEvent } from "../../helpers/guest";
 import {
   emailRecipients,
   emailsSent,
+  interviewsAt,
   lastEmailedGuest,
   meetingsOf,
   NOW,
@@ -90,7 +91,7 @@ describe("video call service", () => {
       slug: setUp.slug,
       email: "gina@example.com",
       teamIds: [setUp.techId],
-      slotStarts: [slot("01:00")],
+      times: interviewsAt(slot("01:00")),
     });
     const guest = await lastEmailedGuest(db);
     const drafted = await meetingsOf(db, setUp.eventId);
@@ -262,7 +263,7 @@ describe("video call service", () => {
       slug: setUp.slug,
       email: "gina@example.com",
       teamIds: [setUp.techId],
-      slotStarts: [slot("01:00")],
+      times: interviewsAt(slot("01:00")),
     });
 
     await linkVideo("google-meet");

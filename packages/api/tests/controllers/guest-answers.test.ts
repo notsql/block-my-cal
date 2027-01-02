@@ -26,6 +26,7 @@ import { addItem } from "../helpers/form";
 import {
   DEADLINE_PASSED,
   emailsSent,
+  interviewsAt,
   lastEmailedToken,
   meetingsOf,
   requireVerifiedEmails,
@@ -74,7 +75,7 @@ describe("a guest's answers", () => {
         name: "Gina",
         email,
         teamIds: [techId],
-        slotStarts: [slot(time, DAY)],
+        times: interviewsAt(slot(time, DAY)),
         answers,
       },
       { context: contextFor(db, null) }
@@ -87,7 +88,12 @@ describe("a guest's answers", () => {
   ) =>
     await call(
       appRouter.guestBooking.changeSlots,
-      { token, teamIds: [techId], slotStarts: [slot(time, DAY)], answers },
+      {
+        token,
+        teamIds: [techId],
+        times: interviewsAt(slot(time, DAY)),
+        answers,
+      },
       { context: contextFor(db, null) }
     );
 
@@ -574,7 +580,7 @@ describe("a guest's answers", () => {
 
         const changed = await change(await lastEmailedToken(db));
 
-        expect(changed.slotStarts).toEqual([slot("02:00", DAY)]);
+        expect(changed.times).toEqual(interviewsAt(slot("02:00", DAY)));
         expect(await myAnswers()).toEqual({ [id]: "Two" });
       }
     );
@@ -711,7 +717,7 @@ describe("a guest's answers", () => {
 
       expect(changed).toMatchObject({
         email: "gina@example.com",
-        slotStarts: [slot("01:00", DAY)],
+        times: interviewsAt(slot("01:00", DAY)),
         status: "drafted",
         teamIds: [techId],
       });
@@ -813,13 +819,15 @@ describe("a guest's answers", () => {
       await setChangeScope(db, "nothing");
       const token = await lastEmailedToken(db);
       const changed = [{ itemId: id, value: "Three" }];
+      const stored = [{ itemId: id, value: "Two" }];
 
       await expect(changeAnswers(token, changed)).rejects.toMatchObject(
         ANSWERS_FIXED
       );
       await expect(change(token, changed)).rejects.toMatchObject(ANSWERS_FIXED);
+      await expect(change(token, stored)).rejects.toMatchObject(ANSWERS_FIXED);
       expect(await change(token)).toMatchObject({
-        slotStarts: [slot("02:00", DAY)],
+        times: interviewsAt(slot("02:00", DAY)),
         status: "drafted",
       });
       expect(await myAnswers()).toEqual({ [id]: "Two" });
@@ -828,7 +836,7 @@ describe("a guest's answers", () => {
 
   describe("changeSlots when guests can only change their times", () => {
     it.each(["submitted", "drafted", "unassigned"] as const)(
-      "refuses changed answers from a guest who is %s, changing nothing",
+      "refuses any answers, even the stored ones, from a guest who is %s, changing nothing",
       async (status) => {
         const { id } = await add();
         await book([{ itemId: id, value: "Two" }]);
@@ -837,38 +845,30 @@ describe("a guest's answers", () => {
         const token = await lastEmailedToken(db);
         const before = await everythingIn(client);
 
-        await expect(
-          change(token, [{ itemId: id, value: "Three" }])
-        ).rejects.toMatchObject(ANSWERS_FIXED);
-        await expect(change(token, [])).rejects.toMatchObject(ANSWERS_FIXED);
+        for (const answers of [
+          [{ itemId: id, value: "Two" }],
+          [{ itemId: id, value: "Three" }],
+          [],
+        ]) {
+          // biome-ignore lint/performance/noAwaitInLoops: one change after another.
+          await expect(change(token, answers)).rejects.toMatchObject(
+            ANSWERS_FIXED
+          );
+        }
         expect(await everythingIn(client)).toEqual(before);
       }
     );
 
-    it("takes new times with the same answers, or none, whatever is required now", async () => {
-      const year = await add({ label: "Year" });
-      const diet = await add({
-        kind: "multi_choice",
-        options: ["Vegan", "Halal"],
-      });
-      const answers = [
-        { itemId: year.id, value: "Two" },
-        { itemId: diet.id, value: ["Vegan", "Halal"] },
-      ];
-      await book(answers);
+    it("takes new times without answers, whatever is required now, keeping those stored", async () => {
+      const { id } = await add({ label: "Year" });
+      await book([{ itemId: id, value: "Two" }]);
       await add({ label: "Added later", required: true });
       await setChangeScope(db, "times_only");
-      const token = await lastEmailedToken(db);
 
-      const resent = await change(token, answers.toReversed(), "02:00");
-      expect(resent.slotStarts).toEqual([slot("02:00", DAY)]);
-      const unsent = await change(token, undefined, "02:30");
-      expect(unsent.slotStarts).toEqual([slot("02:30", DAY)]);
+      const changed = await change(await lastEmailedToken(db));
 
-      expect(await myAnswers()).toEqual({
-        [year.id]: "Two",
-        [diet.id]: ["Vegan", "Halal"],
-      });
+      expect(changed.times).toEqual(interviewsAt(slot("02:00", DAY)));
+      expect(await myAnswers()).toEqual({ [id]: "Two" });
     });
 
     it("still takes an invited guest's first answers", async () => {

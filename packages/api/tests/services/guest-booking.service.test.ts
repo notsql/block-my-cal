@@ -2,6 +2,7 @@ import type { Database } from "@bmc/db";
 import type { NewEvent } from "@bmc/db/schema/event";
 import { event } from "@bmc/db/schema/event";
 import type { EventMember } from "@bmc/db/schema/event-member";
+import type { TimeRange } from "@bmc/models/time-range";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hashToken } from "../../src/lib/token";
@@ -39,6 +40,7 @@ import {
   DEADLINE_PASSED,
   emailRecipients,
   emailsSent,
+  interviewsAt,
   lastEmailedGuest,
   lastEmailedToken,
   meetingsOf,
@@ -99,11 +101,13 @@ describe("guest booking service", () => {
     ));
   };
 
-  const submit = async (
-    email: string,
-    slotStarts: Date[],
-    teamIds = [techId]
-  ) => await submitAs(db, { slug, email, slotStarts, teamIds });
+  const submit = async (email: string, starts: Date[], teamIds = [techId]) =>
+    await submitAs(db, {
+      slug,
+      email,
+      teamIds,
+      times: interviewsAt(...starts),
+    });
 
   const emails = async () => await emailsSent(db);
 
@@ -133,7 +137,7 @@ describe("guest booking service", () => {
         email: "gina@example.com",
         status: "drafted",
         teamIds: [techId],
-        slotStarts: [slot("02:00")],
+        times: interviewsAt(slot("02:00")),
         meeting: null,
       });
       expect(drafted).toMatchObject({
@@ -187,7 +191,7 @@ describe("guest booking service", () => {
           name: "Gina",
           email: "gina@example.com",
           teamIds: [techId],
-          slotStarts: [slot("01:00")],
+          times: interviewsAt(slot("01:00")),
           now: slot("01:15"),
           webUrl: WEB_URL,
         })
@@ -246,7 +250,7 @@ describe("guest booking service", () => {
 
       expect(booking).toMatchObject({
         status: "submitted",
-        slotStarts: [slot("01:00"), slot("02:00")],
+        times: interviewsAt(slot("01:00"), slot("02:00")),
       });
       expect(await liveMeetings()).toEqual([]);
     });
@@ -276,13 +280,13 @@ describe("guest booking service", () => {
         );
       };
 
-      const submitAt = async (now: Date, slotStarts: Date[]) =>
+      const submitAt = async (now: Date, starts: Date[]) =>
         await submitBooking(db, {
           slug,
           name: "Gina",
           email: "gina@example.com",
           teamIds: [techId],
-          slotStarts,
+          times: interviewsAt(...starts),
           now,
           webUrl: WEB_URL,
         });
@@ -301,7 +305,7 @@ describe("guest booking service", () => {
         expect(booking).toMatchObject({
           status: "submitted",
           teamIds: [techId],
-          slotStarts: chosen,
+          times: interviewsAt(...chosen),
           meeting: null,
         });
         expect(await liveMeetings()).toEqual([]);
@@ -387,13 +391,13 @@ describe("guest booking service", () => {
         await submit("gina@example.com", [slot("01:00")]);
         await requireVerifiedEmails(db);
         const guest = await guestByToken();
-        const change = async (slotStarts: Date[]) =>
+        const change = async (starts: Date[]) =>
           await changeChoices(db, {
             eventId,
             guestId: guest.id,
             token: "tok_from_the_email",
             teamIds: [design.id],
-            slotStarts,
+            times: interviewsAt(...starts),
             now: NOW,
             webUrl: WEB_URL,
           });
@@ -401,7 +405,7 @@ describe("guest booking service", () => {
         expect(await change([slot("05:00")])).toMatchObject({
           status: "submitted",
           teamIds: [design.id],
-          slotStarts: [slot("05:00")],
+          times: interviewsAt(slot("05:00")),
         });
         expect(await liveMeetings()).toEqual([]);
 
@@ -411,7 +415,7 @@ describe("guest booking service", () => {
           code: "CONFLICT",
         });
         expect(await getBooking(db, guest.id)).toMatchObject({
-          slotStarts: [slot("05:00")],
+          times: interviewsAt(slot("05:00")),
         });
       });
     }
@@ -431,7 +435,7 @@ describe("guest booking service", () => {
           name: "Gina",
           email,
           teamIds: [techId],
-          slotStarts: [slot("02:00")],
+          times: interviewsAt(slot("02:00")),
           now,
           webUrl: WEB_URL,
         });
@@ -442,7 +446,7 @@ describe("guest booking service", () => {
           guestId,
           token: "tok_from_the_email",
           teamIds: [techId],
-          slotStarts: [slot("02:30")],
+          times: interviewsAt(slot("02:30")),
           now,
           webUrl: WEB_URL,
         });
@@ -551,7 +555,7 @@ describe("guest booking service", () => {
             DEADLINE_PASSED
           );
           expect(await getBooking(db, invited.id)).toMatchObject({
-            slotStarts: [],
+            times: [],
             status: "invited",
             teamIds: [],
           });
@@ -573,7 +577,7 @@ describe("guest booking service", () => {
         );
         expect(await getBooking(db, nameless.id)).toMatchObject({
           name: "",
-          slotStarts: [],
+          times: [],
           status: "invited",
           teamIds: [],
         });
@@ -607,7 +611,7 @@ describe("guest booking service", () => {
           const guest = await insertGuest(db, { eventId, status });
 
           expect(await changeAt(AFTER, guest.id)).toMatchObject({
-            slotStarts: [slot("02:30")],
+            times: interviewsAt(slot("02:30")),
             status: PLACED,
             teamIds: [techId],
           });
@@ -679,7 +683,7 @@ describe("guest booking service", () => {
         expect(await db.query.guest.findMany()).toEqual([]);
         expect(await liveMeetings()).toEqual([]);
         expect(await submit("gina@example.com", [slot("01:30")])).toMatchObject(
-          { slotStarts: [slot("01:30")] }
+          { times: interviewsAt(slot("01:30")) }
         );
       });
 
@@ -696,7 +700,7 @@ describe("guest booking service", () => {
               guestId: guest.id,
               token: "tok_from_the_email",
               teamIds: [techId],
-              slotStarts: [start],
+              times: interviewsAt(start),
               now: NOW,
               webUrl: WEB_URL,
             })
@@ -704,7 +708,7 @@ describe("guest booking service", () => {
         }
 
         expect(await getBooking(db, guest.id)).toMatchObject({
-          slotStarts: [slot("02:00")],
+          times: interviewsAt(slot("02:00")),
         });
       });
     }
@@ -724,7 +728,7 @@ describe("guest booking service", () => {
         guestId,
         token: "tok_from_the_email",
         teamIds: [techId],
-        slotStarts: [slot("02:30")],
+        times: interviewsAt(slot("02:30")),
         now: NOW,
         webUrl: WEB_URL,
       });
@@ -783,7 +787,7 @@ describe("guest booking service", () => {
         const guest = await insertGuest(db, { eventId, status });
 
         expect(await choose(guest.id)).toMatchObject({
-          slotStarts: [slot("02:30")],
+          times: interviewsAt(slot("02:30")),
           status: "drafted",
         });
         expect((await emails()).at(-1)?.text).not.toMatch(PROMISES_CHANGE);
@@ -829,7 +833,7 @@ describe("guest booking service", () => {
         guestId: guest.id,
         token: await lastToken(),
         teamIds: [techId],
-        slotStarts: [slot("02:30")],
+        times: interviewsAt(slot("02:30")),
         now: NOW,
         webUrl: WEB_URL,
       });
@@ -838,7 +842,7 @@ describe("guest booking service", () => {
 
       expect(booking).toMatchObject({
         status: "drafted",
-        slotStarts: [slot("02:30")],
+        times: interviewsAt(slot("02:30")),
       });
       expect(meetings.map(({ startsAt }) => startsAt)).toEqual([slot("02:30")]);
       expect(await emails()).toHaveLength(2);
@@ -863,7 +867,7 @@ describe("guest booking service", () => {
         guestId: invited.id,
         token: await lastToken(),
         teamIds: [techId],
-        slotStarts: [slot("01:00")],
+        times: interviewsAt(slot("01:00")),
         now: NOW,
         webUrl: WEB_URL,
       });
@@ -883,7 +887,7 @@ describe("guest booking service", () => {
         guestId: guest.id,
         token: await lastToken(),
         teamIds: [techId],
-        slotStarts: [slot("02:30")],
+        times: interviewsAt(slot("02:30")),
         now: NOW,
         webUrl: WEB_URL,
       });
@@ -901,7 +905,7 @@ describe("guest booking service", () => {
           guestId: sent.id,
           token: "unused",
           teamIds: [techId],
-          slotStarts: [slot("01:00")],
+          times: interviewsAt(slot("01:00")),
           now: NOW,
           webUrl: WEB_URL,
         })
@@ -917,14 +921,14 @@ describe("guest booking service", () => {
 
       const choose = async (
         guestId: string,
-        choices: { name?: string; slotStarts?: Date[] } = {}
+        choices: { name?: string; times?: TimeRange[] } = {}
       ) =>
         await changeChoices(db, {
           eventId,
           guestId,
           token: "tok_from_the_email",
           teamIds: [techId],
-          slotStarts: [slot("01:00")],
+          times: interviewsAt(slot("01:00")),
           now: NOW,
           webUrl: WEB_URL,
           ...choices,
@@ -941,7 +945,7 @@ describe("guest booking service", () => {
         expect(booking).toMatchObject({
           name: "Gina",
           status: "drafted",
-          slotStarts: [slot("01:00")],
+          times: interviewsAt(slot("01:00")),
         });
         expect(await nameOf(guest.id)).toBe("Gina");
       });
@@ -957,7 +961,7 @@ describe("guest booking service", () => {
         expect(await getBooking(db, guest.id)).toMatchObject({
           name: "",
           status: "invited",
-          slotStarts: [],
+          times: [],
           teamIds: [],
         });
         expect(await liveMeetings()).toEqual([]);
@@ -968,7 +972,7 @@ describe("guest booking service", () => {
         const guest = await nameless();
 
         await expect(
-          choose(guest.id, { name: "Gina", slotStarts: [slot("05:00")] })
+          choose(guest.id, { name: "Gina", times: interviewsAt(slot("05:00")) })
         ).rejects.toMatchObject({ code: "CONFLICT" });
         expect(await nameOf(guest.id)).toBe("");
 
@@ -982,12 +986,12 @@ describe("guest booking service", () => {
 
         const booking = await choose(guest.id, {
           name: "Someone Else",
-          slotStarts: [slot("02:00")],
+          times: interviewsAt(slot("02:00")),
         });
 
         expect(booking).toMatchObject({
           name: "Gina",
-          slotStarts: [slot("02:00")],
+          times: interviewsAt(slot("02:00")),
         });
         expect(await nameOf(guest.id)).toBe("Gina");
       });

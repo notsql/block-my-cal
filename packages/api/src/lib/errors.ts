@@ -1,4 +1,4 @@
-import { ORPCError } from "@orpc/server";
+import { ORPCError, ValidationError } from "@orpc/server";
 
 // Every message a client sees is prefixed with the module that threw it, e.g. "[event] Event not found".
 export const moduleError = <TCode extends string>(
@@ -18,6 +18,22 @@ export const logUnexpectedError = (error: unknown): void => {
   }
 
   console.error(error);
+};
+
+// For the handlers' onError: input of the wrong shape most likely comes from a page left open
+// since an earlier version, which a refresh replaces. oRPC's own message says nothing of use.
+export const explainInvalidInput = (error: unknown): void => {
+  if (
+    error instanceof ORPCError &&
+    error.code === "BAD_REQUEST" &&
+    error.cause instanceof ValidationError
+  ) {
+    throw new ORPCError(error.code, {
+      cause: error.cause,
+      data: error.data,
+      message: "That didn't work. Refresh the page and try again.",
+    });
+  }
 };
 
 const UNIQUE_VIOLATION = "23505";

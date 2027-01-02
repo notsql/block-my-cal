@@ -8,7 +8,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EmailSender } from "../../src/emails/email";
 import { runEmailJobs } from "../../src/services/email-job.service";
-import { findGuest, findGuestByToken } from "../../src/services/guest.service";
+import {
+  findGuest,
+  findGuestIdentityByToken,
+} from "../../src/services/guest.service";
 import {
   acceptMeeting,
   cancelMeeting,
@@ -26,6 +29,7 @@ import {
 import {
   emailRecipients,
   emailsSent,
+  interviewsAt,
   lastEmailedGuest,
   lastEmailedToken,
   meetingsOf,
@@ -59,7 +63,7 @@ describe("meeting status service", () => {
       slug,
       email,
       teamIds: [techId],
-      slotStarts: [slot("01:00")],
+      times: interviewsAt(slot("01:00")),
     });
     const guest = await lastEmailedGuest(db);
     const [drafted] = await meetingsOf(db, eventId);
@@ -137,8 +141,10 @@ describe("meeting status service", () => {
       const [guestEmail] = await emailsAfter(before);
       const newToken = guestEmail?.text.match(TOKEN_IN_LINK)?.groups?.token;
 
-      expect(await findGuestByToken(db, oldToken)).toBeUndefined();
-      expect((await findGuestByToken(db, newToken ?? ""))?.id).toBe(guest.id);
+      expect(await findGuestIdentityByToken(db, oldToken)).toBeUndefined();
+      expect((await findGuestIdentityByToken(db, newToken ?? ""))?.id).toBe(
+        guest.id
+      );
     });
 
     it("shows the meeting's time in the event's time zone", async () => {

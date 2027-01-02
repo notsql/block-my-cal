@@ -268,25 +268,6 @@ describe("event controller", () => {
       expect(await get(id)).toMatchObject(cleared);
     });
 
-    it("let guests change times and answers until told otherwise", async () => {
-      const created = await get((await create()).id);
-
-      expect(created).toMatchObject({ changeScope: "times_and_answers" });
-      // The switch that changeScope replaced.
-      expect(created).not.toHaveProperty("allowChanges");
-    });
-
-    it.each(["nothing", "times_only"] as const)(
-      "keep a stored %s when the released web app leaves it out",
-      async (changeScope) => {
-        const { id } = await create({ changeScope });
-
-        await update(id, { name: "Renamed" });
-
-        expect(await get(id)).toMatchObject({ changeScope, name: "Renamed" });
-      }
-    );
-
     it("keep the end time without an end date", async () => {
       const created = await create({ ...SETTINGS, endsOn: null });
       const updated = await create(SETTINGS);

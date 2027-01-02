@@ -1,11 +1,11 @@
 import { describe, test } from "vitest";
 
-import { assignImmediate, feasibleStarts } from "../../src/scheduling/assign";
+import { assignImmediate, feasibleTimes } from "../../src/scheduling/assign";
 import { assignBulk } from "../../src/scheduling/bulk";
 import { formPanel } from "../../src/scheduling/panel";
 import { affectedMeetings, repairMeetings } from "../../src/scheduling/repair";
 import { startRun } from "../../src/scheduling/run";
-import { freeHosts, gridSlots } from "../../src/scheduling/slots";
+import { freeHosts } from "../../src/scheduling/slots";
 import type { EngineMember, Range, Snapshot } from "../../src/scheduling/types";
 import { baseEvent } from "./helpers";
 
@@ -111,7 +111,7 @@ const guests = Array.from({ length: GUESTS }, (_guest, index) => ({
 
 // Every guest in turn, each recorded into one run before the next: bulk mode's shape.
 const assignAll = (): Snapshot => {
-  // A fresh event object, so grid starts remembered by an earlier run are not reused.
+  // A fresh event object, so open hours remembered by an earlier run are not reused.
   const run = startRun({ ...empty, event: { ...empty.event } });
 
   for (const [index, guest] of guests.entries()) {
@@ -147,19 +147,6 @@ if (!firstGuest) {
 // Each case spreads the snapshot into a new object, so its index is rebuilt as it would be
 // for a fresh request rather than reused from the last iteration.
 describe(`engine at design size (${loaded.meetings.length} meetings)`, () => {
-  test("step 1: cut every host's blocks into slots", async ({ bench }) => {
-    await bench("gridSlots", () => {
-      // A new event object per run, so each day's grid is built once, as in a request.
-      const event = { ...empty.event };
-
-      for (const member of members) {
-        for (const block of member.blocks) {
-          gridSlots(event, block);
-        }
-      }
-    }).run();
-  });
-
   test("freeHosts for one slot", async ({ bench }) => {
     await bench("freeHosts", () => {
       freeHosts({ ...loaded }, busiestSlot);
@@ -186,9 +173,9 @@ describe(`engine at design size (${loaded.meetings.length} meetings)`, () => {
     }).run();
   });
 
-  test("feasibleStarts for one guest's teams", async ({ bench }) => {
-    await bench("feasibleStarts", () => {
-      feasibleStarts({ ...loaded }, firstGuest.teamIds, 0);
+  test("feasibleTimes for one guest's teams", async ({ bench }) => {
+    await bench("feasibleTimes", () => {
+      feasibleTimes({ ...loaded }, firstGuest.teamIds, 0);
     }).run();
   });
 

@@ -8,6 +8,7 @@ import type { TestUser } from "../helpers/db";
 import { contextFor, createTestDb, createUser, refusing } from "../helpers/db";
 import {
   emailsSent,
+  interviewsAt,
   setChangeScope,
   setUpBookableEvent,
   slot,
@@ -48,7 +49,7 @@ describe("guest controller", () => {
         slug,
         email: "gina@example.com",
         teamIds: [techId],
-        slotStarts: [slot("01:00")],
+        times: interviewsAt(slot("01:00")),
       });
 
       const guests = await call(

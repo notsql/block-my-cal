@@ -15,6 +15,7 @@ import {
   insertMember,
 } from "../helpers/db";
 import {
+  interviewsAt,
   meetingsOf,
   setUpBookableEvent,
   slot,
@@ -52,7 +53,7 @@ describe("meeting edit controller", () => {
       slug,
       email: "gina@example.com",
       teamIds: [techId],
-      slotStarts: [slot("01:00", DAY)],
+      times: interviewsAt(slot("01:00", DAY)),
     });
     meetingId = (await meetingsOf(db, eventId))[0]?.id ?? "";
   });

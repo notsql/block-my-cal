@@ -20,6 +20,7 @@ import { addItem } from "../helpers/form";
 import {
   DEADLINE_PASSED,
   emailsSent,
+  interviewsAt,
   lastEmailedToken,
   setLateChanges,
   setUpBookableEvent,
@@ -97,7 +98,7 @@ describe("guest booking with email verification", () => {
         name: "Gina",
         email: TYPED_EMAIL,
         teamIds: [techId],
-        slotStarts: [slot("01:00", DAY)],
+        times: interviewsAt(slot("01:00", DAY)),
         proof,
       },
       { context: contextFor(db, null, overrides) }
@@ -207,7 +208,7 @@ describe("guest booking with email verification", () => {
     const changeTo = async (token: string, time: string) =>
       await call(
         appRouter.guestBooking.changeSlots,
-        { token, teamIds: [techId], slotStarts: [slot(time, DAY)] },
+        { token, teamIds: [techId], times: interviewsAt(slot(time, DAY)) },
         anyone()
       );
 
@@ -221,7 +222,7 @@ describe("guest booking with email verification", () => {
           name: "Unfinished",
           answers: [],
           teamIds: [techId],
-          slotStarts: [slot("01:00", DAY)],
+          times: interviewsAt(slot("01:00", DAY)),
         },
         anyone()
       );
@@ -292,7 +293,7 @@ describe("guest booking with email verification", () => {
       for (const token of [newLink, proof]) {
         // biome-ignore lint/performance/noAwaitInLoops: one link after another.
         expect(await getMine(token)).toMatchObject({
-          slotStarts: [slot("02:00", DAY)],
+          times: interviewsAt(slot("02:00", DAY)),
         });
       }
 
@@ -344,33 +345,30 @@ describe("guest booking with email verification", () => {
       ).toMatchObject({ status: "cancelled" });
     });
 
-    it.each(["list", "listOpen"] as const)(
-      "shows the times after the deadline as the guest's own link does, in %s",
-      async (procedure) => {
-        const other = await insertEvent(db, {
-          status: "open",
-          verifyEmail: true,
-        });
-        const link = await book();
-        const { proof } = await verify();
-        const elsewhere = await verify(GINA, other.publicSlug);
-        const hals = await verify(HAL);
-        await db.execute(sql`update event set bulk_deadline = '2020-01-01'`);
-        await setLateChanges(db, true);
-        const times = async (token: string) =>
-          await call(
-            appRouter.guestSlot[procedure],
-            { slug, teamIds: [techId], token },
-            anyone()
-          );
+    it("shows the times after the deadline as the guest's own link does", async () => {
+      const other = await insertEvent(db, {
+        status: "open",
+        verifyEmail: true,
+      });
+      const link = await book();
+      const { proof } = await verify();
+      const elsewhere = await verify(GINA, other.publicSlug);
+      const hals = await verify(HAL);
+      await db.execute(sql`update event set bulk_deadline = '2020-01-01'`);
+      await setLateChanges(db, true);
+      const times = async (token: string) =>
+        await call(
+          appRouter.guestSlot.listTimes,
+          { slug, teamIds: [techId], token },
+          anyone()
+        );
 
-        expect(await times(proof)).toEqual(await times(link));
-        for (const foreign of [elsewhere.proof, hals.proof]) {
-          // biome-ignore lint/performance/noAwaitInLoops: one proof after another.
-          await expect(times(foreign)).rejects.toMatchObject(DEADLINE_PASSED);
-        }
+      expect(await times(proof)).toEqual(await times(link));
+      for (const foreign of [elsewhere.proof, hals.proof]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one proof after another.
+        await expect(times(foreign)).rejects.toMatchObject(DEADLINE_PASSED);
       }
-    );
+    });
 
     it("keeps a live proof reading and changing the booking while a new code is asked for and guessed at", async () => {
       await insertGuest(db, { eventId, email: GINA });
@@ -387,7 +385,7 @@ describe("guest booking with email verification", () => {
         EXPIRED_CODE
       );
       expect(await changeTo(proof, "02:00")).toMatchObject({
-        slotStarts: [slot("02:00", DAY)],
+        times: interviewsAt(slot("02:00", DAY)),
       });
     });
 
