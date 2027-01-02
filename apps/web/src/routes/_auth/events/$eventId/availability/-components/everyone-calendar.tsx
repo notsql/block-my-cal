@@ -1,16 +1,18 @@
+import { useContext } from "react";
+
 import type {
   FrameCell,
   FrameDay,
 } from "@/components/timetable/calendar-frame";
 import { CalendarFrame } from "@/components/timetable/calendar-frame";
-import { cellSpans } from "@/components/timetable/cell-spans";
 import { DayFace } from "@/components/timetable/day-face";
-import type { Range } from "@/components/timetable/ranges";
 import { useFormat } from "@/components/use-format";
 
-import { compareAvailability } from "./compare-availability";
+import type { Comparison } from "./compare-availability";
 import type { ComparisonPerson } from "./comparison-person";
 import { EveryoneCell } from "./everyone-cell";
+import { EveryoneTooltip } from "./everyone-tooltip";
+import { SetHoveredSlotContext } from "./hovered-slot";
 
 const renderDay = ({ day, isToday }: FrameDay) => (
   <DayFace day={day} isToday={isToday} />
@@ -18,9 +20,8 @@ const renderDay = ({ day, isToday }: FrameDay) => (
 
 // Everyone's times on the event's days, shaded by how many of them are free.
 export const EveryoneCalendar = ({
-  blocks,
+  byDay,
   cell,
-  checked,
   days,
   nextDays,
   onNextDays,
@@ -29,13 +30,12 @@ export const EveryoneCalendar = ({
   people,
   previousDays,
   rows,
+  shown,
   timeZone,
 }: {
-  // Each person's saved times, in the order of `people`.
-  blocks: Range[][];
+  // Who is free in each cell, by day.
+  byDay: Comparison[];
   cell: number;
-  // Whether each person is on show, in the order of `people`.
-  checked: boolean[];
   days: string[];
   nextDays?: string[];
   onNextDays?: () => void;
@@ -44,13 +44,12 @@ export const EveryoneCalendar = ({
   people: ComparisonPerson[];
   previousDays?: string[];
   rows: number[];
+  // Whether each person is on show, in the order of `people`.
+  shown: boolean[];
   timeZone: string;
 }) => {
   const { formatDayHeading, formatTime } = useFormat();
-
-  const byDay = cellSpans({ cell, days, rows, timeZone }).map((spans) =>
-    compareAvailability(blocks, spans, checked)
-  );
+  const setHoveredSlot = useContext(SetHoveredSlotContext);
 
   const renderCell = ({ col, day, lines, row, start }: FrameCell) => {
     const comparison = byDay[col];
@@ -60,32 +59,37 @@ export const EveryoneCalendar = ({
     return (
       <EveryoneCell
         everyoneFree={
-          comparison?.everyone[row] === true && checked.every(Boolean)
+          comparison?.everyone[row] === true && shown.every(Boolean)
         }
+        free={free}
         joinsAbove={level > 0 && level === comparison?.levels[row - 1]}
         level={level}
         lines={lines}
-        names={free.map(({ name }) => name)}
+        onHoverChange={(isHovered) =>
+          setHoveredSlot(isHovered ? { col, row } : null)
+        }
         time={`${formatDayHeading(day)}, ${formatTime(start)} to ${formatTime(start + cell)}`}
       />
     );
   };
 
   return (
-    <CalendarFrame
-      cell={cell}
-      days={days}
-      headerTop="top-23.25 sm:top-0"
-      label="Everyone's availability"
-      nextDays={nextDays}
-      onNextDays={onNextDays}
-      onPreviousDays={onPreviousDays}
-      opensOn={opensOn}
-      previousDays={previousDays}
-      renderCell={renderCell}
-      renderDay={renderDay}
-      rows={rows}
-      timeZone={timeZone}
-    />
+    <EveryoneTooltip>
+      <CalendarFrame
+        cell={cell}
+        days={days}
+        headerTop="top-23.25 sm:top-0"
+        label="Everyone's availability"
+        nextDays={nextDays}
+        onNextDays={onNextDays}
+        onPreviousDays={onPreviousDays}
+        opensOn={opensOn}
+        previousDays={previousDays}
+        renderCell={renderCell}
+        renderDay={renderDay}
+        rows={rows}
+        timeZone={timeZone}
+      />
+    </EveryoneTooltip>
   );
 };

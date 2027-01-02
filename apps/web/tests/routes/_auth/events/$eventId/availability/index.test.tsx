@@ -6,6 +6,7 @@ import { authClient } from "@/lib/auth-client";
 
 import { api, refusal, resetApi } from "../../../../../api-fake";
 import { isDisabled } from "../../../../../is-disabled";
+import { moveMouse } from "../../../../../move-mouse";
 import { openApp } from "../../../../../open-app";
 import { signedInAs } from "../../../../../session-at-navigation";
 import { stubPhone } from "../../../../../stub-phone";
@@ -91,6 +92,14 @@ const levelOf = (cell: HTMLElement) => cell.getAttribute("data-free-level");
 const legendItems = () =>
   within(screen.getByRole("list", { name: "Legend" })).getAllByRole("listitem");
 const legendText = () => legendItems().map((item) => item.textContent);
+// Waits for each legend entry, in order, to be highlighted as free ("true") or not (null).
+const findHighlights = async (expected: ("true" | null)[]) => {
+  await waitFor(() => {
+    expect(legendItems().map((item) => item.getAttribute("data-free"))).toEqual(
+      expected
+    );
+  });
+};
 const personCheckbox = (name: string) =>
   within(screen.getByRole("list", { name: "Legend" })).getByRole("checkbox", {
     name,
@@ -102,8 +111,48 @@ const toggle = (...names: string[]) => {
     fireEvent.click(personCheckbox(name));
   }
 };
+const legendItem = (name: string) => {
+  const item = personCheckbox(name).closest("li");
+
+  if (item === null) {
+    throw new Error(`${name} is not in the legend`);
+  }
+
+  return item;
+};
+// Every cell's name and shade, to tell whether the calendar as a whole has changed.
+const readCells = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole("cell")
+    .map((cell) => [cell.getAttribute("aria-label"), levelOf(cell)]);
 const arrow = (name: "Next days" | "Previous days") =>
   screen.getByRole("button", { name });
+const openTooltip = () =>
+  document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
+// Waits for the tooltip to be about the cell at `time`, then says who it lists.
+const findFreeAt = async (time: string) =>
+  await waitFor(
+    () => {
+      const tooltip = openTooltip();
+
+      if (tooltip === null) {
+        throw new Error(`No tooltip is open for ${time}`);
+      }
+
+      within(tooltip).getByText(time, { exact: false });
+      const list = within(tooltip).getByRole("list", { name: "Free" });
+
+      return within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
+    },
+    { timeout: 3000 }
+  );
+const tooltipCloses = async () => {
+  await waitFor(() => {
+    expect(openTooltip()).toBeNull();
+  });
+};
 const ownCell = async (name: string) =>
   await screen.findByRole("button", { name });
 
@@ -139,7 +188,7 @@ afterEach(() => {
 });
 
 describe("everyone's availability", () => {
-  it("shades each cell by how many people are free for all of it, and names them on hover", async () => {
+  it("shades each cell by how many people are free for all of it, with no browser tooltip", async () => {
     const { router } = openApp(ADDRESS);
 
     await openTab("Everyone");
@@ -156,14 +205,184 @@ describe("everyone's availability", () => {
     ];
 
     expect(cells.map(levelOf)).toEqual(["5", "3", "2", "0"]);
-    expect(cells.map((cell) => cell.getAttribute("title"))).toEqual([
-      "everyone free",
-      "free: You, Grace",
-      "free: Grace",
-      null,
-    ]);
+    expect(table.querySelectorAll("td[title]")).toHaveLength(0);
     // 09:00 and 09:15.
     expect(everyoneFreeCells(table)).toHaveLength(2);
+  });
+
+  it("lists everyone free in the cell under the mouse, following it from cell to cell until it leaves", async () => {
+    openApp(EVERYONE);
+    const table = await findTable();
+    const nine = getCell(table, `${NINE}, everyone free`);
+    const ten = getCell(table, `${TEN}, free: Grace`);
+
+    moveMouse(document.body, nine);
+
+    expect(await findFreeAt(NINE)).toEqual(["You", "Grace", linus.email]);
+
+    moveMouse(nine, ten);
+
+    expect(await findFreeAt(TEN)).toEqual(["Grace"]);
+
+    moveMouse(ten, document.body);
+
+    await tooltipCloses();
+  });
+
+  it("lists on hover only the people both checked and free", async () => {
+    openApp(EVERYONE);
+    const table = await findTable();
+    const halfPastNine = "Sat 09/01, 09:30 to 09:45";
+
+    // Grace is free then but unchecked; Linus is checked but not free.
+    toggle("Grace");
+    moveMouse(document.body, getCell(table, `${halfPastNine}, free: You`));
+
+    expect(await findFreeAt(halfPastNine)).toEqual(["You"]);
+  });
+
+  it("has no tooltip for a cell where nobody is free", async () => {
+    openApp(EVERYONE);
+    const table = await findTable();
+    const ten = getCell(table, `${TEN}, free: Grace`);
+    const nobody = getCell(table, "Sat 09/01, 10:30 to 10:45, nobody free");
+
+    moveMouse(document.body, ten);
+    await findFreeAt(TEN);
+    moveMouse(ten, nobody);
+
+    await tooltipCloses();
+  });
+
+  it("highlights in the legend whoever is free in the cell under the mouse, ahead of the tooltip, until it leaves", async () => {
+    openApp(EVERYONE);
+    const table = await findTable();
+    const halfPastNine = getCell(
+      table,
+      "Sat 09/01, 09:30 to 09:45, free: You, Grace"
+    );
+    const ten = getCell(table, `${TEN}, free: Grace`);
+    const nobody = getCell(table, "Sat 09/01, 10:30 to 10:45, nobody free");
+    await findHighlights([null, null, null]);
+
+    moveMouse(document.body, halfPastNine);
+    await findHighlights(["true", "true", null]);
+    expect(openTooltip()).toBeNull();
+
+    moveMouse(halfPastNine, ten);
+    await findHighlights([null, "true", null]);
+
+    moveMouse(ten, nobody);
+    await findHighlights([null, null, null]);
+
+    moveMouse(nobody, ten);
+    await findHighlights([null, "true", null]);
+
+    moveMouse(ten, document.body);
+    await findHighlights([null, null, null]);
+  });
+
+  it("highlights in the legend only people both checked and free, leaving the checks alone", async () => {
+    openApp(EVERYONE);
+    const table = await findTable();
+
+    // Grace is free then but unchecked; Linus is checked but not free.
+    toggle("Grace");
+    moveMouse(
+      document.body,
+      getCell(table, "Sat 09/01, 09:30 to 09:45, free: You")
+    );
+
+    await findHighlights(["true", null, null]);
+    expect(["You", "Grace", linus.email].map(isChecked)).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  it("shows only the times of the person under the mouse in the legend, checked or not, until it leaves", async () => {
+    openApp(EVERYONE);
+    const table = await findTable();
+    const halfPastNine = "Sat 09/01, 09:30 to 09:45";
+    toggle("Grace");
+    const comparison = readCells(table);
+
+    // Read without waiting, as the times show at once.
+    moveMouse(document.body, legendItem("Grace"));
+
+    expect(levelOf(getCell(table, `${NINE}, free: Grace`))).toBe("5");
+    expect(levelOf(getCell(table, `${TEN}, free: Grace`))).toBe("5");
+    expect(
+      levelOf(getCell(table, "Sat 09/01, 10:30 to 10:45, nobody free"))
+    ).toBe("0");
+
+    moveMouse(legendItem("Grace"), legendItem(linus.email));
+
+    expect(levelOf(getCell(table, `${NINE}, free: ${linus.email}`))).toBe("5");
+    // Free for only part of it.
+    expect(levelOf(getCell(table, `${halfPastNine}, nobody free`))).toBe("0");
+
+    moveMouse(legendItem(linus.email), document.body);
+
+    await waitFor(() => {
+      expect(readCells(table)).toEqual(comparison);
+    });
+    expect(["You", "Grace", linus.email].map(isChecked)).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  it("keeps showing the person under the mouse when they are unchecked, and nothing for somebody with no times", async () => {
+    times[linus.id] = async () => [];
+    openApp(EVERYONE);
+    const table = await findTable();
+    const graceBox = personCheckbox("Grace");
+    const noTimes = legendItem(`${linus.email}${NO_TIMES}`);
+
+    moveMouse(document.body, graceBox);
+    await within(table).findByRole("cell", { name: `${NINE}, free: Grace` });
+    fireEvent.click(graceBox);
+
+    expect(isChecked("Grace")).toBe(false);
+    expect(levelOf(getCell(table, `${TEN}, free: Grace`))).toBe("5");
+
+    moveMouse(graceBox, noTimes);
+
+    await within(table).findByRole("cell", { name: `${NINE}, nobody free` });
+    expect(new Set(readCells(table).map(([, level]) => level))).toEqual(
+      new Set(["0"])
+    );
+
+    moveMouse(noTimes, document.body);
+
+    // Compared without Grace, who was unchecked meanwhile.
+    await within(table).findByRole("cell", { name: `${NINE}, free: You` });
+    getCell(table, `${TEN}, nobody free`);
+  });
+
+  it("only checks and unchecks on a tap, keeping one person's times for the mouse", async () => {
+    openApp(EVERYONE);
+    const table = await findTable();
+    const graceBox = personCheckbox("Grace");
+    const touch = { bubbles: true, pointerId: 2, pointerType: "touch" };
+
+    // A tap also sends mouse events, and none to say the mouse has left.
+    for (const type of ["over", "down", "up", "out"]) {
+      fireEvent(graceBox, new PointerEvent(`pointer${type}`, touch));
+    }
+    fireEvent.mouseOver(graceBox);
+    fireEvent.mouseMove(graceBox);
+    fireEvent.click(graceBox);
+
+    expect(isChecked("Grace")).toBe(false);
+    getCell(table, `${NINE}, free: You, ${linus.email}`);
+
+    moveMouse(document.body, graceBox);
+
+    await within(table).findByRole("cell", { name: `${NINE}, free: Grace` });
   });
 
   it("leaves out of the shade somebody who has marked no times at all", async () => {
@@ -196,7 +415,6 @@ describe("everyone's availability", () => {
     expect(legendText()).toEqual(["You", "Grace", linus.email]);
     const both = getCell(table, `${halfPastNine}, free: You, Grace`);
     expect(levelOf(both)).toBe("5");
-    expect(both.getAttribute("title")).toBe("free: You, Grace");
     expect(levelOf(getCell(table, `${TEN}, free: Grace`))).toBe("2");
 
     toggle("You", "Grace");

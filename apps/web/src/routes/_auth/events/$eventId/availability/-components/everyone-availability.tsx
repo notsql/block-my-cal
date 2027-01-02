@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { CalendarPanel } from "@/components/timetable/calendar-panel";
 import { CalendarToolbar } from "@/components/timetable/calendar-toolbar";
+import { cellSpans } from "@/components/timetable/cell-spans";
 import {
   CELL_MINUTES,
   markingRows,
@@ -16,11 +17,13 @@ import type { EventDetail } from "../../-components/event-detail";
 import { AvailabilityFailed } from "./availability-failed";
 import { AvailabilityLegend } from "./availability-legend";
 import { AvailabilityLoading } from "./availability-loading";
+import { compareAvailability } from "./compare-availability";
 import type { ComparisonPerson } from "./comparison-person";
 import { EveryoneCalendar } from "./everyone-calendar";
 import { HoursBar } from "./hours-bar";
 import { hoursNote } from "./hours-note";
 import { HoursSwitch } from "./hours-switch";
+import { HoveredSlotProvider } from "./hovered-slot-provider";
 
 // Everyone's saved times together on one calendar, to look at only.
 export const EveryoneAvailability = ({
@@ -33,6 +36,8 @@ export const EveryoneAvailability = ({
   const format = useFormat();
   const [allHours, setAllHours] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  // The person under the mouse in the legend, whose times alone are on show.
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const today = toZonedClockTime(new Date(), event.timeZone).slice(0, 10);
   const {
     days,
@@ -63,6 +68,26 @@ export const EveryoneAvailability = ({
   // With some missing, the shades would be wrong.
   const loaded = blocks.length === people.length;
 
+  // An entry taken away from under the mouse never says the mouse has left it.
+  if (
+    previewId !== null &&
+    !(loaded && people.some(({ id }) => id === previewId))
+  ) {
+    setPreviewId(null);
+  }
+
+  const shown =
+    previewId === null ? checked : people.map(({ id }) => id === previewId);
+  const rows = markingRows(allHours, event);
+  const byDay = loaded
+    ? cellSpans({
+        cell: CELL_MINUTES,
+        days,
+        rows,
+        timeZone: event.timeZone,
+      }).map((spans) => compareAvailability(blocks, spans, shown))
+    : [];
+
   const changeChecked = (id: string, isChecked: boolean) => {
     setHiddenIds((ids) =>
       isChecked ? ids.filter((hidden) => hidden !== id) : [...ids, id]
@@ -81,56 +106,61 @@ export const EveryoneAvailability = ({
 
   return (
     <div className="flex flex-1 flex-col">
-      <CalendarPanel
-        footer={
-          <HoursBar
-            leading={
-              <HoursSwitch checked={allHours} onCheckedChange={setAllHours} />
-            }
-            note={hoursNote(event, format)}
-          />
-        }
-        isFlat
-        toolbar={
-          <>
-            <CalendarToolbar
-              className="max-sm:border-t"
-              days={days}
-              hasNext={hasNext}
-              hasPrevious={hasPrevious}
-              onNext={showNext}
-              onPrevious={showPrevious}
+      <HoveredSlotProvider>
+        <CalendarPanel
+          footer={
+            <HoursBar
+              leading={
+                <HoursSwitch checked={allHours} onCheckedChange={setAllHours} />
+              }
+              note={hoursNote(event, format)}
             />
-            {loaded ? (
-              <AvailabilityLegend
-                blocks={blocks}
-                checked={checked}
-                onCheckedChange={changeChecked}
-                people={people}
+          }
+          isFlat
+          toolbar={
+            <>
+              <CalendarToolbar
+                className="max-sm:border-t"
+                days={days}
+                hasNext={hasNext}
+                hasPrevious={hasPrevious}
+                onNext={showNext}
+                onPrevious={showPrevious}
               />
-            ) : null}
-          </>
-        }
-      >
-        {loaded ? (
-          <EveryoneCalendar
-            blocks={blocks}
-            cell={CELL_MINUTES}
-            checked={checked}
-            days={days}
-            nextDays={nextDays}
-            onNextDays={hasNext ? showNext : undefined}
-            onPreviousDays={hasPrevious ? showPrevious : undefined}
-            opensOn={today}
-            people={people}
-            previousDays={previousDays}
-            rows={markingRows(allHours, event)}
-            timeZone={event.timeZone}
-          />
-        ) : (
-          <AvailabilityLoading days={days} />
-        )}
-      </CalendarPanel>
+              {loaded ? (
+                <AvailabilityLegend
+                  blocks={blocks}
+                  byDay={byDay}
+                  checked={checked}
+                  onCheckedChange={changeChecked}
+                  onPreviewChange={setPreviewId}
+                  people={people}
+                  previewId={previewId}
+                />
+              ) : null}
+            </>
+          }
+        >
+          {loaded ? (
+            <EveryoneCalendar
+              byDay={byDay}
+              cell={CELL_MINUTES}
+              days={days}
+              nextDays={nextDays}
+              onNextDays={hasNext ? showNext : undefined}
+              onPreviousDays={hasPrevious ? showPrevious : undefined}
+              opensOn={today}
+              people={people}
+              previousDays={previousDays}
+              rows={rows}
+              shown={shown}
+              timeZone={event.timeZone}
+            />
+          ) : (
+            <AvailabilityLoading days={days} />
+          )}
+        </CalendarPanel>
+      </HoveredSlotProvider>
     </div>
   );
 };
