@@ -16,6 +16,3 @@ export const meetingGuest = pgTable(
     index("meeting_guest_guest_id_idx").on(table.guestId),
   ]
 );
-
-export type MeetingGuest = typeof meetingGuest.$inferSelect;
-export type NewMeetingGuest = typeof meetingGuest.$inferInsert;

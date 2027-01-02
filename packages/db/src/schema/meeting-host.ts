@@ -24,5 +24,4 @@ export const meetingHost = pgTable(
   ]
 );
 
-export type MeetingHost = typeof meetingHost.$inferSelect;
 export type NewMeetingHost = typeof meetingHost.$inferInsert;

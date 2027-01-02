@@ -37,6 +37,3 @@ export const formItem = pgTable(
     index("form_item_event_id_position_idx").on(table.eventId, table.position),
   ]
 );
-
-export type FormItemRow = typeof formItem.$inferSelect;
-export type NewFormItemRow = typeof formItem.$inferInsert;

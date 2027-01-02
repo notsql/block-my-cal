@@ -14,4 +14,3 @@ export const room = pgTable(
 );
 
 export type Room = typeof room.$inferSelect;
-export type NewRoom = typeof room.$inferInsert;

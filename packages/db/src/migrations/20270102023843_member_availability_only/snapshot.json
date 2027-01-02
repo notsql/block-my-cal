@@ -1,0 +1,133 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "37702ffb-e22b-453e-a71d-adfb429dda12",
+  "prevIds": [
+    "b119e52e-68b2-4eb9-b22c-863e964e48ea"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_availability"
+      ],
+      "writes": [
+        "s|fk|public.member_availability.availability_block_room_id_room_id_fkey",
+        "n|fk|public.member_availability.availability_block_room_id_room_id_fkey",
+        "e|fk|public.member_availability.availability_block_room_id_room_id_fkey",
+        "n|con|public.member_availability.availability_block_room_id_room_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.room_id"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_availability"
+      ],
+      "writes": [
+        "s|ck|public.member_availability.member_availability_one_owner_check",
+        "n|ck|public.member_availability.member_availability_one_owner_check",
+        "e|ck|public.member_availability.member_availability_one_owner_check",
+        "n|con|public.member_availability.member_availability_one_owner_check"
+      ],
+      "reads": [
+        "n|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.member_id",
+        "e|col|public.member_availability.room_id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_availability",
+        "member_availability_room_id_starts_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.member_availability_room_id_starts_at_idx",
+        "n|idx|public.member_availability_room_id_starts_at_idx",
+        "e|idx|public.member_availability_room_id_starts_at_idx",
+        "n|rel|public.member_availability_room_id_starts_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.member_availability",
+        "n|sch|public",
+        "e|col|public.member_availability.room_id",
+        "e|col|public.member_availability.starts_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "member_availability",
+        "room_id"
+      ],
+      "writes": [
+        "s|col|public.member_availability.room_id",
+        "n|col|public.member_availability.room_id",
+        "e|col|public.member_availability.room_id"
+      ],
+      "reads": [
+        "n|tbl|public.member_availability",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "member_availability",
+        "member_id"
+      ],
+      "writes": [
+        "s|colprop|public.member_availability.member_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.member_availability",
+        "n|sch|public",
+        "n|col|public.member_availability.member_id"
+      ],
+      "sqlHash": "c0adc0aa0293f7b9"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"member_availability\",\"room_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"member_availability_room_id_starts_at_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"member_availability\",\"availability_block_room_id_room_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"member_availability\",\"member_availability_one_owner_check\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"member_availability\",\"member_id\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

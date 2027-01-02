@@ -19,6 +19,7 @@ import { meetingTeam } from "./schema/meeting-team";
 import { memberAvailability } from "./schema/member-availability";
 import { memberTeam } from "./schema/member-team";
 import { room } from "./schema/room";
+import { roomAvailability } from "./schema/room-availability";
 import { team } from "./schema/team";
 
 const schema = {
@@ -44,6 +45,7 @@ const schema = {
   meetingTeam,
   memberTeam,
   room,
+  roomAvailability,
   team,
 };
 
@@ -174,9 +176,9 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.event.id,
       optional: false,
     }),
-    blocks: r.many.memberAvailability({
+    blocks: r.many.roomAvailability({
       from: r.room.id,
-      to: r.memberAvailability.roomId,
+      to: r.roomAvailability.roomId,
     }),
   },
   memberAvailability: {
@@ -188,8 +190,20 @@ export const relations = defineRelations(schema, (r) => ({
     member: r.one.eventMember({
       from: r.memberAvailability.memberId,
       to: r.eventMember.id,
+      optional: false,
     }),
-    room: r.one.room({ from: r.memberAvailability.roomId, to: r.room.id }),
+  },
+  roomAvailability: {
+    event: r.one.event({
+      from: r.roomAvailability.eventId,
+      to: r.event.id,
+      optional: false,
+    }),
+    room: r.one.room({
+      from: r.roomAvailability.roomId,
+      to: r.room.id,
+      optional: false,
+    }),
   },
   guest: {
     event: r.one.event({

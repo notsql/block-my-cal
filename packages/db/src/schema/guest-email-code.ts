@@ -35,6 +35,3 @@ export const guestEmailCode = pgTable(
     index("guest_email_code_proof_hash_idx").on(table.proofHash),
   ]
 );
-
-export type GuestEmailCode = typeof guestEmailCode.$inferSelect;
-export type NewGuestEmailCode = typeof guestEmailCode.$inferInsert;

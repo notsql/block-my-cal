@@ -20,6 +20,3 @@ export const guestAvailability = pgTable(
     ),
   ]
 );
-
-export type GuestAvailability = typeof guestAvailability.$inferSelect;
-export type NewGuestAvailability = typeof guestAvailability.$inferInsert;

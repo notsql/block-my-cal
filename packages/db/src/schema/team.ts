@@ -14,4 +14,3 @@ export const team = pgTable(
 );
 
 export type Team = typeof team.$inferSelect;
-export type NewTeam = typeof team.$inferInsert;

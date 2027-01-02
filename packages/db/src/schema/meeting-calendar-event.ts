@@ -14,6 +14,3 @@ export const meetingCalendarEvent = pgTable(
   },
   (table) => [primaryKey({ columns: [table.meetingId, table.kind] })]
 );
-
-export type MeetingCalendarEvent = typeof meetingCalendarEvent.$inferSelect;
-export type NewMeetingCalendarEvent = typeof meetingCalendarEvent.$inferInsert;

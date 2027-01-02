@@ -40,4 +40,3 @@ export const eventConnection = pgTable(
 );
 
 export type EventConnection = typeof eventConnection.$inferSelect;
-export type NewEventConnection = typeof eventConnection.$inferInsert;
