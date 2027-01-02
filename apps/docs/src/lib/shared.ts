@@ -3,7 +3,7 @@ import { createGetUrl } from "fumadocs-core/source";
 export const appName = "notcal docs";
 export const docsRoute = "/docs";
 export const docsDataRoute = "/api/docs";
-export const docsImageRoute = "/og/docs";
+const docsImageRoute = "/og/docs";
 
 const getImageUrl = createGetUrl(docsImageRoute);
 
