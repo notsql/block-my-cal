@@ -22,8 +22,10 @@ import {
 import type { TestUser } from "../helpers/db";
 import {
   createTestDb,
+  createUser,
   insertEvent,
   insertMeeting,
+  insertMember,
   WEB_URL,
 } from "../helpers/db";
 import {
@@ -40,6 +42,8 @@ import {
   TOKEN_IN_LINK,
 } from "../helpers/guest";
 
+const LATER = new Date("2027-01-10T06:00:00Z");
+
 describe("meeting status service", () => {
   let db: Database;
   let alice: TestUser;
@@ -55,18 +59,22 @@ describe("meeting status service", () => {
     ));
   };
 
-  // Books a guest at 01:00Z, which drafts a meeting with Alice on the panel.
+  // Books a guest at this time, which drafts a meeting with Alice on the panel, or adds them
+  // to the group meeting already there.
   const draftFor = async (
-    email = "gina@example.com"
+    email = "gina@example.com",
+    time = "01:00"
   ): Promise<{ guest: Guest; meetingId: string }> => {
     await submitAs(db, {
       slug,
       email,
       teamIds: [techId],
-      times: interviewsAt(slot("01:00")),
+      times: interviewsAt(slot(time)),
     });
     const guest = await lastEmailedGuest(db);
-    const [drafted] = await meetingsOf(db, eventId);
+    const drafted = (await meetingsOf(db, eventId)).find(({ meetingGuests }) =>
+      meetingGuests.some(({ guestId }) => guestId === guest.id)
+    );
 
     if (!drafted) {
       throw new Error("No meeting was drafted");
@@ -75,14 +83,36 @@ describe("meeting status service", () => {
     return { guest, meetingId: drafted.id };
   };
 
-  const send = async (meetingIds: string[]) =>
+  const send = async (meetingIds: string[], now = NOW) =>
     await sendMeetings(db, {
       eventId,
       meetingIds,
       sender: { userId: alice.id, memberId: host.id },
-      now: NOW,
+      now,
       webUrl: WEB_URL,
     });
+
+  // A group meeting sent to one guest, who accepted it, before a second guest booked into it.
+  const sentWithLateJoiner = async () => {
+    await db.update(event).set({ groupCap: 2 });
+    const first = await draftFor("first@example.com");
+    await send([first.meetingId]);
+    const firstToken = await lastEmailedToken(db);
+    await acceptMeeting(db, { guestId: first.guest.id, now: NOW });
+    const late = await draftFor("late@example.com");
+    const lateToken = await lastEmailedToken(db);
+
+    expect(late.meetingId).toBe(first.meetingId);
+    expect(late.guest.status).toBe("drafted");
+
+    return {
+      first: first.guest,
+      firstToken,
+      late: late.guest,
+      lateToken,
+      meetingId: first.meetingId,
+    };
+  };
 
   const statusOf = async (guestId: string) =>
     (await findGuest(db, guestId))?.status;
@@ -165,6 +195,121 @@ describe("meeting status service", () => {
       await expect(send([meetingId])).rejects.toMatchObject({
         code: "CONFLICT",
       });
+    });
+
+    it("sends a sent meeting only to the guest who joined it late", async () => {
+      const { first, firstToken, late, lateToken, meetingId } =
+        await sentWithLateJoiner();
+      const bob = await createUser(db, "bob");
+      const sender = await insertMember(db, {
+        eventId,
+        user: bob,
+        role: "organiser",
+        status: "active",
+      });
+      const before = (await emailsSent(db)).length;
+
+      const [sent] = await sendMeetings(db, {
+        eventId,
+        meetingIds: [meetingId],
+        sender: { userId: bob.id, memberId: sender.id },
+        now: LATER,
+        webUrl: WEB_URL,
+      });
+
+      const emails = await emailsAfter(before);
+      const newToken = emails[0]?.text.match(TOKEN_IN_LINK)?.groups?.token;
+      expect(emails.map(({ to, subject }) => ({ to, subject }))).toEqual([
+        {
+          to: "late@example.com",
+          subject: "Your meeting for Committee interviews",
+        },
+      ]);
+      expect(await recipientsAfter(before)).toEqual([
+        { guestId: late.id, replyToId: sender.id },
+      ]);
+      expect((await findGuestIdentityByToken(db, newToken ?? ""))?.id).toBe(
+        late.id
+      );
+      expect(await findGuestIdentityByToken(db, lateToken)).toBeUndefined();
+      expect((await findGuestIdentityByToken(db, firstToken))?.id).toBe(
+        first.id
+      );
+      expect(await statusOf(late.id)).toBe("sent");
+      expect(await statusOf(first.id)).toBe("accepted");
+      expect(sent).toMatchObject({
+        id: meetingId,
+        status: "sent",
+        sentAt: NOW,
+      });
+      expect(
+        sent?.guests.map(({ id, acceptedAt }) => ({ id, acceptedAt }))
+      ).toEqual([
+        { id: first.id, acceptedAt: NOW },
+        { id: late.id, acceptedAt: null },
+      ]);
+      expect((await meetingsOf(db, eventId))[0]).toMatchObject({
+        status: "sent",
+        sentAt: NOW,
+        sentBy: alice.id,
+      });
+    });
+
+    it("sends drafts and late joiners' meetings together, each by its own rule", async () => {
+      const { first, late, meetingId } = await sentWithLateJoiner();
+      const draft = await draftFor("new@example.com", "02:00");
+      const before = (await emailsSent(db)).length;
+
+      const sent = await send([draft.meetingId, meetingId], LATER);
+
+      expect(
+        new Map(sent.map(({ id, status, sentAt }) => [id, { status, sentAt }]))
+      ).toEqual(
+        new Map([
+          [meetingId, { status: "sent", sentAt: NOW }],
+          [draft.meetingId, { status: "sent", sentAt: LATER }],
+        ])
+      );
+      expect(
+        (await emailsAfter(before)).map(({ to }) => to).toSorted()
+      ).toEqual([alice.email, "late@example.com", "new@example.com"]);
+      expect(await statusOf(first.id)).toBe("accepted");
+      expect(await statusOf(late.id)).toBe("sent");
+      expect(await statusOf(draft.guest.id)).toBe("sent");
+    });
+
+    it("sends nothing in a call with a cancelled meeting or one whose guests all have their invite", async () => {
+      const { meetingId } = await sentWithLateJoiner();
+      await send([meetingId]);
+      const draft = await draftFor("new@example.com", "02:00");
+      const before = (await emailsSent(db)).length;
+
+      await expect(send([draft.meetingId, meetingId])).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+      expect(await emailsAfter(before)).toEqual([]);
+
+      await cancelMeeting(db, { eventId, meetingId, replyToId: host.id });
+      const afterCancelling = (await emailsSent(db)).length;
+
+      await expect(send([draft.meetingId, meetingId])).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+      expect(await emailsAfter(afterCancelling)).toEqual([]);
+      expect(await statusOf(draft.guest.id)).toBe("drafted");
+    });
+
+    it("refuses a late joiner's meeting that needs attention", async () => {
+      const { late, meetingId } = await sentWithLateJoiner();
+      await db.update(meeting).set({ needsAttention: true });
+
+      await expect(send([meetingId])).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: expect.stringContaining(
+          "Fix the meetings that need attention before sending them"
+        ),
+      });
+      expect(await statusOf(late.id)).toBe("drafted");
     });
 
     it("refuses a meeting that needs attention", async () => {

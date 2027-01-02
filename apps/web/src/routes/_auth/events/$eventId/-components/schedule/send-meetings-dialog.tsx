@@ -84,13 +84,14 @@ export const SendMeetingsDialog = ({
         <AlertDialogHeader>
           <AlertDialogTitle>Send {count}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Each guest is emailed the time and a link to accept it, and each
-            host is emailed the meeting. You can still cancel a meeting or find
-            it a new panel afterwards.
+            Guests who haven't had their invite are emailed the time and a link
+            to accept it. Hosts are emailed too, unless their meeting was
+            already sent. You can still cancel a meeting or find it a new panel
+            afterwards.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep as drafts</AlertDialogCancel>
+          <AlertDialogCancel>Not now</AlertDialogCancel>
           <AlertDialogAction disabled={send.isPending} onClick={confirm}>
             {send.isPending ? <Spinner /> : null}
             Send

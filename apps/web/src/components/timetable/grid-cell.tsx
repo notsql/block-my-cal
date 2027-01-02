@@ -42,7 +42,7 @@ export const GridCell = ({
   focusable: boolean;
   free: boolean;
   handlers: CellHandlers;
-  // Part of the same block as the cell above, so the line between them softens.
+  // Part of the same block as the cell above, so there is no line between them.
   joinsAbove?: boolean;
   label: string;
   lines: CellLines;
@@ -73,9 +73,8 @@ export const GridCell = ({
       className={cn(
         cellLinesClass(lines),
         "p-0",
-        // The fill runs under the softened lines, which would otherwise show the white page.
-        blockTime && "border-t-primary bg-primary",
-        joinsAbove && "border-t-primary-foreground/25 bg-primary"
+        // One solid block, whatever cells it covers.
+        (blockTime || joinsAbove) && "border-t-primary bg-primary"
       )}
     >
       {blockTime}

@@ -229,6 +229,23 @@ const linus = guestFixture({
   name: "Linus Torvalds",
 });
 
+// Booked into Ada's meeting after it was sent, so still without an invite.
+const joan = guestFixture({
+  email: "joan@example.com",
+  id: "gst_01jh0000000000000000000007",
+  meetingId: sent.id,
+  name: "Joan Clarke",
+  status: "drafted",
+});
+
+const mary = guestFixture({
+  email: "mary@example.com",
+  id: "gst_01jh0000000000000000000008",
+  meetingId: sent.id,
+  name: "Mary Jackson",
+  status: "drafted",
+});
+
 const HEDY = "mbr_01jh0000000000000000000001";
 const KATHERINE = "mbr_01jh0000000000000000000003";
 const SEMINAR_ROOM = "room_01jh0000000000000000000001";
@@ -1219,6 +1236,75 @@ describe("ScheduleSection", () => {
     fireEvent.click(
       screen.getByRole("checkbox", { name: "Select Alan Turing" })
     );
+
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    screen.getByRole("button", { name: "Remove 2 guests" });
+  });
+
+  it.each([
+    {
+      case: "one who joined a sent meeting",
+      chosen: [joan],
+      action: "Send 1 meeting",
+      meetingIds: [sent.id],
+    },
+    {
+      case: "several on one sent meeting and one on a draft",
+      chosen: [joan, mary, grace],
+      action: "Send 2 meetings",
+      meetingIds: [draft.id, sent.id],
+    },
+  ])(
+    "sends the meetings of guests still without an invite: $case",
+    async ({ action, chosen, meetingIds }) => {
+      renderSection({ guests: [grace, ada, joan, mary] });
+
+      for (const guest of chosen) {
+        // biome-ignore lint/performance/noAwaitInLoops: one tick after another.
+        await tick(guest);
+      }
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      const dialog = await screen.findByRole("alertdialog", {
+        name: `${action}?`,
+      });
+      within(dialog).getByRole("button", { name: "Not now" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+
+      await waitFor(() => {
+        expect(calls.send).toHaveBeenCalledOnce();
+      });
+      const [input] = calls.send.mock.calls[0] ?? [];
+      expect({
+        ...input,
+        meetingIds: input.meetingIds.toSorted(),
+      }).toEqual({ eventId: EVENT_ID, meetingIds });
+    }
+  );
+
+  it.each([
+    { case: "has accepted the same meeting", other: ada },
+    {
+      case: "was already sent the same meeting",
+      other: { ...ada, status: "sent" as const },
+    },
+    {
+      case: "joined a sent meeting that needs attention",
+      other: { ...alan, meetingId: "mtg_01jh0000000000000000000004" },
+    },
+  ])("stops offering to send once a ticked guest $case", async ({ other }) => {
+    const sentFlagged = meetingFixture({
+      ...flagged,
+      id: "mtg_01jh0000000000000000000004",
+      status: "sent",
+    });
+    renderSection({
+      guests: [joan, other],
+      meetings: [sent, sentFlagged],
+    });
+
+    await tick(joan);
+    screen.getByRole("button", { name: "Send 1 meeting" });
+    await tick(other);
 
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
     screen.getByRole("button", { name: "Remove 2 guests" });
@@ -3603,7 +3689,7 @@ describe("ScheduleSection", () => {
           {
             action: "Send 1 meeting",
             call: calls.send,
-            cancel: "Keep as drafts",
+            cancel: "Not now",
             confirm: "Send",
           },
         ])(

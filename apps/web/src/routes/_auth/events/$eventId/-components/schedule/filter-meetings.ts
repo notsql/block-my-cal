@@ -9,12 +9,13 @@ import type { Meeting } from "./meeting-types";
 export const needsAttention = (meeting: Meeting): boolean =>
   meeting.needsAttention && meeting.status !== MeetingStatus.Cancelled;
 
-// The server refuses to send a draft that needs attention.
+// The server refuses to send a meeting that needs attention. A sent one can go out again, to
+// guests who joined it since.
 export const sendableIds = (meetings: Meeting[]): string[] =>
   meetings
     .filter(
       (meeting) =>
-        meeting.status === MeetingStatus.Draft && !meeting.needsAttention
+        meeting.status !== MeetingStatus.Cancelled && !meeting.needsAttention
     )
     .map(({ id }) => id);
 

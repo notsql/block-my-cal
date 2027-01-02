@@ -23,6 +23,7 @@ import { toZonedClockTime } from "@/lib/zoned-clock-time";
 
 import type { EventDetail } from "../event-detail";
 import type { Team } from "../people-types";
+import { blockPlace } from "./block-place";
 import { calendarCells, cellKey } from "./calendar-cells";
 import { meetingName } from "./filter-meetings";
 import { MeetingBlock } from "./meeting-block";
@@ -32,7 +33,7 @@ const renderDay = ({ day, isToday }: FrameDay) => (
   <DayFace day={day} isToday={isToday} />
 );
 
-// The event's days across, its hours down, each meeting in the cell it starts in.
+// The event's days across, its hours down, each meeting drawn for as long as it lasts.
 export const MeetingCalendar = ({
   event,
   isFlat = false,
@@ -72,16 +73,24 @@ export const MeetingCalendar = ({
 
   const renderCell = ({ day, lines, start }: FrameCell) => (
     <td className={cn(cellLinesClass(lines), "p-0 align-top")}>
-      {/* The height is the box's, as a cell's own would count its lines in. */}
-      <div className="min-h-grid-cell flex flex-col gap-px p-px">
-        {(byCell.get(cellKey(day, start)) ?? []).map((meeting) => (
-          <MeetingBlock
-            canManage={canManage}
-            key={meeting.id}
-            meeting={meeting}
-            name={meetingName(meeting, event.timeZone, format)}
-            teams={teams}
-          />
+      {/* The height is the box's, as a cell's own would count its lines in. A block runs on
+          over later cells, whose boxes let its clicks through. */}
+      <div className="h-grid-cell pointer-events-none relative">
+        {(byCell.get(cellKey(day, start)) ?? []).map((placed) => (
+          <div
+            // The background keeps the lines from showing through a see-through hover.
+            className="grid-block bg-background pointer-events-auto rounded-sm focus-within:z-10"
+            key={placed.meeting.id}
+            // Its time sets its place, which no utility can know beforehand.
+            style={blockPlace(placed)}
+          >
+            <MeetingBlock
+              canManage={canManage}
+              meeting={placed.meeting}
+              name={meetingName(placed.meeting, event.timeZone, format)}
+              teams={teams}
+            />
+          </div>
         ))}
       </div>
     </td>
@@ -90,7 +99,10 @@ export const MeetingCalendar = ({
   return (
     <CalendarPanel
       // With no time zone under it, the calendar is the foot of the sheet.
-      className={cn(isLocalTimeZone(event.timeZone) && "rounded-b-xl")}
+      className={cn(
+        "grid-cells-fit-text",
+        isLocalTimeZone(event.timeZone) && "rounded-b-xl"
+      )}
       isFlat={isFlat}
       toolbar={
         <CalendarToolbar

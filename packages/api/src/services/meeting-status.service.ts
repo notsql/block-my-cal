@@ -34,6 +34,7 @@ import {
   guestLink,
   guestNotFound,
   issueGuestTokens,
+  listUninvitedGuestIds,
   rotateGuestToken,
   setGuestStatus,
   setGuestsStatus,
@@ -101,7 +102,8 @@ const findEventMeeting = async (
   return found;
 };
 
-// Each guest gets a new link to accept with; each host is told they are on the panel.
+// Each guest given a token gets a new link to accept with. Each host is told they are on the
+// panel, unless they were when the meeting was first sent.
 const sentEmails = (
   event: Event,
   found: MeetingView,
@@ -109,15 +111,30 @@ const sentEmails = (
 ): QueuedEmail[] => {
   const time = timeOf(found, event);
 
-  const toGuests = found.guests.map(({ id }) => ({
-    ...meetingSentEmail({
-      eventName: event.name,
-      time,
-      link: guestLink(sent.webUrl, sent.tokens.get(id) ?? ""),
-    }),
-    guestId: id,
-    replyToId: sent.replyToId,
-  }));
+  const toGuests = found.guests.flatMap(({ id }) => {
+    const token = sent.tokens.get(id);
+
+    if (token === undefined) {
+      return [];
+    }
+
+    return [
+      {
+        ...meetingSentEmail({
+          eventName: event.name,
+          time,
+          link: guestLink(sent.webUrl, token),
+        }),
+        guestId: id,
+        replyToId: sent.replyToId,
+      },
+    ];
+  });
+
+  if (found.status === MeetingStatus.Sent) {
+    return toGuests;
+  }
+
   const toHosts = found.hosts.map(({ memberId }) => ({
     ...meetingScheduledEmail({
       eventName: event.name,
@@ -131,6 +148,7 @@ const sentEmails = (
   return [...toGuests, ...toHosts];
 };
 
+// A draft goes to everyone in it. A sent meeting goes only to guests who joined it since.
 export const sendMeetings = async (
   db: Database,
   request: {
@@ -143,17 +161,27 @@ export const sendMeetings = async (
 ): Promise<MeetingView[]> =>
   await db.transaction(async (tx) => {
     const meetingIds = [...new Set(request.meetingIds)];
-    const [event, meetings] = await Promise.all([
+    const [event, meetings, uninvited] = await Promise.all([
       findLockedEvent(tx, request.eventId),
       listMeetings(tx, request.eventId, { meetingIds }),
+      listUninvitedGuestIds(tx, meetingIds),
     ]);
 
     if (meetings.length !== meetingIds.length) {
       throw meetingNotFound();
     }
 
-    if (meetings.some(({ status }) => status !== MeetingStatus.Draft)) {
-      throw moduleError(MODULE, "CONFLICT", "Only draft meetings can be sent");
+    const canSend = ({ guests, status }: MeetingView): boolean =>
+      status === MeetingStatus.Draft ||
+      (status === MeetingStatus.Sent &&
+        guests.some(({ id }) => uninvited.has(id)));
+
+    if (!meetings.every(canSend)) {
+      throw moduleError(
+        MODULE,
+        "CONFLICT",
+        "Only drafts, and sent meetings with a guest still to invite, can be sent"
+      );
     }
 
     if (meetings.some(({ needsAttention }) => needsAttention)) {
@@ -164,8 +192,13 @@ export const sendMeetings = async (
       );
     }
 
-    const guestIds = meetings.flatMap(({ guests }) =>
-      guests.map(({ id }) => id)
+    const draftIds = meetings
+      .filter(({ status }) => status === MeetingStatus.Draft)
+      .map(({ id }) => id);
+    const guestIds = meetings.flatMap(({ guests, status }) =>
+      guests
+        .map(({ id }) => id)
+        .filter((id) => status === MeetingStatus.Draft || uninvited.has(id))
     );
 
     // Hashed before the writes, so the new links and the emails carrying them go in the
@@ -177,7 +210,7 @@ export const sendMeetings = async (
 
     await Promise.all([
       markMeetingsSent(tx, {
-        meetingIds,
+        meetingIds: draftIds,
         sentAt: request.now,
         sentBy: request.sender.userId,
       }),
@@ -195,11 +228,11 @@ export const sendMeetings = async (
       ),
     ]);
 
-    return meetings.map((found) => ({
-      ...found,
-      status: MeetingStatus.Sent,
-      sentAt: request.now,
-    }));
+    return meetings.map((found) =>
+      found.status === MeetingStatus.Sent
+        ? found
+        : { ...found, status: MeetingStatus.Sent, sentAt: request.now }
+    );
   });
 
 // Its guests see their booking as cancelled. The panel is told only if the meeting was sent:

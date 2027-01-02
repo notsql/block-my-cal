@@ -42,15 +42,6 @@
   --team-4: oklch(0.63 0.2 10);
   --team-4-tint: oklch(0.95 0.035 10);
   --overlap-tint: oklch(0.95 0.025 230);
-  /* One person each, side by side. Chosen to stay distinct in this order, so don't reorder. */
-  --person-1: #257de0;
-  --person-2: #f47230;
-  --person-3: #00b894;
-  --person-4: #f2a600;
-  --person-5: #ee7fac;
-  --person-6: #008a17;
-  --person-7: #6a4ce2;
-  --person-8: #ec4647;
   --chart-1: var(--team-1);
   --chart-2: var(--team-2);
   --chart-3: var(--team-3);
@@ -140,14 +131,6 @@
   --color-team-4: var(--team-4);
   --color-team-4-tint: var(--team-4-tint);
   --color-overlap-tint: var(--overlap-tint);
-  --color-person-1: var(--person-1);
-  --color-person-2: var(--person-2);
-  --color-person-3: var(--person-3);
-  --color-person-4: var(--person-4);
-  --color-person-5: var(--person-5);
-  --color-person-6: var(--person-6);
-  --color-person-7: var(--person-7);
-  --color-person-8: var(--person-8);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -224,11 +207,10 @@
 /* A calendar's hours. Its table sets how many hours it holds (--grid-total-hours), how many
    show at once, at most 12 (--grid-hours), and how much of one a cell is (--cell-hours). A
    grid-room-* utility around it says how tall the hours on show are together; without one an
-   hour is 72px. */
+   hour is 72px. --grid-cell-min is the least a cell can be, for those that hold text. */
 @utility grid-hours {
   --grid-hour: clamp(
-    var(--spacing) *
-    6,
+    max(var(--spacing) * 6, var(--grid-cell-min, 0px) / var(--cell-hours)),
     var(--grid-room, calc(var(--spacing) * 18 * var(--grid-hours))) /
     var(--grid-hours),
     var(--grid-hour-max, calc(var(--spacing) * 18))
@@ -240,8 +222,20 @@
   height: calc(var(--grid-hour) * var(--cell-hours) - 1px);
 }
 
-@utility min-h-grid-cell {
-  min-height: calc(var(--grid-hour) * var(--cell-hours) - 1px);
+/* Around a calendar whose shortest cells must still fit a line of text-xs. */
+@utility grid-cells-fit-text {
+  --grid-cell-min: calc(var(--spacing) * 5);
+}
+
+/* A block over the cells, placed from the top of the one it starts in: how far into it
+   (--block-from) and how long (--block-hours), both in hours, and which of how many lanes
+   (--block-lane, --block-lanes). It stops 1px short of the lines and blocks around it. */
+@utility grid-block {
+  position: absolute;
+  top: calc(var(--grid-hour) * var(--block-from) + 1px);
+  left: calc(100% * var(--block-lane) / var(--block-lanes) + 1px);
+  width: calc(100% / var(--block-lanes) - 2px);
+  height: calc(var(--grid-hour) * var(--block-hours) - 3px);
 }
 
 /* The space after the last hour. */

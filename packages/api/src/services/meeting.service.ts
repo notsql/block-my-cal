@@ -337,6 +337,10 @@ export const markMeetingsSent = async (
   db: Database,
   sent: { meetingIds: string[]; sentAt: Date; sentBy: string }
 ): Promise<void> => {
+  if (sent.meetingIds.length === 0) {
+    return;
+  }
+
   await db
     .update(meeting)
     .set({

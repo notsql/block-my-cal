@@ -315,7 +315,9 @@ export const InterviewerCell = ({
           <TeamSwatch index={seat.teamIndex ?? -1} />
         </span>
       </WithTooltip>
-      {nameOf(seat.host)}
+      <span className="max-w-32 truncate" title={nameOf(seat.host)}>
+        {nameOf(seat.host)}
+      </span>
     </span>
   );
 };

@@ -164,9 +164,10 @@ export const CalendarFrame = ({
           {/* Room for the first time label, which sits on its line half above the row.
               It scrolls away, so the pinned headings stay compact. */}
           <tr>
-            <td className="h-3 p-0 max-sm:h-2" />
+            <td aria-hidden="true" className="h-3 p-0 max-sm:h-2" />
             {days.map((_day, col) => (
               <td
+                aria-hidden="true"
                 className="border-l-grid-line max-sm:last:border-r-grid-line border-l p-0 max-sm:last:border-r"
                 // biome-ignore lint/suspicious/noArrayIndexKey: keyed by column, so other days update it in place; taking it out makes a phone jump to the top.
                 key={col}

@@ -1,3 +1,5 @@
+import { EmailText } from "@/components/email-text";
+
 import type { Team } from "../people-types";
 import { GuestLink } from "./guest-link";
 import type { Guest } from "./guest-types";
@@ -21,7 +23,10 @@ export const GuestCell = ({
       <TeamDots teamIds={meeting?.teamIds ?? guest.teamIds} teams={teams} />
     </span>
     {guest.name === "" ? null : (
-      <span className="text-muted-foreground block text-xs">{guest.email}</span>
+      <EmailText
+        className="text-muted-foreground text-xs"
+        email={guest.email}
+      />
     )}
   </th>
 );

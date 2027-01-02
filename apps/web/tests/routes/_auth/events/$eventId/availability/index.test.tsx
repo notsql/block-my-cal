@@ -35,10 +35,7 @@ const FAILED =
 const LOADING = "Loading availability";
 const NINE = "Sat 09/01, 09:00 to 09:15";
 const NO_TIMES = " (no availability marked)";
-const PERSON_COLOUR = /\bbg-person-\d+\b/u;
-const SECOND_COLOUR = /-person-2\b/u;
-const TINT = "bg-overlap-tint";
-const TINTED = /, everyone free$/u;
+const EVERYONE_FREE = /, everyone free$/u;
 
 // Asia/Singapore, the event's zone, runs 8 hours ahead of UTC all year.
 const block = (from: string, to: string, day = "2027-01-09") => ({
@@ -87,16 +84,10 @@ const findTable = async () =>
   await screen.findByRole("table", { name: "Everyone's availability" });
 const getCell = (table: HTMLElement, name: string) =>
   within(table).getByRole("cell", { name });
-const tintedCells = (table: HTMLElement) =>
-  within(table).queryAllByRole("cell", { name: TINTED });
-const hasTint = (element: HTMLElement) =>
-  element.classList.contains(TINT) ||
-  element.querySelector(`.${TINT}`) !== null;
-// The names on a cell's bars, in lane order.
-const barsIn = (cell: HTMLElement) =>
-  [...cell.querySelectorAll("[title]")].map((bar) => bar.getAttribute("title"));
-const colourOf = (element: Element | null | undefined) =>
-  element?.outerHTML.match(PERSON_COLOUR)?.[0];
+const everyoneFreeCells = (table: HTMLElement) =>
+  within(table).queryAllByRole("cell", { name: EVERYONE_FREE });
+// How dark a cell is: "0" for nobody free, up to "5" for everyone compared.
+const levelOf = (cell: HTMLElement) => cell.getAttribute("data-free-level");
 const legendItems = () =>
   within(screen.getByRole("list", { name: "Legend" })).getAllByRole("listitem");
 const legendText = () => legendItems().map((item) => item.textContent);
@@ -148,7 +139,7 @@ afterEach(() => {
 });
 
 describe("everyone's availability", () => {
-  it("shows each person's free cells as their own bars, and tints only where everyone is free", async () => {
+  it("shades each cell by how many people are free for all of it, and names them on hover", async () => {
     const { router } = openApp(ADDRESS);
 
     await openTab("Everyone");
@@ -157,93 +148,62 @@ describe("everyone's availability", () => {
     expect(router.state.location.search).toEqual({ view: "members" });
     expect(legendText()).toEqual(["You", "Grace", linus.email]);
 
-    const everyone = getCell(table, `${NINE}, everyone free`);
-    const two = getCell(table, "Sat 09/01, 09:30 to 09:45, free: You, Grace");
-    const one = getCell(table, `${TEN}, free: Grace`);
-    const none = getCell(table, "Sat 09/01, 10:30 to 10:45, nobody free");
-    getCell(table, "Sun 10/01, 09:00 to 09:15, nobody free");
+    const cells = [
+      getCell(table, `${NINE}, everyone free`),
+      getCell(table, "Sat 09/01, 09:30 to 09:45, free: You, Grace"),
+      getCell(table, `${TEN}, free: Grace`),
+      getCell(table, "Sat 09/01, 10:30 to 10:45, nobody free"),
+    ];
 
-    expect([everyone, two, one, none].map(barsIn)).toEqual([
-      ["You", "Grace", linus.email],
-      ["You", "Grace"],
-      ["Grace"],
-      [],
-    ]);
-    expect([everyone, two, one, none].map(hasTint)).toEqual([
-      true,
-      false,
-      false,
-      false,
+    expect(cells.map(levelOf)).toEqual(["5", "3", "2", "0"]);
+    expect(cells.map((cell) => cell.getAttribute("title"))).toEqual([
+      "everyone free",
+      "free: You, Grace",
+      "free: Grace",
+      null,
     ]);
     // 09:00 and 09:15.
-    expect(tintedCells(table)).toHaveLength(2);
+    expect(everyoneFreeCells(table)).toHaveLength(2);
   });
 
-  it("gives each person a colour from the eight, matching the legend, and repeats the first for a ninth", async () => {
-    const others = Array.from({ length: 8 }, (_, index) => ({
-      ...grace,
-      id: `mem_other_${index}`,
-      name: `Host ${index + 2}`,
-      userId: `user-other-${index}`,
-    }));
-    for (const { id } of others) {
-      times[id] = async () => [block("09:00", "09:30")];
-    }
-    api("eventMember.list").mockResolvedValue([ada, ...others]);
-    openApp(EVERYONE);
-    const table = await findTable();
-
-    const colours = [1, 2, 3, 4, 5, 6, 7, 8, 1].map(
-      (number) => `bg-person-${number}`
-    );
-    const people = legendItems();
-    expect(people.map(colourOf)).toEqual(colours);
-
-    const bars = getCell(table, `${NINE}, everyone free`).querySelectorAll(
-      "[title]"
-    );
-    expect([...bars].map(colourOf)).toEqual(colours);
-  });
-
-  it("leaves out of the tint somebody who has marked no times at all", async () => {
+  it("leaves out of the shade somebody who has marked no times at all", async () => {
     times[grace.id] = async () => [];
     openApp(EVERYONE);
     const table = await findTable();
 
     expect(legendText()).toEqual(["You", `Grace${NO_TIMES}`, linus.email]);
-    const cell = getCell(table, `${NINE}, everyone free`);
-    expect(hasTint(cell)).toBe(true);
-    expect(barsIn(cell)).toEqual(["You", linus.email]);
-    // 09:00 and 09:15.
-    expect(tintedCells(table)).toHaveLength(2);
-
-    // Still holds the second place, so nobody after takes its colour.
-    expect(colourOf(cell.querySelector(`[title="${linus.email}"]`))).toBe(
-      "bg-person-3"
-    );
+    expect(levelOf(getCell(table, `${NINE}, everyone free`))).toBe("5");
+    // One of the two who have marked times.
+    expect(
+      levelOf(getCell(table, "Sat 09/01, 09:30 to 09:45, free: You"))
+    ).toBe("2");
   });
 
-  it("takes an unchecked person's bars off the calendar, and puts them back in place when checked again", async () => {
+  it("compares only the people checked, and shades nothing with nobody checked", async () => {
     openApp(EVERYONE);
     const table = await findTable();
+    const halfPastNine = "Sat 09/01, 09:30 to 09:45";
     expect(["You", "Grace", linus.email].map(isChecked)).toEqual([
       true,
       true,
       true,
     ]);
 
-    toggle("Grace");
+    // Linus was the only one not free at half past.
+    toggle(linus.email);
 
-    expect(isChecked("Grace")).toBe(false);
-    const without = getCell(table, `${NINE}, free: You, ${linus.email}`);
-    expect(barsIn(without)).toEqual(["You", linus.email]);
-    expect([...without.querySelectorAll("[title]")].map(colourOf)).toEqual([
-      "bg-person-1",
-      "bg-person-3",
-    ]);
-    expect(barsIn(getCell(table, `${TEN}, nobody free`))).toEqual([]);
+    expect(isChecked(linus.email)).toBe(false);
     expect(legendText()).toEqual(["You", "Grace", linus.email]);
-    expect(legendItems()[1]?.outerHTML).toMatch(SECOND_COLOUR);
+    const both = getCell(table, `${halfPastNine}, free: You, Grace`);
+    expect(levelOf(both)).toBe("5");
+    expect(both.getAttribute("title")).toBe("free: You, Grace");
+    expect(levelOf(getCell(table, `${TEN}, free: Grace`))).toBe("2");
+
+    toggle("You", "Grace");
+
+    getCell(table, `${NINE}, nobody free`);
+    const levels = within(table).getAllByRole("cell").map(levelOf);
+    expect(new Set(levels)).toEqual(new Set(["0"]));
 
     // The name works as well as the box.
     fireEvent.click(
@@ -251,33 +211,7 @@ describe("everyone's availability", () => {
     );
 
     expect(isChecked("Grace")).toBe(true);
-    expect(barsIn(getCell(table, `${NINE}, everyone free`))).toEqual([
-      "You",
-      "Grace",
-      linus.email,
-    ]);
-  });
-
-  it("tints where everyone checked is free, and nowhere with nobody checked", async () => {
-    openApp(EVERYONE);
-    const table = await findTable();
-    const halfPastNine = "Sat 09/01, 09:30 to 09:45";
-
-    // Linus was the only one not free at half past.
-    toggle(linus.email);
-
-    expect(hasTint(getCell(table, `${NINE}, free: You, Grace`))).toBe(true);
-    expect(hasTint(getCell(table, `${halfPastNine}, free: You, Grace`))).toBe(
-      true
-    );
-    expect(hasTint(getCell(table, `${TEN}, free: Grace`))).toBe(false);
-
-    toggle("You", "Grace");
-
-    getCell(table, `${NINE}, nobody free`);
-    const cells = within(table).getAllByRole("cell");
-    expect(cells.flatMap(barsIn)).toEqual([]);
-    expect(cells.filter(hasTint)).toEqual([]);
+    expect(levelOf(getCell(table, `${TEN}, free: Grace`))).toBe("5");
   });
 
   it("lists names rather than everyone once somebody with no times is unchecked", async () => {
@@ -287,8 +221,9 @@ describe("everyone's availability", () => {
 
     toggle(`Grace${NO_TIMES}`);
 
-    const cell = getCell(table, `${NINE}, free: You, ${linus.email}`);
-    expect(hasTint(cell)).toBe(true);
+    expect(levelOf(getCell(table, `${NINE}, free: You, ${linus.email}`))).toBe(
+      "5"
+    );
   });
 
   it("keeps the choice of people from one page of days to another, without asking for times again", async () => {
@@ -318,20 +253,20 @@ describe("everyone's availability", () => {
     openApp(EVERYONE);
     const table = await findTable();
 
-    getCell(table, `${NINE}, free: You, Grace`);
-    expect(tintedCells(table)).toEqual([]);
+    expect(levelOf(getCell(table, `${NINE}, free: You, Grace`))).toBe("3");
+    expect(everyoneFreeCells(table)).toEqual([]);
     expect(legendText()).toEqual(["You", "Grace", linus.email]);
   });
 
-  it("tints nothing when nobody has marked any times", async () => {
+  it("shades nothing when nobody has marked any times", async () => {
     for (const { id } of [ada, grace, linus]) {
       times[id] = async () => [];
     }
     openApp(EVERYONE);
     const table = await findTable();
 
-    expect(hasTint(getCell(table, `${NINE}, nobody free`))).toBe(false);
-    expect(tintedCells(table)).toEqual([]);
+    expect(levelOf(getCell(table, `${NINE}, nobody free`))).toBe("0");
+    expect(everyoneFreeCells(table)).toEqual([]);
     expect(legendText()).toEqual([
       `You${NO_TIMES}`,
       `Grace${NO_TIMES}`,

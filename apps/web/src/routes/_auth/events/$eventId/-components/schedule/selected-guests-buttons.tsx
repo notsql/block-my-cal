@@ -1,3 +1,4 @@
+import { GuestStatus } from "@bmc/models/guest";
 import { Button } from "@bmc/ui/components/button";
 import { Spinner } from "@bmc/ui/components/spinner";
 import { CalendarCheckIcon } from "lucide-react";
@@ -32,9 +33,13 @@ export const SelectedGuestsButtons = ({
   // Scheduling is offered only when every selected guest is waiting. It stays while under
   // way, as the guests stop waiting before the selection is cleared.
   const canSchedule = pending || selectedGuests.every(isWaiting);
-  // Sending is offered only when it applies to every selected guest: each has a draft ready.
+  // Sending is offered only when it applies to every selected guest: each has a meeting
+  // ready and no invite to it yet.
   const allReady = selectedGuests.every(
-    ({ meetingId }) => meetingId !== null && sendable.includes(meetingId)
+    ({ meetingId, status }) =>
+      status === GuestStatus.Drafted &&
+      meetingId !== null &&
+      sendable.includes(meetingId)
   );
   const sendIds = allReady
     ? sendable.filter((id) =>

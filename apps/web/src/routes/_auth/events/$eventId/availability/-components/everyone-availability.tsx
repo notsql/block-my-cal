@@ -22,7 +22,7 @@ import { HoursBar } from "./hours-bar";
 import { hoursNote } from "./hours-note";
 import { HoursSwitch } from "./hours-switch";
 
-// Everyone's saved times side by side on one calendar, to look at only.
+// Everyone's saved times together on one calendar, to look at only.
 export const EveryoneAvailability = ({
   event,
   people,
@@ -60,7 +60,7 @@ export const EveryoneAvailability = ({
     ({ data, isError }) => data === undefined && isError
   );
 
-  // With some missing, the tint would be wrong.
+  // With some missing, the shades would be wrong.
   const loaded = blocks.length === people.length;
 
   const changeChecked = (id: string, isChecked: boolean) => {

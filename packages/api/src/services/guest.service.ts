@@ -466,6 +466,22 @@ export const listWaitingGuests = async (
   }));
 };
 
+// The guests in these meetings who have not been sent their invite.
+export const listUninvitedGuestIds = async (
+  db: Database,
+  meetingIds: string[]
+): Promise<Set<string>> => {
+  const guests = await db.query.guest.findMany({
+    where: {
+      status: GuestStatus.Drafted,
+      meetingGuests: { meetingId: { in: meetingIds } },
+    },
+    columns: { id: true },
+  });
+
+  return new Set(guests.map(({ id }) => id));
+};
+
 export const setGuestsStatus = async (
   db: Database,
   guestIds: string[],
