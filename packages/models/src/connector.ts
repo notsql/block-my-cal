@@ -45,7 +45,6 @@ const excelSettings = z.object({
   webUrl: z.string().nullable(),
 });
 
-export type CalendarSettings = z.infer<typeof calendarSettings>;
 export type SheetsSettings = z.infer<typeof sheetsSettings>;
 export type ExcelSettings = z.infer<typeof excelSettings>;
 

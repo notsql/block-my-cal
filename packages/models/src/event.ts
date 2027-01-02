@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import type { FormItem } from "./form-item";
-import type { VisibleGuestStatus } from "./guest";
 
 export const EventMode = {
   Immediate: "immediate",
@@ -131,9 +130,8 @@ export const eventSettingsShape = {
   endTime: clockTimeSchema.nullable(),
   // What guests read once they have booked. Empty for no message.
   thankYouMessage: formMessageSchema,
-  // What guests can change in a booking, where their address is proven. Left out by an older web
-  // app: what is stored then stays.
-  changeScope: z.enum(ChangeScope).optional(),
+  // What guests can change in a booking, where their address is proven.
+  changeScope: z.enum(ChangeScope),
 };
 
 interface EventSpan {
@@ -196,11 +194,4 @@ export interface PublicEvent {
   timeZone: string;
   // Whether an address must be verified before it books through the open link.
   verifyEmail: boolean;
-}
-
-// What an organiser sees first: where guests stand, how busy each host is, and what to fix.
-export interface EventDashboard {
-  guestCounts: Record<VisibleGuestStatus, number>;
-  hostLoads: { email: string; meetingCount: number; memberId: string }[];
-  meetingsNeedingAttention: string[];
 }

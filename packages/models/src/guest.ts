@@ -51,9 +51,6 @@ export interface GuestView {
   // The guest's live meeting, draft or sent.
   meetingId: string | null;
   name: string;
-  // For a web app from before times were ranges: the starts, every interview length from
-  // midnight, whose whole interview lies inside `times`. The same below.
-  slotStarts: Date[];
   status: VisibleGuestStatus;
   submittedAt: Date | null;
   teamIds: string[];
@@ -78,7 +75,6 @@ export interface Booking {
   } | null;
   name: string;
   publicSlug: string;
-  slotStarts: Date[];
   status: VisibleGuestStatus;
   teamIds: string[];
   times: TimeRange[];
@@ -90,11 +86,6 @@ export interface GuestDraft {
   name: string;
   teamIds: string[];
   times: TimeRange[];
-}
-
-// A draft as the server gives it back.
-export interface SavedGuestDraft extends GuestDraft {
-  slotStarts: Date[];
 }
 
 // The times a guest can choose from: when they could be interviewed or, while nobody on their
